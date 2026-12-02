@@ -1,0 +1,33 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    container_name: gema-logueo-backend
+    env_file:
+      - ./backend/.env
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      MALLOC_ARENA_MAX: "2"
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./backend/uploads:/app/uploads
+    networks:
+      - default
+      - gema_proxy
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1536m
+    mem_reservation: 256m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/', timeout=5)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  gema_proxy:
+    external: true
