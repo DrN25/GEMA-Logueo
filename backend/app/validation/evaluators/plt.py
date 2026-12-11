@@ -96,6 +96,10 @@ def _eval_plt_mandatory(field: str, label: str) -> EvaluatorFn:
         for idx, row in enumerate(snapshot.ensayos_plt):
             if not isinstance(row, dict):
                 continue
+            if field == "direccion_rotura_code":
+                rotura = str(row.get("tipo_rotura_code") or "").strip().upper()
+                if rotura == "M":
+                    continue
             raw = row.get(field)
             if is_blank_or_no_info(raw):
                 findings.append(
@@ -510,7 +514,7 @@ PLT_RULES: Tuple[RuleSpec, ...] = tuple(
     [
         RuleSpec(
             f"plt.{field}.OBL",
-            f"{label} obligatorio en PLT",
+            "Dirección Rotura obligatoria si Tipo de Rotura != 'M'" if field == "direccion_rotura_code" else f"{label} obligatorio en PLT",
             MODULE_PLT,
             field,
             Severity.VACIO,

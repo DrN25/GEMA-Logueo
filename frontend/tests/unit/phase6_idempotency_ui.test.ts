@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { computeTaladroHash } from '../../src/utils/hashUtils';
 import { computeTaladroDiff } from '../../src/utils/diffUtils';
 import { getStructuralColumns } from '../../src/features/structural/structuralColumns';
+import { getPltColumns } from '../../src/features/plt/pltColumns';
+import { NOMINAL_DIAMETERS } from '../../src/utils/catalogData';
+import { computeFrfFromLrf } from '../../src/features/lgg/lggUiHelpers';
 
 const buildBaseTaladro = () => ({
   name: 'FEGT26-IDEMP',
@@ -207,5 +210,18 @@ describe('Phase 6 Option A Idempotency UI Helpers', () => {
     expect(azCol).toBeDefined();
     expect(dipCol?.type).toBe('number');
     expect(azCol?.type).toBe('number');
+  });
+
+  it('supports HQ3 PLT diameter and exact decimal FRF for 1.15m', () => {
+    expect(NOMINAL_DIAMETERS.HQ3).toBe(61.1);
+    const pltCols = getPltColumns({
+      darkMode: false,
+      collar: {},
+      handleCellChange: () => {},
+      deleteRow: () => {},
+    });
+    const diamCol = pltCols.find((c) => c.key === 'diametro_taladro_nominacion');
+    expect(diamCol?.options).toContain('HQ3');
+    expect(computeFrfFromLrf(1.15)).toBe(24);
   });
 });

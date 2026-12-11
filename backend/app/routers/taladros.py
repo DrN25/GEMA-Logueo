@@ -346,6 +346,7 @@ def get_taladro(name: str, db: Session = Depends(get_db)):
     tipo_ensayo_map = {t.TipoEnsayoPLT_ID: t.Codigo.strip() for t in db.query(models.TipoEnsayoPLT).all()}
     diametro_map = {d.DiametroID: d.Codigo.strip() for d in db.query(models.DiametroPerfora).all()}
     factor_k_map = {fk.FactorK_ID: float(fk.FactorK) for fk in db.query(models.FactorK_PLT).all()}
+    camp_map = {c.CampañaID: c.NombreCampaña.strip() for c in db.query(models.Campaña).all()}
 
     # 1. Recuperar Trayectorias (Surveys)
     surveys_list = []
@@ -403,6 +404,8 @@ def get_taladro(name: str, db: Session = Depends(get_db)):
             relleno2=c.TipoRelleno2 or "-1",
             espesor=float(c.EspesorRelleno) if c.EspesorRelleno is not None else -1.0,
             agua_obs=c.PresenciaAgua or "-1",
+            geologo=geotecnico_map.get(c.GeotecnicoID) or None,
+            campana=camp_map.get(c.CampañaID) or (campana_str or None),
             comentarios=c.Comentarios if c.Comentarios is not None else "",
         ))
 
@@ -472,6 +475,7 @@ def get_taladro(name: str, db: Session = Depends(get_db)):
             agua=d.PresenciaAgua or "-1",
             geotecnico=geotecnico_map.get(d.GeotecnicoID, ""),
             comentario=d.IntervaloComentario if d.IntervaloComentario is not None else "",
+            campana=camp_map.get(d.CampañaID) or (campana_str or None),
             corrida=corrida_num
         ))
 
@@ -488,7 +492,10 @@ def get_taladro(name: str, db: Session = Depends(get_db)):
         if cd_val is not None and ch_val is not None and from_val is not None and to_val is not None:
             verif_corr = "OK" if (cd_val <= from_val <= to_val <= ch_val) else "Error"
         verif_long = "OK" if plt.MuestraValidaLong is True else ("Error" if plt.MuestraValidaLong is False else "")
-        nro_caja_val = int(plt.NroCaja) if (plt.NroCaja and str(plt.NroCaja).lstrip("-").isdigit()) else None
+        s_caja = str(plt.NroCaja).strip() if plt.NroCaja is not None else ""
+        nro_caja_val = int(s_caja) if (s_caja and s_caja.lstrip("-").isdigit()) else None
+        raw_dir = dir_map.get(plt.DireccionID, "")
+        dir_code = "NA" if raw_dir.upper() == "NA" else raw_dir
 
         ensayos_plt_list.append(EnsayoPltSchema(
             id=plt.EnsayoPLT_ID,
@@ -515,7 +522,7 @@ def get_taladro(name: str, db: Session = Depends(get_db)):
             verif_de_longitud=verif_long,
             p_instr_kn=float(plt.FuerzaP_kN) if plt.FuerzaP_kN is not None else None,
             tipo_rotura_code=rotura_map.get(plt.TipoFracturaPLT_ID, ""),
-            direccion_rotura_code=dir_map.get(plt.DireccionID, ""),
+            direccion_rotura_code=dir_code,
             ejecutadoPor=plt.EjecutadoPor if plt.EjecutadoPor is not None else "",
             is_mpa=float(plt.Is_MPa) if plt.Is_MPa is not None else None,
             fact_corr=float(plt.FactorCorr) if plt.FactorCorr is not None else None,

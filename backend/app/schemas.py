@@ -61,6 +61,8 @@ class CorridaSchema(BaseModel):
     relleno2: Optional[str] = None
     espesor: BlankFloat = None
     agua_obs: Optional[str] = None
+    geologo: Optional[str] = None
+    campana: Optional[str] = None
     comentarios: Optional[str] = ""
 
 
@@ -92,6 +94,7 @@ class DiscontinuidadSchema(BaseModel):
     agua: Optional[str] = None
     geotecnico: Optional[str] = None
     comentario: Optional[str] = ""
+    campana: Optional[str] = None
     corrida: BlankInt = None
 
 

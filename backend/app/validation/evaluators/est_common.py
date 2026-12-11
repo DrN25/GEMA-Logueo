@@ -340,14 +340,19 @@ def _prepare_row(
     dur_pf, _, dur_valid = _normalize_catalog_code(raw.get("dureza_pared"), allowed_set=policy.strengths)
     agua_pf, _, agua_valid = _normalize_catalog_code(raw.get("agua"), allowed_set=policy.water)
 
-    raw_geo = raw.get("geotecnico") if "geotecnico" in raw else (snapshot.collar.get("geologo") or snapshot.collar.get("geologo_principal"))
+    is_excel_source = str(snapshot.metadata.get("source") or "").startswith("excel")
+    raw_geo = raw.get("geotecnico")
+    if raw_geo is None and not is_excel_source:
+        raw_geo = snapshot.collar.get("geologo") or snapshot.collar.get("geologo_principal")
     geo_pf = parse_text_field(raw_geo, uppercase=True, treat_null_literals_as_empty=True)
 
     com_pf = parse_text_field(
         raw.get("comentario"), uppercase=False, collapse_newlines=True, treat_null_literals_as_empty=True
     )
 
-    raw_camp = raw.get("campana") if "campana" in raw else snapshot.collar.get("campana")
+    raw_camp = raw.get("campana")
+    if raw_camp is None and not is_excel_source:
+        raw_camp = snapshot.collar.get("campana")
     camp_status, camp_year, _ = parse_campana_year(raw_camp)
 
     camp_label = str(camp_year) if camp_year is not None else str(raw_camp or "N/A").strip() or "N/A"

@@ -368,15 +368,14 @@ def _prepare_row(
         raw.get("comentarios"), uppercase=False, collapse_newlines=True, treat_null_literals_as_empty=True
     )
 
-    if "geologo" in raw:
-        raw_geo = raw.get("geologo")
-    else:
+    is_excel_source = str(snapshot.metadata.get("source") or "").startswith("excel")
+    raw_geo = raw.get("geologo")
+    if raw_geo is None and not is_excel_source:
         raw_geo = snapshot.collar.get("geologo") or snapshot.collar.get("geologo_principal")
     geo_pf = parse_text_field(raw_geo, uppercase=True, treat_null_literals_as_empty=True)
 
-    if "campana" in raw:
-        raw_camp = raw.get("campana")
-    else:
+    raw_camp = raw.get("campana")
+    if raw_camp is None and not is_excel_source:
         raw_camp = snapshot.collar.get("campana")
     camp_status, camp_year, _ = parse_campana_year(raw_camp)
 

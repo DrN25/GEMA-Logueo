@@ -12,8 +12,10 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import models
+from app.core.migration_service import GemaMigrationEngine
 from app.database import get_db
 from app.main import app
+from app.validation.adapters.excel_adapter import evaluate_excel_lgg_runs
 from app.validation.adapters.payload_adapter import snapshot_from_payload
 from app.validation.contracts import Operation
 from app.validation.service import get_validation_service
@@ -41,18 +43,20 @@ def isolated_sqlite_client():
             models.Litologia(CodigoLitologia="MZB", NombreLitologia="Monzonita biotítica", FechaRegistro=now),
             models.Litologia(CodigoLitologia="MZB_EQ", NombreLitologia="Monzonita biotítica equigranular", FechaRegistro=now),
             models.Litologia(CodigoLitologia="OVD", NombreLitologia="Óxidos y venas", FechaRegistro=now),
+            models.Litologia(CodigoLitologia="HBX", NombreLitologia="Brecha hidrotermal", FechaRegistro=now),
             models.Litologia(CodigoLitologia="LMT", NombreLitologia="Caliza", FechaRegistro=now),
             models.TipoEstructura(CodigoEstructura="JN", NombreEstructura="Junta", FechaRegistro=now),
             models.TipoEstructura(CodigoEstructura="SE", NombreEstructura="Sin estructuras", FechaRegistro=now),
             models.TipoEstructura(CodigoEstructura="F-10", NombreEstructura="Falla < 10", FechaRegistro=now),
             models.Geotecnico(NombreCompleto="TA", FechaRegistro=now),
+            models.Geotecnico(NombreCompleto="RB", FechaRegistro=now),
             models.Geotecnico(NombreCompleto="J.PEREZ", FechaRegistro=now),
             models.DiametroPerfora(Codigo="HQ3", DiametroNominal_mm=61.1),
             models.DiametroPerfora(Codigo="HQ", DiametroNominal_mm=63.5),
             models.DiametroPerfora(Codigo="NQ", DiametroNominal_mm=47.6),
             models.DireccionRuptura(Codigo="Pa", Descripcion="Paralela"),
             models.DireccionRuptura(Codigo="Pe", Descripcion="Perpendicular"),
-            models.DireccionRuptura(Codigo="NA", Descripcion="No aplica"),
+            models.DireccionRuptura(Codigo="Na", Descripcion="No aplica"),
             models.TipoFracturaPLT(Codigo="M", Descripcion="Múltiple"),
             models.TipoFracturaPLT(Codigo="E", Descripcion="Simple"),
             models.TipoFracturaPLT(Codigo="C", Descripcion="Conoidal"),
@@ -67,6 +71,13 @@ def isolated_sqlite_client():
                 Lito2="MZB",
                 Lito3="MZB_EQ",
                 FactorK=8.29,
+            ),
+            models.FactorK_PLT(
+                UnidadGeotecnica="BRECHAS",
+                Lito1="HBX",
+                Lito2="HBX",
+                Lito3=None,
+                FactorK=11.41,
             ),
         ])
         db.commit()
@@ -576,3 +587,86 @@ def test_historical_nulls_preserved_without_fake_defaults_on_get(isolated_sqlite
     assert p["factor_k"] is None
     assert p["ucs"] is None
     assert p["observaciones"] == ""
+
+
+def test_sqlserver_regression_parity_geologo_campana_plt_factor_k(isolated_sqlite_client):
+    client, SessionLocal = isolated_sqlite_client
+    payload = _build_roundtrip_payload("FEGT26-REGPARITY")
+    payload["corridas"][0]["geologo"] = "TA"
+    payload["corridas"][1]["geologo"] = "RB"
+    payload["corridas"][1]["lrf_m"] = 1.15
+    payload["corridas"][1]["frf"] = 24
+    # Matriz PLT omits direccion_rotura_code cleanly; HQ3 + HBX FactorK fallback + Na -> NA
+    payload["ensayos_plt"][0]["tipo_rotura_code"] = "M"
+    payload["ensayos_plt"][0]["direccion_rotura_code"] = ""
+    payload["ensayos_plt"][0]["diametro_taladro_nominacion"] = "HQ3"
+    payload["ensayos_plt"][0]["d_mm"] = 61.1
+
+    res = client.post("/api/taladros", json=payload)
+    assert res.status_code == 200, res.text
+
+    loaded = client.get("/api/taladros/FEGT26-REGPARITY").json()
+    assert loaded["corridas"][0]["geologo"] == "TA"
+    assert loaded["corridas"][1]["geologo"] == "RB"
+    assert str(loaded["corridas"][0]["campana"]).upper() in ("CAMPAÑA 2026", "2026")
+    assert loaded["discontinuidades"][0]["campana"] == loaded["corridas"][0]["campana"]
+    assert loaded["ensayos_plt"][0]["direccion_rotura_code"] == ""
+    assert loaded["ensayos_plt"][0]["diametro_taladro_nominacion"] == "HQ3"
+
+    # Case-insensitive DireccionRuptura ('Na' in DB <-> 'NA' in UI) and ' 2 ' padded NroCaja
+    db = SessionLocal()
+    try:
+        eng = GemaMigrationEngine(db)
+        fk_id, fk_val = eng.resolve_factor_k_and_id("HBX", "HBX", "HBX")
+        assert fk_id is not None and fk_val == pytest.approx(11.41)
+
+        # Inclinacion None stays None (not silently coerced to -60.0)
+        s_id = eng.migrate_sondaje_collar({
+            "name": "FEGT26-NOINC",
+            "proyecto": "Ferrobamba",
+            "geologo": "TA",
+            "diametro": "HQ3",
+            "inclinacion": None,
+            "campana": "2026",
+            "collar_este": 790000.0,
+            "collar_norte": 8440000.0,
+            "collar_cota": 4200.0,
+            "prof_final_eoh": 1.5,
+            "turno": "D",
+        })
+        db_sond = db.query(models.Sondaje).filter_by(SondajeID=s_id).first()
+        assert db_sond.InclinacionTaladro is None
+
+        # Padded NroCaja ' 2 ' and 'Na' direction read cleanly on GET
+        plt_obj = db.query(models.EnsayoPLT).filter(models.EnsayoPLT.NroMuestra == "M01").first()
+        plt_obj.NroCaja = " 2 "
+        na_dir = db.query(models.DireccionRuptura).filter_by(Codigo="Na").first()
+        plt_obj.DireccionID = na_dir.DireccionID
+        db.commit()
+    finally:
+        db.close()
+
+    loaded_na = client.get("/api/taladros/FEGT26-REGPARITY").json()
+    assert loaded_na["ensayos_plt"][0]["nro_caja"] == 2
+    assert loaded_na["ensayos_plt"][0]["direccion_rotura_code"] == "NA"
+
+    # Non-Matriz ('E') PLT without direction STILL requires direccion_rotura_code
+    svc = get_validation_service()
+    bad_e = client.get("/api/taladros/FEGT26-REGPARITY").json()
+    bad_e["ensayos_plt"][0]["tipo_rotura_code"] = "E"
+    bad_e["ensayos_plt"][0]["direccion_rotura_code"] = ""
+    res_e = svc.evaluate_taladro(snapshot_from_payload(bad_e), Operation.PREVIEW)
+    assert any(f.rule_code == "plt.direccion_rotura_code.OBL" for f in res_e.findings)
+
+    # UI payload with geologo=None on corrida falls back to Collar.geologo; Excel empty geologo stays VACIO
+    ui_fallback = client.get("/api/taladros/FEGT26-REGPARITY").json()
+    ui_fallback["corridas"][0]["geologo"] = None
+    res_ui = svc.evaluate_taladro(snapshot_from_payload(ui_fallback), Operation.PREVIEW)
+    assert not any(f.rule_code == "lgg.geologo.OBL.1" for f in res_ui.findings)
+
+    excel_row = dict(ui_fallback["corridas"][0])
+    excel_row["taladro"] = "FEGT26-REGPARITY"
+    excel_row["proyecto"] = "Ferrobamba"
+    excel_row["geologo"] = None
+    excel_findings, _ = evaluate_excel_lgg_runs({"FEGT26-REGPARITY": [excel_row]})
+    assert any(f.get("rule_code") == "geologo.OBL.2" for f in excel_findings)

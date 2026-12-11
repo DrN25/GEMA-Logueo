@@ -167,6 +167,7 @@ export const NOMINAL_DIAMETERS: Record<string, number> = {
   BQ: 36.5,
   NQ: 47.6,
   HQ: 61.1,
+  HQ3: 61.1,
   PQ: 85.0
 };
 

@@ -102,22 +102,20 @@ class GemaMigrationEngine:
         return self.estructura_cache.get(clean_code)
 
     def resolve_factor_k_and_id(self, l1: str, l2: str, l3: str):
-        """Busca dinámicamente en cat.FactorK_PLT la relación geotécnica y extrae el factor K."""
-        query = self.db.query(models.FactorK_PLT).filter(models.FactorK_PLT.Lito1 == l1)
-        if l2 and l2 != "-1":
-            query = query.filter(models.FactorK_PLT.Lito2 == l2)
-        else:
-            query = query.filter(models.FactorK_PLT.Lito2 == None)
-            
-        if l3 and l3 != "-1":
-            query = query.filter(models.FactorK_PLT.Lito3 == l3)
-        else:
-            query = query.filter(models.FactorK_PLT.Lito3 == None)
-            
-        res = query.first()
-        if res:
-            return res.FactorK_ID, float(res.FactorK)
-        return None, 10.0 # Default factor K = 10
+        """Busca dinámicamente en cat.FactorK_PLT con fallback (L1,L2,L3) -> (L1,L2,None) -> (L1,None,None)."""
+        clean = lambda v: str(v).strip() if v is not None and str(v).strip() not in ("", "-", "-1", "None") else None
+        c1, c2, c3 = clean(l1), clean(l2), clean(l3)
+        if not c1:
+            return None, 10.0
+
+        for k1, k2, k3 in ((c1, c2, c3), (c1, c2, None), (c1, None, None)):
+            query = self.db.query(models.FactorK_PLT).filter(models.FactorK_PLT.Lito1 == k1)
+            query = query.filter(models.FactorK_PLT.Lito2 == k2 if k2 is not None else models.FactorK_PLT.Lito2.is_(None))
+            query = query.filter(models.FactorK_PLT.Lito3 == k3 if k3 is not None else models.FactorK_PLT.Lito3.is_(None))
+            res = query.first()
+            if res:
+                return res.FactorK_ID, float(res.FactorK)
+        return None, 10.0  # Default factor K = 10
 
     def migrate_sondaje_collar(self, data: dict) -> int:
         """Migra la metadata y coordenadas del pozo a GEMA."""
@@ -138,7 +136,7 @@ class GemaMigrationEngine:
                 CodigoSondaje=sondaje_code,
                 CampañaID=camp_id,
                 DiametroPerfora=data.get("diametro") or "",
-                InclinacionTaladro=incl_val if incl_val is not None else -60.0,
+                InclinacionTaladro=incl_val,
                 Proyecto=data.get("proyecto") or "",
                 Geotecnico=data.get("geologo") or "",
                 TurnoID=resolved_turno_id,
@@ -150,7 +148,7 @@ class GemaMigrationEngine:
             incl_val = self.sanitize_val(data.get("inclinacion"))
             sondaje.CampañaID = camp_id
             sondaje.DiametroPerfora = data.get("diametro") or ""
-            sondaje.InclinacionTaladro = incl_val if incl_val is not None else -60.0
+            sondaje.InclinacionTaladro = incl_val
             sondaje.Proyecto = data.get("proyecto") or ""
             sondaje.Geotecnico = data.get("geologo") or ""
             sondaje.TurnoID = resolved_turno_id
@@ -329,9 +327,11 @@ class GemaMigrationEngine:
             target.TipoRelleno2 = self.sanitize_val(c.get("relleno2"), str)
             target.EspesorRelleno = self.sanitize_val(c.get("espesor"))
             target.PresenciaAgua = self.sanitize_val(c.get("agua_obs"), str)
-            target.GeotecnicoID = geotecnico_id
+            row_geo_id = self.resolve_geotecnico(c.get("geologo")) if (c.get("geologo") and str(c.get("geologo")).strip()) else geotecnico_id
+            row_camp_id = self.resolve_campana(c.get("campana")) if (c.get("campana") and str(c.get("campana")).strip()) else campana_id
+            target.GeotecnicoID = row_geo_id
             target.Comentarios = "" if c.get("comentarios") is None else str(c.get("comentarios"))
-            target.CampañaID = campana_id
+            target.CampañaID = row_camp_id
 
             # 2. Computar RMR dinámicamente usando el calculador
             corrida_num = int(c.get("corrida"))
@@ -343,12 +343,14 @@ class GemaMigrationEngine:
                 if v_rmr is None:
                     v_rmr = models.ValidacionRMR(
                         SondajeID=sondaje_id,
-                        CampañaID=campana_id,
+                        CampañaID=row_camp_id,
                         FechaRegistro=now,
                     )
                     self.db.add(v_rmr)
+                else:
+                    v_rmr.CampañaID = row_camp_id
                 v_rmr.FechaValidacion = datetime.date.today()
-                v_rmr.LogueadorID = geotecnico_id
+                v_rmr.LogueadorID = row_geo_id
                 v_rmr.NumeroCorrida = corrida_num
                 v_rmr.Litologia1ID = l1_id
                 v_rmr.Litologia2ID = l2_id
@@ -476,7 +478,8 @@ class GemaMigrationEngine:
             target.PresenciaAgua = self.sanitize_val(d.get("agua"), str)
             target.GeotecnicoID = self.resolve_geotecnico(d.get("geotecnico"))
             target.IntervaloComentario = "" if d.get("comentario") is None else str(d.get("comentario"))
-            target.CampañaID = campana_id
+            row_camp_id = self.resolve_campana(d.get("campana")) if (d.get("campana") and str(d.get("campana")).strip()) else campana_id
+            target.CampañaID = row_camp_id
 
         # DELETE selectivo: solo los que el usuario quitó de la lista
         for lid, d in existing.items():

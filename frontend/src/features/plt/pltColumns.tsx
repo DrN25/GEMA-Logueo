@@ -275,7 +275,7 @@ export function getPltColumns({
       label: 'Diám. Taladro',
       width: 'w-28',
       type: 'select',
-      options: ['', 'BQ', 'NQ', 'HQ', 'PQ'],
+      options: ['', 'BQ', 'NQ', 'HQ', 'HQ3', 'PQ'],
       headerBgClass: 'bg-blue-500/10 text-blue-600 dark:text-cyan-400 border-blue-500/20',
       cellClassName: getCellSectionClass('diametro_taladro_nominacion')
     },
