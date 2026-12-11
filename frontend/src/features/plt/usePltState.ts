@@ -46,25 +46,23 @@ export function usePltState({
     const updated = [...ensayos_plt];
     const row = { ...updated[rowIdx] } as any;
 
-    // --- RECONOCIMIENTO DE CAMPOS VACÍOS ---
-    if (value === '-1' || value === -1 || value === '') {
-      if (key === 'fecha') value = collar.fecha_registro || '';
-      else if (['tipo_de_ensayo', 'diametro_taladro_nominacion', 'tipo_rotura_code', 'direccion_rotura_code', 'litologia_1', 'litologia_2', 'litologia_3'].includes(key as string)) value = '-1';
-      else value = -1; // Permitir que los campos numéricos se guarden como -1 (Sin dato)
-    }
-
-    // --- VALIDACIÓN DE LÍMITES MÍNIMOS EN JAVASCRIPT ---
     const numericKeys = [
       'nro_caja', 'corrida_desde', 'corrida_hasta', 'from_m', 'to_m',
       'este_m', 'norte_m', 'elevacion_msnm', 'd_mm', 'p_instr_kn'
     ];
 
-    if (numericKeys.includes(key as string)) {
-      const parsed = parseFloat(value);
-      if (!isNaN(parsed)) {
-        value = parsed < -1 ? -1 : parsed;
+    if (value === null || value === undefined || value === '') {
+      value = '';
+    } else if (numericKeys.includes(key as string)) {
+      if (typeof value === 'string' && (value.trim() === '-' || value.endsWith('.'))) {
+        // Preservar entrada parcial mientras el usuario escribe
       } else {
-        value = -1; // Forzar a -1 si se borra o hay un error de parseo
+        const parsed = parseFloat(value);
+        if (!isNaN(parsed)) {
+          value = parsed;
+        } else {
+          value = '';
+        }
       }
     }
 
@@ -75,20 +73,26 @@ export function usePltState({
       const nominal = NOMINAL_DIAMETERS[value as string];
       if (nominal) row.d_mm = nominal;
     } else if (key === 'd_mm') {
-      const valNum = parseFloat(value) || 0;
-      const closestCode = Object.entries(NOMINAL_DIAMETERS).find(([_, v]) => Math.abs(v - valNum) < 0.2);
-      if (closestCode) row.diametro_taladro_nominacion = closestCode[0];
+      const valNum = parseFloat(value);
+      if (!isNaN(valNum) && valNum > 0) {
+        const closestCode = Object.entries(NOMINAL_DIAMETERS).find(([_, v]) => Math.abs(v - valNum) < 0.2);
+        if (closestCode) row.diametro_taladro_nominacion = closestCode[0];
+      }
     }
 
     // B. CÁLCULO DE INTERVALOS, METRAJES Y AUTOCOMPLETADO INTELIGENTE DESDE LGG [2]
     if (key === 'from_m' || key === 'to_m' || key === 'corrida_desde' || key === 'corrida_hasta') {
-      let from = parseFloat(key === 'from_m' ? value : row.from_m) || 0;
-      let to = parseFloat(key === 'to_m' ? value : row.to_m) || 0;
-      let c_desde = parseFloat(key === 'corrida_desde' ? value : row.corrida_desde) || 0;
-      let c_hasta = parseFloat(key === 'corrida_hasta' ? value : row.corrida_hasta) || 0;
+      const rawFrom = key === 'from_m' ? value : row.from_m;
+      const rawTo = key === 'to_m' ? value : row.to_m;
+      const rawCd = key === 'corrida_desde' ? value : row.corrida_desde;
+      const rawCh = key === 'corrida_hasta' ? value : row.corrida_hasta;
+      const from = parseFloat(rawFrom);
+      const to = parseFloat(rawTo);
+      let c_desde = parseFloat(rawCd);
+      let c_hasta = parseFloat(rawCh);
 
       // Autocompletado inteligente desde LGG al escribir From/To
-      if (key === 'from_m' || key === 'to_m') {
+      if ((key === 'from_m' || key === 'to_m') && !isNaN(from) && !isNaN(to)) {
         const match = corridas.find(c => c.de <= from && to <= c.a);
         if (match) {
           c_desde = match.de;
@@ -97,41 +101,48 @@ export function usePltState({
           row.corrida_hasta = match.a;
 
           // Sugerencia automática de litologías de LGG [2]
-          row.litologia_1 = match.lito1;
-          row.litologia_2 = match.lito2 === "-1" ? "-" : match.lito2;
-          row.litologia_3 = match.lito3 === "-1" ? "-" : match.lito3;
+          row.litologia_1 = match.lito1 || '';
+          row.litologia_2 = match.lito2 === '-1' ? '' : (match.lito2 || '');
+          row.litologia_3 = match.lito3 === '-1' ? '' : (match.lito3 || '');
 
-          // Se resuelve la cascada geomecánica con estas litologías sugeridas
-          const resCascade = resolveLithologyCascade(row.litologia_1, row.litologia_2, row.litologia_3, 'litologia_1', row.litologia_1);
-          row.litologia_1 = resCascade.lito1;
-          row.litologia_2 = resCascade.lito2;
-          row.litologia_3 = resCascade.lito3;
-          row.tipo_litologico = resCascade.clase;
-          row.factor_k = resCascade.k;
+          if (row.litologia_1) {
+            const resCascade = resolveLithologyCascade(row.litologia_1, row.litologia_2, row.litologia_3, 'litologia_1', row.litologia_1);
+            row.litologia_1 = resCascade.lito1;
+            row.litologia_2 = resCascade.lito2;
+            row.litologia_3 = resCascade.lito3;
+            row.tipo_litologico = resCascade.clase;
+            row.factor_k = resCascade.k;
+          }
         }
       }
 
-      row.long_de_muestra_mm = parseFloat(((to - from) * 1000).toFixed(1));
-      row.long_de_corrida_m = parseFloat((c_hasta - c_desde).toFixed(2));
+      row.long_de_muestra_mm = (!isNaN(from) && !isNaN(to)) ? parseFloat(((to - from) * 1000).toFixed(1)) : '';
+      row.long_de_corrida_m = (!isNaN(c_desde) && !isNaN(c_hasta)) ? parseFloat((c_hasta - c_desde).toFixed(2)) : '';
 
       // Verif. corrida -> Corrida Desde <= From <= To <= Corrida Hasta
-      row.verif_corrida = (c_desde <= from && from <= to && to <= c_hasta) ? "OK" : "Error";
+      if (!isNaN(from) && !isNaN(to) && !isNaN(c_desde) && !isNaN(c_hasta)) {
+        row.verif_corrida = (c_desde <= from && from <= to && to <= c_hasta) ? 'OK' : 'Error';
+      } else {
+        row.verif_corrida = '';
+      }
     }
 
     // C. CASCADA DE LITOLOGÍAS (ENFOQUE DE LIDERAZGO DE MAYOR NÚMERO)
     if (key === 'litologia_1' || key === 'litologia_2' || key === 'litologia_3') {
-      const resCascade = resolveLithologyCascade(
-        key === 'litologia_1' ? value : (row.litologia_1 || 'MZB'),
-        key === 'litologia_2' ? value : (row.litologia_2 || 'MZB'),
-        key === 'litologia_3' ? value : (row.litologia_3 || 'MZB_EQ'),
-        key,
-        value
-      );
-      row.litologia_1 = resCascade.lito1;
-      row.litologia_2 = resCascade.lito2;
-      row.litologia_3 = resCascade.lito3;
-      row.tipo_litologico = resCascade.clase;
-      row.factor_k = resCascade.k;
+      const l1 = key === 'litologia_1' ? value : (row.litologia_1 || '');
+      const l2 = key === 'litologia_2' ? value : (row.litologia_2 || '');
+      const l3 = key === 'litologia_3' ? value : (row.litologia_3 || '');
+      if (value && value !== '-1') {
+        const resCascade = resolveLithologyCascade(l1, l2, l3, key, value);
+        row.litologia_1 = resCascade.lito1;
+        row.litologia_2 = resCascade.lito2;
+        row.litologia_3 = resCascade.lito3;
+        row.tipo_litologico = resCascade.clase;
+        row.factor_k = resCascade.k;
+      } else if (key === 'litologia_1' && !value) {
+        row.tipo_litologico = '';
+        row.factor_k = '' as any;
+      }
     }
 
     // D. CÁLCULOS MATEMÁTICOS DEL ENSAYO PLT (CÁLCULO CON PRECISIÓN ABSOLUTA)
@@ -140,7 +151,11 @@ export function usePltState({
     const long_muestra = cleanNum(row.long_de_muestra_mm);
 
     // Verif. de longitud -> Long. de Muestra (mm) > D (mm)
-    row.verif_de_longitud = (long_muestra > d && d > 0) ? "OK" : "Error";
+    if (row.long_de_muestra_mm !== '' && row.long_de_muestra_mm !== null && row.long_de_muestra_mm !== undefined && d > 0) {
+      row.verif_de_longitud = long_muestra > d ? 'OK' : 'Error';
+    } else {
+      row.verif_de_longitud = '';
+    }
 
     if (d > 0 && p > 0) {
       // 1. Calcular valores intermedios brutos (Doble Precisión de JS)
@@ -161,11 +176,11 @@ export function usePltState({
       row.ucs = parseFloat(ucs_raw.toFixed(2));                // Muestra: 56.36
       row.isrm_indice_r = resolveIsrmIndex(row.ucs);
     } else {
-      row.is_mpa = 0.0;
-      row.fact_corr = 0.0;
-      row.is_50_mpa = 0.0;
-      row.ucs = 0.0;
-      row.isrm_indice_r = 'R0';
+      row.is_mpa = '' as any;
+      row.fact_corr = '' as any;
+      row.is_50_mpa = '' as any;
+      row.ucs = '' as any;
+      row.isrm_indice_r = '';
     }
 
     updated[rowIdx] = row as any;
@@ -175,38 +190,45 @@ export function usePltState({
   const addRow = useCallback(() => {
     const lastRow = ensayos_plt[ensayos_plt.length - 1];
     const newIdx = ensayos_plt.length + 1;
+    const hasLastTo = lastRow && typeof lastRow.to_m === 'number';
+    const nextFrom = hasLastTo ? lastRow.to_m : 0.0;
+    const nextTo = parseFloat((nextFrom + 0.15).toFixed(2));
+    const hasCoord = (v: any) => v !== undefined && v !== null && v !== '';
+    const lastCd = lastRow?.corrida_desde;
+    const lastCh = lastRow?.corrida_hasta;
+    const hasCorrida = typeof lastCd === 'number' && typeof lastCh === 'number';
     const newRow: EnsayoPlt = {
       fecha: lastRow ? lastRow.fecha : (collar.fecha_registro || new Date().toISOString().split('T')[0]),
       nro_muestra: `M${newIdx.toString().padStart(2, '0')}`,
       nro_caja: lastRow ? lastRow.nro_caja : 1,
-      from_m: lastRow ? lastRow.to_m : 0.0,
-      to_m: lastRow ? lastRow.to_m + 0.15 : 0.15,
-      verif_corrida: 'OK',
-      long_de_corrida_m: 1.5,
-      este_m: collar.collar_este || 0.0,
-      norte_m: collar.collar_norte || 0.0,
-      elevacion_msnm: collar.collar_cota || 0.0,
+      from_m: nextFrom,
+      to_m: nextTo,
+      verif_corrida: hasCorrida && lastCd <= nextFrom && nextTo <= lastCh ? 'OK' : '',
+      long_de_corrida_m: hasCorrida ? parseFloat((lastCh - lastCd).toFixed(2)) : ('' as any),
+      este_m: hasCoord(collar.collar_este) ? collar.collar_este : ('' as any),
+      norte_m: hasCoord(collar.collar_norte) ? collar.collar_norte : ('' as any),
+      elevacion_msnm: hasCoord(collar.collar_cota) ? collar.collar_cota : ('' as any),
       long_de_muestra_mm: 150.0,
-      tipo_de_ensayo: '-1',              // <-- Vacío
-      diametro_taladro_nominacion: '-1',  // <-- Vacío
-      d_mm: -1,                          // <-- Vacío
-      verif_de_longitud: 'OK',
-      p_instr_kn: -1,                    // <-- Vacío
-      tipo_rotura_code: '-1',             // <-- Vacío
-      direccion_rotura_code: '-1',        // <-- Vacío
+      tipo_de_ensayo: '',
+      diametro_taladro_nominacion: '',
+      d_mm: '' as any,
+      verif_de_longitud: '',
+      p_instr_kn: '' as any,
+      tipo_rotura_code: '',
+      direccion_rotura_code: '',
       ejecutadoPor: lastRow ? lastRow.ejecutadoPor : 'CBA',
-      is_mpa: 0.0,
-      fact_corr: 1.094,
-      is_50_mpa: 0.0,
-      factor_k: 8.29,
-      ucs: 0.0,
-      isrm_indice_r: '-1',               // <-- Vacío
+      is_mpa: '' as any,
+      fact_corr: '' as any,
+      is_50_mpa: '' as any,
+      factor_k: '' as any,
+      ucs: '' as any,
+      isrm_indice_r: '',
       observaciones: '',
-      corrida_desde: lastRow ? lastRow.corrida_desde : 0.0,
-      corrida_hasta: lastRow ? lastRow.corrida_hasta : 1.5,
-      litologia_1: '-1',                 // <-- Vacío
-      litologia_2: '-1',
-      litologia_3: '-1',
+      corrida_desde: lastRow ? lastRow.corrida_desde : ('' as any),
+      corrida_hasta: lastRow ? lastRow.corrida_hasta : ('' as any),
+      litologia_1: '',
+      litologia_2: '',
+      litologia_3: '',
       tipo_litologico: ''
     };
 

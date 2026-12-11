@@ -1,5 +1,13 @@
 import React, { memo, useCallback, useMemo, useState, useEffect, useRef } from 'react';
-import type { ValidationAlert } from '../../utils/qaqcValidator';
+import type { ValidationAlert } from '../../types/validation';
+import {
+  confirmNumericWithSpec,
+  getFieldSpec,
+  resolveGridNumericCommit,
+  stepToDecimals,
+  type NumericFieldSpec,
+  type PolicyModuleKey,
+} from '../../utils/numericCell';
 
 export interface GridColumn<T> {
   key: keyof T | 'id' | 'accion';
@@ -10,6 +18,9 @@ export interface GridColumn<T> {
   step?: string;
   min?: number;
   max?: number;
+  policyModule?: PolicyModuleKey;
+  policyField?: string;
+  numericSpec?: NumericFieldSpec;
   isSticky?: boolean;
   stickyLeft?: number;
   isStickyRight?: boolean;
@@ -67,10 +78,15 @@ function getCellTdStyle(
   // El motor QA/QC SSOT emite fieldIds con el formato `${idPrefix}-${colKey}-${rowIndex}`
   // (coincide con el id del input). Se conserva el formato legado como fallback.
   const newId = `${idPrefix}-${colKey}-${alertRowIndex}`;
+  const legacyId = `${idPrefix}-${alertRowIndex}-${colKey}`;
   if (idPrefix === 'lgg-cell') {
-    alert = rowAlerts.find(a => a.fieldId === newId || a.field === `${colKey}-${alertRowIndex}`);
+    alert = rowAlerts.find(
+      a => a.fieldId === newId || a.fieldId === legacyId || a.field === colKey || a.field === `${colKey}-${alertRowIndex}`
+    );
   } else if (idPrefix === 'struct-cell') {
-    alert = rowAlerts.find(a => a.fieldId === newId || a.field === `struct-${colKey}-${alertRowIndex}`);
+    alert = rowAlerts.find(
+      a => a.fieldId === newId || a.fieldId === legacyId || a.field === colKey || a.field === `struct-${colKey}-${alertRowIndex}`
+    );
   } else if (idPrefix === 'plt-cell') {
     alert = rowAlerts.find(a => a.fieldId === newId || a.field === `plt-${colKey}-${alertRowIndex}`);
   } else {
@@ -115,7 +131,8 @@ function getCellTdStyle(
   let background: string | undefined;
 
   if (alert) {
-    const isCritical = alert.type === 'CRITICA' || alert.type === 'CRITICAL';
+    const isCritical =
+      alert.type === 'CRITICA' || alert.type === 'CRITICAL' || alert.type === 'ALERTA';
     const alertColor = isCritical ? 'rgba(239, 68, 68, 0.85)' : 'rgba(245, 158, 11, 0.75)';
     const alertBg = isCritical ? 'rgba(239, 68, 68, 0.15)' : 'rgba(245, 158, 11, 0.12)';
 
@@ -183,10 +200,14 @@ function GridRowInner<T>({
   const [editing, setEditing] = useState<Record<string, string>>({});
   const editingRef = useRef(editing);
   editingRef.current = editing;
+  const baselineRef = useRef<Record<string, unknown>>({});
+  const [rejectedHint, setRejectedHint] = useState<{ field: string; message: string } | null>(null);
 
   useEffect(() => {
     setEditing({});
-  }, [row]);
+    baselineRef.current = {};
+    setRejectedHint(null);
+  }, [isSelected, rowIndex]);
 
   const getDisplayVal = (field: keyof T): string => {
     const k = String(field);
@@ -194,6 +215,28 @@ function GridRowInner<T>({
     const val = row[field];
     return val !== undefined && val !== null ? String(val) : '';
   };
+
+  const resolveNumericSpec = useCallback((colDef: GridColumn<T>): NumericFieldSpec => {
+    const colKeyStr = String(colDef.key);
+    if (colDef.numericSpec) return colDef.numericSpec;
+    if (colDef.policyModule && colDef.policyField) {
+      const fromMod = getFieldSpec(colDef.policyModule, colDef.policyField);
+      if (fromMod) return fromMod;
+    }
+    const inferredModule: PolicyModuleKey | null =
+      idPrefix === 'lgg-cell' ? 'lgg' : idPrefix === 'struct-cell' ? 'est' : null;
+    if (inferredModule) {
+      const fromPolicy = getFieldSpec(inferredModule, colKeyStr);
+      if (fromPolicy) return fromPolicy;
+    }
+    return {
+      kind: 'decimal',
+      decimals: stepToDecimals(colDef.step),
+      min: colDef.min,
+      max: colDef.max,
+      allow_minus_one: colDef.min === undefined || colDef.min <= -1,
+    };
+  }, [idPrefix]);
 
   const commitField = useCallback((field: keyof T, domValueOverride?: string) => {
     const k = String(field);
@@ -206,12 +249,28 @@ function GridRowInner<T>({
     if (strVal === null) return;
 
     const colDef = columns.find(c => c.key === field);
-    const parsed = colDef?.type === 'number'
-      ? (parseFloat(strVal) || 0)
-      : strVal;
+    if (colDef?.type === 'number') {
+      const spec = resolveNumericSpec(colDef);
+      const prevVal = k in baselineRef.current ? baselineRef.current[k] : row[field];
+      const decision = resolveGridNumericCommit(strVal, spec, prevVal);
+      onCellChange(rowIndex, field, decision.nextValue);
+      if (!decision.accepted && decision.rejectionMessage) {
+        setRejectedHint({ field: k, message: decision.rejectionMessage });
+      } else {
+        setRejectedHint(prev => (prev?.field === k ? null : prev));
+      }
+    } else {
+      onCellChange(rowIndex, field, strVal);
+    }
 
-    onCellChange(rowIndex, field, parsed);
-  }, [rowIndex, onCellChange, columns]);
+    setEditing(prev => {
+      if (!(k in prev)) return prev;
+      const next = { ...prev };
+      delete next[k];
+      return next;
+    });
+    delete baselineRef.current[k];
+  }, [rowIndex, row, onCellChange, columns, resolveNumericSpec]);
 
   const handleKeyDown = useCallback((
     e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>,
@@ -350,14 +409,14 @@ function GridRowInner<T>({
             ) : col.type === 'select' ? (
               <select
                 id={`${idPrefix}-${alertRowIndex}-${colKeyStr}`}
-                value={String(row[col.key as keyof T] ?? '-1')}
+                value={String(row[col.key as keyof T] ?? '')}
                 onChange={(e) => onCellChange(rowIndex, col.key as keyof T, e.target.value)}
                 onKeyDown={(e) => handleKeyDown(e, col.key as keyof T)}
                 className={`w-full bg-transparent border-0 text-center focus:outline-none focus:ring-1 focus:ring-blue-500 rounded py-0.5 ${isSelected ? 'text-cyan-200 font-bold text-xs' : 'text-slate-200 text-xs'
                   }`}
               >
                 {(col.options || []).map((opt) => (
-                  <option key={opt} value={opt} className="bg-navy-950 text-slate-200 text-xs">{opt}</option>
+                  <option key={opt} value={opt} className="bg-navy-950 text-slate-200 text-xs">{opt === '' ? '—' : opt}</option>
                 ))}
               </select>
             ) : (
@@ -367,44 +426,44 @@ function GridRowInner<T>({
                 step={col.step}
                 min={col.min}
                 max={col.max}
+                title={rejectedHint?.field === colKeyStr ? rejectedHint.message : undefined}
                 value={getDisplayVal(col.key as keyof T)}
+                onFocus={() => {
+                  if (!(colKeyStr in baselineRef.current)) {
+                    baselineRef.current[colKeyStr] = row[col.key as keyof T];
+                  }
+                }}
                 onChange={(e) => {
                   const strVal = e.target.value;
+                  if (!(colKeyStr in baselineRef.current)) {
+                    baselineRef.current[colKeyStr] = row[col.key as keyof T];
+                  }
                   setEditing(prev => ({ ...prev, [colKeyStr]: strVal }));
+                  setRejectedHint(prev => (prev?.field === colKeyStr ? null : prev));
 
                   const colDef = columns.find(c => c.key === col.key);
-                  let parsed: any = strVal;
                   if (colDef?.type === 'number') {
-                    if (strVal === '' || strVal === '-') {
-                      parsed = -1;
-                    } else {
-                      const p = parseFloat(strVal);
-                      parsed = isNaN(p) ? -1 : p;
-                    }
-                  }
-                  onCellChange(rowIndex, col.key as keyof T, parsed);
-                }}
-                onBlur={() => {
-                  commitField(col.key as keyof T);
-                }}
-                onInput={(e) => {
-                  if (col.type === 'number' && (col.min !== undefined || col.max !== undefined)) {
-                    const v = parseFloat(e.currentTarget.value);
-                    if (!isNaN(v)) {
-                      if (col.min !== undefined && v < col.min) {
-                        e.currentTarget.value = String(col.min);
-                        setEditing(prev => ({ ...prev, [colKeyStr]: String(col.min) }));
-                      }
-                      if (col.max !== undefined && v > col.max) {
-                        e.currentTarget.value = String(col.max);
-                        setEditing(prev => ({ ...prev, [colKeyStr]: String(col.max) }));
+                    const trimmed = strVal.trim();
+                    if (trimmed === '') {
+                      onCellChange(rowIndex, col.key as keyof T, '');
+                    } else if (trimmed !== '-' && !trimmed.endsWith('.')) {
+                      const spec = resolveNumericSpec(colDef);
+                      const check = confirmNumericWithSpec(trimmed, spec);
+                      if (check.ok && check.value !== null) {
+                        const rawNum = Number(trimmed);
+                        onCellChange(rowIndex, col.key as keyof T, Number.isFinite(rawNum) ? rawNum : check.value);
                       }
                     }
+                  } else {
+                    onCellChange(rowIndex, col.key as keyof T, strVal);
                   }
+                }}
+                onBlur={(e) => {
+                  commitField(col.key as keyof T, e.currentTarget.value);
                 }}
                 onKeyDown={(e) => handleKeyDown(e, col.key as keyof T)}
                 onWheel={col.type === 'number' ? (e) => e.currentTarget.blur() : undefined}
-                className={`w-full bg-transparent border-0 text-center font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500 rounded py-0.5 ${isSelected ? 'text-cyan-200 font-bold' : 'text-slate-100'
+                className={`w-full bg-transparent border-0 text-center font-semibold focus:outline-none focus:ring-1 ${rejectedHint?.field === colKeyStr ? 'focus:ring-rose-500 ring-1 ring-rose-500 text-rose-300' : 'focus:ring-blue-500'} rounded py-0.5 ${isSelected ? 'text-cyan-200 font-bold' : 'text-slate-100'
                   }`}
               />
             )}

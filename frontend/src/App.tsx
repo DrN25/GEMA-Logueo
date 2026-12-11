@@ -22,9 +22,12 @@ import RqdDashboard from './features/dashboard/RqdDashboard';
 import ReportsPdf from './features/reports/ReportsPdf';
 import AuditoriaHub from './features/auditor/AuditoriaHub';
 
-import { validateLogueoQAQC, type QaQcAlert } from './utils/qaQcRules';
-import { validateLogueoMandatory, toVacioAlerts } from './utils/mandatoryRules';
-import { subscribeTouched, resetTouchedFields } from './utils/qaQcTouch';
+import type { QaQcAlert } from './types/validation';
+import { useTaladroValidation } from './hooks/useTaladroValidation';
+import { fetchTaladroPreview, type ValidationIssue } from './services/validationApi';
+import { normalizeImportedStructuralRows } from './utils/excelImportNormalizer';
+import { syncStructuralRowsWithCorridas } from './features/structural/estUiHelpers';
+import type { SsotValidationGate } from './components/common/SaveConfirmModal';
 import { resolveLithologyCascade } from './utils/catalogData';
 import { calculateRowRmr } from './utils/formulaEngine';
 import { computeTaladroHash } from './utils/hashUtils';
@@ -71,7 +74,7 @@ interface Corrida {
   lito2?: string;
   lito3?: string;
   resistencia: string;
-  orientacion: string;
+  orientacion?: string;
   tipo_est1: string;
   tipo_est2?: string;
   frac_nat: number;
@@ -91,26 +94,29 @@ interface Corrida {
 
 interface Discontinuidad {
   id: number;
-  de: number;
-  a: number;
-  profundidad: number;
+  de: number | string;
+  a: number | string;
+  profundidad: number | string;
   litologia: string;
   tipo_estructura: string;
-  alfa: number;
-  beta: number;
-  forma: number;
-  rugosidad: number;
-  jrc10: number;
-  abertura: number;
+  alfa: number | string;
+  beta: number | string;
+  dip?: number | string;
+  azimuth?: number | string;
+  forma: number | string;
+  rugosidad: number | string;
+  jrc10: number | string;
+  abertura: number | string;
   weathering: string;
-  espesor: number;
+  espesor: number | string;
   relleno1: string;
   relleno2?: string;
   dureza_pared: string;
   agua: string;
   geotecnico: string;
   comentario?: string;
-  corrida: number;
+  corrida: number | string;
+  campana?: number | string;
   lito1?: string;
   lito2?: string;
   lito3?: string;
@@ -408,6 +414,22 @@ export default function App() {
     () => getPendingTaladroNames(),
     [activeTaladro, syncStatus, unsavedTaladrosCount]
   );
+
+  // Motor SSOT en tiempo real (preview debounced + invalidación síncrona ante edición)
+  const ssotValidation = useTaladroValidation(
+    activeTaladro as unknown as Record<string, unknown> | null,
+    { debounceMs: 300, enabled: Boolean(activeTaladro) }
+  );
+
+  const ssotValidationGate: SsotValidationGate | undefined = activeTaladro
+    ? {
+        canSave: ssotValidation.result?.can_save ?? false,
+        isValidating: ssotValidation.isValidating,
+        isFresh: ssotValidation.isFresh,
+        error: ssotValidation.error,
+        issues: ssotValidation.result?.issues ?? [],
+      }
+    : undefined;
 
   // Initialize Dark Mode Class
   useEffect(() => {
@@ -781,41 +803,31 @@ export default function App() {
     }
   };
 
+  const hydrateLoadedTaladro = (raw: any): Taladro => {
+    const data = { ...raw };
+    if (!data.ensayos_plt) data.ensayos_plt = [];
+
+    // Pre-sincronizar discontinuidades con corridas al cargar de BD
+    if (data.corridas && data.discontinuidades) {
+      data.discontinuidades = syncStructuralRowsWithCorridas(
+        data.discontinuidades.map((disc: any) => ({
+          ...disc,
+          lito1: disc.lito1 ?? disc.litologia ?? '',
+          lito2: disc.lito2 ?? disc.litologia2 ?? '',
+          lito3: disc.lito3 ?? disc.litologia3 ?? '',
+        })),
+        data.corridas
+      );
+    }
+    return data as Taladro;
+  };
+
   const handleSelectTaladro = async (name: string, shouldSwitchView: boolean = true) => {
     setIsLoadingTaladro(true);
     try {
       const res = await fetch(`${API_BASE}/api/taladros/${encodeURIComponent(name)}`);
       if (res.ok) {
-        const data = await res.json();
-        if (!data.ensayos_plt) data.ensayos_plt = [];
-        
-        // Pre-sincronizar discontinuidades con corridas al cargar de BD
-        if (data.corridas && data.discontinuidades) {
-          data.discontinuidades = data.discontinuidades.map((disc: any) => {
-            const match = data.corridas.find((c: any) => disc.profundidad >= c.de && disc.profundidad <= c.a);
-            if (match) {
-              return {
-                ...disc,
-                de: match.de,
-                a: match.a,
-                corrida: match.corrida,
-                litologia: match.lito1,
-                lito1: match.lito1,
-                lito2: match.lito2 || '-1',
-                lito3: match.lito3 || '-1',
-                litologia2: match.lito2 || '-1',
-                litologia3: match.lito3 || '-1',
-                dureza_pared: match.resistencia
-              };
-            }
-            return {
-              ...disc,
-              lito1: disc.litologia ?? disc.lito1 ?? '-1',
-              lito2: disc.litologia2 ?? disc.lito2 ?? '-1',
-              lito3: disc.litologia3 ?? disc.lito3 ?? '-1'
-            };
-          });
-        }
+        const data = hydrateLoadedTaladro(await res.json());
 
         // Snapshot original de la BD (fuente de verdad para revisión y dirty detection)
         const dbSnapshot = JSON.parse(JSON.stringify(data));
@@ -871,30 +883,15 @@ export default function App() {
         if (!parsed.ensayos_plt) parsed.ensayos_plt = [];
 
         if (parsed.corridas && parsed.discontinuidades) {
-          parsed.discontinuidades = parsed.discontinuidades.map((disc: any) => {
-            const match = parsed.corridas.find((c: any) => disc.profundidad >= c.de && disc.profundidad <= c.a);
-            if (match) {
-              return {
-                ...disc,
-                de: match.de,
-                a: match.a,
-                corrida: match.corrida,
-                litologia: match.lito1,
-                lito1: match.lito1,
-                lito2: match.lito2 || '-1',
-                lito3: match.lito3 || '-1',
-                litologia2: match.lito2 || '-1',
-                litologia3: match.lito3 || '-1',
-                dureza_pared: match.resistencia
-              };
-            }
-            return {
+          parsed.discontinuidades = syncStructuralRowsWithCorridas(
+            parsed.discontinuidades.map((disc: any) => ({
               ...disc,
-              lito1: disc.litologia ?? disc.lito1 ?? '-1',
-              lito2: disc.litologia2 ?? disc.lito2 ?? '-1',
-              lito3: disc.litologia3 ?? disc.lito3 ?? '-1'
-            };
-          });
+              lito1: disc.lito1 ?? disc.litologia ?? '',
+              lito2: disc.lito2 ?? disc.litologia2 ?? '',
+              lito3: disc.lito3 ?? disc.litologia3 ?? '',
+            })),
+            parsed.corridas
+          );
         }
 
         // Buscar si existe un snapshot limpio previo guardado de BD
@@ -934,15 +931,15 @@ export default function App() {
           inclinacion: -60.0,
           campana: "2026",
           fecha_registro: toLocalDateStr(new Date()),
-          collar_este_proyectado: 0,
-          collar_norte_proyectado: 0,
-          collar_cota_proyectado: 0,
-          prof_final_eoh_proyectada: 0,
+          collar_este_proyectado: '' as unknown as number,
+          collar_norte_proyectado: '' as unknown as number,
+          collar_cota_proyectado: '' as unknown as number,
+          prof_final_eoh_proyectada: '' as unknown as number,
           comentarios_proyectado: "",
-          collar_este: 0,
-          collar_norte: 0,
-          collar_cota: 0,
-          prof_final_eoh: 0,
+          collar_este: '' as unknown as number,
+          collar_norte: '' as unknown as number,
+          collar_cota: '' as unknown as number,
+          prof_final_eoh: '' as unknown as number,
           comentarios: "",
           turno: "D",
           surveys: [],
@@ -1116,52 +1113,7 @@ export default function App() {
 
   const handleImportStructExcelData = (importedRows: any[]) => {
     if (!activeTaladro) return;
-
-    const resolvedRows = importedRows.map((row, index) => {
-      const depth = parseFloat(row.profundidad) || 0;
-      const matchingCorrida = activeTaladro.corridas.find(c => depth >= c.de && depth < c.a) || activeTaladro.corridas.find(c => depth === c.a);
-
-      let de = 0;
-      let a = 0;
-      let corrida = 0;
-      let litologia = '';
-      let dureza_pared = row.dureza_pared || '-1';
-
-      if (matchingCorrida) {
-        de = matchingCorrida.de;
-        a = matchingCorrida.a;
-        corrida = matchingCorrida.corrida;
-        litologia = (matchingCorrida.lito3 && matchingCorrida.lito3 !== '-1' && matchingCorrida.lito3.trim() !== '')
-          ? matchingCorrida.lito3
-          : matchingCorrida.lito1;
-        dureza_pared = matchingCorrida.resistencia;
-      }
-
-      return {
-        id: index + 1,
-        de,
-        a,
-        profundidad: depth,
-        litologia,
-        tipo_estructura: row.tipo_estructura || 'JN',
-        alfa: parseFloat(row.alfa) || 0,
-        beta: parseFloat(row.beta) || -1,
-        forma: parseInt(row.forma) || 4,
-        rugosidad: parseInt(row.rugosidad) || 2,
-        jrc10: parseInt(row.jrc10) || 10,
-        abertura: parseFloat(row.abertura) || 0.1,
-        weathering: row.weathering || 'UWF',
-        espesor: parseFloat(row.espesor) || 0,
-        relleno1: row.relleno1 || 'cwf',
-        relleno2: row.relleno2 || '-1',
-        dureza_pared,
-        agua: row.agua || 'CDC',
-        geotecnico: row.geotecnico || activeTaladro.geologo || '',
-        comentario: row.comentario || '',
-        corrida,
-      };
-    });
-
+    const resolvedRows = normalizeImportedStructuralRows(importedRows, activeTaladro.corridas);
     handleDiscontinuidadesChange(resolvedRows);
   };
 
@@ -1350,14 +1302,24 @@ export default function App() {
   const handleSaveActive = async () => {
     if (!activeTaladro) return;
 
-    // QA/QC Validation check before saving
-    const mandatoryErrors = validateLogueoMandatory(activeTaladro);
-    if (mandatoryErrors.length > 0) {
+    // 1. Revalidación síncrona contra backend SSOT antes de intentar persistir
+    const ssotFresh = await ssotValidation.revalidateNow();
+    if (!ssotFresh) {
       setSaveResultModal({
         show: true,
         success: false,
-        message: `No se puede guardar ${activeTaladro.name}: existen ${mandatoryErrors.length} campos obligatorios vacíos.`,
-        details: mandatoryErrors.map(e => `${e.fieldLabel || e.fieldKey}: ${e.message}`).join('\n')
+        message: `No se puede guardar ${activeTaladro.name}: la validación del servidor no está disponible.`,
+        details: 'Verifique la conexión con el backend antes de sincronizar con SQL Server.'
+      });
+      return;
+    }
+    if (!ssotFresh.can_save) {
+      const blocking = ssotFresh.issues.filter(i => i.blocking);
+      setSaveResultModal({
+        show: true,
+        success: false,
+        message: `No se puede guardar ${activeTaladro.name}: ${blocking.length} error(es) bloqueante(s) SSOT.`,
+        details: blocking.map(i => `[${i.rule_id}] ${i.message}`).join('\n')
       });
       return;
     }
@@ -1415,16 +1377,29 @@ export default function App() {
         // 5. Calcular revisión de cambios
         const diffSummary = computeTaladroDiff(dbSnapshotData, activeTaladro);
 
+        // 5b. Rehidratar el estado canónico devuelto por el backend (incluyendo IDs y tipos normalizados)
+        let canonicalTaladro: Taladro = activeTaladro;
+        try {
+          const reloadRes = await fetch(`${API_BASE}/api/taladros/${encodeURIComponent(activeTaladro.name)}`);
+          if (reloadRes.ok) {
+            canonicalTaladro = hydrateLoadedTaladro(await reloadRes.json());
+            setActiveTaladro(canonicalTaladro);
+            setCachedTaladro(canonicalTaladro.name, canonicalTaladro);
+          }
+        } catch (reloadErr) {
+          console.warn("No se pudo rehidratar desde BD tras guardar; usando estado local:", reloadErr);
+        }
+
         // 6. Actualizar snapshot hash y snapshot data
-        const newSnapshot = JSON.parse(JSON.stringify(activeTaladro));
-        const newHash = computeTaladroHash(activeTaladro);
+        const newSnapshot = JSON.parse(JSON.stringify(canonicalTaladro));
+        const newHash = computeTaladroHash(canonicalTaladro);
         setDbSnapshotData(newSnapshot);
         setDbSnapshotHash(newHash);
-        setCachedSnapshotData(activeTaladro.name, newSnapshot);
-        setCachedSnapshotHash(activeTaladro.name, newHash);
-        setOriginalName(activeTaladro.name);
+        setCachedSnapshotData(canonicalTaladro.name, newSnapshot);
+        setCachedSnapshotHash(canonicalTaladro.name, newHash);
+        setOriginalName(canonicalTaladro.name);
         setSyncStatus('synced');
-        removePendingTaladro(activeTaladro.name);
+        removePendingTaladro(canonicalTaladro.name);
         setUnsavedTaladrosCount(getUnsavedTaladros().length);
         setSyncMessage("Cambios guardados y revisados con éxito en SQL Server.");
 
@@ -1442,14 +1417,28 @@ export default function App() {
         fetchTaladros(page, activeDateRange, searchTerm, isGlobalSearch, advancedFilters);
       } else {
         const errorData = await res.json().catch(() => ({ detail: "Error interno del servidor." }));
-        const detail = errorData.detail || "Error de consistencia o restricciones en la base de datos.";
+        const rawDetail = errorData.detail || "Error de consistencia o restricciones en la base de datos.";
+        let detailText: string;
+        if (typeof rawDetail === 'string') {
+          detailText = rawDetail;
+        } else if (Array.isArray(rawDetail)) {
+          detailText = rawDetail.map((d: any) => d?.msg || JSON.stringify(d)).join('\n');
+        } else if (rawDetail && typeof rawDetail === 'object') {
+          const msg = rawDetail.message || 'Error de validación del servidor';
+          const issues = Array.isArray(rawDetail.issues)
+            ? rawDetail.issues.map((i: any) => `[${i.rule_id || i.field}] ${i.message}`).join('\n')
+            : '';
+          detailText = issues ? `${msg}\n${issues}` : msg;
+        } else {
+          detailText = String(rawDetail);
+        }
         setSyncStatus('unsaved');
-        setSyncMessage(`Fallo al guardar: ${detail}`);
+        setSyncMessage(`Fallo al guardar: ${typeof rawDetail === 'object' && rawDetail?.message ? rawDetail.message : detailText}`);
         setSaveResultModal({
           show: true,
           success: false,
           message: `No se pudo guardar el taladro ${activeTaladro.name}. Ningún registro fue modificado en la base de datos.`,
-          details: detail
+          details: detailText
         });
       }
     } catch (e) {
@@ -1499,9 +1488,20 @@ export default function App() {
           }
 
           if (taladroData) {
-            // Verificar obligatorios
-            const mandatory = validateLogueoMandatory(taladroData);
-            if (mandatory.length > 0) {
+            // Compuerta SSOT backend antes de intentar guardar
+            try {
+              const ssotCheck = await fetchTaladroPreview(
+                taladroData as unknown as Record<string, unknown>,
+                {
+                  requestId: `batch-save-${name}-${Date.now()}`,
+                  draftRevision: 1,
+                }
+              );
+              if (!ssotCheck.can_save) {
+                errorsCount++;
+                continue;
+              }
+            } catch (e) {
               errorsCount++;
               continue;
             }
@@ -1692,33 +1692,22 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [activeTaladro]);
 
-  // Re-render de validaciones cuando se marca un campo como "tocado" (blur)
-  const [touchedTick, setTouchedTick] = useState(0);
-  useEffect(() => {
-    return subscribeTouched(() => setTouchedTick(t => t + 1));
-  }, []);
-
-  // Resetear el registro de campos "tocados" al cambiar de taladro activo
-  useEffect(() => {
-    resetTouchedFields();
-  }, [activeTaladro?.name]);
+  const mapSsotIssueToQaQcAlert = (issue: ValidationIssue): QaQcAlert => {
+    const mappedType: QaQcAlert['type'] =
+      issue.severity === 'ALERTA' ? 'CRITICA' : issue.severity;
+    return {
+      fieldId: issue.fieldId,
+      type: mappedType,
+      message: issue.message,
+      ruleId: issue.rule_id,
+      section: issue.module,
+    };
+  };
 
   const activeAlerts = useMemo((): QaQcAlert[] => {
     if (!validationSnapshot) return [];
-
-    // Motor QA/QC SSOT (misma arquitectura que GEMA-Mapeo)
-    const qaqc = validateLogueoQAQC(
-      validationSnapshot,
-      validationSnapshot.surveys || [],
-      validationSnapshot.corridas || [],
-      validationSnapshot.discontinuidades || [],
-      validationSnapshot.ensayos_plt || [],
-      true // evaluateAll: siempre evaluar todo (red de seguridad)
-    );
-    // Campos obligatorios (VACIO) — filas vacantes ignoradas
-    const vacios = toVacioAlerts(validateLogueoMandatory(validationSnapshot));
-    return [...qaqc, ...vacios];
-  }, [validationSnapshot, touchedTick]);
+    return (ssotValidation.result?.issues || []).map(mapSsotIssueToQaQcAlert);
+  }, [validationSnapshot, ssotValidation.result]);
 
   // Mapped field focusing logic from ValidationPanel
   const handleFocusField = (fieldId: string) => {
@@ -1753,10 +1742,12 @@ export default function App() {
 
       if (!isNaN(parsedIndex)) {
         index = parsedIndex;
-        if (isStruct || isPlt || fieldId.startsWith('survey-')) {
-          fieldName = parts[1]; // e.g. "profundidad", "from_m"
+        if (parts[1] === 'cell' && parts.length >= 4) {
+          fieldName = parts[2]; // SSOT: lgg-cell-<col>-<idx> / struct-cell-<col>-<idx> / plt-cell-<col>-<idx>
+        } else if (isStruct || isPlt || fieldId.startsWith('survey-')) {
+          fieldName = parts[1]; // Legacy: struct-<col>-<idx>
         } else {
-          fieldName = parts[0]; // e.g. "de", "rec_m" (LGG)
+          fieldName = parts[0]; // Legacy LGG: <col>-<idx>
         }
       }
     }
@@ -1768,7 +1759,8 @@ export default function App() {
 
     // 3. Esperar renderizado y enfocar el ID estandarizado
     setTimeout(() => {
-      let element = document.getElementById(`${idPrefix}-${index}-${fieldName}`)
+      let element = document.getElementById(`${idPrefix}-${fieldName}-${index}`)
+        || document.getElementById(`${idPrefix}-${index}-${fieldName}`)
         || document.getElementById(fieldId);
 
       if (element) {
@@ -1836,21 +1828,12 @@ export default function App() {
     if (!activeTaladro) return;
     if (activeTaladro.corridas === updatedCorridas) return; // Comparación por referencia O(1)
 
-    // Auto-update structural discontinuities on depth changes
-    const updatedDiscs = activeTaladro.discontinuidades.map(disc => {
-      const match = updatedCorridas.find(c => disc.profundidad >= c.de && disc.profundidad <= c.a);
-      if (match) {
-        return {
-          ...disc,
-          de: match.de,
-          a: match.a,
-          corrida: match.corrida,
-          litologia: match.lito1,
-          dureza_pared: match.resistencia
-        };
-      }
-      return disc;
-    });
+    // Auto-update structural discontinuities on LGG interval/lithology/strength changes
+    const updatedDiscs = syncStructuralRowsWithCorridas(
+      activeTaladro.discontinuidades,
+      updatedCorridas,
+      { clearOrphans: true }
+    );
 
     setActiveTaladro({
       ...activeTaladro,
@@ -1978,12 +1961,13 @@ export default function App() {
                   onCorridasChange={handleCorridasChange}
                   selectedRowIndex={selectedRowIndex}
                   onSelectRow={setSelectedRowIndex}
-                  waterTableM={97.0}
+                  waterTableM={activeTaladro.nivel_freatico ?? 97.0}
                   darkMode={darkMode}
                   activeTaladroName={activeTaladro.name}
                   existingTaladrosNames={taladros.map(t => t.name)}
                   checkNameExists={checkNameExists}
                   activeTaladroGeologo={activeTaladro.geologo}
+                  activeTaladroProyecto={activeTaladro.proyecto}
                   activeTaladroFecha={activeTaladro.fecha_registro}
                   sidebarCollapsed={sidebarCollapsed}
                   onFocusField={handleFocusField}
@@ -2038,7 +2022,7 @@ export default function App() {
             <div className={currentView === 'rmr' ? "flex-1 flex flex-col min-h-0" : "hidden"}>
               <RmrAnalysis
                 corridas={activeTaladro.corridas}
-                waterTableM={97.0}
+                waterTableM={activeTaladro.nivel_freatico ?? 97.0}
                 activeTaladroName={activeTaladro.name}
                 geologo={activeTaladro.geologo}
                 fecha={activeTaladro.fecha_registro}
@@ -2195,6 +2179,7 @@ export default function App() {
         activeTaladro={showSaveConfirmModal ? activeTaladro : null}
         activeDiffSummary={showSaveConfirmModal && activeTaladro ? computeTaladroDiff(dbSnapshotData, activeTaladro) : null}
         allDiffSummary={showSaveConfirmModal ? computeAllTaladrosDiff(activeTaladro, dbSnapshotData) : null}
+        ssotValidation={ssotValidationGate}
         onConfirm={handleConfirmSave}
         onClose={() => setShowSaveConfirmModal(false)}
       />

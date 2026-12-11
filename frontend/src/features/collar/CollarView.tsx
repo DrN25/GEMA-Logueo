@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Plus, Trash2, CheckCircle2, MapPin, Database, AlertTriangle, Upload, Edit2, Lock, X, Info } from 'lucide-react';
 import ExcelImportModal from '../../components/common/ExcelImportModal';
-import type { ValidationAlert } from '../../utils/qaqcValidator';
+import type { ValidationAlert } from '../../types/validation';
 
 interface Survey {
   id?: number;   // SurveyID (para UPSERT backend)
@@ -137,50 +137,45 @@ export default function CollarSurveyForm({
 
 
 
-  // --- Funciones de Conversión de Vacíos para Surveys (Manejo de -1) ---
-  const toInputValue = (val: number | null | undefined): string => {
-    if (val === undefined || val === null || val === -1) {
+  // --- Funciones de Conversión de Vacíos para Surveys (Manejo de vacíos reales) ---
+  const toInputValue = (val: number | string | null | undefined): string => {
+    if (val === undefined || val === null || val === '') {
       return '';
     }
     return val.toString();
   };
 
   const fromInputValue = (valStr: string): number => {
-    if (!valStr || valStr.trim() === '') return -1;
+    if (!valStr || valStr.trim() === '') return '' as unknown as number;
     const parsed = parseFloat(valStr);
-    return isNaN(parsed) ? -1 : parsed;
+    return isNaN(parsed) ? ('' as unknown as number) : parsed;
   };
 
-  const isEmptyValue = (val: number | null | undefined): boolean => {
-    return val === undefined || val === null || val === -1;
+  const isEmptyValue = (val: number | string | null | undefined): boolean => {
+    return val === undefined || val === null || val === '';
   };
 
-  // --- Funciones de Conversión de Vacíos para Collar (Manejo de 0 como Vacío) ---
-  const toCollarInputValue = (val: number | null | undefined): string => {
-    if (val === undefined || val === null || val === -1 || val === 0) {
+  // --- Funciones de Conversión de Vacíos para Collar (0 es valor real, no vacío) ---
+  const toCollarInputValue = (val: number | string | null | undefined): string => {
+    if (val === undefined || val === null || val === '') {
       return '';
     }
     return val.toString();
   };
 
   const fromCollarInputValue = (valStr: string): number => {
-    if (!valStr || valStr.trim() === '') return 0;
+    if (!valStr || valStr.trim() === '') return '' as unknown as number;
     const parsed = parseFloat(valStr);
-    return isNaN(parsed) ? 0 : parsed;
+    return isNaN(parsed) ? ('' as unknown as number) : parsed;
   };
 
-  const isCollarEmptyValue = (val: number | null | undefined): boolean => {
-    return val === undefined || val === null || val === -1 || val === 0;
+  const isCollarEmptyValue = (val: number | string | null | undefined): boolean => {
+    return val === undefined || val === null || val === '';
   };
 
-  // --- Cambios en tiempo de escritura (onChange) sin clamping agresivo ---
+  // --- Cambios en tiempo de escritura (onChange) sin clamping ni conversión silenciosa ---
   const handleCollarChangeWithClamping = (field: keyof Collar, rawValue: number) => {
-    let value = rawValue;
-    // Las coordenadas y el EOH no pueden ser negativos en ningún momento
-    if (value < 0) {
-      value = 0;
-    }
-    onCollarChange({ ...safeCollar, [field]: value });
+    onCollarChange({ ...safeCollar, [field]: rawValue });
   };
 
   const handleSurveyChangeNoClamping = (index: number, field: keyof Survey, rawValue: number) => {
@@ -198,7 +193,7 @@ export default function CollarSurveyForm({
   // --- Manejo de pérdida de foco (onBlur) en las celdas de la tabla de survey ---
   const handleSurveyBlur = (index: number, field: keyof Survey) => {
     const survey = safeSurveys[index];
-    if (!survey || survey[field] === -1) return;
+    if (!survey || isEmptyValue(survey[field])) return;
 
     const value = Number(survey[field]);
     if (isNaN(value)) return;
@@ -246,7 +241,7 @@ export default function CollarSurveyForm({
     if (!parentAlert) {
       return 'border-navy-800 bg-navy-950/80 focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 text-slate-100';
     }
-    const isCritical = parentAlert.type === 'CRITICAL' || (parentAlert.type as string) === 'CRITICA';
+    const isCritical = parentAlert.type === 'CRITICAL' || (parentAlert.type as string) === 'CRITICA' || (parentAlert.type as string) === 'ALERTA';
     if (isCritical) {
       return 'border-rose-500/80 text-rose-300 focus:border-rose-500 focus:ring-1 focus:ring-rose-500/20 bg-rose-500/10';
     }
@@ -425,8 +420,8 @@ export default function CollarSurveyForm({
             id="header-inclinacion"
             type="number"
             step="0.1"
-            value={safeCollar.inclinacion ?? -60}
-            onChange={(e) => onCollarChange({ ...safeCollar, inclinacion: parseFloat(e.target.value) || 0 })}
+            value={toInputValue(safeCollar.inclinacion)}
+            onChange={(e) => onCollarChange({ ...safeCollar, inclinacion: fromInputValue(e.target.value) })}
             className="w-full bg-navy-950 border border-navy-800 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 font-semibold transition-all"
             placeholder="-60"
           />
@@ -727,6 +722,7 @@ export default function CollarSurveyForm({
                     {/* Celda: Azimut */}
                     <td className="py-2 px-6">
                       <input
+                        id={`survey-azimuth-${index}`}
                         type="number"
                         step="0.1"
                         value={toInputValue(survey.azimuth)}
@@ -809,6 +805,7 @@ export default function CollarSurveyForm({
                   <input
                     type="text"
                     autoFocus
+                    maxLength={25}
                     placeholder="ej. FEGT25-002"
                     value={tempName}
                     onChange={(e) => setTempName(e.target.value.toUpperCase())}

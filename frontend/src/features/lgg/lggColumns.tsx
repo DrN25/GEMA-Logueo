@@ -5,17 +5,24 @@ import type { CorridaEnriquecida } from './useLggState';
 import { calculateRowRmr } from '../../utils/formulaEngine';
 import {
   LITHOLOGY_CATALOG,
-  LITO1_OPTIONS,
-  LITO2_OPTIONS,
-  LITO3_OPTIONS,
-  RESISTENCIA_OPTIONS,
-  RELLENO_OPTIONS,
-  INTEMPERISMO_OPTIONS,
-  AGUA_OPTIONS,
   STRENGTH_CATALOG,
   GROUNDWATER_CATALOG,
   normalizeStrength
 } from '../../utils/catalogData';
+import {
+  asNonNegativeNum,
+  computeFrfFromLrf,
+  formatCodeDisplay,
+  getProjectLithologyOptions,
+  resolveLithologyDerived,
+  SSOT_AGUA_OPTIONS,
+  SSOT_INTEMPERISMO_OPTIONS,
+  SSOT_RELLENO1_OPTIONS,
+  SSOT_RELLENO2_OPTIONS,
+  SSOT_RESISTENCIA_OPTIONS,
+  SSOT_TIPO_EST1_OPTIONS,
+  SSOT_TIPO_EST2_OPTIONS,
+} from './lggUiHelpers';
 
 export const getLithologyStyle = (val: string, darkMode: boolean) => {
   const code = (val || '').toUpperCase();
@@ -122,6 +129,7 @@ interface LggColumnBuilderProps {
   handleCellChange: (idx: number, field: any, val: any) => void;
   deleteCorridaRow: (idx: number) => void;
   insertCorridaRow: (idx: number) => void;
+  proyecto?: string;
 }
 
 export function getLggColumns({
@@ -131,7 +139,8 @@ export function getLggColumns({
   lastRowTaladroName,
   handleCellChange,
   deleteCorridaRow,
-  insertCorridaRow
+  insertCorridaRow,
+  proyecto,
 }: LggColumnBuilderProps): GridColumn<CorridaEnriquecida>[] {
   const isDark = darkMode;
 
@@ -186,11 +195,16 @@ export function getLggColumns({
       width: 'w-16',
       type: 'readonly',
       headerBgClass: blueGroupHeader,
-      renderCell: (row) => (
-        <FormulaTooltipTrigger formulaId="lgg_perf" params={{ de: row.de, a: row.a, val: (row.a - row.de).toFixed(2) }} position="bottom">
-          <div className="text-center font-bold text-blue-400 py-1.5">{(row.a - row.de).toFixed(2)}</div>
-        </FormulaTooltipTrigger>
-      )
+      renderCell: (row) => {
+        const deNum = asNonNegativeNum(row.de);
+        const aNum = asNonNegativeNum(row.a);
+        const perfStr = deNum !== null && aNum !== null ? (aNum - deNum).toFixed(2) : '—';
+        return (
+          <FormulaTooltipTrigger formulaId="lgg_perf" params={{ de: deNum ?? 0, a: aNum ?? 0, val: perfStr }} position="bottom">
+            <div className="text-center font-bold text-blue-400 py-1.5">{perfStr}</div>
+          </FormulaTooltipTrigger>
+        );
+      }
     },
     {
       key: 'alert_sum_control' as any,
@@ -199,9 +213,11 @@ export function getLggColumns({
       type: 'readonly',
       headerBgClass: blueGroupHeader,
       renderCell: (row) => {
-        const perf = parseFloat((row.a - row.de).toFixed(2));
-        const rec = row.rec_m || 0;
-        const hasError = rec > perf;
+        const deNum = asNonNegativeNum(row.de);
+        const aNum = asNonNegativeNum(row.a);
+        const perf = deNum !== null && aNum !== null ? parseFloat((aNum - deNum).toFixed(2)) : 0;
+        const rec = asNonNegativeNum(row.rec_m) ?? 0;
+        const hasError = deNum !== null && aNum !== null && rec > perf;
         return (
           <FormulaTooltipTrigger formulaId="lgg_rec_check" params={{ rec: rec.toFixed(2), perf: perf.toFixed(2), valid: !hasError }} position="bottom">
             <div className="flex justify-center items-center py-1.5">
@@ -250,12 +266,15 @@ export function getLggColumns({
       type: 'readonly',
       headerBgClass: purpleGroupHeader,
       renderCell: (row) => {
-        const lrf = row.lrf_m || 0;
-        const calcFrf = lrf > 0 ? Math.floor(Math.round(lrf * 100) / 5) + 1 : 0;
-        const val = row.frf !== undefined && row.frf !== null ? row.frf : calcFrf;
+        const lrfNum = asNonNegativeNum(row.lrf_m);
+        const calcFrf = computeFrfFromLrf(row.lrf_m);
+        const val = calcFrf !== '' ? calcFrf : (row.frf ?? '');
+        const disp = formatCodeDisplay(val);
         return (
-          <FormulaTooltipTrigger formulaId="lgg_frf" params={{ lrf: lrf.toFixed(2), val }} position="bottom">
-            <div className="text-center font-bold text-purple-400 py-1.5">{val}</div>
+          <FormulaTooltipTrigger formulaId="lgg_frf" params={{ lrf: lrfNum !== null ? lrfNum.toFixed(2) : String(row.lrf_m ?? ''), val }} position="bottom">
+            <div className={`text-center font-bold py-1.5 ${disp.isNoData ? 'text-slate-400 text-[10px]' : disp.isEmpty ? 'text-slate-600' : 'text-purple-400'}`}>
+              {disp.text}
+            </div>
           </FormulaTooltipTrigger>
         );
       }
@@ -275,9 +294,12 @@ export function getLggColumns({
       type: 'readonly',
       headerBgClass: blueGroupHeader,
       renderCell: (row) => {
-        const sum = parseFloat(((row.rqd_m || 0) + (row.lrf_m || 0) + (row.small_frag_m || 0)).toFixed(2));
+        const rqd = asNonNegativeNum(row.rqd_m) ?? 0;
+        const lrf = asNonNegativeNum(row.lrf_m) ?? 0;
+        const sf = asNonNegativeNum(row.small_frag_m) ?? 0;
+        const sum = parseFloat((rqd + lrf + sf).toFixed(2));
         return (
-          <FormulaTooltipTrigger formulaId="lgg_sum_control" params={{ rqd: (row.rqd_m || 0).toFixed(2), lrf: (row.lrf_m || 0).toFixed(2), small: (row.small_frag_m || 0).toFixed(2), val: sum.toFixed(2) }} position="bottom">
+          <FormulaTooltipTrigger formulaId="lgg_sum_control" params={{ rqd: rqd.toFixed(2), lrf: lrf.toFixed(2), small: sf.toFixed(2), val: sum.toFixed(2) }} position="bottom">
             <div className="text-center font-bold text-slate-400 py-1.5">{sum}</div>
           </FormulaTooltipTrigger>
         );
@@ -290,12 +312,17 @@ export function getLggColumns({
       type: 'readonly',
       headerBgClass: blueGroupHeader,
       renderCell: (row) => {
-        const sum = parseFloat(((row.rqd_m || 0) + (row.lrf_m || 0) + (row.small_frag_m || 0)).toFixed(2));
-        const perf = parseFloat((row.a - row.de).toFixed(2));
-        const rec = row.rec_m || 0;
-        const hasError = sum > perf || row.rqd_m > rec;
+        const deNum = asNonNegativeNum(row.de) ?? 0;
+        const aNum = asNonNegativeNum(row.a) ?? 0;
+        const rqd = asNonNegativeNum(row.rqd_m) ?? 0;
+        const lrf = asNonNegativeNum(row.lrf_m) ?? 0;
+        const sf = asNonNegativeNum(row.small_frag_m) ?? 0;
+        const rec = asNonNegativeNum(row.rec_m) ?? 0;
+        const sum = parseFloat((rqd + lrf + sf).toFixed(2));
+        const perf = parseFloat((aNum - deNum).toFixed(2));
+        const hasError = sum > perf || rqd > rec;
         return (
-          <FormulaTooltipTrigger formulaId="lgg_sum_control_check" params={{ sum: sum.toFixed(2), perf: perf.toFixed(2), rqd: (row.rqd_m || 0).toFixed(2), rec: rec.toFixed(2), valid: !hasError }} position="bottom">
+          <FormulaTooltipTrigger formulaId="lgg_sum_control_check" params={{ sum: sum.toFixed(2), perf: perf.toFixed(2), rqd: rqd.toFixed(2), rec: rec.toFixed(2), valid: !hasError }} position="bottom">
             <div className="flex justify-center items-center py-1.5">
               {hasError ? (
                 <span className="inline-flex items-center justify-center p-0.5 rounded-full bg-red-500/10 text-red-500" title="La sumatoria física no coincide con la recuperación o avance">
@@ -320,11 +347,13 @@ export function getLggColumns({
       headerBgClass: defaultHeader,
       renderCell: (row, _idx, isSelected) => {
         const style = getLithologyStyleNullable(row.lito1, isDark);
+        const disp = formatCodeDisplay(row.lito1);
+        const { lito1Options } = getProjectLithologyOptions(proyecto);
         if (!isSelected) {
           return (
             <div className="w-full h-full flex items-center justify-center px-1" style={style}>
-              <span className="font-bold py-1.5 truncate text-center select-all">
-                {(!row.lito1 || row.lito1 === "-1") ? "-" : row.lito1}
+              <span className={`font-bold py-1.5 truncate text-center select-all ${disp.isEmpty ? 'text-slate-500 italic' : ''}`}>
+                {disp.text}
               </span>
             </div>
           );
@@ -332,17 +361,17 @@ export function getLggColumns({
         return (
           <div className="w-full h-full flex items-center justify-center px-1" style={style}>
             <select
-              id={`lgg-cell-${row.originalIndex}-lito1`}
-              value={row.lito1 || '-1'}
+              id={`lgg-cell-lito1-${row.originalIndex}`}
+              value={row.lito1 ?? ''}
               onChange={(e) => handleCellChange(row.originalIndex, 'lito1', e.target.value)}
               className="w-full bg-transparent border-0 py-1 text-center font-bold focus:outline-none cursor-pointer text-xs"
               style={{ color: style.color }}
             >
-              <option value="-1" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>S/D</option>
-              {(!LITO1_OPTIONS.includes(row.lito1) && row.lito1 && row.lito1 !== "-1") && (
+              <option value="" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>—</option>
+              {(row.lito1 && !lito1Options.includes(row.lito1) && row.lito1 !== "-1") && (
                 <option value={row.lito1}>{row.lito1}</option>
               )}
-              {LITO1_OPTIONS.filter(o => o !== "-1").map(opt => (
+              {lito1Options.map(opt => (
                 <option key={opt} value={opt} className={isDark ? "bg-navy-950 text-slate-300" : "bg-white text-slate-800"}>
                   {opt}
                 </option>
@@ -360,11 +389,13 @@ export function getLggColumns({
       headerBgClass: defaultHeader,
       renderCell: (row, _idx, isSelected) => {
         const style = getLithologyStyleNullable(row.lito2, isDark);
+        const disp = formatCodeDisplay(row.lito2);
+        const { lito2Options } = getProjectLithologyOptions(proyecto, row.lito1);
         if (!isSelected) {
           return (
             <div className="w-full h-full flex items-center justify-center px-1" style={style}>
-              <span className="font-bold py-1.5 truncate text-center select-all">
-                {(!row.lito2 || row.lito2 === "-1") ? "-" : row.lito2}
+              <span className={`font-bold py-1.5 truncate text-center select-all ${disp.isEmpty ? 'text-slate-500 italic' : ''}`}>
+                {disp.text}
               </span>
             </div>
           );
@@ -372,17 +403,17 @@ export function getLggColumns({
         return (
           <div className="w-full h-full flex items-center justify-center px-1" style={style}>
             <select
-              id={`lgg-cell-${row.originalIndex}-lito2`}
-              value={row.lito2 || '-1'}
+              id={`lgg-cell-lito2-${row.originalIndex}`}
+              value={row.lito2 ?? ''}
               onChange={(e) => handleCellChange(row.originalIndex, 'lito2', e.target.value)}
               className="w-full bg-transparent border-0 py-1 text-center font-bold focus:outline-none cursor-pointer text-xs"
               style={{ color: style.color }}
             >
-              <option value="-1" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>S/D</option>
-              {(row.lito2 && !LITO2_OPTIONS.includes(row.lito2) && row.lito2 !== "-1") && (
+              <option value="" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>—</option>
+              {(row.lito2 && !lito2Options.includes(row.lito2) && row.lito2 !== "-1") && (
                 <option value={row.lito2}>{row.lito2}</option>
               )}
-              {LITO2_OPTIONS.filter(o => o !== "-1").map(opt => (
+              {lito2Options.map(opt => (
                 <option key={opt} value={opt} className={isDark ? "bg-navy-950 text-slate-300" : "bg-white text-slate-800"}>
                   {opt}
                 </option>
@@ -400,11 +431,13 @@ export function getLggColumns({
       headerBgClass: defaultHeader,
       renderCell: (row, _idx, isSelected) => {
         const style = getLithologyStyleNullable(row.lito3, isDark);
+        const disp = formatCodeDisplay(row.lito3);
+        const { lito3Options } = getProjectLithologyOptions(proyecto, row.lito1, row.lito2);
         if (!isSelected) {
           return (
             <div className="w-full h-full flex items-center justify-center px-1" style={style}>
-              <span className="font-bold py-1.5 truncate text-center select-all">
-                {(!row.lito3 || row.lito3 === "-1") ? "-" : row.lito3}
+              <span className={`font-bold py-1.5 truncate text-center select-all ${disp.isEmpty ? 'text-slate-500 italic' : ''}`}>
+                {disp.text}
               </span>
             </div>
           );
@@ -412,17 +445,17 @@ export function getLggColumns({
         return (
           <div className="w-full h-full flex items-center justify-center px-1" style={style}>
             <select
-              id={`lgg-cell-${row.originalIndex}-lito3`}
-              value={row.lito3 || '-1'}
+              id={`lgg-cell-lito3-${row.originalIndex}`}
+              value={row.lito3 ?? ''}
               onChange={(e) => handleCellChange(row.originalIndex, 'lito3', e.target.value)}
               className="w-full bg-transparent border-0 py-1 text-center font-bold focus:outline-none cursor-pointer text-xs"
               style={{ color: style.color }}
             >
-              <option value="-1" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>S/D</option>
-              {(row.lito3 && !LITO3_OPTIONS.includes(row.lito3) && row.lito3 !== "-1") && (
+              <option value="" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>—</option>
+              {(row.lito3 && !lito3Options.includes(row.lito3) && row.lito3 !== "-1") && (
                 <option value={row.lito3}>{row.lito3}</option>
               )}
-              {LITO3_OPTIONS.filter(o => o !== "-1").map(opt => (
+              {lito3Options.map(opt => (
                 <option key={opt} value={opt} className={isDark ? "bg-navy-950 text-slate-300" : "bg-white text-slate-800"}>
                   {opt}
                 </option>
@@ -433,19 +466,43 @@ export function getLggColumns({
       }
     },
     {
+      key: 'grupo_geologico' as any,
+      label: 'Grupo Geológico',
+      width: 'w-28',
+      type: 'readonly',
+      headerBgClass: purpleGroupHeader,
+      renderCell: (row) => {
+        const derived = resolveLithologyDerived(row.lito1, row.lito2, row.lito3, proyecto);
+        return <div className="text-center font-semibold text-slate-300 py-1.5 text-[11px] truncate">{derived.grupo}</div>;
+      }
+    },
+    {
+      key: 'factor_k' as any,
+      label: 'Factor K',
+      width: 'w-16',
+      type: 'readonly',
+      headerBgClass: purpleGroupHeader,
+      renderCell: (row) => {
+        const derived = resolveLithologyDerived(row.lito1, row.lito2, row.lito3, proyecto);
+        return <div className="text-center font-bold text-purple-300 py-1.5 text-xs">{derived.factorKDisplay}</div>;
+      }
+    },
+    {
       key: 'resistencia',
       label: 'Resist. Máx. Estimada (ISRM)',
       width: 'w-24',
       type: 'select',
       headerBgClass: defaultHeader,
       renderCell: (row, _idx, isSelected) => {
-        const normRes = normalizeStrength(row.resistencia);
-        const style = getResistenciaStyle(normRes, isDark);
+        const rawRes = row.resistencia ?? '';
+        const normRes = rawRes === '' ? '' : normalizeStrength(rawRes);
+        const style = getResistenciaStyle(normRes || '-1', isDark);
+        const disp = formatCodeDisplay(normRes);
         if (!isSelected) {
           return (
             <div className="w-full h-full flex items-center justify-center px-1" style={style}>
-              <span className="font-bold py-1.5 truncate text-center select-all">
-                {normRes === "-1" ? "-" : normRes}
+              <span className={`font-bold py-1.5 truncate text-center select-all ${disp.isEmpty ? 'text-slate-500 italic' : ''}`}>
+                {disp.text}
               </span>
             </div>
           );
@@ -453,15 +510,16 @@ export function getLggColumns({
         return (
           <div className="w-full h-full flex items-center justify-center px-1" style={style}>
             <select
-              id={`lgg-cell-${row.originalIndex}-resistencia`}
+              id={`lgg-cell-resistencia-${row.originalIndex}`}
               value={normRes}
-              onChange={(e) => handleCellChange(row.originalIndex, 'resistencia', normalizeStrength(e.target.value))}
+              onChange={(e) => handleCellChange(row.originalIndex, 'resistencia', e.target.value === '' ? '' : normalizeStrength(e.target.value))}
               className="w-full bg-transparent border-0 py-1 text-center font-bold focus:outline-none cursor-pointer text-xs"
               style={{ color: style.color }}
             >
-              {RESISTENCIA_OPTIONS.map(opt => (
+              <option value="" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>—</option>
+              {SSOT_RESISTENCIA_OPTIONS.map(opt => (
                 <option key={opt} value={opt} className={isDark ? "bg-navy-950 text-slate-300" : "bg-white text-slate-800"}>
-                  {opt === "-1" ? "S/D" : opt}
+                  {opt === "-1" ? "S/D (-1)" : opt}
                 </option>
               ))}
             </select>
@@ -470,28 +528,12 @@ export function getLggColumns({
       }
     },
     {
-      key: 'orientacion',
-      label: 'Linea de orientación',
-      width: 'w-20',
-      type: 'select',
-      headerBgClass: defaultHeader,
-      options: ['N', 'S', 'X']
-    },
-    {
-      key: 'offset',
-      label: 'Desplaz. 0°-360° (OFFSET)',
-      width: 'w-20',
-      type: 'number',
-      step: '0.1',
-      headerBgClass: defaultHeader
-    },
-    {
       key: 'tipo_est1',
       label: 'Tipo de estructura',
       width: 'w-20',
       type: 'select',
       headerBgClass: defaultHeader,
-      options: ['JN', 'F-10', 'SZ', 'BED', 'VN', 'CON', 'SE', 'F+10', '-1']
+      options: ['', ...SSOT_TIPO_EST1_OPTIONS]
     },
     {
       key: 'tipo_est2',
@@ -499,7 +541,7 @@ export function getLggColumns({
       width: 'w-20',
       type: 'select',
       headerBgClass: defaultHeader,
-      options: ['JN', 'F-10', 'SZ', 'BED', 'VN', 'CON', 'SE', 'F+10', '-1']
+      options: ['', ...SSOT_TIPO_EST2_OPTIONS]
     },
     {
       key: 'frac_nat',
@@ -536,9 +578,12 @@ export function getLggColumns({
       type: 'readonly',
       headerBgClass: defaultHeader,
       renderCell: (row) => {
-        const sum = (row.frac_buz30 || 0) + (row.frac_buz60 || 0) + (row.frac_buz90 || 0);
+        const b30 = asNonNegativeNum(row.frac_buz30) ?? 0;
+        const b60 = asNonNegativeNum(row.frac_buz60) ?? 0;
+        const b90 = asNonNegativeNum(row.frac_buz90) ?? 0;
+        const sum = b30 + b60 + b90;
         return (
-          <FormulaTooltipTrigger formulaId="lgg_sum_frac" params={{ buz30: row.frac_buz30 || 0, buz60: row.frac_buz60 || 0, buz90: row.frac_buz90 || 0, val: sum }} position="bottom">
+          <FormulaTooltipTrigger formulaId="lgg_sum_frac" params={{ buz30: b30, buz60: b60, buz90: b90, val: sum }} position="bottom">
             <div className="text-center font-bold text-slate-400 py-1.5">{sum}</div>
           </FormulaTooltipTrigger>
         );
@@ -551,10 +596,14 @@ export function getLggColumns({
       type: 'readonly',
       headerBgClass: defaultHeader,
       renderCell: (row) => {
-        const sum = (row.frac_buz30 || 0) + (row.frac_buz60 || 0) + (row.frac_buz90 || 0);
-        const hasError = sum !== (row.frac_nat || 0);
+        const b30 = asNonNegativeNum(row.frac_buz30) ?? 0;
+        const b60 = asNonNegativeNum(row.frac_buz60) ?? 0;
+        const b90 = asNonNegativeNum(row.frac_buz90) ?? 0;
+        const fn = asNonNegativeNum(row.frac_nat) ?? 0;
+        const sum = b30 + b60 + b90;
+        const hasError = sum !== fn;
         return (
-          <FormulaTooltipTrigger formulaId="lgg_alert_fn" params={{ sumBuz: sum, fracNat: row.frac_nat || 0, valid: !hasError }} position="bottom">
+          <FormulaTooltipTrigger formulaId="lgg_alert_fn" params={{ sumBuz: sum, fracNat: fn, valid: !hasError }} position="bottom">
             <div className="flex justify-center items-center py-1.5">
               {hasError ? (
                 <span className="inline-flex items-center justify-center p-0.5 rounded-full bg-red-500/10 text-red-500" title="La sumatoria no coincide con Frac Nat">
@@ -600,11 +649,12 @@ export function getLggColumns({
       headerBgClass: defaultHeader,
       renderCell: (row, _idx, isSelected) => {
         const style = getIntemperismoStyle(row.intemperismo, isDark);
+        const disp = formatCodeDisplay(row.intemperismo);
         if (!isSelected) {
           return (
             <div className="w-full h-full flex items-center justify-center px-1" style={style}>
-              <span className="font-bold py-1.5 truncate text-center select-all">
-                {(!row.intemperismo || row.intemperismo === "-1") ? "-" : row.intemperismo}
+              <span className={`font-bold py-1.5 truncate text-center select-all ${disp.isEmpty ? 'text-slate-500 italic' : ''}`}>
+                {disp.text}
               </span>
             </div>
           );
@@ -612,15 +662,16 @@ export function getLggColumns({
         return (
           <div className="w-full h-full flex items-center justify-center px-1" style={style}>
             <select
-              id={`lgg-cell-${row.originalIndex}-intemperismo`}
-              value={row.intemperismo}
+              id={`lgg-cell-intemperismo-${row.originalIndex}`}
+              value={row.intemperismo ?? ''}
               onChange={(e) => handleCellChange(row.originalIndex, 'intemperismo', e.target.value)}
               className="w-full bg-transparent border-0 py-1 text-center font-bold focus:outline-none cursor-pointer text-xs"
               style={{ color: style.color }}
             >
-              {INTEMPERISMO_OPTIONS.map(opt => (
+              <option value="" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>—</option>
+              {SSOT_INTEMPERISMO_OPTIONS.map(opt => (
                 <option key={opt} value={opt} className={isDark ? "bg-navy-950 text-slate-300" : "bg-white text-slate-800"}>
-                  {opt === "-1" ? "S/D" : opt}
+                  {opt === "-1" ? "S/D (-1)" : opt}
                 </option>
               ))}
             </select>
@@ -634,7 +685,7 @@ export function getLggColumns({
       width: 'w-20',
       type: 'select',
       headerBgClass: defaultHeader,
-      options: RELLENO_OPTIONS
+      options: ['', ...SSOT_RELLENO1_OPTIONS]
     },
     {
       key: 'relleno2',
@@ -643,23 +694,26 @@ export function getLggColumns({
       type: 'select',
       headerBgClass: defaultHeader,
       renderCell: (row, _idx, isSelected) => {
+        const disp = formatCodeDisplay(row.relleno2);
         if (!isSelected) {
           return (
-            <span className="text-slate-300 block text-center truncate py-1.5 font-semibold select-all">
-              {(!row.relleno2 || row.relleno2 === "-1") ? "-" : row.relleno2}
+            <span className={`block text-center truncate py-1.5 font-semibold select-all ${disp.isEmpty ? 'text-slate-500 italic' : disp.isNoData ? 'text-slate-400 text-[10px]' : 'text-slate-300'}`}>
+              {disp.text}
             </span>
           );
         }
         return (
           <select
-            id={`lgg-cell-${row.originalIndex}-relleno2`}
-            value={row.relleno2 || '-1'}
+            id={`lgg-cell-relleno2-${row.originalIndex}`}
+            value={row.relleno2 ?? ''}
             onChange={(e) => handleCellChange(row.originalIndex, 'relleno2', e.target.value)}
             className="w-full bg-transparent border-0 px-1 py-1 text-center text-slate-300 focus:outline-none cursor-pointer focus:ring-1 focus:ring-blue-500 rounded text-xs"
           >
-            <option value="-1" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>Ninguno</option>
-            {RELLENO_OPTIONS.filter(o => o !== "-1").map(opt => (
-              <option key={opt} value={opt} className={isDark ? "bg-navy-950 text-slate-300" : "bg-white text-slate-800"}>{opt}</option>
+            <option value="" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>—</option>
+            {SSOT_RELLENO2_OPTIONS.map(opt => (
+              <option key={opt} value={opt} className={isDark ? "bg-navy-950 text-slate-300" : "bg-white text-slate-800"}>
+                {opt === "-1" ? "S/D (-1)" : opt}
+              </option>
             ))}
           </select>
         );
@@ -680,9 +734,11 @@ export function getLggColumns({
       type: 'readonly',
       headerBgClass: defaultHeader,
       renderCell: (row) => {
-        const hasError = ((row.espesor || 0) > 0 && (row.abertura || 0) <= 0) || ((row.espesor || 0) === 0 && (row.abertura || 0) > 0);
+        const esp = asNonNegativeNum(row.espesor) ?? 0;
+        const ab = asNonNegativeNum(row.abertura) ?? 0;
+        const hasError = (esp > 0 && ab <= 0) || (esp === 0 && ab > 0);
         return (
-          <FormulaTooltipTrigger formulaId="lgg_alert_abert_rell" params={{ abertura: row.abertura || 0, espesor: row.espesor || 0, valid: !hasError }} position="bottom">
+          <FormulaTooltipTrigger formulaId="lgg_alert_abert_rell" params={{ abertura: ab, espesor: esp, valid: !hasError }} position="bottom">
             <div className="flex justify-center items-center py-1.5">
               {hasError ? (
                 <span className="inline-flex items-center justify-center p-0.5 rounded-full bg-red-500/10 text-red-500" title="Inconsistencia de Abertura vs Espesor">
@@ -706,11 +762,12 @@ export function getLggColumns({
       headerBgClass: defaultHeader,
       renderCell: (row, _idx, isSelected) => {
         const style = getAguaStyle(row.agua_obs, isDark);
+        const disp = formatCodeDisplay(row.agua_obs);
         if (!isSelected) {
           return (
             <div className="w-full h-full flex items-center justify-center px-1" style={style}>
-              <span className="font-bold py-1.5 truncate text-center select-all">
-                {(!row.agua_obs || row.agua_obs === "-1") ? "-" : row.agua_obs}
+              <span className={`font-bold py-1.5 truncate text-center select-all ${disp.isEmpty ? 'text-slate-500 italic' : ''}`}>
+                {disp.text}
               </span>
             </div>
           );
@@ -718,15 +775,16 @@ export function getLggColumns({
         return (
           <div className="w-full h-full flex items-center justify-center px-1" style={style}>
             <select
-              id={`lgg-cell-${row.originalIndex}-agua_obs`}
-              value={row.agua_obs}
+              id={`lgg-cell-agua_obs-${row.originalIndex}`}
+              value={row.agua_obs ?? ''}
               onChange={(e) => handleCellChange(row.originalIndex, 'agua_obs', e.target.value)}
               className="w-full bg-transparent border-0 py-1 text-center font-bold focus:outline-none cursor-pointer text-xs"
               style={{ color: style.color }}
             >
-              {AGUA_OPTIONS.map(opt => (
+              <option value="" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>—</option>
+              {SSOT_AGUA_OPTIONS.map(opt => (
                 <option key={opt} value={opt} className={isDark ? "bg-navy-950 text-slate-300" : "bg-white text-slate-800"}>
-                  {opt}
+                  {opt === "-1" ? "S/D (-1)" : opt}
                 </option>
               ))}
             </select>
@@ -740,7 +798,7 @@ export function getLggColumns({
       width: 'w-24',
       type: 'readonly',
       headerBgClass: defaultHeader,
-      renderCell: (row) => <span className="w-full block px-2 py-1.5 text-center text-slate-400 font-medium">{lastRowGeologo(row.originalIndex)}</span>
+      renderCell: (row) => <span className="w-full block px-2 py-1.5 text-center text-slate-400 font-medium">{lastRowGeologo(row.originalIndex) || '—'}</span>
     },
     {
       key: 'fecha' as any,

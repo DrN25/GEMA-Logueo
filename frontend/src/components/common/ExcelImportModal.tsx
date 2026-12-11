@@ -25,14 +25,9 @@ import {
   type ImportSummary
 } from '../../utils/excelMapper';
 import {
-  LITHOLOGY_CATALOG,
-  STRENGTH_CATALOG,
-  GROUNDWATER_CATALOG,
-  RELLENO_CATALOG,
-  STRUCTURE_CATALOG,
-  resolveLithologyCascade,
-  normalizeStrength
-} from '../../utils/catalogData';
+  normalizeImportedLggRows,
+  normalizeImportedStructuralRows,
+} from '../../utils/excelImportNormalizer';
 
 interface InfoBannerProps {
   title: string;
@@ -370,111 +365,7 @@ export default function ExcelImportModal({
   };
 
   const processExcelRowsToCorridas = (rawRows: any[]): any[] => {
-    const findCatalogKey = (val: any, catalog: Record<string, any>, fallback: string): string => {
-      const cleaned = String(val || '').trim();
-      if (!cleaned || cleaned === '-1' || cleaned.toUpperCase() === 'NONE') return fallback;
-      if (catalog === STRENGTH_CATALOG) {
-        const norm = normalizeStrength(cleaned);
-        if (norm !== '-1') return norm;
-      }
-      const matched = Object.keys(catalog).find(k => k.toLowerCase() === cleaned.toLowerCase());
-      return matched || fallback;
-    };
-
-    const findOption = (val: any, options: string[], fallback: string): string => {
-      const cleaned = String(val || '').trim();
-      if (!cleaned || cleaned === '-1' || cleaned.toUpperCase() === 'NONE') return fallback;
-      const matched = options.find(o => o.toLowerCase() === cleaned.toLowerCase());
-      return matched || fallback;
-    };
-
-    const parseRound = (val: any, fallback: number = 0, decimals: number = 2): number => {
-      if (val === undefined || val === null || val === '') return fallback;
-      const num = parseFloat(val);
-      if (isNaN(num)) return fallback;
-      if (num === -1) return -1;
-      const factor = Math.pow(10, decimals);
-      return Math.round((num + Number.EPSILON) * factor) / factor;
-    };
-
-    return rawRows.map((r, index) => {
-      const de = parseRound(r.de, 0);
-      const a = parseRound(r.a, 0);
-      const rec = parseRound(r.rec_m, 0);
-      const rqd = parseRound(r.rqd_m, 0);
-      const lrf = parseRound(r.lrf_m, 0);
-      const small = parseRound(r.small_frag_m, 0);
-
-      const fn = parseInt(r.frac_nat) || 0;
-      const f30 = parseInt(r.frac_buz30) || 0;
-      const f60 = parseInt(r.frac_buz60) || 0;
-      const f90 = parseInt(r.frac_buz90) || 0;
-
-      const rawLito1 = findCatalogKey(r.lito1, LITHOLOGY_CATALOG, 'LMT');
-      const rawLito2 = findCatalogKey(r.lito2, LITHOLOGY_CATALOG, '-1');
-      const rawLito3 = findCatalogKey(r.lito3, LITHOLOGY_CATALOG, '-1');
-
-      const resCascade = resolveLithologyCascade(
-        rawLito1,
-        rawLito2 === "-1" ? "-" : rawLito2,
-        rawLito3 === "-1" ? "-" : rawLito3,
-        'lito1',
-        rawLito1
-      );
-      const lito1 = resCascade.lito1;
-      const lito2 = resCascade.lito2 === "-" ? "-1" : resCascade.lito2;
-      const lito3 = resCascade.lito3 === "-" ? "-1" : resCascade.lito3;
-      const resist = findCatalogKey(r.resistencia, STRENGTH_CATALOG, '-1');
-      const orient = findOption(r.orientacion, ["N", "S", "X"], 'X');
-      const est1 = findCatalogKey(r.tipo_est1, STRUCTURE_CATALOG, '-1');
-      const est2 = findCatalogKey(r.tipo_est2, STRUCTURE_CATALOG, '-1');
-      const weathering = findOption(r.intemperismo, ["UWF", "SWD", "MWM", "HWA", "CWC", "RS", "-1"], '-1');
-      const rel1 = findCatalogKey(r.relleno1, RELLENO_CATALOG, '-1');
-      const rel2 = findCatalogKey(r.relleno2, RELLENO_CATALOG, '-1');
-
-      const abertura = parseRound(r.abertura, 0);
-      const rugosidad = parseInt(r.rugosidad) || 1;
-      const jrc = parseInt(r.jrc10) || 10;
-      const espesor = parseRound(r.espesor, 0);
-      const agua = findCatalogKey(r.agua_obs, GROUNDWATER_CATALOG, 'CDC');
-
-      const rawTurno = String(r.turno || '').trim().toUpperCase();
-      const turno = (rawTurno === 'DIA' || rawTurno === 'D' || rawTurno === 'DAY') ? 'D' : (rawTurno === 'NOCHE' || rawTurno === 'N' || rawTurno === 'NIGHT') ? 'N' : 'D';
-
-      const comentarios = String(r.comentarios || '').trim();
-
-      return {
-        corrida: index + 1,
-        de,
-        a,
-        rec_m: rec,
-        rqd_m: rqd,
-        lrf_m: lrf,
-        small_frag_m: small,
-        lito1,
-        lito2,
-        lito3,
-        resistencia: resist,
-        orientacion: orient,
-        offset: parseRound(r.offset, 0),
-        tipo_est1: est1,
-        tipo_est2: est2,
-        frac_nat: fn,
-        frac_buz30: f30,
-        frac_buz60: f60,
-        frac_buz90: f90,
-        abertura,
-        rugosidad,
-        jrc10: jrc,
-        intemperismo: weathering,
-        relleno1: rel1,
-        relleno2: rel2,
-        espesor,
-        agua_obs: agua,
-        turno,
-        comentarios: (comentarios === 'None' || comentarios === 'null') ? '' : comentarios
-      };
-    });
+    return normalizeImportedLggRows(rawRows, 1);
   };
 
   const getFilteredRowsToImport = (): any[] => {
@@ -627,18 +518,6 @@ export default function ExcelImportModal({
   };
 
   const executeImport = (rows: any[], targetCreateNewWithName?: string) => {
-    // Case-insensitive catalog matchers
-    const findCatalogKey = (val: any, catalog: Record<string, any>, fallback: string): string => {
-      const cleaned = String(val || '').trim();
-      if (!cleaned || cleaned === '-1' || cleaned.toUpperCase() === 'NONE') return fallback;
-      if (catalog === STRENGTH_CATALOG) {
-        const norm = normalizeStrength(cleaned);
-        if (norm !== '-1') return norm;
-      }
-      const matched = Object.keys(catalog).find(k => k.toLowerCase() === cleaned.toLowerCase());
-      return matched || fallback;
-    };
-
     const findOption = (val: any, options: string[], fallback: string): string => {
       const cleaned = String(val || '').trim();
       if (!cleaned || cleaned === '-1' || cleaned.toUpperCase() === 'NONE') return fallback;
@@ -720,45 +599,8 @@ export default function ExcelImportModal({
     };
 
     if (currentImportType === 'STRUCT') {
-      const standardRows = rows.map((r, index) => {
-        const profundidad = parseRound(r.profundidad, 0);
-        const alfa = parseRound(r.alfa, 45.0);
-        const beta = parseRound(r.beta, -1);
-        const forma = parseInt(r.forma) || 4;
-        const rugosidad = parseInt(r.rugosidad) || 2;
-        const jrc = parseInt(r.jrc10) || 10;
-        const abertura = parseRound(r.abertura, 0.1);
-        const weathering = findOption(r.weathering, ["UWF", "SWD", "MWM", "HWA", "CWC", "RS", "-1"], 'UWF');
-        const espesor = parseRound(r.espesor, 0);
-        const rel1 = findCatalogKey(r.relleno1, RELLENO_CATALOG, 'cwf');
-        const rel2 = findCatalogKey(r.relleno2, RELLENO_CATALOG, '-1');
-        const dureza = findCatalogKey(r.dureza_pared, STRENGTH_CATALOG, 'R4');
-        const agua = findCatalogKey(r.agua, GROUNDWATER_CATALOG, 'CDC');
-        const geotecnico = String(r.geotecnico || '').trim();
-        const comentario = String(r.comentario || '').trim();
-        const tipo = findOption(r.tipo, ["Natural", "Mecánica"], 'Natural');
-        const tipo_est = findCatalogKey(r.tipo_estructura, STRUCTURE_CATALOG, 'JN');
-
-        return {
-          id: index + 1,
-          profundidad,
-          tipo_estructura: tipo_est,
-          alfa,
-          beta,
-          forma,
-          rugosidad,
-          jrc10: jrc,
-          abertura,
-          weathering,
-          espesor,
-          relleno1: rel1,
-          relleno2: rel2,
-          dureza_pared: dureza,
-          agua,
-          geotecnico,
-          comentario: (comentario === 'None' || comentario === 'null') ? '' : comentario,
-          tipo
-        };
+      const standardRows = normalizeImportedStructuralRows(rows, [], {
+        preserveUnmappedUndefined: true,
       });
       onImport(standardRows);
       onClose();
@@ -828,88 +670,8 @@ export default function ExcelImportModal({
       return;
     }
 
-    // Convert imported raw records to standard frontend Corrida objects (LGG)
-    const standardRows = rows.map((r, index) => {
-      // Parse values or fallback to default geotech values
-      const de = parseRound(r.de, 0);
-      const a = parseRound(r.a, 0);
-      const rec = parseRound(r.rec_m, 0);
-      const rqd = parseRound(r.rqd_m, 0);
-      const lrf = parseRound(r.lrf_m, 0);
-      const small = parseRound(r.small_frag_m, 0);
-
-      // Natural fractures and bins
-      const fn = parseInt(r.frac_nat) || 0;
-      const f30 = parseInt(r.frac_buz30) || 0;
-      const f60 = parseInt(r.frac_buz60) || 0;
-      const f90 = parseInt(r.frac_buz90) || 0;
-
-      // Clean text lists/codes using case-insensitive dictionary lookup
-      const rawLito1 = findCatalogKey(r.lito1, LITHOLOGY_CATALOG, 'LMT');
-      const rawLito2 = findCatalogKey(r.lito2, LITHOLOGY_CATALOG, '-1');
-      const rawLito3 = findCatalogKey(r.lito3, LITHOLOGY_CATALOG, '-1');
-
-      const resCascade = resolveLithologyCascade(
-        rawLito1,
-        rawLito2 === "-1" ? "-" : rawLito2,
-        rawLito3 === "-1" ? "-" : rawLito3,
-        'lito1',
-        rawLito1
-      );
-      const lito1 = resCascade.lito1;
-      const lito2 = resCascade.lito2 === "-" ? "-1" : resCascade.lito2;
-      const lito3 = resCascade.lito3 === "-" ? "-1" : resCascade.lito3;
-      const resist = findCatalogKey(r.resistencia, STRENGTH_CATALOG, '-1');
-      const orient = findOption(r.orientacion, ["N", "S", "X"], 'X');
-      const est1 = findCatalogKey(r.tipo_est1, STRUCTURE_CATALOG, '-1');
-      const est2 = findCatalogKey(r.tipo_est2, STRUCTURE_CATALOG, '-1');
-      const weathering = findOption(r.intemperismo, ["UWF", "SWD", "MWM", "HWA", "CWC", "RS", "-1"], '-1');
-      const rel1 = findCatalogKey(r.relleno1, RELLENO_CATALOG, '-1');
-      const rel2 = findCatalogKey(r.relleno2, RELLENO_CATALOG, '-1');
-
-      const abertura = parseRound(r.abertura, 0);
-      const rugosidad = parseInt(r.rugosidad) || 1;
-      const jrc = parseInt(r.jrc10) || 10;
-      const espesor = parseRound(r.espesor, 0);
-      const agua = findCatalogKey(r.agua_obs, GROUNDWATER_CATALOG, 'CDC');
-
-      const rawTurno = String(r.turno || '').trim().toUpperCase();
-      const turno = (rawTurno === 'DIA' || rawTurno === 'D' || rawTurno === 'DAY') ? 'D' : (rawTurno === 'NOCHE' || rawTurno === 'N' || rawTurno === 'NIGHT') ? 'N' : 'D';
-
-      const comentarios = String(r.comentarios || '').trim();
-
-      return {
-        corrida: index + 1,
-        de,
-        a,
-        rec_m: rec,
-        rqd_m: rqd,
-        lrf_m: lrf,
-        small_frag_m: small,
-        lito1,
-        lito2,
-        lito3,
-        resistencia: resist,
-        orientacion: orient,
-        offset: parseRound(r.offset, 0),
-        tipo_est1: est1,
-        tipo_est2: est2,
-        frac_nat: fn,
-        frac_buz30: f30,
-        frac_buz60: f60,
-        frac_buz90: f90,
-        abertura,
-        rugosidad,
-        jrc10: jrc,
-        intemperismo: weathering,
-        relleno1: rel1,
-        relleno2: rel2,
-        espesor,
-        agua_obs: agua,
-        turno,
-        comentarios: (comentarios === 'None' || comentarios === 'null') ? '' : comentarios
-      };
-    });
+    // Convert imported raw records to standard frontend Corrida objects (LGG) without fabricated defaults
+    const standardRows = normalizeImportedLggRows(rows, 1);
 
     onImport(standardRows, targetCreateNewWithName !== undefined ? targetCreateNewWithName : (importDestination === 'new' ? excelTaladroFilter : undefined));
   };

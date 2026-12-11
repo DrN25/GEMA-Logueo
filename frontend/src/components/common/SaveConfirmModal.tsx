@@ -1,8 +1,15 @@
 import { useState, useMemo } from 'react';
 import { Save, CheckCircle2, X, Database, Layers, Activity, AlertCircle, AlertTriangle } from 'lucide-react';
 import type { TaladroDiffSummary, AllTaladrosDiffSummary } from '../../utils/diffUtils';
-import { validateLogueoMandatory } from '../../utils/mandatoryRules';
-import { validateLogueoQAQC } from '../../utils/qaQcRules';
+import type { ValidationIssue } from '../../services/validationApi';
+
+export interface SsotValidationGate {
+  canSave: boolean;
+  isValidating: boolean;
+  isFresh: boolean;
+  error: string | null;
+  issues: ValidationIssue[];
+}
 
 interface SaveConfirmModalProps {
   show: boolean;
@@ -10,6 +17,7 @@ interface SaveConfirmModalProps {
   activeTaladro?: any | null;
   activeDiffSummary?: TaladroDiffSummary | null;
   allDiffSummary?: AllTaladrosDiffSummary | null;
+  ssotValidation?: SsotValidationGate;
   onConfirm: (scope: 'active' | 'all') => void;
   onClose: () => void;
 }
@@ -29,6 +37,7 @@ export default function SaveConfirmModal({
   activeTaladro,
   activeDiffSummary,
   allDiffSummary,
+  ssotValidation,
   onConfirm,
   onClose,
 }: SaveConfirmModalProps) {
@@ -48,27 +57,36 @@ export default function SaveConfirmModal({
 
   const isScopeActive = saveScope === 'active';
 
-  // ─── REVISIÓN FINAL (red de seguridad): vacíos + QA/QC críticos ─────────
+  // ─── REVISIÓN FINAL (100% SSOT backend) ─────────
   const blockingIssues = useMemo(() => {
     if (!activeTaladro) return { vacios: [], criticas: [], advertencias: [] };
-    const vacios = validateLogueoMandatory(activeTaladro);
-    const qaqc = validateLogueoQAQC(
-      activeTaladro,
-      activeTaladro.surveys || [],
-      activeTaladro.corridas || [],
-      activeTaladro.discontinuidades || [],
-      activeTaladro.ensayos_plt || [],
-      true // evaluateAll: red de seguridad final
-    );
-    return {
-      vacios,
-      criticas: qaqc.filter(a => a.type === 'CRITICA'),
-      advertencias: qaqc.filter(a => a.type === 'ADVERTENCIA'),
-    };
-  }, [activeTaladro]);
+    const ssotIssues = ssotValidation?.issues || [];
+    const vacios = ssotIssues
+      .filter(i => i.severity === 'VACIO')
+      .map(i => ({
+        fieldKey: i.fieldId || i.field,
+        section: i.module,
+        fieldLabel: i.field,
+        message: i.message,
+      }));
+    const criticas = ssotIssues
+      .filter(i => i.severity === 'ALERTA')
+      .map(i => ({ fieldId: i.fieldId, message: i.message }));
+    const advertencias = ssotIssues
+      .filter(i => i.severity === 'ADVERTENCIA')
+      .map(i => ({ fieldId: i.fieldId, message: i.message }));
+
+    return { vacios, criticas, advertencias };
+  }, [activeTaladro, ssotValidation]);
+
+  const isSsotPending = Boolean(
+    isScopeActive && ssotValidation && (ssotValidation.isValidating || !ssotValidation.isFresh)
+  );
+  const isSsotError = Boolean(isScopeActive && ssotValidation?.error);
+  const isSsotBlocked = Boolean(isScopeActive && ssotValidation && !ssotValidation.canSave);
 
   const totalBlockingCount = blockingIssues.vacios.length + blockingIssues.criticas.length;
-  const hasBlockingErrors = totalBlockingCount > 0;
+  const hasBlockingErrors = totalBlockingCount > 0 || isSsotBlocked || isSsotPending || isSsotError;
 
   if (!show) return null;
 
@@ -268,9 +286,13 @@ export default function SaveConfirmModal({
           {/* Pie y Botones */}
           <div className="pt-2 border-t border-navy-800/80 flex items-center justify-between">
             <span className="text-xs text-slate-400 font-semibold">
-              {hasBlockingErrors
-                ? 'Corrija los errores señalados para habilitar el guardado.'
-                : 'Verifique los datos antes de continuar.'}
+              {isSsotPending
+                ? 'Validando borrador en el servidor...'
+                : isSsotError
+                  ? `Validación SSOT no disponible: ${ssotValidation?.error}`
+                  : hasBlockingErrors
+                    ? 'Corrija los errores señalados para habilitar el guardado.'
+                    : 'Verifique los datos antes de continuar.'}
             </span>
 
             <div className="flex items-center gap-2.5">

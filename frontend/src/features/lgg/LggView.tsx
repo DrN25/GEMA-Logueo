@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useRef } from 'react';
 import { Database } from 'lucide-react';
-import type { ValidationAlert } from '../../utils/qaqcValidator';
+import type { ValidationAlert } from '../../types/validation';
 import { LITHOLOGY_CATALOG } from '../../utils/catalogData';
 import ExcelImportModal from '../../components/common/ExcelImportModal';
 import LggQaqcPanel from './components/LggQaqcPanel';
@@ -22,6 +22,7 @@ interface LggViewProps {
   existingTaladrosNames?: string[];
   checkNameExists?: (name: string) => Promise<boolean>;
   activeTaladroGeologo?: string;
+  activeTaladroProyecto?: string;
   activeTaladroFecha?: string;
   sidebarCollapsed?: boolean;
   onFocusField?: (fieldId: string) => void;
@@ -37,7 +38,7 @@ const LITO_OPTIONS = Object.keys(LITHOLOGY_CATALOG);
 
 const EDITABLE_COLS: (keyof Corrida)[] = [
   'de', 'a', 'rec_m', 'rqd_m', 'lrf_m', 'small_frag_m',
-  'frac_nat', 'lito1', 'lito2', 'lito3', 'resistencia', 'orientacion', 'offset',
+  'frac_nat', 'lito1', 'lito2', 'lito3', 'resistencia',
   'tipo_est1', 'tipo_est2', 'frac_buz30', 'frac_buz60', 'frac_buz90',
   'abertura', 'rugosidad', 'jrc10', 'intemperismo', 'relleno1', 'relleno2',
   'espesor', 'agua_obs', 'comentarios'
@@ -58,7 +59,8 @@ export default function LggView({
   darkMode = true,
   activeTaladroName,
   existingTaladrosNames = [],
-  activeTaladroGeologo = "RD/RB",
+  activeTaladroGeologo = "",
+  activeTaladroProyecto = "",
   activeTaladroFecha,
   sidebarCollapsed = false,
   onFocusField: _onFocusField,
@@ -90,10 +92,10 @@ export default function LggView({
     deleteCorridaRow,
     insertCorridaRow,
     handleCellChange
-  } = useLggState({ corridas, onCorridasChange, waterTableM, defaultTurno });
+  } = useLggState({ corridas, onCorridasChange, waterTableM, defaultTurno, proyecto: activeTaladroProyecto });
 
-  const lastRowTaladroName = useCallback(() => activeTaladroName || "FEGT25-001", [activeTaladroName]);
-  const lastRowGeologo = useCallback(() => activeTaladroGeologo || "RD/RB", [activeTaladroGeologo]);
+  const lastRowTaladroName = useCallback(() => activeTaladroName || "", [activeTaladroName]);
+  const lastRowGeologo = useCallback(() => activeTaladroGeologo || "", [activeTaladroGeologo]);
   const lastRowFecha = useCallback(() => activeTaladroFecha || new Date().toISOString().split('T')[0], [activeTaladroFecha]);
 
   const cellChangeRef = useRef(handleCellChange);
@@ -115,9 +117,10 @@ export default function LggView({
       lastRowTaladroName,
       handleCellChange: stableHandleCellChange,
       deleteCorridaRow: stableDeleteRow,
-      insertCorridaRow: stableInsertRow
+      insertCorridaRow: stableInsertRow,
+      proyecto: activeTaladroProyecto
     });
-  }, [darkMode, lastRowGeologo, lastRowFecha, lastRowTaladroName, stableHandleCellChange, stableDeleteRow, stableInsertRow]);
+  }, [darkMode, lastRowGeologo, lastRowFecha, lastRowTaladroName, stableHandleCellChange, stableDeleteRow, stableInsertRow, activeTaladroProyecto]);
 
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
 
@@ -176,7 +179,7 @@ export default function LggView({
         <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Logueador / Geólogo</label>
         <input
           type="text"
-          placeholder="ej. RD/RB"
+          placeholder="ej. J.PEREZ"
           value={filterGeotecnico}
           onChange={(e) => setFilterGeotecnico(e.target.value)}
           className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2 py-1.5 text-slate-200 text-xxs focus:outline-none"

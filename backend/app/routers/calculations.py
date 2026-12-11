@@ -6,7 +6,9 @@ import math
 
 from app.database import get_db
 from app.calculator import calculate_row_rmr
-from app.validator import validate_row_qaqc
+from app.validation.adapters.payload_adapter import snapshot_from_payload
+from app.validation.contracts import Operation, Severity
+from app.validation.service import get_validation_service
 from app import models
 
 router = APIRouter(
@@ -26,11 +28,30 @@ def calculate_row(corrida: Dict[str, Any] = Body(...), water_table_m: float = 97
 
 @router.post("/validate-row")
 def validate_row(corrida: Dict[str, Any] = Body(...)):
-    """Ejecuta los controles de consistencia física QA/QC para una fila."""
-    alerts = validate_row_qaqc(corrida)
+    """Ejecuta los controles de consistencia física QA/QC SSOT para una fila LGG."""
+    payload = {
+        "name": corrida.get("taladro") or "",
+        "proyecto": corrida.get("proyecto") or "",
+        "geologo": corrida.get("geologo") or "",
+        "campana": corrida.get("campana") or "",
+        "corridas": [dict(corrida)],
+    }
+    res = get_validation_service().evaluate_taladro(
+        snapshot_from_payload(payload), Operation.PREVIEW
+    )
+    alerts = [
+        {
+            "type": "CRITICAL" if f.severity in (Severity.VACIO, Severity.ALERTA) else "WARNING",
+            "field": f.field,
+            "message": f.mensaje,
+            "rule_code": f.rule_code,
+        }
+        for f in res.findings
+        if f.module == "LGG"
+    ]
     return {
         "alerts": alerts,
-        "is_valid": len([a for a in alerts if a["type"] == "CRITICAL"]) == 0
+        "is_valid": len([a for a in alerts if a["type"] == "CRITICAL"]) == 0,
     }
 
 @router.get("/dashboard/rqd-summary")

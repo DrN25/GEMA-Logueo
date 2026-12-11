@@ -18,10 +18,11 @@ from openpyxl.utils import get_column_letter
 from collections import Counter, defaultdict
 from typing import Optional, Any, List, Dict
 
-from app.core.rules import MASTER_ERROR_RULES, get_rule_by_msg
 from app.reportes.vacios_analysis import compute_analysis
 from app.reportes.vacios_sheet import crear_hoja_analisis_vacios
 from app.core.engine.rules.common import safe_str, safe_float, safe_int
+from app.validation.contracts import Operation, Scope
+from app.validation.service import get_validation_service
 
 def simplify_message(msg):
     msg_clean = str(msg or "").strip()
@@ -299,6 +300,15 @@ def simplify_message(msg):
         
     return msg_clean
 
+
+def incident_group_key(inc_item: dict) -> str:
+    """Devuelve clave canónica de agrupación/catálogo para una incidencia (SSOT primero, legacy fallback)."""
+    rule_name = str(inc_item.get("rule_name") or "").strip()
+    rule_code = str(inc_item.get("rule_code") or "").strip()
+    if rule_name:
+        return f"[{rule_code}] {rule_name}" if rule_code else rule_name
+    return simplify_message(inc_item.get("mensaje", ""))
+
 def get_safe_sheet_name(title, index):
     clean_title = "".join(c for c in title if c not in r':\/?*[]\'"').strip()
     suffix = f" ({index})"
@@ -306,6 +316,19 @@ def get_safe_sheet_name(title, index):
     return f"{clean_title[:max_title_len].strip()}{suffix}"
 
 def get_module_label(rule):
+    explicit_mod = str(rule.get("module") or "").strip()
+    if explicit_mod:
+        m_up = explicit_mod.upper()
+        if "RMR" in m_up:
+            return "RMR"
+        if "ESTRUCTURAL" in m_up or "EST" in m_up:
+            return "Estructural"
+        if "LGG" in m_up:
+            return "LGG"
+        if "CRUCE" in m_up or "COLLAR" in m_up or "SURVEY" in m_up:
+            return "Collar / Survey"
+        return explicit_mod
+
     matches = rule.get("matches", [])
     if matches:
         modulos = set(m.get("modulo", "") for m in matches if m.get("modulo"))
@@ -559,7 +582,7 @@ def _build_ddh_report(wb, diag: dict, compact: dict, filtered: list):
         cell.alignment = alignment_center
         cell.border = border_thin
 
-    top_errs_list = Counter(simplify_message(i.get("mensaje")) for i in filtered if i.get("tipo_incidencia") == "ALERTA").most_common(5)
+    top_errs_list = Counter(incident_group_key(i) for i in filtered if i.get("tipo_incidencia") == "ALERTA").most_common(5)
     r_graph = 11
     for msg, qty in top_errs_list:
         ws_dash.cell(row=r_graph, column=9, value=msg).font = font_regular
@@ -614,19 +637,26 @@ def _build_ddh_report(wb, diag: dict, compact: dict, filtered: list):
 
     incidencias_por_error = defaultdict(new_sequence)
     for inc in filtered:
-        msg_simplificado = simplify_message(inc.get("mensaje", ""))
+        msg_simplificado = incident_group_key(inc)
         incidencias_por_error[msg_simplificado].append(inc)
 
     catalog_frequencies = []
     processed_msgs = set()
-    for rule in MASTER_ERROR_RULES:
-        rule_msg = rule["msg"]
+    for rule in get_validation_service().registry.all():
+        if Scope.BACK not in rule.scope or not rule.enabled:
+            continue
+        code = rule.code_for(Operation.EXCEL_REVIEW)
+        rule_msg = f"[{code}] {rule.name}"
         if rule_msg in processed_msgs:
             continue
         processed_msgs.add(rule_msg)
         matches = incidencias_por_error.get(rule_msg, [])
         catalog_frequencies.append({
-            "msg": rule_msg, "severity": rule["severity"], "matches": matches, "count": len(matches)
+            "msg": rule_msg,
+            "severity": rule.severity_for(Operation.EXCEL_REVIEW).value,
+            "module": rule.module,
+            "matches": matches,
+            "count": len(matches),
         })
         
     for msg_simplificado, matches in incidencias_por_error.items():
@@ -1209,7 +1239,7 @@ def _build_ddh_report(wb, diag: dict, compact: dict, filtered: list):
             inc_item.get("geotecnico"),
             inc_item.get("columna"),
             inc_item.get("valor_actual") if inc_item.get("valor_actual") is not None else "—",
-            simplify_message(inc_item.get("mensaje"))
+            str(inc_item.get("mensaje") or "") if inc_item.get("rule_name") else simplify_message(inc_item.get("mensaje"))
         ]
         ws_detail.append(row_data)
         r_idx = ws_detail.max_row

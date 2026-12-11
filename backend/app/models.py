@@ -126,6 +126,7 @@ class LogueoGeotecnicoGeneral(Base):
     LongitudRecuperada = Column(Numeric(10, 2), nullable=True)
     SumaFragmentos10cm = Column(Numeric(10, 2), nullable=True)
     LongitudRocaFracturada = Column(Numeric(10, 2), nullable=True)
+    SmallFrag_m = Column(Numeric(10, 2), nullable=True)
     FRF = Column(Numeric(10, 2), nullable=True)
     NumFracturasNaturales = Column(Integer, nullable=True)
     Litologia1ID = Column(Integer, ForeignKey("dbo.Litologias.LitologiaID"), nullable=True)

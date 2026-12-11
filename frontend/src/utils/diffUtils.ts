@@ -54,7 +54,7 @@ export interface AllTaladrosDiffSummary {
  */
 function fmt(val: any): string {
   if (val === null || val === undefined || val === '') return '(vacío)';
-  if (val === -1 || val === '-1') return '(vacío)';
+  if (val === -1 || val === '-1') return '-1 (S/D)';
   return String(val);
 }
 
@@ -180,7 +180,7 @@ export function computeTaladroDiff(before: any, after: any): TaladroDiffSummary 
     normAfter.corridas || [],
     'corrida',
     [
-      'de', 'a', 'rec_m', 'rqd_m', 'lrf_m', 'frf', 'lito1', 'lito2', 'lito3',
+      'de', 'a', 'rec_m', 'rqd_m', 'lrf_m', 'small_frag_m', 'frf', 'lito1', 'lito2', 'lito3',
       'resistencia', 'tipo_est1', 'tipo_est2', 'frac_nat', 'frac_buz30', 'frac_buz60',
       'frac_buz90', 'abertura', 'rugosidad', 'jrc10', 'intemperismo', 'relleno1',
       'relleno2', 'espesor', 'agua_obs', 'comentarios'
@@ -193,7 +193,7 @@ export function computeTaladroDiff(before: any, after: any): TaladroDiffSummary 
     normAfter.discontinuidades || [],
     'id',
     [
-      'profundidad', 'tipo_estructura', 'alfa', 'beta', 'forma', 'rugosidad', 'jrc10',
+      'profundidad', 'tipo_estructura', 'alfa', 'beta', 'dip', 'azimuth', 'forma', 'rugosidad', 'jrc10',
       'abertura', 'weathering', 'espesor', 'relleno1', 'relleno2', 'dureza_pared',
       'agua', 'comentario'
     ]

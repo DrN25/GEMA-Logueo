@@ -2,38 +2,49 @@ import React from 'react';
 import { Trash2, Copy, ShieldAlert } from 'lucide-react';
 import type { GridColumn } from '../../components/common/BaseEditableGrid';
 import { FormulaTooltipTrigger } from '../../components/common/FormulaTooltip';
+import { LITHOLOGY_CATALOG } from '../../utils/catalogData';
 import {
-  LITHOLOGY_CATALOG,
-  ESTRUCTURA_OPTIONS,
-  RELLENO_OPTIONS,
-  INTEMPERISMO_OPTIONS,
-  RESISTENCIA_OPTIONS,
-  AGUA_OPTIONS,
-  normalizeStrength
-} from '../../utils/catalogData';
+  EST_FORMA_LABELS,
+  EST_FORMA_OPTIONS,
+  EST_RELLENO1_OPTIONS,
+  EST_RELLENO2_OPTIONS,
+  EST_STRENGTH_OPTIONS,
+  EST_STRUCTURE_OPTIONS,
+  EST_WATER_OPTIONS,
+  EST_WEATHERING_OPTIONS,
+  findMatchingLggRunByDepth,
+  formatEstFixedDisplay,
+  formatEstValueDisplay,
+  isBlankValue,
+  isNoDataValue,
+  normalizeEstStrengthOrKeep,
+} from './estUiHelpers';
 
 export interface Discontinuidad {
   id: number;
-  de: number;
-  a: number;
-  profundidad: number;
+  de: number | string;
+  a: number | string;
+  profundidad: number | string;
   litologia: string;
   tipo_estructura: string;
-  alfa: number;
-  beta: number;
-  forma: number;
-  rugosidad: number;
-  jrc10: number;
-  abertura: number;
+  alfa: number | string;
+  beta: number | string;
+  dip?: number | string;
+  azimuth?: number | string;
+  forma: number | string;
+  rugosidad: number | string;
+  jrc10: number | string;
+  abertura: number | string;
   weathering: string;
-  espesor: number;
+  espesor: number | string;
   relleno1: string;
   relleno2?: string;
   dureza_pared: string;
   agua: string;
   geotecnico: string;
   comentario?: string;
-  corrida: number;
+  corrida: number | string;
+  campana?: number | string;
   lito1?: string;
   lito2?: string;
   lito3?: string;
@@ -49,18 +60,7 @@ export interface Corrida {
   resistencia: string;
 }
 
-export const FORMA_LABELS: Record<number, string> = {
-  1: "1 - Plana Escalonada",
-  2: "2 - Ondulada Escalonada",
-  3: "3 - Rugosa Escalonada",
-  4: "4 - Plana Ondulada",
-  5: "5 - Ondulada Ondulada",
-  6: "6 - Rugosa Ondulada",
-  7: "7 - Plana Suave",
-  8: "8 - Ondulada Suave",
-  9: "9 - Rugosa Suave",
-  [-1]: "Sin dato"
-};
+export const FORMA_LABELS: Record<number, string> = EST_FORMA_LABELS;
 
 export const getLithologyStyle = (val: string, darkMode: boolean = true) => {
   const code = (val || '').toUpperCase();
@@ -77,15 +77,14 @@ export const getLithologyStyle = (val: string, darkMode: boolean = true) => {
     const b = parseInt(hex.substring(4, 6), 16) || 0;
     return {
       backgroundColor: `rgba(${r}, ${g}, ${b}, 0.18)`,
-      color: item.bg
+      color: item.bg,
     };
-  } else {
-    return { backgroundColor: item.bg, color: item.text };
   }
+  return { backgroundColor: item.bg, color: item.text };
 };
 
 export const getLithologyStyleNullable = (val: string | undefined, darkMode: boolean = true) => {
-  if (!val || val === "-1") {
+  if (!val || val === '-1') {
     return darkMode
       ? { backgroundColor: 'rgba(168, 85, 247, 0.05)', color: '#94a3b8' }
       : { backgroundColor: 'rgba(0, 0, 0, 0.02)', color: '#64748b' };
@@ -100,7 +99,61 @@ interface GetStructuralColumnsProps {
   handleCellChange: (index: number, field: keyof Discontinuidad, value: any) => void;
   deleteRow: (index: number) => void;
   insertDiscontinuidadRow: (index: number) => void;
-  handleKeyDown: (e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>, rowIndex: number, colName: keyof Discontinuidad) => void;
+  handleKeyDown: (
+    e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>,
+    rowIndex: number,
+    colName: keyof Discontinuidad
+  ) => void;
+}
+
+function buildSelectOptionsWithCurrent(baseOptions: string[], currentValue: unknown): string[] {
+  const cur = currentValue === undefined || currentValue === null ? '' : String(currentValue);
+  if (cur !== '' && !baseOptions.includes(cur)) {
+    return [cur, ...baseOptions];
+  }
+  return baseOptions;
+}
+
+function optionLabel(opt: string): string {
+  if (opt === '') return '—';
+  if (opt === '-1') return 'S/D (-1)';
+  return opt;
+}
+
+function renderCatalogSelectCell(
+  row: { disc: Discontinuidad; originalIndex: number },
+  field: keyof Discontinuidad,
+  value: unknown,
+  options: string[],
+  isSelected: boolean,
+  handleCellChange: GetStructuralColumnsProps['handleCellChange'],
+  handleKeyDown: GetStructuralColumnsProps['handleKeyDown'],
+  extraSelectClass = ''
+) {
+  const strVal = value === undefined || value === null ? '' : String(value);
+  if (!isSelected) {
+    return (
+      <span className="text-slate-300 block text-center truncate py-1.5 font-bold">
+        {formatEstValueDisplay(strVal)}
+      </span>
+    );
+  }
+  const merged = buildSelectOptionsWithCurrent(options, strVal);
+  return (
+    <select
+      id={`struct-cell-${field}-${row.originalIndex}`}
+      value={strVal}
+      onChange={(e) => handleCellChange(row.originalIndex, field, e.target.value)}
+      onKeyDown={(e) => handleKeyDown(e, row.originalIndex, field)}
+      className={`w-full bg-transparent border-0 px-2 py-1 text-cyan-200 focus:outline-none cursor-pointer text-center font-bold text-xs ${extraSelectClass}`}
+    >
+      {merged.map((opt) => (
+        <option key={opt || '__empty__'} value={opt} className="bg-navy-950 text-slate-200">
+          {optionLabel(opt)}
+        </option>
+      ))}
+    </select>
+  );
 }
 
 export function getStructuralColumns({
@@ -110,17 +163,19 @@ export function getStructuralColumns({
   handleCellChange,
   deleteRow,
   insertDiscontinuidadRow,
-  handleKeyDown
+  handleKeyDown,
 }: GetStructuralColumnsProps): GridColumn<{ disc: Discontinuidad; originalIndex: number }>[] {
   return [
     {
       key: 'id' as any,
-      label: '#',
+      label: 'Nro',
       width: 'w-16',
       type: 'readonly',
       isSticky: true,
       stickyLeft: 0,
-      renderCell: (row) => <div className="text-center font-bold text-slate-400 py-1.5">{row.disc.id}</div>
+      renderCell: (row) => (
+        <div className="text-center font-bold text-slate-400 py-1.5">{row.disc.id}</div>
+      ),
     },
     {
       key: 'taladro' as any,
@@ -129,7 +184,9 @@ export function getStructuralColumns({
       type: 'readonly',
       isSticky: true,
       stickyLeft: 64,
-      renderCell: () => <div className="text-center text-slate-400 py-1.5 truncate">{activeTaladroName}</div>
+      renderCell: () => (
+        <div className="text-center text-slate-400 py-1.5 truncate">{activeTaladroName}</div>
+      ),
     },
     {
       key: 'de' as any,
@@ -139,12 +196,16 @@ export function getStructuralColumns({
       isSticky: true,
       stickyLeft: 160,
       renderCell: (row) => (
-        <FormulaTooltipTrigger formulaId="struct_de_a_heredada" params={{ corrida: row.disc.corrida, de: row.disc.de, a: row.disc.a }} position="bottom">
+        <FormulaTooltipTrigger
+          formulaId="struct_de_a_heredada"
+          params={{ corrida: row.disc.corrida, de: row.disc.de, a: row.disc.a }}
+          position="bottom"
+        >
           <div className="text-center text-slate-400 py-1.5 font-mono">
-            {typeof row.disc.de === 'number' ? row.disc.de.toFixed(2) : (parseFloat(String(row.disc.de || 0)) || 0).toFixed(2)}
+            {formatEstFixedDisplay(row.disc.de, 2)}
           </div>
         </FormulaTooltipTrigger>
-      )
+      ),
     },
     {
       key: 'a' as any,
@@ -154,28 +215,38 @@ export function getStructuralColumns({
       isSticky: true,
       stickyLeft: 224,
       renderCell: (row) => (
-        <FormulaTooltipTrigger formulaId="struct_de_a_heredada" params={{ corrida: row.disc.corrida, de: row.disc.de, a: row.disc.a }} position="bottom">
+        <FormulaTooltipTrigger
+          formulaId="struct_de_a_heredada"
+          params={{ corrida: row.disc.corrida, de: row.disc.de, a: row.disc.a }}
+          position="bottom"
+        >
           <div className="text-center text-slate-400 py-1.5 font-mono">
-            {typeof row.disc.a === 'number' ? row.disc.a.toFixed(2) : (parseFloat(String(row.disc.a || 0)) || 0).toFixed(2)}
+            {formatEstFixedDisplay(row.disc.a, 2)}
           </div>
         </FormulaTooltipTrigger>
-      )
+      ),
     },
     {
       key: 'profundidad' as any,
       label: 'Prof.',
-      width: 'w-16',
+      width: 'w-20',
       type: 'number',
       isSticky: true,
       stickyLeft: 288,
       renderCell: (row, _index, isSelected) => {
-        const isOrphan = row.disc.corrida === 0;
-        const profNum = typeof row.disc.profundidad === 'number' ? row.disc.profundidad : (parseFloat(String(row.disc.profundidad || 0)) || 0);
+        const profVal = row.disc.profundidad;
+        const profNum = Number(profVal);
+        const isOrphan =
+          !isBlankValue(profVal) &&
+          !isNoDataValue(profVal) &&
+          Number.isFinite(profNum) &&
+          profNum >= 0 &&
+          (isBlankValue(row.disc.corrida) || Number(row.disc.corrida) <= 0);
         if (!isSelected) {
           return (
             <div className="flex items-center justify-center gap-1.5 w-full py-1.5 text-center">
               <span className="text-slate-200 block text-center truncate font-bold select-all">
-                {profNum.toFixed(2)}
+                {formatEstFixedDisplay(profVal, 2)}
               </span>
               {isOrphan && (
                 <span title="Profundidad huérfana: No corresponde a ningún tramo de corrida en LGG">
@@ -188,10 +259,10 @@ export function getStructuralColumns({
         return (
           <div className="flex items-center gap-1.5 w-full h-full px-1">
             <input
-              id={`struct-cell-${row.originalIndex}-profundidad`}
+              id={`struct-cell-profundidad-${row.originalIndex}`}
               type="number"
               step="0.01"
-              value={row.disc.profundidad}
+              value={profVal ?? ''}
               onChange={(e) => handleCellChange(row.originalIndex, 'profundidad', e.target.value)}
               onKeyDown={(e) => handleKeyDown(e, row.originalIndex, 'profundidad')}
               className="w-full bg-transparent border-0 text-center font-bold focus:outline-none focus:ring-1 focus:ring-blue-500 rounded py-1 text-cyan-200"
@@ -203,7 +274,7 @@ export function getStructuralColumns({
             )}
           </div>
         );
-      }
+      },
     },
     {
       key: 'lito1' as any,
@@ -212,16 +283,32 @@ export function getStructuralColumns({
       type: 'readonly',
       headerBgClass: 'text-purple-300',
       renderCell: (row) => {
-        const matchingCorrida = corridas.find(c => row.disc.profundidad >= c.de && row.disc.profundidad < c.a) || corridas.find(c => row.disc.profundidad === c.a);
-        const lito1 = matchingCorrida ? matchingCorrida.lito1 : (row.disc as any).lito1 || row.disc.litologia || '-';
+        const depthNum = Number(row.disc.profundidad);
+        const matchingCorrida =
+          !isBlankValue(row.disc.profundidad) && Number.isFinite(depthNum) && depthNum >= 0
+            ? findMatchingLggRunByDepth(depthNum, corridas)
+            : null;
+        const lito1 = (row.disc as any).lito1 ?? row.disc.litologia ?? matchingCorrida?.lito1 ?? '';
         return (
-          <FormulaTooltipTrigger formulaId="struct_lito_heredada" params={{ corrida: matchingCorrida?.corrida ?? row.disc.corrida, lito3: matchingCorrida?.lito3, lito1: matchingCorrida?.lito1, val: lito1 }} position="bottom">
-            <div className="w-full h-full flex items-center justify-center font-bold px-2 select-all text-center rounded py-1" style={getLithologyStyle(lito1, darkMode)}>
-              {lito1}
+          <FormulaTooltipTrigger
+            formulaId="struct_lito_heredada"
+            params={{
+              corrida: matchingCorrida?.corrida ?? row.disc.corrida,
+              lito3: matchingCorrida?.lito3 ?? row.disc.lito3,
+              lito1: lito1,
+              val: lito1,
+            }}
+            position="bottom"
+          >
+            <div
+              className="w-full h-full flex items-center justify-center font-bold px-2 select-all text-center rounded py-1"
+              style={getLithologyStyleNullable(lito1, darkMode)}
+            >
+              {formatEstValueDisplay(lito1)}
             </div>
           </FormulaTooltipTrigger>
         );
-      }
+      },
     },
     {
       key: 'lito2' as any,
@@ -230,14 +317,16 @@ export function getStructuralColumns({
       type: 'readonly',
       headerBgClass: 'text-purple-300',
       renderCell: (row) => {
-        const matchingCorrida = corridas.find(c => row.disc.profundidad >= c.de && row.disc.profundidad < c.a) || corridas.find(c => row.disc.profundidad === c.a);
-        const lito2 = matchingCorrida ? (matchingCorrida.lito2 || '-1') : (row.disc as any).lito2 || '-1';
+        const lito2 = (row.disc as any).lito2 ?? '';
         return (
-          <div className="w-full h-full flex items-center justify-center font-bold px-2 select-all text-center rounded py-1" style={getLithologyStyleNullable(lito2, darkMode)}>
-            {lito2 === "-1" ? "-" : lito2}
+          <div
+            className="w-full h-full flex items-center justify-center font-bold px-2 select-all text-center rounded py-1"
+            style={getLithologyStyleNullable(lito2, darkMode)}
+          >
+            {formatEstValueDisplay(lito2)}
           </div>
         );
-      }
+      },
     },
     {
       key: 'lito3' as any,
@@ -246,45 +335,34 @@ export function getStructuralColumns({
       type: 'readonly',
       headerBgClass: 'text-purple-300',
       renderCell: (row) => {
-        const matchingCorrida = corridas.find(c => row.disc.profundidad >= c.de && row.disc.profundidad < c.a) || corridas.find(c => row.disc.profundidad === c.a);
-        const lito3 = matchingCorrida ? (matchingCorrida.lito3 || '-1') : (row.disc as any).lito3 || '-1';
+        const lito3 = (row.disc as any).lito3 ?? '';
         return (
-          <div className="w-full h-full flex items-center justify-center font-bold px-2 select-all text-center rounded py-1" style={getLithologyStyleNullable(lito3, darkMode)}>
-            {lito3 === "-1" ? "-" : lito3}
+          <div
+            className="w-full h-full flex items-center justify-center font-bold px-2 select-all text-center rounded py-1"
+            style={getLithologyStyleNullable(lito3, darkMode)}
+          >
+            {formatEstValueDisplay(lito3)}
           </div>
         );
-      }
+      },
     },
     {
       key: 'tipo_estructura' as any,
       label: 'Tipo Estructura',
-      width: 'w-20',
+      width: 'w-24',
       type: 'select',
       headerBgClass: 'text-purple-300',
-      renderCell: (row, _idx, isSelected) => {
-        if (!isSelected) {
-          return (
-            <span className="text-slate-300 block text-center truncate py-1.5 font-bold">
-              {row.disc.tipo_estructura === "-1" ? "-" : row.disc.tipo_estructura}
-            </span>
-          );
-        }
-        return (
-          <select
-            id={`struct-cell-${row.originalIndex}-tipo_estructura`}
-            value={row.disc.tipo_estructura}
-            onChange={(e) => handleCellChange(row.originalIndex, 'tipo_estructura', e.target.value)}
-            onKeyDown={(e) => handleKeyDown(e, row.originalIndex, 'tipo_estructura')}
-            className="w-full bg-transparent border-0 px-2 py-1 text-cyan-200 focus:outline-none cursor-pointer font-bold select-none text-center text-xs"
-          >
-            {ESTRUCTURA_OPTIONS.map(opt => (
-              <option key={opt} value={opt} className="bg-navy-950 text-slate-200">
-                {opt === "-1" ? "Sin dato" : opt}
-              </option>
-            ))}
-          </select>
-        );
-      }
+      renderCell: (row, _idx, isSelected) =>
+        renderCatalogSelectCell(
+          row,
+          'tipo_estructura',
+          row.disc.tipo_estructura,
+          EST_STRUCTURE_OPTIONS,
+          isSelected,
+          handleCellChange,
+          handleKeyDown,
+          'select-none'
+        ),
     },
     {
       key: 'alfa' as any,
@@ -296,24 +374,22 @@ export function getStructuralColumns({
         if (!isSelected) {
           return (
             <span className="text-slate-200 block text-center truncate py-1.5 font-semibold">
-              {row.disc.alfa === -1 ? "-" : `${row.disc.alfa}°`}
+              {formatEstValueDisplay(row.disc.alfa, '°')}
             </span>
           );
         }
         return (
           <input
-            id={`struct-cell-${row.originalIndex}-alfa`}
+            id={`struct-cell-alfa-${row.originalIndex}`}
             type="number"
-            min="-1"
-            max="90"
-            step="0.1"
-            value={row.disc.alfa}
+            step="1"
+            value={row.disc.alfa ?? ''}
             onChange={(e) => handleCellChange(row.originalIndex, 'alfa', e.target.value)}
             onKeyDown={(e) => handleKeyDown(e, row.originalIndex, 'alfa')}
             className="w-full bg-transparent border-0 text-center focus:outline-none text-cyan-200 py-1 font-bold"
           />
         );
-      }
+      },
     },
     {
       key: 'beta' as any,
@@ -325,55 +401,127 @@ export function getStructuralColumns({
         if (!isSelected) {
           return (
             <span className="text-slate-200 block text-center truncate py-1.5 font-semibold">
-              {row.disc.beta === -1 ? "-" : `${row.disc.beta}°`}
+              {formatEstValueDisplay(row.disc.beta, '°')}
             </span>
           );
         }
         return (
           <input
-            id={`struct-cell-${row.originalIndex}-beta`}
+            id={`struct-cell-beta-${row.originalIndex}`}
             type="number"
-            min="-1"
-            max="360"
-            step="0.1"
-            value={row.disc.beta}
+            step="1"
+            value={row.disc.beta ?? ''}
             onChange={(e) => handleCellChange(row.originalIndex, 'beta', e.target.value)}
             onKeyDown={(e) => handleKeyDown(e, row.originalIndex, 'beta')}
             className="w-full bg-transparent border-0 text-center focus:outline-none text-cyan-200 py-1 font-bold"
           />
         );
-      }
+      },
     },
     {
-      key: 'forma' as any,
-      label: 'Forma',
-      width: 'w-32',
-      type: 'select',
-      headerBgClass: 'text-indigo-300',
+      key: 'dip' as any,
+      label: 'Dip (°)',
+      width: 'w-20',
+      type: 'number',
+      headerBgClass: 'text-purple-300',
       renderCell: (row, _idx, isSelected) => {
         if (!isSelected) {
           return (
-            <span className="text-slate-300 block text-center truncate py-1.5 font-semibold">
-              {row.disc.forma === -1 ? "-" : FORMA_LABELS[row.disc.forma]}
+            <span className="text-slate-200 block text-center truncate py-1.5 font-semibold">
+              {formatEstValueDisplay(row.disc.dip, '°')}
             </span>
           );
         }
         return (
+          <input
+            id={`struct-cell-dip-${row.originalIndex}`}
+            type="number"
+            step="0.01"
+            value={row.disc.dip ?? ''}
+            onChange={(e) => handleCellChange(row.originalIndex, 'dip', e.target.value)}
+            onKeyDown={(e) => handleKeyDown(e, row.originalIndex, 'dip')}
+            className="w-full bg-transparent border-0 text-center focus:outline-none text-cyan-200 py-1 font-bold"
+          />
+        );
+      },
+    },
+    {
+      key: 'azimuth' as any,
+      label: 'Azimuth (°)',
+      width: 'w-24',
+      type: 'number',
+      headerBgClass: 'text-purple-300',
+      renderCell: (row, _idx, isSelected) => {
+        if (!isSelected) {
+          return (
+            <span className="text-slate-200 block text-center truncate py-1.5 font-semibold">
+              {formatEstValueDisplay(row.disc.azimuth, '°')}
+            </span>
+          );
+        }
+        return (
+          <input
+            id={`struct-cell-azimuth-${row.originalIndex}`}
+            type="number"
+            step="0.01"
+            value={row.disc.azimuth ?? ''}
+            onChange={(e) => handleCellChange(row.originalIndex, 'azimuth', e.target.value)}
+            onKeyDown={(e) => handleKeyDown(e, row.originalIndex, 'azimuth')}
+            className="w-full bg-transparent border-0 text-center focus:outline-none text-cyan-200 py-1 font-bold"
+          />
+        );
+      },
+    },
+    {
+      key: 'forma' as any,
+      label: 'Forma',
+      width: 'w-36',
+      type: 'select',
+      headerBgClass: 'text-indigo-300',
+      renderCell: (row, _idx, isSelected) => {
+        const curVal = row.disc.forma;
+        const strVal = curVal === undefined || curVal === null ? '' : String(curVal);
+        if (!isSelected) {
+          const label = isBlankValue(strVal)
+            ? '—'
+            : isNoDataValue(strVal)
+              ? EST_FORMA_LABELS[-1]
+              : EST_FORMA_LABELS[Number(strVal)] || strVal;
+          return (
+            <span className="text-slate-300 block text-center truncate py-1.5 font-semibold">
+              {label}
+            </span>
+          );
+        }
+        const baseOpts = EST_FORMA_OPTIONS.map((v) => String(v));
+        const merged = buildSelectOptionsWithCurrent(baseOpts, strVal);
+        return (
           <select
-            id={`struct-cell-${row.originalIndex}-forma`}
-            value={row.disc.forma}
-            onChange={(e) => handleCellChange(row.originalIndex, 'forma', parseInt(e.target.value) || 1)}
+            id={`struct-cell-forma-${row.originalIndex}`}
+            value={strVal}
+            onChange={(e) => {
+              const raw = e.target.value;
+              handleCellChange(row.originalIndex, 'forma', raw === '' ? '' : parseInt(raw, 10));
+            }}
             onKeyDown={(e) => handleKeyDown(e, row.originalIndex, 'forma')}
             className="w-full bg-transparent border-0 px-1 py-1 text-cyan-200 focus:outline-none cursor-pointer text-center font-bold text-xs"
           >
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9, -1].map(val => (
-              <option key={val} value={val} className="bg-navy-950 text-slate-200">
-                {FORMA_LABELS[val]}
-              </option>
-            ))}
+            {merged.map((opt) => {
+              const label =
+                opt === ''
+                  ? '—'
+                  : opt === '-1'
+                    ? EST_FORMA_LABELS[-1]
+                    : EST_FORMA_LABELS[Number(opt)] || opt;
+              return (
+                <option key={opt || '__empty__'} value={opt} className="bg-navy-950 text-slate-200">
+                  {label}
+                </option>
+              );
+            })}
           </select>
         );
-      }
+      },
     },
     {
       key: 'rugosidad' as any,
@@ -385,27 +533,26 @@ export function getStructuralColumns({
         if (!isSelected) {
           return (
             <span className="text-slate-200 block text-center truncate py-1.5 font-semibold">
-              {row.disc.rugosidad === -1 ? "-" : row.disc.rugosidad}
+              {formatEstValueDisplay(row.disc.rugosidad)}
             </span>
           );
         }
         return (
           <input
-            id={`struct-cell-${row.originalIndex}-rugosidad`}
+            id={`struct-cell-rugosidad-${row.originalIndex}`}
             type="number"
-            min="-1"
-            max="9"
-            value={row.disc.rugosidad}
+            step="1"
+            value={row.disc.rugosidad ?? ''}
             onChange={(e) => handleCellChange(row.originalIndex, 'rugosidad', e.target.value)}
             onKeyDown={(e) => handleKeyDown(e, row.originalIndex, 'rugosidad')}
             className="w-full bg-transparent border-0 text-center focus:outline-none text-cyan-200 py-1 font-bold"
           />
         );
-      }
+      },
     },
     {
       key: 'jrc10' as any,
-      label: 'JNRC10',
+      label: 'JRC10',
       width: 'w-24',
       type: 'number',
       headerBgClass: 'text-indigo-300',
@@ -413,23 +560,22 @@ export function getStructuralColumns({
         if (!isSelected) {
           return (
             <span className="text-slate-200 block text-center truncate py-1.5 font-bold">
-              {row.disc.jrc10 === -1 ? "-" : row.disc.jrc10}
+              {formatEstValueDisplay(row.disc.jrc10)}
             </span>
           );
         }
         return (
           <input
-            id={`struct-cell-${row.originalIndex}-jrc10`}
+            id={`struct-cell-jrc10-${row.originalIndex}`}
             type="number"
-            min="-1"
-            max="20"
-            value={row.disc.jrc10}
+            step="1"
+            value={row.disc.jrc10 ?? ''}
             onChange={(e) => handleCellChange(row.originalIndex, 'jrc10', e.target.value)}
             onKeyDown={(e) => handleKeyDown(e, row.originalIndex, 'jrc10')}
             className="w-full bg-transparent border-0 text-center focus:outline-none text-cyan-200 font-bold py-1"
           />
         );
-      }
+      },
     },
     {
       key: 'abertura' as any,
@@ -441,23 +587,22 @@ export function getStructuralColumns({
         if (!isSelected) {
           return (
             <span className="text-slate-200 block text-center truncate py-1.5 font-semibold">
-              {row.disc.abertura === -1 ? "-" : `${row.disc.abertura} mm`}
+              {formatEstValueDisplay(row.disc.abertura, ' mm')}
             </span>
           );
         }
         return (
           <input
-            id={`struct-cell-${row.originalIndex}-abertura`}
+            id={`struct-cell-abertura-${row.originalIndex}`}
             type="number"
-            min="-1"
             step="0.01"
-            value={row.disc.abertura}
+            value={row.disc.abertura ?? ''}
             onChange={(e) => handleCellChange(row.originalIndex, 'abertura', e.target.value)}
             onKeyDown={(e) => handleKeyDown(e, row.originalIndex, 'abertura')}
             className="w-full bg-transparent border-0 text-center focus:outline-none text-cyan-200 font-bold py-1"
           />
         );
-      }
+      },
     },
     {
       key: 'weathering' as any,
@@ -465,30 +610,16 @@ export function getStructuralColumns({
       width: 'w-36',
       type: 'select',
       headerBgClass: 'text-amber-300',
-      renderCell: (row, _idx, isSelected) => {
-        if (!isSelected) {
-          return (
-            <span className="text-slate-300 block text-center truncate py-1.5 font-bold">
-              {row.disc.weathering === "-1" ? "-" : row.disc.weathering}
-            </span>
-          );
-        }
-        return (
-          <select
-            id={`struct-cell-${row.originalIndex}-weathering`}
-            value={row.disc.weathering}
-            onChange={(e) => handleCellChange(row.originalIndex, 'weathering', e.target.value)}
-            onKeyDown={(e) => handleKeyDown(e, row.originalIndex, 'weathering')}
-            className="w-full bg-transparent border-0 px-2 py-1 text-cyan-200 focus:outline-none cursor-pointer text-center font-bold text-xs"
-          >
-            {INTEMPERISMO_OPTIONS.map(opt => (
-              <option key={opt} value={opt} className="bg-navy-950 text-slate-200">
-                {opt === "-1" ? "Sin dato" : opt}
-              </option>
-            ))}
-          </select>
-        );
-      }
+      renderCell: (row, _idx, isSelected) =>
+        renderCatalogSelectCell(
+          row,
+          'weathering',
+          row.disc.weathering,
+          EST_WEATHERING_OPTIONS,
+          isSelected,
+          handleCellChange,
+          handleKeyDown
+        ),
     },
     {
       key: 'espesor' as any,
@@ -500,23 +631,22 @@ export function getStructuralColumns({
         if (!isSelected) {
           return (
             <span className="text-slate-200 block text-center truncate py-1.5 font-semibold">
-              {row.disc.espesor === -1 ? "-" : `${row.disc.espesor} mm`}
+              {formatEstValueDisplay(row.disc.espesor, ' mm')}
             </span>
           );
         }
         return (
           <input
-            id={`struct-cell-${row.originalIndex}-espesor`}
+            id={`struct-cell-espesor-${row.originalIndex}`}
             type="number"
-            min="-1"
             step="0.01"
-            value={row.disc.espesor}
+            value={row.disc.espesor ?? ''}
             onChange={(e) => handleCellChange(row.originalIndex, 'espesor', e.target.value)}
             onKeyDown={(e) => handleKeyDown(e, row.originalIndex, 'espesor')}
             className="w-full bg-transparent border-0 text-center focus:outline-none text-cyan-200 py-1 font-bold"
           />
         );
-      }
+      },
     },
     {
       key: 'relleno1' as any,
@@ -524,30 +654,16 @@ export function getStructuralColumns({
       width: 'w-32',
       type: 'select',
       headerBgClass: 'text-amber-300',
-      renderCell: (row, _idx, isSelected) => {
-        if (!isSelected) {
-          return (
-            <span className="text-slate-350 block text-center truncate py-1.5 font-semibold">
-              {row.disc.relleno1 === "-1" ? "-" : row.disc.relleno1}
-            </span>
-          );
-        }
-        return (
-          <select
-            id={`struct-cell-${row.originalIndex}-relleno1`}
-            value={row.disc.relleno1}
-            onChange={(e) => handleCellChange(row.originalIndex, 'relleno1', e.target.value)}
-            onKeyDown={(e) => handleKeyDown(e, row.originalIndex, 'relleno1')}
-            className="w-full bg-transparent border-0 px-2 py-1 text-cyan-200 focus:outline-none cursor-pointer text-center font-bold text-xs"
-          >
-            {RELLENO_OPTIONS.map(opt => (
-              <option key={opt} value={opt} className="bg-navy-950 text-slate-200">
-                {opt === "-1" ? "Sin dato" : opt}
-              </option>
-            ))}
-          </select>
-        );
-      }
+      renderCell: (row, _idx, isSelected) =>
+        renderCatalogSelectCell(
+          row,
+          'relleno1',
+          row.disc.relleno1,
+          EST_RELLENO1_OPTIONS,
+          isSelected,
+          handleCellChange,
+          handleKeyDown
+        ),
     },
     {
       key: 'relleno2' as any,
@@ -555,30 +671,16 @@ export function getStructuralColumns({
       width: 'w-32',
       type: 'select',
       headerBgClass: 'text-amber-300',
-      renderCell: (row, _idx, isSelected) => {
-        if (!isSelected) {
-          return (
-            <span className="text-slate-355 block text-center truncate py-1.5 font-semibold">
-              {(!row.disc.relleno2 || row.disc.relleno2 === "-1") ? "-" : row.disc.relleno2}
-            </span>
-          );
-        }
-        return (
-          <select
-            id={`struct-cell-${row.originalIndex}-relleno2`}
-            value={row.disc.relleno2 || '-1'}
-            onChange={(e) => handleCellChange(row.originalIndex, 'relleno2', e.target.value)}
-            onKeyDown={(e) => handleKeyDown(e, row.originalIndex, 'relleno2')}
-            className="w-full bg-transparent border-0 px-2 py-1 text-cyan-200 focus:outline-none cursor-pointer text-center font-bold text-xs"
-          >
-            {RELLENO_OPTIONS.map(opt => (
-              <option key={opt} value={opt} className="bg-navy-950 text-slate-200">
-                {opt === "-1" ? "Sin dato" : opt}
-              </option>
-            ))}
-          </select>
-        );
-      }
+      renderCell: (row, _idx, isSelected) =>
+        renderCatalogSelectCell(
+          row,
+          'relleno2',
+          row.disc.relleno2,
+          EST_RELLENO2_OPTIONS,
+          isSelected,
+          handleCellChange,
+          handleKeyDown
+        ),
     },
     {
       key: 'dureza_pared' as any,
@@ -586,31 +688,16 @@ export function getStructuralColumns({
       width: 'w-48',
       type: 'select',
       headerBgClass: 'text-emerald-300',
-      renderCell: (row, _idx, isSelected) => {
-        const normDureza = normalizeStrength(row.disc.dureza_pared);
-        if (!isSelected) {
-          return (
-            <span className="text-slate-300 block text-center truncate py-1.5 font-bold">
-              {normDureza === "-1" ? "-" : normDureza}
-            </span>
-          );
-        }
-        return (
-          <select
-            id={`struct-cell-${row.originalIndex}-dureza_pared`}
-            value={normDureza}
-            onChange={(e) => handleCellChange(row.originalIndex, 'dureza_pared', normalizeStrength(e.target.value))}
-            onKeyDown={(e) => handleKeyDown(e, row.originalIndex, 'dureza_pared')}
-            className="w-full bg-transparent border-0 px-2 py-1 text-cyan-200 focus:outline-none cursor-pointer text-center font-bold text-xs"
-          >
-            {RESISTENCIA_OPTIONS.map(opt => (
-              <option key={opt} value={opt} className="bg-navy-950 text-slate-200">
-                {opt === "-1" ? "Sin dato" : opt}
-              </option>
-            ))}
-          </select>
-        );
-      }
+      renderCell: (row, _idx, isSelected) =>
+        renderCatalogSelectCell(
+          row,
+          'dureza_pared',
+          normalizeEstStrengthOrKeep(row.disc.dureza_pared),
+          EST_STRENGTH_OPTIONS,
+          isSelected,
+          handleCellChange,
+          handleKeyDown
+        ),
     },
     {
       key: 'agua' as any,
@@ -618,30 +705,16 @@ export function getStructuralColumns({
       width: 'w-44',
       type: 'select',
       headerBgClass: 'text-emerald-300',
-      renderCell: (row, _idx, isSelected) => {
-        if (!isSelected) {
-          return (
-            <span className="text-slate-300 block text-center truncate py-1.5 font-bold">
-              {row.disc.agua === "-1" ? "-" : row.disc.agua}
-            </span>
-          );
-        }
-        return (
-          <select
-            id={`struct-cell-${row.originalIndex}-agua`}
-            value={row.disc.agua}
-            onChange={(e) => handleCellChange(row.originalIndex, 'agua', e.target.value)}
-            onKeyDown={(e) => handleKeyDown(e, row.originalIndex, 'agua')}
-            className="w-full bg-transparent border-0 px-2 py-1 text-cyan-200 focus:outline-none cursor-pointer text-center font-bold text-xs"
-          >
-            {AGUA_OPTIONS.map(opt => (
-              <option key={opt} value={opt} className="bg-navy-950 text-slate-200">
-                {opt === "-1" ? "Sin dato" : opt}
-              </option>
-            ))}
-          </select>
-        );
-      }
+      renderCell: (row, _idx, isSelected) =>
+        renderCatalogSelectCell(
+          row,
+          'agua',
+          row.disc.agua,
+          EST_WATER_OPTIONS,
+          isSelected,
+          handleCellChange,
+          handleKeyDown
+        ),
     },
     {
       key: 'geotecnico' as any,
@@ -653,21 +726,21 @@ export function getStructuralColumns({
         if (!isSelected) {
           return (
             <span className="text-slate-200 block text-center truncate py-1.5 font-semibold">
-              {row.disc.geotecnico}
+              {formatEstValueDisplay(row.disc.geotecnico)}
             </span>
           );
         }
         return (
           <input
-            id={`struct-cell-${row.originalIndex}-geotecnico`}
+            id={`struct-cell-geotecnico-${row.originalIndex}`}
             type="text"
-            value={row.disc.geotecnico}
+            value={row.disc.geotecnico ?? ''}
             onChange={(e) => handleCellChange(row.originalIndex, 'geotecnico', e.target.value)}
             onKeyDown={(e) => handleKeyDown(e, row.originalIndex, 'geotecnico')}
             className="w-full bg-transparent border-0 text-center focus:outline-none text-cyan-200 py-1 font-bold"
           />
         );
-      }
+      },
     },
     {
       key: 'comentario' as any,
@@ -685,7 +758,7 @@ export function getStructuralColumns({
         }
         return (
           <input
-            id={`struct-cell-${row.originalIndex}-comentario`}
+            id={`struct-cell-comentario-${row.originalIndex}`}
             type="text"
             value={row.disc.comentario || ''}
             onChange={(e) => handleCellChange(row.originalIndex, 'comentario', e.target.value)}
@@ -693,7 +766,7 @@ export function getStructuralColumns({
             className="w-full bg-transparent border-0 text-left focus:outline-none text-cyan-200 py-1 px-2 font-semibold"
           />
         );
-      }
+      },
     },
     {
       key: 'corrida' as any,
@@ -703,9 +776,9 @@ export function getStructuralColumns({
       headerBgClass: 'text-emerald-300',
       renderCell: (row) => (
         <div className="text-center font-bold text-slate-400 py-1.5">
-          {row.originalIndex + 1}
+          {isBlankValue(row.disc.corrida) || Number(row.disc.corrida) <= 0 ? '—' : row.disc.corrida}
         </div>
-      )
+      ),
     },
     {
       key: 'accion' as any,
@@ -716,7 +789,7 @@ export function getStructuralColumns({
       stickyRight: 0,
       renderCell: (row, _idx, isSelected) => {
         if (!isSelected) {
-          return null; // Ocultar botones de acciones en filas inactivas para máxima ligereza
+          return null;
         }
         return (
           <div className="flex justify-center items-center gap-1.5 h-full bg-navy-950/95 px-1">
@@ -736,7 +809,7 @@ export function getStructuralColumns({
             </button>
           </div>
         );
-      }
-    }
+      },
+    },
   ];
 }

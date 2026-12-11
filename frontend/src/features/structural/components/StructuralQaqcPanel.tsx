@@ -9,7 +9,7 @@ import {
   Zap,
   Tag
 } from 'lucide-react';
-import type { ValidationAlert } from '../../../utils/qaqcValidator';
+import type { ValidationAlert } from '../../../types/validation';
 import type { Discontinuidad } from '../structuralColumns';
 
 interface StructuralQaqcPanelProps {
@@ -36,21 +36,34 @@ export default function StructuralQaqcPanel({
     const safeDiscs = Array.isArray(discontinuidades) ? discontinuidades : [];
     const safeAlerts = Array.isArray(alerts) ? alerts : [];
 
-    // Filter structural-only alerts
-    const structuralAlerts = safeAlerts.filter(a => a && a.field && a.field.startsWith('struct-'));
+    // Filter structural-only alerts (supports both SSOT `section === 'ESTRUCTURAL'` / `struct-cell-*` and legacy `struct-*`)
+    const structuralAlerts = safeAlerts.filter(a => {
+      if (!a) return false;
+      if (a.section === 'ESTRUCTURAL') return true;
+      const target = a.fieldId ?? a.field ?? '';
+      return target.startsWith('struct-');
+    });
 
     // Map alert fields to display titles
     const getAlertContext = (fieldId: string) => {
       if (!fieldId) return { column: 'General' };
 
-      const parts = fieldId.split('-'); // e.g. struct-jrc10-0 or struct-profundidad-1
-      const key = parts[1]; // jrc10 or profundidad
+      const parts = fieldId.split('-'); // e.g. struct-cell-jrc10-0 or struct-jrc10-0
+      const key = parts[1] === 'cell' && parts.length >= 4 ? parts[2] : parts[1];
       let column = 'General';
       switch (key) {
+        case 'taladro': column = 'Taladro'; break;
+        case 'de': column = 'De'; break;
+        case 'a': column = 'A'; break;
         case 'profundidad': column = 'Profundidad'; break;
+        case 'lito1': column = 'Lito 1'; break;
+        case 'lito2': column = 'Lito 2'; break;
+        case 'lito3': column = 'Lito 3'; break;
         case 'tipo_estructura': column = 'Tipo Estructura'; break;
         case 'alfa': column = 'Alfa'; break;
         case 'beta': column = 'Beta'; break;
+        case 'dip': column = 'Dip'; break;
+        case 'azimuth': column = 'Azimuth'; break;
         case 'forma': column = 'Forma'; break;
         case 'rugosidad': column = 'Rugosidad'; break;
         case 'jrc10': column = 'JRC10'; break;
@@ -63,6 +76,7 @@ export default function StructuralQaqcPanel({
         case 'agua': column = 'Presencia Agua'; break;
         case 'geotecnico': column = 'Geotécnico'; break;
         case 'comentario': column = 'Comentario'; break;
+        case 'campana': column = 'Campaña'; break;
       }
       return { column };
     };
@@ -78,22 +92,28 @@ export default function StructuralQaqcPanel({
     let validJrcCount = 0;
 
     safeDiscs.forEach(d => {
-      const alfaVal = safeFloat(d.alfa, -1);
-      if (alfaVal !== -1) {
-        sumAlfa += alfaVal;
-        validAlfaCount++;
+      if (d.alfa !== '' && d.alfa !== undefined && d.alfa !== null) {
+        const alfaVal = safeFloat(d.alfa, -1);
+        if (alfaVal !== -1) {
+          sumAlfa += alfaVal;
+          validAlfaCount++;
+        }
       }
 
-      const betaVal = safeFloat(d.beta, -1);
-      if (betaVal !== -1) {
-        sumBeta += betaVal;
-        validBetaCount++;
+      if (d.beta !== '' && d.beta !== undefined && d.beta !== null) {
+        const betaVal = safeFloat(d.beta, -1);
+        if (betaVal !== -1) {
+          sumBeta += betaVal;
+          validBetaCount++;
+        }
       }
 
-      const jrcVal = safeFloat(d.jrc10, -1);
-      if (jrcVal !== -1) {
-        sumJrc += jrcVal;
-        validJrcCount++;
+      if (d.jrc10 !== '' && d.jrc10 !== undefined && d.jrc10 !== null) {
+        const jrcVal = safeFloat(d.jrc10, -1);
+        if (jrcVal !== -1) {
+          sumJrc += jrcVal;
+          validJrcCount++;
+        }
       }
     });
 
@@ -101,8 +121,8 @@ export default function StructuralQaqcPanel({
     const avgBeta = validBetaCount > 0 ? sumBeta / validBetaCount : 0.0;
     const avgJrc = validJrcCount > 0 ? sumJrc / validJrcCount : 0.0;
 
-    const criticalCount = structuralAlerts.filter(a => a.type === 'CRITICAL').length;
-    const warningCount = structuralAlerts.filter(a => a.type === 'WARNING').length;
+    const criticalCount = structuralAlerts.filter(a => a.type === 'CRITICAL' || a.type === 'CRITICA' || a.type === 'ALERTA').length;
+    const warningCount = structuralAlerts.filter(a => a.type === 'WARNING' || a.type === 'ADVERTENCIA').length;
     const vacioCount = structuralAlerts.filter(a => a.type === 'VACIO').length;
 
     const handleAlertFix = (fieldId: string) => {
@@ -217,17 +237,18 @@ export default function StructuralQaqcPanel({
             ) : (
               <div className="space-y-2.5 max-h-[480px] overflow-y-auto pr-1 scrollbar-thin">
                 {structuralAlerts.map((alert, index) => {
-                  const isCritical = alert.type === 'CRITICA' || alert.type === 'CRITICAL';
-                  const context = getAlertContext(alert.fieldId ?? alert.field ?? '');
+                  const isCritical = alert.type === 'CRITICA' || alert.type === 'CRITICAL' || alert.type === 'ALERTA';
+                  const targetFieldId = alert.fieldId ?? alert.field ?? '';
+                  const context = getAlertContext(targetFieldId);
 
-                  // Extract row number (1-based for the user)
-                  const match = (alert.fieldId ?? alert.field ?? '').match(/\d+/);
-                  const rowNumber = match ? parseInt(match[0], 10) + 1 : 'N/A';
+                  // Extract trailing row index reliably (handles e.g. struct-cell-jrc10-0 without catching '10' in 'jrc10')
+                  const match = targetFieldId.match(/-(\d+)$/);
+                  const rowNumber = match ? parseInt(match[1], 10) + 1 : 'N/A';
 
                   return (
                     <div
                       key={index}
-                      onClick={() => handleAlertFix(alert.fieldId ?? alert.field ?? '')}
+                      onClick={() => handleAlertFix(targetFieldId)}
                       className={`group p-3 rounded-xl border transition-all duration-200 cursor-pointer flex items-center justify-between ${isCritical
                         ? 'bg-red-500/5 hover:bg-red-500/10 border-red-500/25 hover:border-red-500/40'
                         : 'bg-amber-500/5 hover:bg-amber-500/10 border-amber-500/25 hover:border-amber-500/40'

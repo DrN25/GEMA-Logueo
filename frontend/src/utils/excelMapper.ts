@@ -213,7 +213,7 @@ export function processExcelData(
 
     let campanaName = String(getVal('campana') || '').trim();
     if (!campanaName || campanaName === 'None') {
-      campanaName = 'SIN-CAMPANA';
+      campanaName = '';
     }
 
     taladrosSet.add(taladroName);
@@ -466,7 +466,7 @@ export function processExcelDataGeneric(
 
     let campanaName = String(getVal('campana') || '').trim();
     if (!campanaName || campanaName === 'None') {
-      campanaName = 'SIN-CAMPANA';
+      campanaName = '';
     }
 
     taladrosSet.add(taladroName);

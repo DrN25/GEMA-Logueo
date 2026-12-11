@@ -1,7 +1,7 @@
 import { useMemo, useState, useRef, useCallback } from 'react';
 import { FileSpreadsheet } from 'lucide-react';
 import type { EnsayoPlt } from '../../App';
-import type { ValidationAlert } from '../../utils/qaqcValidator';
+import type { ValidationAlert } from '../../types/validation';
 import ExcelImportModal from '../../components/common/ExcelImportModal';
 import PltQaqcPanel from './components/PltQaqcPanel';
 import PltDashboardPanel from './components/PltDashboardPanel';
@@ -112,7 +112,7 @@ export default function PltView({
   const handleAlertFix = (fieldId: string) => {
     setActiveSubTab('plt');
 
-    // Extraer índice y nombre de campo de e.g. "plt-from_m-0"
+    // Extraer índice y nombre de campo de "plt-cell-<col>-<idx>" o legado "plt-<col>-<idx>"
     const parts = fieldId.split('-');
     let index: number | null = null;
     let fieldName = '';
@@ -122,7 +122,11 @@ export default function PltView({
       const parsedIndex = parseInt(lastPart, 10);
       if (!isNaN(parsedIndex)) {
         index = parsedIndex;
-        fieldName = parts[1]; // e.g. "from_m"
+        if (parts[1] === 'cell' && parts.length >= 4) {
+          fieldName = parts[2];
+        } else {
+          fieldName = parts[1];
+        }
       }
     }
 
@@ -134,25 +138,9 @@ export default function PltView({
       let el: HTMLElement | null = null;
 
       if (index !== null && fieldName) {
-        // Campos con renderCell personalizado en pltColumns.tsx
-        const customFields = ['fecha', 'nro_muestra', 'litologia_1', 'litologia_2', 'litologia_3'];
-        if (customFields.includes(fieldName)) {
-          el = document.getElementById(`plt-cell-${index}-${fieldName}`);
-        } else {
-          // Campos estándar renderizados por BaseEditableGrid
-          const pltColMap: Record<string, number> = {
-            'fecha': 0, 'nro_muestra': 1, 'nro_caja': 2, 'corrida_desde': 3, 'corrida_hasta': 4,
-            'from_m': 5, 'to_m': 6, 'este_m': 7, 'norte_m': 8, 'elevacion_msnm': 9,
-            'tipo_de_ensayo': 10, 'diametro_taladro_nominacion': 11, 'litologia_1': 12,
-            'litologia_2': 13, 'litologia_3': 14, 'd_mm': 15, 'p_instr_kn': 16,
-            'tipo_rotura_code': 17, 'direccion_rotura_code': 18, 'ejecutadoPor': 19,
-            'observaciones': 20
-          };
-          const colIdx = pltColMap[fieldName];
-          if (colIdx !== undefined) {
-            el = document.getElementById(`plt-cell-${index}-${colIdx}`);
-          }
-        }
+        el =
+          document.getElementById(`plt-cell-${index}-${fieldName}`) ||
+          document.getElementById(`plt-cell-${fieldName}-${index}`);
       }
 
       // Fallback a buscar por el fieldId original si existe en DOM
@@ -162,22 +150,11 @@ export default function PltView({
 
       // Si aún no se ha renderizado el input, forzamos un click en el elemento TD
       if (!el && index !== null && fieldName) {
-        const pltColMap: Record<string, number> = {
-          'fecha': 0, 'nro_muestra': 1, 'nro_caja': 2, 'corrida_desde': 3, 'corrida_hasta': 4,
-          'from_m': 5, 'to_m': 6, 'este_m': 7, 'norte_m': 8, 'elevacion_msnm': 9,
-          'tipo_de_ensayo': 10, 'diametro_taladro_nominacion': 11, 'litologia_1': 12,
-          'litologia_2': 13, 'litologia_3': 14, 'd_mm': 15, 'p_instr_kn': 16,
-          'tipo_rotura_code': 17, 'direccion_rotura_code': 18, 'ejecutadoPor': 19,
-          'observaciones': 20
-        };
-        const colIdx = pltColMap[fieldName];
-        if (colIdx !== undefined) {
-          const tdEl = document.getElementById(`plt-cell-td-${index}-${colIdx}`);
-          if (tdEl) {
-            tdEl.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
-            tdEl.click();
-            return;
-          }
+        const tdEl = document.getElementById(`plt-cell-td-${index}-${fieldName}`);
+        if (tdEl) {
+          tdEl.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+          tdEl.click();
+          return;
         }
       }
 

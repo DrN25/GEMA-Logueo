@@ -446,11 +446,11 @@ export default function FormulasModal({ isOpen, onClose }: FormulasModalProps) {
                     </thead>
                     <tbody>
                       {[
-                        ["W1 (Fresca)", 9, 6],
-                        ["W2 (Ligeramente)", 7, 5],
-                        ["W3 (Moderado)", 5, 3],
-                        ["W4 (Altamente)", 3, 1],
-                        ["W5 (Completamente)", 1, 0]
+                        ["UWF (Fresca)", 5, 6],
+                        ["SWD (Ligeramente)", 4, 5],
+                        ["MWM (Moderado)", 3, 3],
+                        ["HWA (Altamente)", 1, 1],
+                        ["CWC / RS (Descompuesta)", 0, 0]
                       ].map(([k, q, ve]) => (
                         <tr key={k as string} className="border-b border-navy-900 hover:bg-navy-900/10">
                           <td className="py-1.5 px-2 text-slate-300 font-semibold">{k}</td>
@@ -477,11 +477,11 @@ export default function FormulasModal({ isOpen, onClose }: FormulasModalProps) {
                     </thead>
                     <tbody>
                       {[
-                        ["Seca", 10, 15],
-                        ["Húmeda", 7, 10],
-                        ["Mojada", 4, 7],
-                        ["Goteo", 4, 4],
-                        ["Flujo libre", 0, 0]
+                        ["CDC (Seca)", 10, 15],
+                        ["DPH (Húmeda)", 7, 10],
+                        ["WTM (Mojada)", 7, 7],
+                        ["DGE (Goteo)", 4, 4],
+                        ["FGF (Flujo libre)", 0, 0]
                       ].map(([k, q, ve]) => (
                         <tr key={k as string} className="border-b border-navy-900 hover:bg-navy-900/10">
                           <td className="py-1.5 px-2 text-slate-300 font-semibold">{k}</td>

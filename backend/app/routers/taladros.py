@@ -1,16 +1,20 @@
 import math
 import re
 from datetime import date, datetime, timedelta
-from fastapi import APIRouter, HTTPException, Depends, Query
+from fastapi import APIRouter, Body, HTTPException, Depends, Query
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from app.schemas import TaladroSchema, CorridaSchema, SurveySchema, DiscontinuidadSchema, EnsayoPltSchema
 from app.database import get_db
 from app import models
 from app.core.migration_service import GemaMigrationEngine
+from app.validation.adapters.payload_adapter import snapshot_from_payload
+from app.validation.contracts import Operation
+from app.validation.service import ValidationService, get_validation_service
 
 router = APIRouter(
     prefix="/api/taladros",
@@ -46,19 +50,26 @@ def normalize_strength(val) -> str:
         return val_str
     return "-1"
 
-def to_m(val) -> float:
+def to_m(val) -> Optional[float]:
+    """Convierte valor numérico a float finito sin mutar negativos ni vacíos a 0.0."""
+    if val is None or isinstance(val, bool):
+        return None
     try:
-        v = float(val) if val is not None else 0.0
+        f = float(val)
     except (ValueError, TypeError):
-        return 0.0
-    return 0.0 if v < 0 else round(v, 4)
+        return None
+    if not math.isfinite(f):
+        return None
+    return round(f, 4)
 
-def to_int0(val) -> int:
+def to_int0(val) -> Optional[int]:
+    if val is None or isinstance(val, bool):
+        return None
     try:
-        v = int(val) if val is not None else 0
+        v = int(val)
     except (ValueError, TypeError):
-        return 0
-    return 0 if v < 0 else v
+        return None
+    return v
 
 def calc_frf(lrf_val) -> int:
     """Calcula el número de fragmentos de roca fracturada (FRF) a partir de LRF (m)."""
@@ -314,10 +325,10 @@ def get_taladro(name: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Sondaje no encontrado en GEMA")
         
     collar = s.collar
-    geologo = s.Geotecnico or "RD/RB"  # ─── DECLARACIÓN INTEGRADA DE VARIABLE GEOLOGO ───
-    
+    geologo = s.Geotecnico if s.Geotecnico is not None else ""
+
     campana_obj = db.query(models.Campaña).filter_by(CampañaID=s.CampañaID).first()
-    campana_str = campana_obj.NombreCampaña if campana_obj else "Campaña 2020"
+    campana_str = campana_obj.NombreCampaña if campana_obj else ""
 
     turno_global = "D"
     if s.TurnoID:
@@ -334,6 +345,7 @@ def get_taladro(name: str, db: Session = Depends(get_db)):
     geotecnico_map = {g.GeotecnicoID: g.NombreCompleto.strip() for g in db.query(models.Geotecnico).all()}
     tipo_ensayo_map = {t.TipoEnsayoPLT_ID: t.Codigo.strip() for t in db.query(models.TipoEnsayoPLT).all()}
     diametro_map = {d.DiametroID: d.Codigo.strip() for d in db.query(models.DiametroPerfora).all()}
+    factor_k_map = {fk.FactorK_ID: float(fk.FactorK) for fk in db.query(models.FactorK_PLT).all()}
 
     # 1. Recuperar Trayectorias (Surveys)
     surveys_list = []
@@ -341,20 +353,25 @@ def get_taladro(name: str, db: Session = Depends(get_db)):
     for srv in db_surveys:
         surveys_list.append(SurveySchema(
             id=srv.SurveyID,
-            depth=float(srv.Profundidad),
-            dip=float(srv.Inclinacion),
-            azimuth=float(srv.Azimut)
+            depth=float(srv.Profundidad) if srv.Profundidad is not None else None,
+            dip=float(srv.Inclinacion) if srv.Inclinacion is not None else None,
+            azimuth=float(srv.Azimut) if srv.Azimut is not None else None,
         ))
 
-    # 2. Recuperar Corridas (LGG)
+    # 2. Recuperar Corridas (LGG) — Opción A: NULL -> -1 solo donde allow_m1=True; NULL -> None/"" donde allow_m1=False
     corridas_list = []
     db_corridas = db.query(models.LogueoGeotecnicoGeneral).filter_by(SondajeID=s.SondajeID).order_by(models.LogueoGeotecnicoGeneral.IntervaloDe).all()
-    for idx, c in enumerate(db_corridas):
-        # Conversión segura a punto flotante
-        rec_val = float(c.LongitudRecuperada) if c.LongitudRecuperada is not None else 0.0
-        rqd_val = float(c.SumaFragmentos10cm) if c.SumaFragmentos10cm is not None else 0.0
-        lrf_val = float(c.LongitudRocaFracturada) if c.LongitudRocaFracturada is not None else 0.0
-        frf_val = int(c.FRF) if c.FRF is not None else calc_frf(lrf_val)
+    for c in db_corridas:
+        rec_val = float(c.LongitudRecuperada) if c.LongitudRecuperada is not None else None
+        rqd_val = float(c.SumaFragmentos10cm) if c.SumaFragmentos10cm is not None else -1.0
+        lrf_val = float(c.LongitudRocaFracturada) if c.LongitudRocaFracturada is not None else -1.0
+        if c.FRF is not None:
+            frf_val = int(c.FRF)
+        elif c.LongitudRocaFracturada is None:
+            frf_val = -1
+        else:
+            frf_val = calc_frf(float(c.LongitudRocaFracturada))
+        sf_val = float(c.SmallFrag_m) if c.SmallFrag_m is not None else -1.0
 
         corridas_list.append(CorridaSchema(
             id=c.LogueoGeneralID,
@@ -365,13 +382,13 @@ def get_taladro(name: str, db: Session = Depends(get_db)):
             rqd_m=rqd_val,
             lrf_m=lrf_val,
             frf=frf_val,
-            small_frag_m=-1.0,
-            lito1=lito_map.get(c.Litologia1ID) or "-1",
-            lito2=lito_map.get(c.Litologia2ID) or "-1",
-            lito3=lito_map.get(c.Litologia3ID) or "-1",
+            small_frag_m=sf_val,
+            lito1=lito_map.get(c.Litologia1ID, ""),
+            lito2=lito_map.get(c.Litologia2ID, ""),
+            lito3=lito_map.get(c.Litologia3ID, ""),
             resistencia=normalize_strength(c.ResistenciaEstimada),
-            orientacion="X",                    # Campo opcional por defecto
-            offset=0.0,                         # Campo opcional por defecto
+            orientacion=None,
+            offset=None,
             tipo_est1=est_map.get(c.TipoEstructura1ID) or "-1",
             tipo_est2=est_map.get(c.TipoEstructura2ID) or "-1",
             frac_nat=c.NumFracturasNaturales if c.NumFracturasNaturales is not None else -1,
@@ -380,18 +397,27 @@ def get_taladro(name: str, db: Session = Depends(get_db)):
             frac_buz90=c.NumFracBuz60 if c.NumFracBuz60 is not None else -1,
             abertura=float(c.Abertura) if c.Abertura is not None else -1.0,
             rugosidad=safe_int(c.Rugosidad, -1),
-            jrc10=int(round(float(c.JRC10))) if c.JRC10 is not None else -1,
+            jrc10=round(float(c.JRC10), 2) if c.JRC10 is not None else -1.0,
             intemperismo=c.GradoIntemperismo or "-1",
             relleno1=c.TipoRelleno1 or "-1",
             relleno2=c.TipoRelleno2 or "-1",
             espesor=float(c.EspesorRelleno) if c.EspesorRelleno is not None else -1.0,
             agua_obs=c.PresenciaAgua or "-1",
-            comentarios=c.Comentarios or ""
+            comentarios=c.Comentarios if c.Comentarios is not None else "",
         ))
 
     # 3. Recuperar Discontinuidades Estructurales (EST)
     discontinuidades_list = []
-    db_discs = db.query(models.LogueoEstructural).filter_by(SondajeID=s.SondajeID).order_by(models.LogueoEstructural.Profundidad).all()
+    db_discs = (
+        db.query(models.LogueoEstructural)
+        .filter_by(SondajeID=s.SondajeID)
+        .order_by(
+            models.LogueoEstructural.IntervaloDe,
+            models.LogueoEstructural.Profundidad,
+            models.LogueoEstructural.LogueoEstructuralID,
+        )
+        .all()
+    )
 
     # Precomputar corridas en floats + mapa de intervalos para derivar el número
     # de corrida de cada discontinuidad sin O(n*m) sobre Decimal (perf: 631x257).
@@ -415,20 +441,28 @@ def get_taladro(name: str, db: Session = Depends(get_db)):
             corrida_num = interval_map.get(
                 (round(float(d.IntervaloDe), 2), round(float(d.IntervaloA), 2)), 1)
 
+        l1_code = lito_map.get(d.Litologia1ID, "")
+        l2_code = lito_map.get(d.Litologia2ID, "")
+        l3_code = lito_map.get(d.Litologia3ID, "")
         discontinuidades_list.append(DiscontinuidadSchema(
             id=d.LogueoEstructuralID,
             de=float(d.IntervaloDe),
             a=float(d.IntervaloA),
-            profundidad=float(d.Profundidad) if d.Profundidad is not None else float(d.IntervaloDe),
-            litologia=lito_map.get(d.Litologia1ID) or "-1",
-            litologia2=lito_map.get(d.Litologia2ID) or "-1",
-            litologia3=lito_map.get(d.Litologia3ID) or "-1",
+            profundidad=float(d.Profundidad) if d.Profundidad is not None else -1.0,
+            litologia=l1_code,
+            lito1=l1_code,
+            lito2=l2_code,
+            litologia2=l2_code,
+            lito3=l3_code,
+            litologia3=l3_code,
             tipo_estructura=est_map.get(d.TipoEstructuraID) or "-1",
             alfa=float(d.Alpha) if d.Alpha is not None else -1.0,
             beta=float(d.Beta) if d.Beta is not None else -1.0,
+            dip=float(d.Dip) if d.Dip is not None else None,
+            azimuth=float(d.Azimuth) if d.Azimuth is not None else None,
             forma=safe_int(d.Forma, -1),
             rugosidad=safe_int(d.Rugosidad, -1),
-            jrc10=int(round(float(d.JRC10))) if d.JRC10 is not None else -1,
+            jrc10=round(float(d.JRC10), 2) if d.JRC10 is not None else -1.0,
             abertura=float(d.Abertura) if d.Abertura is not None else -1.0,
             weathering=d.GradoIntemperismo or "-1",
             espesor=float(d.EspesorRelleno) if d.EspesorRelleno is not None else -1.0,
@@ -436,70 +470,82 @@ def get_taladro(name: str, db: Session = Depends(get_db)):
             relleno2=d.TipoRelleno2 or "-1",
             dureza_pared=normalize_strength(d.DurezaParedEstructura),
             agua=d.PresenciaAgua or "-1",
-            geotecnico=geotecnico_map.get(d.GeotecnicoID) or "-1",
-            comentario=d.IntervaloComentario or "",
+            geotecnico=geotecnico_map.get(d.GeotecnicoID, ""),
+            comentario=d.IntervaloComentario if d.IntervaloComentario is not None else "",
             corrida=corrida_num
         ))
 
-    # 4. Recuperar Ensayos PLT
+    # 4. Recuperar Ensayos PLT (sin valores inventados cuando BD tiene NULL)
     ensayos_plt_list = []
     db_plts = db.query(models.EnsayoPLT).filter_by(SondajeID=s.SondajeID).order_by(models.EnsayoPLT.From_m).all()
     for plt in db_plts:
-        espesor_mm = float(plt.Espesor_D_cm * 10) if plt.Espesor_D_cm else 0.0
+        espesor_mm = round(float(plt.Espesor_D_cm * 10), 2) if plt.Espesor_D_cm is not None else None
+        cd_val = float(plt.CorridaDesde_m) if plt.CorridaDesde_m is not None else None
+        ch_val = float(plt.CorridaHasta_m) if plt.CorridaHasta_m is not None else None
+        from_val = float(plt.From_m) if plt.From_m is not None else None
+        to_val = float(plt.To_m) if plt.To_m is not None else None
+        verif_corr = ""
+        if cd_val is not None and ch_val is not None and from_val is not None and to_val is not None:
+            verif_corr = "OK" if (cd_val <= from_val <= to_val <= ch_val) else "Error"
+        verif_long = "OK" if plt.MuestraValidaLong is True else ("Error" if plt.MuestraValidaLong is False else "")
+        nro_caja_val = int(plt.NroCaja) if (plt.NroCaja and str(plt.NroCaja).lstrip("-").isdigit()) else None
+
         ensayos_plt_list.append(EnsayoPltSchema(
             id=plt.EnsayoPLT_ID,
-            fecha=plt.FechaEnsayo.strftime("%Y-%m-%d") if plt.FechaEnsayo else "2020-08-20",
-            nro_muestra=plt.NroMuestra or "",
-            nro_caja=int(plt.NroCaja) if (plt.NroCaja and plt.NroCaja.isdigit()) else 0,
-            from_m=float(plt.From_m) if plt.From_m else 0.0,
-            to_m=float(plt.To_m) if plt.To_m else 0.0,
-            verif_corrida="OK",
-            long_de_corrida_m=float(plt.LongCorrida_m) if plt.LongCorrida_m else 0.0,
-            este_m=float(plt.CoordenadaEste) if plt.CoordenadaEste else 0.0,
-            norte_m=float(plt.CoordenadaNorte) if plt.CoordenadaNorte else 0.0,
-            elevacion_msnm=float(plt.Elevacion) if plt.Elevacion else 0.0,
-            long_de_muestra_mm=float(plt.LongMuestra_mm) if plt.LongMuestra_mm else 0.0,
-            tipo_de_ensayo=tipo_ensayo_map.get(plt.TipoEnsayoPLT_ID, "D"),
-            diametro_taladro_nominacion=diametro_map.get(plt.DiametroID, "HQ"),
-            litologia_1=lito_map.get(plt.LitologiaID_1, "LMT"),
-            litologia_2=lito_map.get(plt.LitologiaID_2, "-"),
-            litologia_3=lito_map.get(plt.LitologiaID_3, "-"),
-            tipo_litologico=plt.TipoLitologico or "",
+            fecha=plt.FechaEnsayo.strftime("%Y-%m-%d") if plt.FechaEnsayo else "",
+            nro_muestra=plt.NroMuestra if plt.NroMuestra is not None else "",
+            nro_caja=nro_caja_val,
+            corrida_desde=cd_val,
+            corrida_hasta=ch_val,
+            from_m=from_val,
+            to_m=to_val,
+            verif_corrida=verif_corr,
+            long_de_corrida_m=float(plt.LongCorrida_m) if plt.LongCorrida_m is not None else None,
+            este_m=float(plt.CoordenadaEste) if plt.CoordenadaEste is not None else None,
+            norte_m=float(plt.CoordenadaNorte) if plt.CoordenadaNorte is not None else None,
+            elevacion_msnm=float(plt.Elevacion) if plt.Elevacion is not None else None,
+            long_de_muestra_mm=float(plt.LongMuestra_mm) if plt.LongMuestra_mm is not None else None,
+            tipo_de_ensayo=tipo_ensayo_map.get(plt.TipoEnsayoPLT_ID, ""),
+            diametro_taladro_nominacion=diametro_map.get(plt.DiametroID, ""),
+            litologia_1=lito_map.get(plt.LitologiaID_1, ""),
+            litologia_2=lito_map.get(plt.LitologiaID_2, ""),
+            litologia_3=lito_map.get(plt.LitologiaID_3, ""),
+            tipo_litologico=plt.TipoLitologico if plt.TipoLitologico is not None else "",
             d_mm=espesor_mm,
-            verif_de_longitud="OK" if plt.MuestraValidaLong else "Error",
-            p_instr_kn=float(plt.FuerzaP_kN) if plt.FuerzaP_kN else 0.0,
-            tipo_rotura_code=rotura_map.get(plt.TipoFracturaPLT_ID, "M"),
-            direccion_rotura_code=dir_map.get(plt.DireccionID, "Na"),
-            ejecutadoPor=plt.EjecutadoPor or "",
-            is_mpa=float(plt.Is_MPa) if plt.Is_MPa else 0.0,
-            fact_corr=float(plt.FactorCorr) if plt.FactorCorr else 1.0,
-            is_50_mpa=float(plt.Is50_MPa) if plt.Is50_MPa else 0.0,
-            factor_k=10.0,
-            ucs=float(plt.UCS_MPa) if plt.UCS_MPa else 0.0,
-            isrm_indice_r=isrm_map.get(plt.ResistenciaISRM_ID, "R4"),
-            observaciones=plt.Observaciones or ""
+            verif_de_longitud=verif_long,
+            p_instr_kn=float(plt.FuerzaP_kN) if plt.FuerzaP_kN is not None else None,
+            tipo_rotura_code=rotura_map.get(plt.TipoFracturaPLT_ID, ""),
+            direccion_rotura_code=dir_map.get(plt.DireccionID, ""),
+            ejecutadoPor=plt.EjecutadoPor if plt.EjecutadoPor is not None else "",
+            is_mpa=float(plt.Is_MPa) if plt.Is_MPa is not None else None,
+            fact_corr=float(plt.FactorCorr) if plt.FactorCorr is not None else None,
+            is_50_mpa=float(plt.Is50_MPa) if plt.Is50_MPa is not None else None,
+            factor_k=factor_k_map.get(plt.FactorK_ID),
+            ucs=float(plt.UCS_MPa) if plt.UCS_MPa is not None else None,
+            isrm_indice_r=isrm_map.get(plt.ResistenciaISRM_ID, ""),
+            observaciones=plt.Observaciones if plt.Observaciones is not None else ""
         ))
 
     return TaladroSchema(
         name=name,
-        proyecto=s.Proyecto or "Proyecto A",
+        proyecto=s.Proyecto if s.Proyecto is not None else "",
         geologo=geologo,
-        diametro=s.DiametroPerfora or "HQ",
-        inclinacion=float(s.InclinacionTaladro) if s.InclinacionTaladro else -60.0,
+        diametro=s.DiametroPerfora if s.DiametroPerfora is not None else "",
+        inclinacion=float(s.InclinacionTaladro) if s.InclinacionTaladro is not None else None,
         campana=campana_str,
-        fecha_registro=s.FechaRegistro.strftime("%Y-%m-%d") if s.FechaRegistro else "2020-08-20",
-        
+        fecha_registro=s.FechaRegistro.strftime("%Y-%m-%d") if s.FechaRegistro else "",
+
         # --- COLUMNAS CONECTADAS (Traducción Relacional -> Frontend) ---
-        collar_este_proyectado=float(collar.CoordenadaEsteProyectado) if (collar and collar.CoordenadaEsteProyectado is not None) else 0.0,
-        collar_norte_proyectado=float(collar.CoordenadaNorteProyectado) if (collar and collar.CoordenadaNorteProyectado is not None) else 0.0,
-        collar_cota_proyectado=float(collar.ElevacionProyectado) if (collar and collar.ElevacionProyectado is not None) else 0.0,
-        prof_final_eoh_proyectada=float(collar.ProfundidadTotalProyectada) if (collar and collar.ProfundidadTotalProyectada is not None) else -1.0,
+        collar_este_proyectado=float(collar.CoordenadaEsteProyectado) if (collar and collar.CoordenadaEsteProyectado is not None) else None,
+        collar_norte_proyectado=float(collar.CoordenadaNorteProyectado) if (collar and collar.CoordenadaNorteProyectado is not None) else None,
+        collar_cota_proyectado=float(collar.ElevacionProyectado) if (collar and collar.ElevacionProyectado is not None) else None,
+        prof_final_eoh_proyectada=float(collar.ProfundidadTotalProyectada) if (collar and collar.ProfundidadTotalProyectada is not None) else None,
         comentarios_proyectado=collar.ComentariosProyectado if (collar and collar.ComentariosProyectado is not None) else "",
-        
-        collar_este=float(collar.CoordenadaEste) if collar else 0.0,
-        collar_norte=float(collar.CoordenadaNorte) if collar else 0.0,
-        collar_cota=float(collar.Elevacion) if collar else 0.0,
-        prof_final_eoh=float(collar.ProfundidadTotal) if collar else -1.0,
+
+        collar_este=float(collar.CoordenadaEste) if (collar and collar.CoordenadaEste is not None) else None,
+        collar_norte=float(collar.CoordenadaNorte) if (collar and collar.CoordenadaNorte is not None) else None,
+        collar_cota=float(collar.Elevacion) if (collar and collar.Elevacion is not None) else None,
+        prof_final_eoh=float(collar.ProfundidadTotal) if (collar and collar.ProfundidadTotal is not None) else None,
         comentarios=collar.Comentarios if (collar and collar.Comentarios is not None) else "",
         turno=turno_global,
         surveys=surveys_list,
@@ -508,14 +554,45 @@ def get_taladro(name: str, db: Session = Depends(get_db)):
         ensayos_plt=ensayos_plt_list
     )
 
+def validate_and_parse_taladro_payload(
+    raw_payload: Dict[str, Any],
+    service: ValidationService,
+) -> TaladroSchema:
+    """Evalúa el sondaje en la compuerta SSOT Operation.SAVE antes de tocar Pydantic o BD."""
+    snapshot = snapshot_from_payload(raw_payload)
+    val_result = service.evaluate_taladro(snapshot, Operation.SAVE)
+    if not val_result.can_save:
+        blocking_issues = [f.to_front_dict() for f in val_result.findings if f.blocking]
+        warnings = [f.to_front_dict() for f in val_result.findings if not f.blocking]
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "El sondaje tiene errores críticos o campos obligatorios vacíos (SSOT).",
+                "summary": val_result.summary,
+                "issues": blocking_issues,
+                "warnings": warnings,
+                "ruleset_version": val_result.ruleset_version,
+            },
+        )
+    try:
+        return TaladroSchema.model_validate(raw_payload)
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=exc.errors()) from exc
+
+
 @router.post("")
-def save_taladro(taladro: TaladroSchema, db: Session = Depends(get_db)):
-    """Crea o actualiza un taladro migrándolo de forma directa al esquema físico de GEMA.
+def save_taladro(
+    raw_payload: Dict[str, Any] = Body(...),
+    db: Session = Depends(get_db),
+    service: ValidationService = Depends(get_validation_service),
+):
+    """Crea o actualiza un taladro verificando reglas SSOT antes de migrar a SQL Server.
 
     Retry automático: si el INSERT de un sondaje NUEVO colisiona por PK (dos guardados
     simultáneos leyendo el mismo MAX(SondajeID), ya que la tabla no es IDENTITY), se
     reintenta 1 vez — el segundo intento calcula el MAX actualizado y no vuelve a colisionar.
     """
+    taladro = validate_and_parse_taladro_payload(raw_payload, service)
     for attempt in range(2):
         try:
             engine = GemaMigrationEngine(db)

@@ -22,7 +22,7 @@ interface Corrida {
   lito2?: string;
   lito3?: string;
   resistencia: string;
-  orientacion: string;
+  orientacion?: string;
   offset?: number;
   tipo_est1: string;
   tipo_est2?: string;
@@ -44,26 +44,32 @@ interface Corrida {
 
 interface Discontinuidad {
   id: number;
-  de: number;
-  a: number;
-  profundidad: number;
+  de: number | string;
+  a: number | string;
+  profundidad: number | string;
   litologia: string;
   tipo_estructura: string;
-  alfa: number;
-  beta: number;
-  forma: number;
-  rugosidad: number;
-  jrc10: number;
-  abertura: number;
+  alfa: number | string;
+  beta: number | string;
+  dip?: number | string;
+  azimuth?: number | string;
+  forma: number | string;
+  rugosidad: number | string;
+  jrc10: number | string;
+  abertura: number | string;
   weathering: string;
-  espesor: number;
+  espesor: number | string;
   relleno1: string;
   relleno2?: string;
   dureza_pared: string;
   agua: string;
   geotecnico: string;
   comentario?: string;
-  corrida: number;
+  corrida: number | string;
+  campana?: number | string;
+  lito1?: string;
+  lito2?: string;
+  lito3?: string;
 }
 
 interface EnsayoPlt {
@@ -624,9 +630,12 @@ export default function ReportsPdf({ activeTaladro, taladros, onSelectTaladro }:
     const to = parseFloat(dailyReportMetadata.depthTo);
     if (isNaN(from) || isNaN(to)) return { count: 0, avgJrc: 0 };
 
-    const matches = activeTaladro.discontinuidades.filter(d => d.profundidad >= from && d.profundidad <= to);
+    const matches = activeTaladro.discontinuidades.filter(d => {
+      const p = Number(d.profundidad);
+      return Number.isFinite(p) && p >= from && p <= to;
+    });
     const count = matches.length;
-    const jrcSum = matches.reduce((sum, d) => sum + (d.jrc10 || 0), 0);
+    const jrcSum = matches.reduce((sum, d) => sum + (Number(d.jrc10) || 0), 0);
     const avgJrc = count > 0 ? parseFloat((jrcSum / count).toFixed(1)) : 0;
 
     return { count, avgJrc };

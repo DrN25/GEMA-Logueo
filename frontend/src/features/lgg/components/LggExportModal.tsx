@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { Corrida } from '../useLggState';
 import { calculateRowRmr } from '../../../utils/formulaEngine';
+import { computeFrfFromLrf } from '../lggUiHelpers';
 
 interface ExportField {
   key: string;
@@ -37,8 +38,6 @@ const EXPORT_FIELDS: ExportField[] = [
   { key: 'lito3', label: 'LITO 3', isCheck: false, group: 'Geología y Alteración' },
   { key: 'resistencia', label: 'Resistencia Máxima Estimada (ISRM)', isCheck: false, group: 'Geología y Alteración' },
   { key: 'intemperismo', label: 'Grado Intemp. (ISRM)', isCheck: false, group: 'Geología y Alteración' },
-  { key: 'orientacion', label: 'Linea de Orientac.', isCheck: false, group: 'Registro Estructural' },
-  { key: 'offset', label: 'Desplaz. 0°-360° (Offset)', isCheck: false, group: 'Registro Estructural' },
   { key: 'tipo_est1', label: 'Tipo Estructura', isCheck: false, group: 'Registro Estructural' },
   { key: 'tipo_est2', label: 'Tipo Estructura 2', isCheck: false, group: 'Registro Estructural' },
   { key: 'frf', label: 'FRF', isCheck: false, group: 'Registro Estructural' },
@@ -125,8 +124,8 @@ export default function LggExportModal({
 
   if (!isOpen) return null;
 
-  const lastRowTaladroName = () => activeTaladroName || "FEGT25-001";
-  const lastRowGeologo = () => activeTaladroGeologo || "RD/RB";
+  const lastRowTaladroName = () => activeTaladroName || "";
+  const lastRowGeologo = () => activeTaladroGeologo || "";
   const lastRowFecha = () => activeTaladroFecha || new Date().toISOString().split('T')[0];
 
   const getExportFieldValue = (row: Corrida, _idx: number, key: string) => {
@@ -183,14 +182,12 @@ export default function LggExportModal({
       case 'small_frag_m': return clean(row.small_frag_m, true);
       case 'sum_control': return sumControlVal;
       case 'check_lr_rqd_lrf': return errLrRqdLrf ? '✘' : '✔';
-      case 'frf': return row.lrf_m > 0 ? Math.floor(Math.round(row.lrf_m * 100) / 5) + 1 : 0;
+      case 'frf': return computeFrfFromLrf(row.lrf_m);
       case 'frac_nat': return clean(row.frac_nat, true);
       case 'lito1': return clean(row.lito1);
       case 'lito2': return clean(row.lito2);
       case 'lito3': return clean(row.lito3);
       case 'resistencia': return clean(row.resistencia);
-      case 'orientacion': return clean(row.orientacion);
-      case 'offset': return clean(row.offset, true);
       case 'tipo_est1': return clean(row.tipo_est1);
       case 'tipo_est2': return clean(row.tipo_est2);
       case 'frac_buz30': return clean(row.frac_buz30, true);

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AlertOctagon, AlertTriangle, CheckCircle, Minimize2, MapPin, Tag, ArrowLeftRight, HelpCircle } from 'lucide-react';
-import type { QaQcAlert } from '../../utils/qaQcRules';
+import type { QaQcAlert } from '../../types/validation';
 
 interface ValidationPanelProps {
   alerts: QaQcAlert[];
@@ -130,7 +130,8 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
     return { tab: 'LGG', column: 'General' };
   };
 
-  const criticalCount = alerts.filter(a => a.type === 'CRITICA').length;
+  const isCriticalType = (t: string) => t === 'CRITICA' || t === 'CRITICAL' || t === 'ALERTA';
+  const criticalCount = alerts.filter(a => isCriticalType(a.type)).length;
   const warningCount = alerts.filter(a => a.type === 'ADVERTENCIA').length;
   const vacioCount = alerts.filter(a => a.type === 'VACIO').length;
 
@@ -244,11 +245,11 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
         ) : (
           [...alerts]
             .sort((a, b) => {
-              const weight = { 'CRITICA': 0, 'CRITICAL': 0, 'ADVERTENCIA': 1, 'WARNING': 1, 'VACIO': 2 };
-              return weight[a.type] - weight[b.type];
+              const weight: Record<string, number> = { 'ALERTA': 0, 'CRITICA': 0, 'CRITICAL': 0, 'ADVERTENCIA': 1, 'WARNING': 1, 'VACIO': 2 };
+              return (weight[a.type] ?? 3) - (weight[b.type] ?? 3);
             })
             .map((alert, idx) => {
-              const isCritical = alert.type === 'CRITICA';
+              const isCritical = isCriticalType(alert.type);
               const isWarning = alert.type === 'ADVERTENCIA';
               const context = getAlertContext(alert.fieldId);
 

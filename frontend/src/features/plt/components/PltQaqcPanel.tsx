@@ -13,7 +13,7 @@ import {
     TrendingUp
 } from 'lucide-react';
 import type { EnsayoPlt } from '../../../App';
-import type { ValidationAlert } from '../../../utils/qaqcValidator';
+import type { ValidationAlert } from '../../../types/validation';
 
 interface PltQaqcPanelProps {
     ensayos_plt: EnsayoPlt[];

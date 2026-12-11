@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import BaseEditableGrid, { type GridColumn } from '../../../components/common/BaseEditableGrid';
 import { FormulaTooltipTrigger } from '../../../components/common/FormulaTooltip';
+import { getFillingClass } from '../../../utils/formulaEngine';
 
 interface RmrGridProps {
   calculatedRows?: any[];
@@ -17,10 +18,9 @@ const getQualityColor = (rmr: number) => {
   return "text-red-400 border-red-500/20 bg-red-500/5";
 };
 
-const getClasificacionRelleno = (relleno: string) => {
-  if (!relleno || relleno === "cwf") return 3; // Sin relleno
-  if (["FBX", "QZ", "SIO", "SU", "OX", "ep"].includes(relleno)) return 2; // Relleno duro
-  return 1; // Relleno blando
+const getClasificacionRelleno = (relleno: string): number | string => {
+  const cls = getFillingClass(relleno);
+  return cls !== null ? cls : '-';
 };
 
 export default function RmrGrid({
@@ -49,10 +49,10 @@ export default function RmrGrid({
         rqd_m: row.rqd_m,
         rqd_pct: isErr ? '-' : `${rmrRes.rqd_pct}%`,
         lrf_m: row.lrf_m,
-        frf: rmrRes.frf || 0,
+        frf: isErr ? '-' : rmrRes.frf,
         frac_nat: row.frac_nat,
-        total_frac: rmrRes.total_frac || 0,
-        ff_1_m: isErr ? '-' : Math.round((rmrRes.total_frac || 0) / (rmrRes.perf || 1)),
+        total_frac: isErr ? '-' : rmrRes.total_frac,
+        ff_1_m: isErr ? '-' : rmrRes.ff_1_m,
         spacing_mm: isErr ? '-' : rmrRes.spacing_mm,
         resistencia: row.resistencia,
         tipo_est1: row.tipo_est1,

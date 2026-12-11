@@ -1,126 +1,160 @@
-from pydantic import BaseModel, Field
-from typing import List, Optional, Dict, Any
+from pydantic import BeforeValidator, BaseModel, Field
+from typing import Annotated, Any, List, Optional
+
+
+def _blank_to_none(val: Any) -> Any:
+    """Convierte cadena vacía o espacios a None sin mutar 0 ni -1."""
+    if isinstance(val, str) and val.strip() == "":
+        return None
+    return val
+
+
+def _blank_to_empty_str(val: Any) -> Any:
+    if val is None:
+        return None
+    return str(val).strip()
+
+
+def _coerce_jrc_int_to_float(val: Any) -> Any:
+    return _blank_to_none(val)
+
+
+BlankFloat = Annotated[Optional[float], BeforeValidator(_blank_to_none)]
+BlankInt = Annotated[Optional[int], BeforeValidator(_blank_to_none)]
+BlankStr = Annotated[Optional[str], BeforeValidator(_blank_to_empty_str)]
+
 
 class SurveySchema(BaseModel):
     id: Optional[int] = None          # SurveyID (para UPSERT: UPDATE vs INSERT)
-    depth: float = Field(..., description="Profundidad de la lectura de survey en metros")
-    dip: float = Field(..., description="Dip / Inclinación (0 a 90 grados)")
-    azimuth: float = Field(..., description="Azimut (0 a 360 grados)")
+    depth: BlankFloat = Field(default=None, description="Profundidad de la lectura de survey en metros")
+    dip: BlankFloat = Field(default=None, description="Dip / Inclinación (0 a 90 grados)")
+    azimuth: BlankFloat = Field(default=None, description="Azimut (0 a 360 grados)")
+
 
 class CorridaSchema(BaseModel):
     id: Optional[int] = None          # LogueoGeneralID (para UPSERT: UPDATE vs INSERT)
-    corrida: int
-    de: float
-    a: float
-    rec_m: float
-    rqd_m: float
-    lrf_m: float
-    frf: Optional[int] = 0               # FRF (Calculado de LRF)
-    small_frag_m: Optional[float] = 0.0  # Campo virtual para balance de fragmentos
-    lito1: str
-    lito2: Optional[str] = "-1"
-    lito3: Optional[str] = "-1"
-    resistencia: str
-    orientacion: Optional[str] = "X"     # Opcional (No está en BD física)
-    offset: Optional[float] = 0.0        # Opcional (No está en BD física)
-    tipo_est1: str
-    tipo_est2: Optional[str] = "-1"
-    frac_nat: int
-    frac_buz30: int
-    frac_buz60: int
-    frac_buz90: int
-    abertura: float
-    rugosidad: int
-    jrc10: int
-    intemperismo: str
-    relleno1: str
-    relleno2: Optional[str] = "-1"
-    espesor: float
-    agua_obs: str
+    corrida: BlankInt = None
+    de: BlankFloat = None
+    a: BlankFloat = None
+    rec_m: BlankFloat = None
+    rqd_m: BlankFloat = None
+    lrf_m: BlankFloat = None
+    frf: BlankInt = None
+    small_frag_m: BlankFloat = None
+    lito1: Optional[str] = None
+    lito2: Optional[str] = None
+    lito3: Optional[str] = None
+    resistencia: Optional[str] = None
+    orientacion: Optional[str] = None
+    offset: BlankFloat = None
+    tipo_est1: Optional[str] = None
+    tipo_est2: Optional[str] = None
+    frac_nat: BlankInt = None
+    frac_buz30: BlankInt = None
+    frac_buz60: BlankInt = None
+    frac_buz90: BlankInt = None
+    abertura: BlankFloat = None
+    rugosidad: BlankInt = None
+    jrc10: Annotated[Optional[float], BeforeValidator(_coerce_jrc_int_to_float)] = None
+    intemperismo: Optional[str] = None
+    relleno1: Optional[str] = None
+    relleno2: Optional[str] = None
+    espesor: BlankFloat = None
+    agua_obs: Optional[str] = None
     comentarios: Optional[str] = ""
 
+
 class DiscontinuidadSchema(BaseModel):
-    id: int
-    de: float
-    a: float
-    profundidad: float
-    litologia: str
-    litologia2: Optional[str] = "-1"
-    litologia3: Optional[str] = "-1"
-    tipo_estructura: str
-    alfa: float
-    beta: float
-    forma: int
-    rugosidad: int
-    jrc10: int
-    abertura: float
-    weathering: str
-    espesor: float
-    relleno1: str
-    relleno2: Optional[str] = "-1"
-    dureza_pared: str
-    agua: str
-    geotecnico: str
+    id: Optional[int] = None
+    de: BlankFloat = None
+    a: BlankFloat = None
+    profundidad: BlankFloat = None
+    litologia: Optional[str] = None
+    lito1: Optional[str] = None
+    lito2: Optional[str] = None
+    litologia2: Optional[str] = None
+    lito3: Optional[str] = None
+    litologia3: Optional[str] = None
+    tipo_estructura: Optional[str] = None
+    alfa: BlankFloat = None
+    beta: BlankFloat = None
+    dip: BlankFloat = None
+    azimuth: BlankFloat = None
+    forma: BlankInt = None
+    rugosidad: BlankInt = None
+    jrc10: Annotated[Optional[float], BeforeValidator(_coerce_jrc_int_to_float)] = None
+    abertura: BlankFloat = None
+    weathering: Optional[str] = None
+    espesor: BlankFloat = None
+    relleno1: Optional[str] = None
+    relleno2: Optional[str] = None
+    dureza_pared: Optional[str] = None
+    agua: Optional[str] = None
+    geotecnico: Optional[str] = None
     comentario: Optional[str] = ""
-    corrida: int
+    corrida: BlankInt = None
+
 
 class EnsayoPltSchema(BaseModel):
     id: Optional[int] = None
-    fecha: str
-    nro_muestra: str
-    nro_caja: int
-    from_m: float
-    to_m: float
-    verif_corrida: str
-    long_de_corrida_m: float
-    este_m: float
-    norte_m: float
-    elevacion_msnm: float
-    long_de_muestra_mm: float
-    tipo_de_ensayo: str
-    diametro_taladro_nominacion: str
-    litologia_1: Optional[str] = ""
-    litologia_2: Optional[str] = ""
-    litologia_3: Optional[str] = ""
-    tipo_litologico: Optional[str] = ""
-    d_mm: float
-    verif_de_longitud: str
-    p_instr_kn: float
-    tipo_rotura_code: str
-    direccion_rotura_code: str
-    ejecutadoPor: str
-    is_mpa: float
-    fact_corr: float
-    is_50_mpa: float
-    factor_k: float
-    ucs: float
-    isrm_indice_r: str
+    fecha: Optional[str] = None
+    nro_muestra: Optional[str] = None
+    nro_caja: BlankInt = None
+    corrida_desde: BlankFloat = None
+    corrida_hasta: BlankFloat = None
+    from_m: BlankFloat = None
+    to_m: BlankFloat = None
+    verif_corrida: Optional[str] = None
+    long_de_corrida_m: BlankFloat = None
+    este_m: BlankFloat = None
+    norte_m: BlankFloat = None
+    elevacion_msnm: BlankFloat = None
+    long_de_muestra_mm: BlankFloat = None
+    tipo_de_ensayo: Optional[str] = None
+    diametro_taladro_nominacion: Optional[str] = None
+    litologia_1: Optional[str] = None
+    litologia_2: Optional[str] = None
+    litologia_3: Optional[str] = None
+    tipo_litologico: Optional[str] = None
+    d_mm: BlankFloat = None
+    verif_de_longitud: Optional[str] = None
+    p_instr_kn: BlankFloat = None
+    tipo_rotura_code: Optional[str] = None
+    direccion_rotura_code: Optional[str] = None
+    ejecutadoPor: Optional[str] = None
+    is_mpa: BlankFloat = None
+    fact_corr: BlankFloat = None
+    is_50_mpa: BlankFloat = None
+    factor_k: BlankFloat = None
+    ucs: BlankFloat = None
+    isrm_indice_r: Optional[str] = None
     observaciones: Optional[str] = ""
+
 
 class TaladroSchema(BaseModel):
     name: str = Field(..., description="Código único del taladro (ej. FEGT25-001)")
     proyecto: str
     geologo: str
     diametro: str
-    inclinacion: float
+    inclinacion: BlankFloat = None
     campana: str = ""
     fecha_registro: str
-    
+
     # Datos de Collar - Proyectado
-    collar_este_proyectado: float = 0.0
-    collar_norte_proyectado: float = 0.0
-    collar_cota_proyectado: float = 0.0
-    prof_final_eoh_proyectada: Optional[float] = -1.0
+    collar_este_proyectado: BlankFloat = None
+    collar_norte_proyectado: BlankFloat = None
+    collar_cota_proyectado: BlankFloat = None
+    prof_final_eoh_proyectada: BlankFloat = None
     comentarios_proyectado: Optional[str] = ""
-    
+
     # Datos de Collar - Oficial
-    collar_este: float = 0.0
-    collar_norte: float = 0.0
-    collar_cota: float = 0.0
-    prof_final_eoh: Optional[float] = -1.0
+    collar_este: BlankFloat = None
+    collar_norte: BlankFloat = None
+    collar_cota: BlankFloat = None
+    prof_final_eoh: BlankFloat = None
     comentarios: Optional[str] = ""
     turno: str = "D"
-    
+
     # Tablas hijas
     surveys: List[SurveySchema] = []
     corridas: List[CorridaSchema] = []

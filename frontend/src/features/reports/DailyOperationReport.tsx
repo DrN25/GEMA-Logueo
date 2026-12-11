@@ -23,7 +23,7 @@ interface Corrida {
   lito2?: string;
   lito3?: string;
   resistencia: string;
-  orientacion: string;
+  orientacion?: string;
   offset?: number;
   tipo_est1: string;
   tipo_est2?: string;

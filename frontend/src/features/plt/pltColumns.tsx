@@ -266,7 +266,7 @@ export function getPltColumns({
       label: 'Tipo de Ensayo',
       width: 'w-32',
       type: 'select',
-      options: ['D', 'A', 'B', 'I'],
+      options: ['', 'D', 'A', 'B', 'I'],
       headerBgClass: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
       cellClassName: getCellSectionClass('tipo_de_ensayo')
     },
@@ -275,7 +275,7 @@ export function getPltColumns({
       label: 'Diám. Taladro',
       width: 'w-28',
       type: 'select',
-      options: ['BQ', 'NQ', 'HQ', 'PQ'],
+      options: ['', 'BQ', 'NQ', 'HQ', 'PQ'],
       headerBgClass: 'bg-blue-500/10 text-blue-600 dark:text-cyan-400 border-blue-500/20',
       cellClassName: getCellSectionClass('diametro_taladro_nominacion')
     },
@@ -300,12 +300,12 @@ export function getPltColumns({
           <div className="w-full h-full flex items-center p-1" style={style}>
             <select
               id={`plt-cell-${idx}-litologia_1`}
-              value={row.litologia_1 === undefined || row.litologia_1 === null || row.litologia_1 === '-1' || row.litologia_1 === '' ? '-1' : String(row.litologia_1)}
+              value={row.litologia_1 === undefined || row.litologia_1 === null || row.litologia_1 === '' ? '' : String(row.litologia_1)}
               onChange={(e) => handleCellChange(idx, 'litologia_1', e.target.value)}
               className="w-full h-full bg-transparent px-2 text-current border-0 focus:outline-none focus:ring-1 focus:ring-blue-500 font-bold text-center cursor-pointer text-xs"
               style={{ color: style.color }}
             >
-              <option value="-1" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>S/D</option>
+              <option value="" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>—</option>
               {LITO1_OPTIONS.map(opt => (
                 <option key={opt} value={opt} className={isDark ? "bg-navy-950 text-slate-200" : "bg-white text-slate-800"}>{opt}</option>
               ))}
@@ -337,12 +337,12 @@ export function getPltColumns({
           <div className="w-full h-full flex items-center p-1" style={style}>
             <select
               id={`plt-cell-${idx}-litologia_2`}
-              value={row.litologia_2 === undefined || row.litologia_2 === null || row.litologia_2 === '-1' || row.litologia_2 === '' ? '-1' : String(row.litologia_2)}
+              value={row.litologia_2 === undefined || row.litologia_2 === null || row.litologia_2 === '' ? '' : String(row.litologia_2)}
               onChange={(e) => handleCellChange(idx, 'litologia_2', e.target.value)}
               className="w-full h-full bg-transparent px-2 text-current border-0 focus:outline-none focus:ring-1 focus:ring-blue-500 font-bold text-center cursor-pointer text-xs"
               style={{ color: style.color }}
             >
-              <option value="-1" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>S/D</option>
+              <option value="" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>—</option>
               {LITO2_OPTIONS.map(opt => (
                 <option key={opt} value={opt} className={isDark ? "bg-navy-950 text-slate-200" : "bg-white text-slate-800"}>{opt}</option>
               ))}
@@ -374,12 +374,12 @@ export function getPltColumns({
           <div className="w-full h-full flex items-center p-1" style={style}>
             <select
               id={`plt-cell-${idx}-litologia_3`}
-              value={row.litologia_3 === undefined || row.litologia_3 === null || row.litologia_3 === '-1' || row.litologia_3 === '' ? '-1' : String(row.litologia_3)}
+              value={row.litologia_3 === undefined || row.litologia_3 === null || row.litologia_3 === '' ? '' : String(row.litologia_3)}
               onChange={(e) => handleCellChange(idx, 'litologia_3', e.target.value)}
               className="w-full h-full bg-transparent px-2 text-current border-0 focus:outline-none focus:ring-1 focus:ring-blue-500 font-bold text-center cursor-pointer text-xs"
               style={{ color: style.color }}
             >
-              <option value="-1" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>S/D</option>
+              <option value="" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>—</option>
               {LITO3_OPTIONS.map(opt => (
                 <option key={opt} value={opt} className={isDark ? "bg-navy-950 text-slate-200" : "bg-white text-slate-800"}>{opt}</option>
               ))}
@@ -445,7 +445,7 @@ export function getPltColumns({
       label: 'Tipo de Rotura',
       width: 'w-28',
       type: 'select',
-      options: ['M', 'E', 'C'],
+      options: ['', 'M', 'E', 'C'],
       headerBgClass: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
       cellClassName: getCellSectionClass('tipo_rotura_code')
     },
@@ -454,7 +454,7 @@ export function getPltColumns({
       label: 'Dirección rotura',
       width: 'w-32',
       type: 'select',
-      options: ['Pa', 'Pe', 'NA'],
+      options: ['', 'Pa', 'Pe', 'NA'],
       headerBgClass: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
       cellClassName: getCellSectionClass('direccion_rotura_code')
     },

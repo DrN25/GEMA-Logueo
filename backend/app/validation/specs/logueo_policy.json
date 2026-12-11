@@ -1,0 +1,2793 @@
+{
+  "version": "2026-12-11.v1",
+  "projects": {
+    "ferrobamba": {
+      "label": "Ferrobamba",
+      "aliases": [
+        "ferrobamba",
+        "febb",
+        "fbb",
+        "proyecto a",
+        "fegt"
+      ],
+      "coverage_codes": [
+        "OVD",
+        "QT"
+      ],
+      "combinations": [
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZB",
+          "lito2": "MZB",
+          "lito3": "MZB_EQ",
+          "k": 8.29
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZB",
+          "lito2": "MZB",
+          "lito3": "MZB_P",
+          "k": 8.53
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZB",
+          "lito2": "MZB",
+          "lito3": "NR",
+          "k": 9.31
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MBF1",
+          "lito2": "MBF",
+          "lito3": "MBF1",
+          "k": 9.2
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MBF1",
+          "lito2": "MBF",
+          "lito3": "NR",
+          "k": 9.31
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MBF2",
+          "lito2": "MBF",
+          "lito3": "MBF2",
+          "k": 10.73
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MBF2",
+          "lito2": "MBF",
+          "lito3": "MBF_P",
+          "k": 9.31
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MBF2",
+          "lito2": "MBF",
+          "lito3": "NR",
+          "k": 9.31
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZM",
+          "lito2": "MZM",
+          "lito3": "MZM_F",
+          "k": 9.31
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZM",
+          "lito2": "MZM",
+          "lito3": "MZM_M",
+          "k": 8.61
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZM",
+          "lito2": "MZM",
+          "lito3": "NR",
+          "k": 9.31
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZH",
+          "lito2": "MZH",
+          "lito3": "MZH_1",
+          "k": 11.62
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZH",
+          "lito2": "MZH",
+          "lito3": "MZH_2",
+          "k": 9.31
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZH",
+          "lito2": "MZH",
+          "lito3": "NR",
+          "k": 9.31
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZD",
+          "lito2": "MZD",
+          "lito3": "MZD",
+          "k": 7.6
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZQ",
+          "lito2": "MZQ",
+          "lito3": "MZQ",
+          "k": 12.29
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "AN",
+          "lito2": "AN",
+          "lito3": "LAM",
+          "k": 9.31
+        },
+        {
+          "grupo": "SEDIMENTARIOS",
+          "lito1": "LMT",
+          "lito2": "LMT",
+          "lito3": "LMT_M",
+          "k": 14.74
+        },
+        {
+          "grupo": "SEDIMENTARIOS",
+          "lito1": "LMT",
+          "lito2": "LMT",
+          "lito3": "LMT_MG",
+          "k": 14.25
+        },
+        {
+          "grupo": "SEDIMENTARIOS",
+          "lito1": "LMT",
+          "lito2": "LMT",
+          "lito3": "LMT_S",
+          "k": 14.84
+        },
+        {
+          "grupo": "SEDIMENTARIOS",
+          "lito1": "LMT",
+          "lito2": "LMT",
+          "lito3": "LMT_C",
+          "k": 16.83
+        },
+        {
+          "grupo": "SEDIMENTARIOS",
+          "lito1": "LMT",
+          "lito2": "LMT",
+          "lito3": "LMT_U",
+          "k": 14.84
+        },
+        {
+          "grupo": "SEDIMENTARIOS",
+          "lito1": "LMT",
+          "lito2": "LMT",
+          "lito3": "LMT",
+          "k": 14.84
+        },
+        {
+          "grupo": "SEDIMENTARIOS",
+          "lito1": "LMT",
+          "lito2": "LMT",
+          "lito3": "NR",
+          "k": 14.84
+        },
+        {
+          "grupo": "SEDIMENTARIOS",
+          "lito1": "SHL",
+          "lito2": "HFL",
+          "lito3": "SHL_MA",
+          "k": 14.84
+        },
+        {
+          "grupo": "SEDIMENTARIOS",
+          "lito1": "OVD",
+          "lito2": "OVD",
+          "lito3": "OVD",
+          "k": 14.84
+        },
+        {
+          "grupo": "SEDIMENTARIOS",
+          "lito1": "OVD",
+          "lito2": "OVD",
+          "lito3": "-",
+          "k": 14.84
+        },
+        {
+          "grupo": "SEDIMENTARIOS",
+          "lito1": "QT",
+          "lito2": "QT",
+          "lito3": "QT",
+          "k": -1
+        },
+        {
+          "grupo": "SEDIMENTARIOS",
+          "lito1": "QT",
+          "lito2": "QT",
+          "lito3": "-",
+          "k": -1
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "GSK",
+          "lito3": "LMT_M",
+          "k": 11.15
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "GSK",
+          "lito3": "LMT_MG",
+          "k": 11.15
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "GSK",
+          "lito3": "LMT_S",
+          "k": 11.15
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "GSK",
+          "lito3": "LMT_C",
+          "k": 11.15
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "GSK",
+          "lito3": "LMT_U",
+          "k": 11.15
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "PSK",
+          "lito3": "LMT_M",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "PSK",
+          "lito3": "LMT_MG",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "PSK",
+          "lito3": "LMT_S",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "PSK",
+          "lito3": "LMT_C",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "PSK",
+          "lito3": "LMT_U",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MSK",
+          "lito3": "LMT_M",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MSK",
+          "lito3": "LMT_MG",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MSK",
+          "lito3": "LMT_S",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MSK",
+          "lito3": "LMT_C",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MSK",
+          "lito3": "LMT_U",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "ESK",
+          "lito3": "LMT_M",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "ESK",
+          "lito3": "LMT_MG",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "ESK",
+          "lito3": "LMT_S",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "ESK",
+          "lito3": "LMT_C",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "ESK",
+          "lito3": "LMT_U",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MBC",
+          "lito3": "LMT_M",
+          "k": 11.78
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MBC",
+          "lito3": "LMT_MG",
+          "k": 11.78
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MBC",
+          "lito3": "LMT_S",
+          "k": 11.78
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MBC",
+          "lito3": "LMT_C",
+          "k": 11.78
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MBC",
+          "lito3": "LMT_U",
+          "k": 11.78
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MBL",
+          "lito3": "LMT_M",
+          "k": 13.34
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MBL",
+          "lito3": "LMT_MG",
+          "k": 13.34
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MBL",
+          "lito3": "LMT_S",
+          "k": 13.34
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MBL",
+          "lito3": "LMT_C",
+          "k": 13.34
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MBL",
+          "lito3": "LMT_U",
+          "k": 13.34
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "SHL",
+          "lito2": "HFL",
+          "lito3": "-",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "SND",
+          "lito2": "QZT",
+          "lito3": "-",
+          "k": 12.63
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "TBX",
+          "lito2": "TBX",
+          "lito3": "TBX",
+          "k": 13.72
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "TBX",
+          "lito2": "BX",
+          "lito3": "TBX",
+          "k": 13.72
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "HBX",
+          "lito2": "HBX",
+          "lito3": "HBX",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "MBX",
+          "lito2": "MBX",
+          "lito3": "MBX",
+          "k": 11.41
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZB",
+          "lito2": "EPG",
+          "lito3": "MZB_EQ",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZB",
+          "lito2": "EPG",
+          "lito3": "MZB_P",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZB",
+          "lito2": "EPG",
+          "lito3": "-",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZB",
+          "lito2": "EGT",
+          "lito3": "MZB_EQ",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZB",
+          "lito2": "EGT",
+          "lito3": "MZB_P",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZB",
+          "lito2": "EGT",
+          "lito3": "-",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MBF1",
+          "lito2": "EPG",
+          "lito3": "MBF1",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MBF1",
+          "lito2": "EPG",
+          "lito3": "-",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MBF1",
+          "lito2": "EGT",
+          "lito3": "MBF1",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MBF1",
+          "lito2": "EGT",
+          "lito3": "-",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MBF2",
+          "lito2": "EPG",
+          "lito3": "MBF2",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MBF2",
+          "lito2": "EPG",
+          "lito3": "MBF_P",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MBF2",
+          "lito2": "EPG",
+          "lito3": "-",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MBF2",
+          "lito2": "EGT",
+          "lito3": "MBF2",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MBF2",
+          "lito2": "EGT",
+          "lito3": "MBF_P",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MBF2",
+          "lito2": "EGT",
+          "lito3": "-",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZM",
+          "lito2": "EPG",
+          "lito3": "MZM_F",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZM",
+          "lito2": "EPG",
+          "lito3": "MZM_M",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZM",
+          "lito2": "EPG",
+          "lito3": "-",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZM",
+          "lito2": "EGT",
+          "lito3": "MZM_F",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZM",
+          "lito2": "EGT",
+          "lito3": "MZM_M",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZM",
+          "lito2": "EGT",
+          "lito3": "-",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZH",
+          "lito2": "EPG",
+          "lito3": "MZH_1",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZH",
+          "lito2": "EPG",
+          "lito3": "MZH_2",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZH",
+          "lito2": "EPG",
+          "lito3": "-",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZH",
+          "lito2": "EGT",
+          "lito3": "MZH_1",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZH",
+          "lito2": "EGT",
+          "lito3": "MZH_2",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZH",
+          "lito2": "EGT",
+          "lito3": "-",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZD",
+          "lito2": "EPG",
+          "lito3": "MZD",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZD",
+          "lito2": "EPG",
+          "lito3": "-",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZD",
+          "lito2": "EGT",
+          "lito3": "MZD",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZD",
+          "lito2": "EGT",
+          "lito3": "-",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZQ",
+          "lito2": "EPG",
+          "lito3": "MZQ",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZQ",
+          "lito2": "EPG",
+          "lito3": "-",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZQ",
+          "lito2": "EGT",
+          "lito3": "MZQ",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZQ",
+          "lito2": "EGT",
+          "lito3": "-",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "AN",
+          "lito2": "EPG",
+          "lito3": "LAM",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "AN",
+          "lito2": "EPG",
+          "lito3": "-",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "AN",
+          "lito2": "EGT",
+          "lito3": "LAM",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "AN",
+          "lito2": "EGT",
+          "lito3": "-",
+          "k": 9.87
+        }
+      ]
+    },
+    "chalcobamba": {
+      "label": "Chalcobamba",
+      "aliases": [
+        "chalcobamba",
+        "chalco",
+        "charcas",
+        "chabb"
+      ],
+      "coverage_codes": [
+        "QT"
+      ],
+      "combinations": [
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "DI",
+          "lito2": "DI",
+          "lito3": "DIO_1",
+          "k": 7.6
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "DI",
+          "lito2": "DI",
+          "lito3": "DIO_2",
+          "k": 7.6
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "DI",
+          "lito2": "DI",
+          "lito3": "DIO_P",
+          "k": 7.6
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZM",
+          "lito2": "MZM",
+          "lito3": "MZM_1",
+          "k": 8.61
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZM",
+          "lito2": "MZM",
+          "lito3": "MZM_2",
+          "k": 9.31
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZH",
+          "lito2": "MZH",
+          "lito3": "MZH",
+          "k": 11.62
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZH",
+          "lito2": "MZH",
+          "lito3": "MZH_K",
+          "k": 9.31
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZH",
+          "lito2": "MZH",
+          "lito3": "MZH_J",
+          "k": 9.31
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZB",
+          "lito2": "MZB",
+          "lito3": "MZB_1",
+          "k": 9.2
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZB",
+          "lito2": "MZB",
+          "lito3": "MZB_2",
+          "k": 7.6
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZQ",
+          "lito2": "MZQ",
+          "lito3": "MZQ_1A",
+          "k": 12.29
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZQ",
+          "lito2": "MZQ",
+          "lito3": "MZQ_1B",
+          "k": 12.29
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZQ",
+          "lito2": "MZQ",
+          "lito3": "MZQ_2",
+          "k": 12.29
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZQ",
+          "lito2": "MZQ",
+          "lito3": "MZQ_3A",
+          "k": 12.29
+        },
+        {
+          "grupo": "INTRUSIVOS",
+          "lito1": "MZQ",
+          "lito2": "MZQ",
+          "lito3": "MZQ_3B",
+          "k": 12.29
+        },
+        {
+          "grupo": "SEDIMENTARIOS",
+          "lito1": "LMT",
+          "lito2": "LMT",
+          "lito3": "LMT_M",
+          "k": 14.74
+        },
+        {
+          "grupo": "SEDIMENTARIOS",
+          "lito1": "LMT",
+          "lito2": "LMT",
+          "lito3": "LMT_MG",
+          "k": 14.25
+        },
+        {
+          "grupo": "SEDIMENTARIOS",
+          "lito1": "LMT",
+          "lito2": "LMT",
+          "lito3": "LMT_S",
+          "k": 14.84
+        },
+        {
+          "grupo": "SEDIMENTARIOS",
+          "lito1": "LMT",
+          "lito2": "LMT",
+          "lito3": "LMT_C",
+          "k": 16.83
+        },
+        {
+          "grupo": "SEDIMENTARIOS",
+          "lito1": "LMT",
+          "lito2": "LMT",
+          "lito3": "LMT_U",
+          "k": 14.84
+        },
+        {
+          "grupo": "SEDIMENTARIOS",
+          "lito1": "SHL",
+          "lito2": "HFL",
+          "lito3": "SHL_MA",
+          "k": 14.84
+        },
+        {
+          "grupo": "SEDIMENTARIOS",
+          "lito1": "QT",
+          "lito2": "QT",
+          "lito3": "QT",
+          "k": -1
+        },
+        {
+          "grupo": "SEDIMENTARIOS",
+          "lito1": "QT",
+          "lito2": "QT",
+          "lito3": "-",
+          "k": -1
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "GSK",
+          "lito3": "LMT_M",
+          "k": 11.15
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "GSK",
+          "lito3": "LMT_S",
+          "k": 11.15
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "GSK",
+          "lito3": "LMT_U",
+          "k": 11.15
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "PSK",
+          "lito3": "LMT_MG",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "PSK",
+          "lito3": "LMT_S",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "PSK",
+          "lito3": "LMT_U",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MSK",
+          "lito3": "LMT_MG",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MSK",
+          "lito3": "LMT_M",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MSK",
+          "lito3": "LMT_U",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "ESK",
+          "lito3": "LMT_M",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "ESK",
+          "lito3": "LMT_MG",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "ESK",
+          "lito3": "LMT_U",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MBC",
+          "lito3": "LMT_MG",
+          "k": 11.78
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MBC",
+          "lito3": "LMT_S",
+          "k": 11.78
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MBC",
+          "lito3": "LMT_M",
+          "k": 11.78
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MBL",
+          "lito3": "LMT_MG",
+          "k": 13.34
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MBL",
+          "lito3": "LMT_S",
+          "k": 13.34
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "LMT",
+          "lito2": "MBL",
+          "lito3": "LMT_M",
+          "k": 13.34
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "SHL",
+          "lito2": "HFL",
+          "lito3": "-",
+          "k": 12.63
+        },
+        {
+          "grupo": "METAMORFICAS",
+          "lito1": "SND",
+          "lito2": "QZT",
+          "lito3": "-",
+          "k": 12.63
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "TBX",
+          "lito2": "TBX",
+          "lito3": "TBX",
+          "k": 13.72
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "HBX",
+          "lito2": "HBX",
+          "lito3": "HBX_MM",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "HBX",
+          "lito2": "HBX",
+          "lito3": "HBX_MG",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "HBX",
+          "lito2": "HBX",
+          "lito3": "HBX_MP",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "HBX",
+          "lito2": "HBX",
+          "lito3": "HBX_MI",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "HBX",
+          "lito2": "HBX",
+          "lito3": "HBX_MS",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "HBX",
+          "lito2": "HBX",
+          "lito3": "HBX_P",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "HBX",
+          "lito2": "HBX",
+          "lito3": "HBX_CM",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "LMT",
+          "lito2": "HBX",
+          "lito3": "HBX_CM",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "HBX",
+          "lito2": "HBX",
+          "lito3": "HBX_CG",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "LMT",
+          "lito2": "HBX",
+          "lito3": "HBX_CG",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "HBX",
+          "lito2": "HBX",
+          "lito3": "HBX_CP",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "LMT",
+          "lito2": "HBX",
+          "lito3": "HBX_CP",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "HBX",
+          "lito2": "HBX",
+          "lito3": "HBX_CI",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "DI",
+          "lito2": "HBX",
+          "lito3": "HBX_CI",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "MZM",
+          "lito2": "HBX",
+          "lito3": "HBX_CI",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "MZH",
+          "lito2": "HBX",
+          "lito3": "HBX_CI",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "MZB",
+          "lito2": "HBX",
+          "lito3": "HBX_CI",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "MZQ",
+          "lito2": "HBX",
+          "lito3": "HBX_CI",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "HBX",
+          "lito2": "HBX",
+          "lito3": "HBX_CS",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "SHL",
+          "lito2": "HBX",
+          "lito3": "HBX_CS",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "HBX",
+          "lito2": "HBX",
+          "lito3": "HBX_U",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "MBX",
+          "lito2": "MBX",
+          "lito3": "MBX",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "DI",
+          "lito2": "MBX",
+          "lito3": "MBX",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "MZM",
+          "lito2": "MBX",
+          "lito3": "MBX",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "MZH",
+          "lito2": "MBX",
+          "lito3": "MBX",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "MZB",
+          "lito2": "MBX",
+          "lito3": "MBX",
+          "k": 11.41
+        },
+        {
+          "grupo": "BRECHAS",
+          "lito1": "MZQ",
+          "lito2": "MBX",
+          "lito3": "MBX",
+          "k": 11.41
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "DI",
+          "lito2": "EPG",
+          "lito3": "DIO_1",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "DI",
+          "lito2": "EPG",
+          "lito3": "DIO_2",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "DI",
+          "lito2": "EPG",
+          "lito3": "DIO_P",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "DI",
+          "lito2": "EGT",
+          "lito3": "DIO_1",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "DI",
+          "lito2": "EGT",
+          "lito3": "DIO_2",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "DI",
+          "lito2": "EGT",
+          "lito3": "DIO_P",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZM",
+          "lito2": "EPG",
+          "lito3": "MZM_1",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZM",
+          "lito2": "EPG",
+          "lito3": "MZM_2",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZM",
+          "lito2": "EGT",
+          "lito3": "MZM_1",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZM",
+          "lito2": "EGT",
+          "lito3": "MZM_2",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZH",
+          "lito2": "EPG",
+          "lito3": "MZH",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZH",
+          "lito2": "EPG",
+          "lito3": "MZH_K",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZH",
+          "lito2": "EPG",
+          "lito3": "MZH_J",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZH",
+          "lito2": "EGT",
+          "lito3": "MZH",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZH",
+          "lito2": "EGT",
+          "lito3": "MZH_K",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZH",
+          "lito2": "EGT",
+          "lito3": "MZH_J",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZB",
+          "lito2": "EPG",
+          "lito3": "MZB_1",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZB",
+          "lito2": "EPG",
+          "lito3": "MZB_2",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZB",
+          "lito2": "EGT",
+          "lito3": "MZB_1",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZB",
+          "lito2": "EGT",
+          "lito3": "MZB_2",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZQ",
+          "lito2": "EPG",
+          "lito3": "MZQ_1A",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZQ",
+          "lito2": "EPG",
+          "lito3": "MZQ_1B",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZQ",
+          "lito2": "EPG",
+          "lito3": "MZQ_2",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZQ",
+          "lito2": "EPG",
+          "lito3": "MZQ_3A",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZQ",
+          "lito2": "EPG",
+          "lito3": "MZQ_3B",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZQ",
+          "lito2": "EGT",
+          "lito3": "MZQ_1A",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZQ",
+          "lito2": "EGT",
+          "lito3": "MZQ_1B",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZQ",
+          "lito2": "EGT",
+          "lito3": "MZQ_2",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZQ",
+          "lito2": "EGT",
+          "lito3": "MZQ_3A",
+          "k": 9.87
+        },
+        {
+          "grupo": "ENDOSKARN",
+          "lito1": "MZQ",
+          "lito2": "EGT",
+          "lito3": "MZQ_3B",
+          "k": 9.87
+        }
+      ]
+    }
+  },
+  "lithology_styles": {
+    "AN": {
+      "name": "Andesita / Lamprófido",
+      "bg": "#78909C",
+      "text": "#FFFFFF"
+    },
+    "BX": {
+      "name": "Brecha",
+      "bg": "#FF0D00",
+      "text": "#FFFFFF"
+    },
+    "DI": {
+      "name": "Diorita",
+      "bg": "#5A8F5A",
+      "text": "#FFFFFF"
+    },
+    "DIO_1": {
+      "name": "Diorita 1",
+      "bg": "#5A8F5A",
+      "text": "#FFFFFF"
+    },
+    "DIO_2": {
+      "name": "Diorita 2",
+      "bg": "#4E7D4E",
+      "text": "#FFFFFF"
+    },
+    "DIO_P": {
+      "name": "Diorita porfírica",
+      "bg": "#6CA06C",
+      "text": "#FFFFFF"
+    },
+    "EGT": {
+      "name": "Exoskarn granate",
+      "bg": "#C86432",
+      "text": "#FFFFFF"
+    },
+    "ENDO": {
+      "name": "Endo skarn",
+      "bg": "#A020F0",
+      "text": "#FFFFFF"
+    },
+    "EPG": {
+      "name": "Monzonita epidótica",
+      "bg": "#64A050",
+      "text": "#FFFFFF"
+    },
+    "ESK": {
+      "name": "Exoskarn",
+      "bg": "#BADD5B",
+      "text": "#000000"
+    },
+    "GD": {
+      "name": "Granodiorita",
+      "bg": "#B4B4B4",
+      "text": "#000000"
+    },
+    "GSK": {
+      "name": "Garnet skarn",
+      "bg": "#D25028",
+      "text": "#FFFFFF"
+    },
+    "HBX": {
+      "name": "Brecha hidrotermal",
+      "bg": "#DC5050",
+      "text": "#FFFFFF"
+    },
+    "HBX_CG": {
+      "name": "Brecha crackle caliza granoblástica",
+      "bg": "#E06060",
+      "text": "#FFFFFF"
+    },
+    "HBX_CI": {
+      "name": "Brecha crackle intrusiva",
+      "bg": "#DC5050",
+      "text": "#FFFFFF"
+    },
+    "HBX_CM": {
+      "name": "Brecha crackle mármol/caliza",
+      "bg": "#E25858",
+      "text": "#FFFFFF"
+    },
+    "HBX_CP": {
+      "name": "Brecha crackle caliza parda",
+      "bg": "#D95454",
+      "text": "#FFFFFF"
+    },
+    "HBX_CS": {
+      "name": "Brecha crackle lutita/hornfels",
+      "bg": "#CF5858",
+      "text": "#FFFFFF"
+    },
+    "HBX_MG": {
+      "name": "Brecha matriz granate",
+      "bg": "#D64545",
+      "text": "#FFFFFF"
+    },
+    "HBX_MI": {
+      "name": "Brecha matriz intrusiva",
+      "bg": "#DB4B4B",
+      "text": "#FFFFFF"
+    },
+    "HBX_MM": {
+      "name": "Brecha matriz mármol/magnetita",
+      "bg": "#CC4242",
+      "text": "#FFFFFF"
+    },
+    "HBX_MP": {
+      "name": "Brecha matriz piroxeno",
+      "bg": "#CE4E4E",
+      "text": "#FFFFFF"
+    },
+    "HBX_MS": {
+      "name": "Brecha matriz sulfuros/sílice",
+      "bg": "#C73E3E",
+      "text": "#FFFFFF"
+    },
+    "HBX_P": {
+      "name": "Brecha hidrotermal porfírica",
+      "bg": "#DF5656",
+      "text": "#FFFFFF"
+    },
+    "HBX_U": {
+      "name": "Brecha hidrotermal indiferenciada",
+      "bg": "#DC5050",
+      "text": "#FFFFFF"
+    },
+    "HFL": {
+      "name": "Hornfels",
+      "bg": "#A0A0A0",
+      "text": "#000000"
+    },
+    "LAM": {
+      "name": "Lamprófido",
+      "bg": "#607D8B",
+      "text": "#FFFFFF"
+    },
+    "LMT": {
+      "name": "Caliza",
+      "bg": "#4E708F",
+      "text": "#FFFFFF"
+    },
+    "LMT_C": {
+      "name": "Caliza Carbonosa",
+      "bg": "#354A5F",
+      "text": "#FFFFFF"
+    },
+    "LMT_M": {
+      "name": "Caliza micrítica",
+      "bg": "#4E708F",
+      "text": "#FFFFFF"
+    },
+    "LMT_MG": {
+      "name": "Caliza Magnésica",
+      "bg": "#8B6914",
+      "text": "#FFFFFF"
+    },
+    "LMT_S": {
+      "name": "Caliza sucia",
+      "bg": "#D1C29B",
+      "text": "#000000"
+    },
+    "LMT_S1": {
+      "name": "Caliza Sucia 1",
+      "bg": "#D1C29B",
+      "text": "#000000"
+    },
+    "LMT_S2": {
+      "name": "Caliza Sucia 2",
+      "bg": "#D1C29B",
+      "text": "#000000"
+    },
+    "LMT_S3": {
+      "name": "Caliza Sucia 3",
+      "bg": "#D1C29B",
+      "text": "#000000"
+    },
+    "LMT_S4": {
+      "name": "Caliza Sucia 4",
+      "bg": "#D1C29B",
+      "text": "#000000"
+    },
+    "LMT_U": {
+      "name": "Caliza indiferenciada",
+      "bg": "#4E708F",
+      "text": "#FFFFFF"
+    },
+    "MARA": {
+      "name": "Caliza Mara",
+      "bg": "#5C7C99",
+      "text": "#FFFFFF"
+    },
+    "MARA_BX": {
+      "name": "Brecha Mara",
+      "bg": "#F25555",
+      "text": "#FFFFFF"
+    },
+    "MBC": {
+      "name": "Mármol con calcosita",
+      "bg": "#2EAEA8",
+      "text": "#FFFFFF"
+    },
+    "MBF": {
+      "name": "Monzonita biotítica félsica",
+      "bg": "#FEC85A",
+      "text": "#000000"
+    },
+    "MBF1": {
+      "name": "Monzonita biotítica félsica 1",
+      "bg": "#FECE65",
+      "text": "#000000"
+    },
+    "MBF2": {
+      "name": "Monzonita biotítica félsica 2",
+      "bg": "#FDC178",
+      "text": "#000000"
+    },
+    "MBF_1": {
+      "name": "Monzonita biotítica félsica 1",
+      "bg": "#FECE65",
+      "text": "#000000"
+    },
+    "MBF_2": {
+      "name": "Monzonita biotítica félsica 2",
+      "bg": "#FDC178",
+      "text": "#000000"
+    },
+    "MBF_P": {
+      "name": "Monzonita biotítica félsica p",
+      "bg": "#FFA500",
+      "text": "#000000"
+    },
+    "MBL": {
+      "name": "Mármol biotítico",
+      "bg": "#66B2FF",
+      "text": "#000000"
+    },
+    "MBX": {
+      "name": "Brecha mármol",
+      "bg": "#F25555",
+      "text": "#FFFFFF"
+    },
+    "MSK": {
+      "name": "Magnetite skarn",
+      "bg": "#782828",
+      "text": "#FFFFFF"
+    },
+    "MZB": {
+      "name": "Monzonita biotítica",
+      "bg": "#FFC896",
+      "text": "#000000"
+    },
+    "MZB_1": {
+      "name": "Monzonita biotítica 1",
+      "bg": "#FFC896",
+      "text": "#000000"
+    },
+    "MZB_2": {
+      "name": "Monzonita biotítica 2",
+      "bg": "#FFD8B5",
+      "text": "#000000"
+    },
+    "MZB_EQ": {
+      "name": "Monzonita biotítica equigranular",
+      "bg": "#FEE5CE",
+      "text": "#000000"
+    },
+    "MZB_P": {
+      "name": "Monzonita biotítica porfírica",
+      "bg": "#FFD8B5",
+      "text": "#000000"
+    },
+    "MZD": {
+      "name": "Monzonita Diorítico",
+      "bg": "#3E9C3E",
+      "text": "#FFFFFF"
+    },
+    "MZH": {
+      "name": "Monzonita hornbléndica",
+      "bg": "#FF78B4",
+      "text": "#000000"
+    },
+    "MZH_1": {
+      "name": "Monzonita hornbléndica 1",
+      "bg": "#FF6294",
+      "text": "#FFFFFF"
+    },
+    "MZH_2": {
+      "name": "Monzonita hornbléndica 2",
+      "bg": "#FF62F1",
+      "text": "#000000"
+    },
+    "MZH_J": {
+      "name": "Monzonita hornbléndica J",
+      "bg": "#FF78B4",
+      "text": "#000000"
+    },
+    "MZH_K": {
+      "name": "Monzonita hornbléndica K",
+      "bg": "#FF6294",
+      "text": "#FFFFFF"
+    },
+    "MZM": {
+      "name": "Monzonita máfica",
+      "bg": "#FED2F0",
+      "text": "#000000"
+    },
+    "MZM_1": {
+      "name": "Monzonita máfica 1",
+      "bg": "#FED2F0",
+      "text": "#000000"
+    },
+    "MZM_2": {
+      "name": "Monzonita máfica 2",
+      "bg": "#FEDCFC",
+      "text": "#000000"
+    },
+    "MZM_F": {
+      "name": "Monzonita máfica fina",
+      "bg": "#FED2F0",
+      "text": "#000000"
+    },
+    "MZM_M": {
+      "name": "Monzonita máfica masiva",
+      "bg": "#FEDCFC",
+      "text": "#000000"
+    },
+    "MZQ": {
+      "name": "Monzonita cuarzosa",
+      "bg": "#D4C848",
+      "text": "#000000"
+    },
+    "MZQ_1A": {
+      "name": "Monzonita cuarzosa 1A",
+      "bg": "#D4C848",
+      "text": "#000000"
+    },
+    "MZQ_1B": {
+      "name": "Monzonita cuarzosa 1B",
+      "bg": "#CCC042",
+      "text": "#000000"
+    },
+    "MZQ_2": {
+      "name": "Monzonita cuarzosa 2",
+      "bg": "#DCD25A",
+      "text": "#000000"
+    },
+    "MZQ_3A": {
+      "name": "Monzonita cuarzosa 3A",
+      "bg": "#C7BB3C",
+      "text": "#000000"
+    },
+    "MZQ_3B": {
+      "name": "Monzonita cuarzosa 3B",
+      "bg": "#BEB236",
+      "text": "#000000"
+    },
+    "NR": {
+      "name": "No recuperado",
+      "bg": "#DCDCDC",
+      "text": "#000000"
+    },
+    "OVD": {
+      "name": "Óxidos y venas",
+      "bg": "#B45A00",
+      "text": "#FFFFFF"
+    },
+    "PSK": {
+      "name": "Pyroxene skarn",
+      "bg": "#A0B43C",
+      "text": "#000000"
+    },
+    "QT": {
+      "name": "Cuarcita",
+      "bg": "#F5F5F5",
+      "text": "#000000"
+    },
+    "QZT": {
+      "name": "Cuarcita (metamórfica)",
+      "bg": "#EAEAEA",
+      "text": "#000000"
+    },
+    "SHL": {
+      "name": "Lutita / Shale",
+      "bg": "#909090",
+      "text": "#FFFFFF"
+    },
+    "SHL_MA": {
+      "name": "Lutita / Caliza margosa",
+      "bg": "#858585",
+      "text": "#FFFFFF"
+    },
+    "SKARN": {
+      "name": "Skarn",
+      "bg": "#BADD5B",
+      "text": "#000000"
+    },
+    "SND": {
+      "name": "Arenisca / Sandstone",
+      "bg": "#E0C880",
+      "text": "#000000"
+    },
+    "TBX": {
+      "name": "Brecha tectónica",
+      "bg": "#FF6464",
+      "text": "#FFFFFF"
+    }
+  },
+  "catalogs": {
+    "structures": {
+      "JN": "Junta",
+      "RF": "Roca Fracturada",
+      "F-10": "Fallas < 10.0 cm",
+      "F+10": "Fallas > 10.0 cm",
+      "SZ": "Zona de Cizalla",
+      "BED": "Estratos",
+      "VN": "Venas",
+      "CON": "Contacto",
+      "SE": "Sin estructuras",
+      "DQ": "Dique"
+    },
+    "structure_secondary_excluded": [
+      "SE"
+    ],
+    "structure_excel_aliases": {
+      "J": "JN"
+    },
+    "strengths": {
+      "R0": {
+        "score": 0,
+        "desc": "Extremadamente débil"
+      },
+      "R1": {
+        "score": 1,
+        "desc": "Muy débil"
+      },
+      "R2": {
+        "score": 2,
+        "desc": "Débil"
+      },
+      "R3": {
+        "score": 4,
+        "desc": "Media / Moderadamente resistente"
+      },
+      "R4": {
+        "score": 7,
+        "desc": "Fuerte / Resistente"
+      },
+      "R5": {
+        "score": 12,
+        "desc": "Muy fuerte / Muy resistente"
+      },
+      "R6": {
+        "score": 15,
+        "desc": "Extremadamente fuerte"
+      }
+    },
+    "weathering": {
+      "UWF": {
+        "desc": "Fresca / Inalterada",
+        "r76": 5,
+        "r89": 6
+      },
+      "SWD": {
+        "desc": "Débilmente meteorizada",
+        "r76": 4,
+        "r89": 5
+      },
+      "MWM": {
+        "desc": "Moderadamente meteorizada",
+        "r76": 3,
+        "r89": 3
+      },
+      "HWA": {
+        "desc": "Altamente meteorizada",
+        "r76": 1,
+        "r89": 1
+      },
+      "CWC": {
+        "desc": "Completamente meteorizada",
+        "r76": 0,
+        "r89": 0
+      },
+      "RS": {
+        "desc": "Suelo residual",
+        "r76": 0,
+        "r89": 0
+      }
+    },
+    "roughness": {
+      "1": {
+        "r76": 5,
+        "r89": 6
+      },
+      "2": {
+        "r76": 4,
+        "r89": 5
+      },
+      "3": {
+        "r76": 3,
+        "r89": 3
+      },
+      "4": {
+        "r76": 4,
+        "r89": 5
+      },
+      "5": {
+        "r76": 3,
+        "r89": 3
+      },
+      "6": {
+        "r76": 1,
+        "r89": 1
+      },
+      "7": {
+        "r76": 3,
+        "r89": 3
+      },
+      "8": {
+        "r76": 1,
+        "r89": 1
+      },
+      "9": {
+        "r76": 0,
+        "r89": 0
+      }
+    },
+    "filling": {
+      "ca": {
+        "name": "Calcita",
+        "clase": 1,
+        "tipo": "Blando",
+        "r76": 2,
+        "r89": 2,
+        "r76_gt5": 0,
+        "r89_gt5": 0,
+        "aliases": [
+          "CALCITA"
+        ]
+      },
+      "sand": {
+        "name": "Arena",
+        "clase": 1,
+        "tipo": "Blando",
+        "r76": 2,
+        "r89": 2,
+        "r76_gt5": 0,
+        "r89_gt5": 0,
+        "aliases": [
+          "ARENA"
+        ]
+      },
+      "ch": {
+        "name": "Clorita",
+        "clase": 1,
+        "tipo": "Blando",
+        "r76": 2,
+        "r89": 2,
+        "r76_gt5": 0,
+        "r89_gt5": 0,
+        "aliases": [
+          "CLORITA"
+        ]
+      },
+      "cl": {
+        "name": "Arcilla",
+        "clase": 1,
+        "tipo": "Blando",
+        "r76": 2,
+        "r89": 2,
+        "r76_gt5": 0,
+        "r89_gt5": 0,
+        "aliases": [
+          "ARCILLA"
+        ]
+      },
+      "gy": {
+        "name": "Yeso",
+        "clase": 1,
+        "tipo": "Blando",
+        "r76": 2,
+        "r89": 2,
+        "r76_gt5": 0,
+        "r89_gt5": 0,
+        "aliases": [
+          "YESO"
+        ]
+      },
+      "RXF": {
+        "name": "Roca triturada",
+        "clase": 1,
+        "tipo": "Blando",
+        "r76": 2,
+        "r89": 2,
+        "r76_gt5": 0,
+        "r89_gt5": 0,
+        "aliases": [
+          "ROCA TRITURADA"
+        ]
+      },
+      "GOU": {
+        "name": "Panizo",
+        "clase": 1,
+        "tipo": "Blando",
+        "r76": 2,
+        "r89": 2,
+        "r76_gt5": 0,
+        "r89_gt5": 0,
+        "aliases": [
+          "PANIZO"
+        ]
+      },
+      "PAT": {
+        "name": "Patinas",
+        "clase": 1,
+        "tipo": "Blando",
+        "r76": 2,
+        "r89": 2,
+        "r76_gt5": 0,
+        "r89_gt5": 0,
+        "aliases": [
+          "PATINAS"
+        ]
+      },
+      "FBX": {
+        "name": "Brecha de falla",
+        "clase": 2,
+        "tipo": "Duro",
+        "r76": 4,
+        "r89": 4,
+        "r76_gt5": 2,
+        "r89_gt5": 2,
+        "aliases": [
+          "BRECHA DE FALLA"
+        ]
+      },
+      "SIO": {
+        "name": "Silicatos",
+        "clase": 2,
+        "tipo": "Duro",
+        "r76": 4,
+        "r89": 4,
+        "r76_gt5": 2,
+        "r89_gt5": 2,
+        "aliases": [
+          "SILICATOS"
+        ]
+      },
+      "QZ": {
+        "name": "Cuarzo",
+        "clase": 2,
+        "tipo": "Duro",
+        "r76": 4,
+        "r89": 4,
+        "r76_gt5": 2,
+        "r89_gt5": 2,
+        "aliases": [
+          "CUARZO"
+        ]
+      },
+      "SU": {
+        "name": "Sulfuros",
+        "clase": 2,
+        "tipo": "Duro",
+        "r76": 4,
+        "r89": 4,
+        "r76_gt5": 2,
+        "r89_gt5": 2,
+        "aliases": [
+          "SULFUROS"
+        ]
+      },
+      "OX": {
+        "name": "Óxidos de cobre",
+        "clase": 2,
+        "tipo": "Duro",
+        "r76": 4,
+        "r89": 4,
+        "r76_gt5": 2,
+        "r89_gt5": 2,
+        "aliases": [
+          "OXIDO DE COBRE",
+          "OXIDOS DE COBRE"
+        ]
+      },
+      "ep": {
+        "name": "Epidota",
+        "clase": 2,
+        "tipo": "Duro",
+        "r76": 4,
+        "r89": 4,
+        "r76_gt5": 2,
+        "r89_gt5": 2,
+        "aliases": [
+          "EPIDOTA",
+          "EPÍDOTA"
+        ]
+      },
+      "cwf": {
+        "name": "Limpia, sin relleno",
+        "clase": 3,
+        "tipo": "Sin relleno",
+        "r76": 5,
+        "r89": 6,
+        "r76_gt5": 5,
+        "r89_gt5": 6,
+        "aliases": [
+          "LIMPIA, SIN RELLENO",
+          "SIN RELLENO"
+        ]
+      }
+    },
+    "filling_secondary_excluded": [
+      "cwf"
+    ],
+    "water": {
+      "CDC": {
+        "desc": "Completamente seco",
+        "r76": 10,
+        "r89": 15
+      },
+      "DPH": {
+        "desc": "Apenas húmedo",
+        "r76": 7,
+        "r89": 10
+      },
+      "WTM": {
+        "desc": "Mojado / goteo",
+        "r76": 7,
+        "r89": 7
+      },
+      "DGE": {
+        "desc": "Presión moderada",
+        "r76": 4,
+        "r89": 4
+      },
+      "FGF": {
+        "desc": "Flujo continuo",
+        "r76": 0,
+        "r89": 0
+      }
+    },
+    "forma": {
+      "1": "Plano",
+      "2": "Curva",
+      "3": "Ondulada",
+      "4": "Escalonada",
+      "5": "Ambos (1+2+3+4)",
+      "6": "Irregular"
+    },
+    "turno_excel": [
+      "D",
+      "N",
+      "TD",
+      "TN"
+    ]
+  },
+  "compatibility": {
+    "resistance_weathering": {
+      "R0": {
+        "UWF": "ALERTA",
+        "SWD": "ADVERTENCIA",
+        "MWM": "ADVERTENCIA",
+        "HWA": "ADVERTENCIA",
+        "CWC": "VALIDO",
+        "RS": "VALIDO"
+      },
+      "R1": {
+        "UWF": "ADVERTENCIA",
+        "SWD": "ADVERTENCIA",
+        "MWM": "ADVERTENCIA",
+        "HWA": "VALIDO",
+        "CWC": "VALIDO",
+        "RS": "ADVERTENCIA"
+      },
+      "R2": {
+        "UWF": "ADVERTENCIA",
+        "SWD": "VALIDO",
+        "MWM": "VALIDO",
+        "HWA": "VALIDO",
+        "CWC": "ADVERTENCIA",
+        "RS": "ALERTA"
+      },
+      "R3": {
+        "UWF": "VALIDO",
+        "SWD": "VALIDO",
+        "MWM": "VALIDO",
+        "HWA": "ADVERTENCIA",
+        "CWC": "ADVERTENCIA",
+        "RS": "ALERTA"
+      },
+      "R4": {
+        "UWF": "VALIDO",
+        "SWD": "VALIDO",
+        "MWM": "VALIDO",
+        "HWA": "ADVERTENCIA",
+        "CWC": "ADVERTENCIA",
+        "RS": "ALERTA"
+      },
+      "R5": {
+        "UWF": "VALIDO",
+        "SWD": "VALIDO",
+        "MWM": "ADVERTENCIA",
+        "HWA": "ADVERTENCIA",
+        "CWC": "ADVERTENCIA",
+        "RS": "ALERTA"
+      },
+      "R6": {
+        "UWF": "VALIDO",
+        "SWD": "ADVERTENCIA",
+        "MWM": "ADVERTENCIA",
+        "HWA": "ADVERTENCIA",
+        "CWC": "ADVERTENCIA",
+        "RS": "ALERTA"
+      }
+    },
+    "rugosity_jrc10": {
+      "1": [
+        19
+      ],
+      "2": [
+        15,
+        17
+      ],
+      "3": [
+        15,
+        17
+      ],
+      "4": [
+        11,
+        13
+      ],
+      "5": [
+        9,
+        11
+      ],
+      "6": [
+        7,
+        9
+      ],
+      "7": [
+        5,
+        7
+      ],
+      "8": [
+        3,
+        5
+      ],
+      "9": [
+        1,
+        3
+      ]
+    },
+    "rugosity_forma": {
+      "1": [
+        6
+      ],
+      "2": [
+        5,
+        6
+      ],
+      "3": [
+        4,
+        5
+      ],
+      "4": [
+        3,
+        4
+      ],
+      "5": [
+        2,
+        3
+      ],
+      "6": [
+        2
+      ],
+      "7": [
+        1,
+        2
+      ],
+      "8": [
+        1
+      ],
+      "9": [
+        1
+      ]
+    }
+  },
+  "rmr": {
+    "max_run_length_m": 1.6,
+    "water_table_default_m": 97.0,
+    "dry_offset_m": 5.0,
+    "excel_fallback_nf_m": 80.0,
+    "quality_bands": [
+      {
+        "min": 81,
+        "label": "Muy Buena"
+      },
+      {
+        "min": 61,
+        "label": "Buena"
+      },
+      {
+        "min": 41,
+        "label": "Regular"
+      },
+      {
+        "min": 21,
+        "label": "Mala"
+      },
+      {
+        "min": 0,
+        "label": "Muy Mala"
+      }
+    ]
+  },
+  "thresholds": {
+    "max_run_length_m": 1.6,
+    "campaign_min_year": 2000,
+    "campaign_max_year": 2035,
+    "max_geologist_len": 25
+  },
+  "field_specs": {
+    "lgg": {
+      "de": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 3,
+        "allow_minus_one": false,
+        "mandatory": true
+      },
+      "a": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 3,
+        "allow_minus_one": false,
+        "mandatory": true
+      },
+      "rec_m": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 1,
+        "allow_minus_one": false,
+        "mandatory": true
+      },
+      "rqd_m": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 1,
+        "allow_minus_one": true,
+        "mandatory": true
+      },
+      "lrf_m": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 1,
+        "allow_minus_one": true,
+        "mandatory": true
+      },
+      "small_frag_m": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 1,
+        "allow_minus_one": true,
+        "mandatory": true
+      },
+      "frf": {
+        "kind": "integer",
+        "decimals": 0,
+        "int_digits": 3,
+        "allow_minus_one": true,
+        "mandatory": true,
+        "readonly": true
+      },
+      "frac_nat": {
+        "kind": "integer",
+        "decimals": 0,
+        "int_digits": 2,
+        "min": 0,
+        "max": 99,
+        "allow_minus_one": true,
+        "mandatory": true,
+        "strict_int": true
+      },
+      "frac_buz30": {
+        "kind": "integer",
+        "decimals": 0,
+        "int_digits": 2,
+        "min": 0,
+        "max": 99,
+        "allow_minus_one": true,
+        "mandatory": true,
+        "strict_int": true
+      },
+      "frac_buz60": {
+        "kind": "integer",
+        "decimals": 0,
+        "int_digits": 2,
+        "min": 0,
+        "max": 99,
+        "allow_minus_one": true,
+        "mandatory": true,
+        "strict_int": true
+      },
+      "frac_buz90": {
+        "kind": "integer",
+        "decimals": 0,
+        "int_digits": 2,
+        "min": 0,
+        "max": 99,
+        "allow_minus_one": true,
+        "mandatory": true,
+        "strict_int": true
+      },
+      "lito1": {
+        "kind": "catalog",
+        "allow_minus_one": false,
+        "mandatory": true,
+        "options_key": "lito1"
+      },
+      "lito2": {
+        "kind": "catalog",
+        "allow_minus_one": false,
+        "mandatory": true,
+        "options_key": "lito2"
+      },
+      "lito3": {
+        "kind": "catalog",
+        "allow_minus_one": false,
+        "mandatory": true,
+        "options_key": "lito3",
+        "allow_dash": true
+      },
+      "resistencia": {
+        "kind": "catalog",
+        "allow_minus_one": true,
+        "mandatory": true,
+        "options_key": "strengths"
+      },
+      "tipo_est1": {
+        "kind": "catalog",
+        "allow_minus_one": true,
+        "mandatory": true,
+        "options_key": "structures"
+      },
+      "tipo_est2": {
+        "kind": "catalog",
+        "allow_minus_one": true,
+        "mandatory": true,
+        "options_key": "structures_secondary"
+      },
+      "intemperismo": {
+        "kind": "catalog",
+        "allow_minus_one": true,
+        "mandatory": true,
+        "options_key": "weathering"
+      },
+      "relleno1": {
+        "kind": "catalog",
+        "allow_minus_one": true,
+        "mandatory": true,
+        "options_key": "filling"
+      },
+      "relleno2": {
+        "kind": "catalog",
+        "allow_minus_one": true,
+        "mandatory": true,
+        "options_key": "filling_secondary"
+      },
+      "abertura": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 4,
+        "allow_minus_one": true,
+        "mandatory": true
+      },
+      "espesor": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 4,
+        "allow_minus_one": true,
+        "mandatory": true
+      },
+      "rugosidad": {
+        "kind": "catalog_int",
+        "decimals": 0,
+        "min": 1,
+        "max": 9,
+        "allow_minus_one": true,
+        "mandatory": true,
+        "strict_int": true,
+        "options_key": "roughness"
+      },
+      "jrc10": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 2,
+        "allow_minus_one": true,
+        "mandatory": true
+      },
+      "agua_obs": {
+        "kind": "catalog",
+        "allow_minus_one": true,
+        "mandatory": true,
+        "options_key": "water"
+      },
+      "turno": {
+        "kind": "catalog",
+        "allow_minus_one": false,
+        "mandatory": false,
+        "excel_only": true,
+        "options_key": "turno_excel"
+      },
+      "comentarios": {
+        "kind": "text",
+        "allow_minus_one": false,
+        "mandatory": false
+      },
+      "geologo": {
+        "kind": "text",
+        "allow_minus_one": false,
+        "mandatory": true,
+        "max_length": 25,
+        "uppercase": true
+      },
+      "campana": {
+        "kind": "integer",
+        "decimals": 0,
+        "int_digits": 4,
+        "min": 2000,
+        "max": 2035,
+        "allow_minus_one": false,
+        "mandatory": true,
+        "strict_int": true
+      }
+    },
+    "est": {
+      "taladro": {
+        "kind": "text",
+        "allow_minus_one": false,
+        "mandatory": true,
+        "readonly": true
+      },
+      "de": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 3,
+        "allow_minus_one": false,
+        "mandatory": true,
+        "readonly": true
+      },
+      "a": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 3,
+        "allow_minus_one": false,
+        "mandatory": true,
+        "readonly": true
+      },
+      "profundidad": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 3,
+        "allow_minus_one": true,
+        "mandatory": true
+      },
+      "lito1": {
+        "kind": "catalog",
+        "allow_minus_one": false,
+        "mandatory": true,
+        "readonly": true,
+        "options_key": "lito1"
+      },
+      "lito2": {
+        "kind": "catalog",
+        "allow_minus_one": false,
+        "mandatory": true,
+        "readonly": true,
+        "options_key": "lito2"
+      },
+      "lito3": {
+        "kind": "catalog",
+        "allow_minus_one": false,
+        "mandatory": true,
+        "readonly": true,
+        "options_key": "lito3",
+        "allow_dash": true
+      },
+      "tipo_estructura": {
+        "kind": "catalog",
+        "allow_minus_one": true,
+        "mandatory": true,
+        "options_key": "structures"
+      },
+      "alfa": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 3,
+        "allow_minus_one": true,
+        "mandatory": true
+      },
+      "beta": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 3,
+        "allow_minus_one": true,
+        "mandatory": true
+      },
+      "dip": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 3,
+        "allow_minus_one": true,
+        "mandatory": false
+      },
+      "azimuth": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 3,
+        "allow_minus_one": true,
+        "mandatory": false
+      },
+      "forma": {
+        "kind": "catalog_int",
+        "decimals": 0,
+        "min": 1,
+        "max": 6,
+        "allow_minus_one": true,
+        "mandatory": true,
+        "strict_int": true,
+        "options_key": "forma"
+      },
+      "rugosidad": {
+        "kind": "catalog_int",
+        "decimals": 0,
+        "min": 1,
+        "max": 9,
+        "allow_minus_one": true,
+        "mandatory": true,
+        "strict_int": true,
+        "options_key": "roughness"
+      },
+      "jrc10": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 2,
+        "allow_minus_one": true,
+        "mandatory": true
+      },
+      "abertura": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 4,
+        "allow_minus_one": true,
+        "mandatory": true
+      },
+      "weathering": {
+        "kind": "catalog",
+        "allow_minus_one": true,
+        "mandatory": true,
+        "options_key": "weathering"
+      },
+      "espesor": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 4,
+        "allow_minus_one": true,
+        "mandatory": true
+      },
+      "relleno1": {
+        "kind": "catalog",
+        "allow_minus_one": true,
+        "mandatory": true,
+        "options_key": "filling"
+      },
+      "relleno2": {
+        "kind": "catalog",
+        "allow_minus_one": true,
+        "mandatory": true,
+        "options_key": "filling_secondary"
+      },
+      "dureza_pared": {
+        "kind": "catalog",
+        "allow_minus_one": true,
+        "mandatory": true,
+        "options_key": "strengths"
+      },
+      "agua": {
+        "kind": "catalog",
+        "allow_minus_one": true,
+        "mandatory": true,
+        "options_key": "water"
+      },
+      "geotecnico": {
+        "kind": "text",
+        "allow_minus_one": false,
+        "mandatory": true,
+        "max_length": 25,
+        "uppercase": true
+      },
+      "comentario": {
+        "kind": "text",
+        "allow_minus_one": false,
+        "mandatory": false
+      },
+      "campana": {
+        "kind": "integer",
+        "decimals": 0,
+        "int_digits": 4,
+        "min": 2000,
+        "max": 2035,
+        "allow_minus_one": false,
+        "mandatory": true,
+        "strict_int": true
+      }
+    }
+  }
+}

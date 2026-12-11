@@ -12,7 +12,7 @@ import {
   MapPin,
   Tag
 } from 'lucide-react';
-import type { ValidationAlert } from '../../../utils/qaqcValidator';
+import type { ValidationAlert } from '../../../types/validation';
 import { calculateRowRmr } from '../../../utils/formulaEngine';
 
 interface Corrida {
