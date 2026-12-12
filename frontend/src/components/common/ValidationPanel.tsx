@@ -177,10 +177,10 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
 
           {alerts.length > 0 && (
             <span className={`absolute -top-1.5 -right-1.5 min-w-6 h-6 px-1.5 rounded-full text-xs font-black flex items-center justify-center border shadow-md ${criticalCount > 0
-                ? 'bg-red-500 border-red-400 text-white'
+                ? 'bg-red-600 border-red-400 text-white'
                 : warningCount > 0
                   ? 'bg-amber-500 border-amber-400 text-black'
-                  : 'bg-slate-500 border-slate-400 text-white'
+                  : 'bg-slate-600 border-slate-400 text-white'
               }`}>
               {alerts.length}
             </span>
@@ -210,7 +210,7 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
               </span>
             )}
             {vacioCount > 0 && (
-              <span className="bg-slate-500/10 border border-slate-500/30 text-slate-450 text-xxs font-extrabold px-1.5 py-0.5 rounded-md">
+              <span className="bg-slate-500/10 border border-slate-500/30 text-slate-400 text-xxs font-extrabold px-1.5 py-0.5 rounded-md">
                 {vacioCount} VACÍOS
               </span>
             )}
@@ -226,7 +226,7 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
 
           <button
             onClick={() => setIsOpen(false)}
-            className="p-1 rounded-md text-slate-500 hover:text-slate-350 hover:bg-navy-800/80 transition-colors"
+            className="p-1 rounded-md text-slate-500 hover:text-slate-200 hover:bg-navy-800/80 transition-colors"
             title="Minimizar panel"
           >
             <Minimize2 size={14} />

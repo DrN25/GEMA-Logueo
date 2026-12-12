@@ -34,7 +34,7 @@ export default function Topbar({
   const isSaveDisabled = syncStatus === 'saving' || !hasAnyUnsaved;
 
   return (
-    <header className="dark h-14 sm:h-16 glass-panel chrome-dark border-b border-navy-800 flex items-center justify-between px-3 sm:px-5 gap-2 z-20 shrink-0 select-none min-w-0">
+    <header className="h-14 sm:h-16 glass-panel chrome-dark border-b border-navy-800 flex items-center justify-between px-3 sm:px-5 gap-2 z-20 shrink-0 select-none min-w-0">
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <button
           type="button"
@@ -52,7 +52,7 @@ export default function Topbar({
               setActiveTaladro(null);
               setCurrentView('dashboard');
             }}
-            className="flex items-center gap-1.5 bg-navy-900 hover:bg-navy-800 text-slate-300 hover:text-white border border-navy-800 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm active:scale-95 whitespace-nowrap shrink-0"
+            className="flex items-center gap-1.5 bg-navy-900 hover:bg-navy-850 text-slate-200 hover:text-slate-50 border border-navy-800 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm active:scale-95 whitespace-nowrap shrink-0"
           >
             <ArrowLeft size={14} />
             <span className="hidden sm:inline">Volver al </span>
@@ -120,10 +120,10 @@ export default function Topbar({
             disabled={isSaveDisabled}
             className={`flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold transition-all border whitespace-nowrap ${
               hasAnyUnsaved && !isSaveDisabled
-                ? 'bg-amber-500 hover:bg-amber-600 text-navy-950 border-amber-400/40 shadow-[0_0_15px_rgba(245,158,11,0.25)] active:scale-95 cursor-pointer font-black'
+                ? 'bg-amber-400 hover:bg-amber-500 text-[#0f172a] border-amber-500 shadow-[0_0_15px_rgba(245,158,11,0.25)] active:scale-95 cursor-pointer font-black'
                 : syncStatus === 'saving'
                   ? 'bg-blue-600 text-white border-blue-500/30 cursor-wait opacity-90'
-                  : 'bg-navy-900 text-slate-500 border-navy-800 cursor-not-allowed opacity-75'
+                  : 'bg-navy-900 text-slate-400 border-navy-800 cursor-not-allowed'
             }`}
             title={
               !hasAnyUnsaved

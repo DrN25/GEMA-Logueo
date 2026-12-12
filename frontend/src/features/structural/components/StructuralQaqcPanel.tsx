@@ -267,7 +267,7 @@ export default function StructuralQaqcPanel({
                               Celdas: {context.column}
                             </span>
                           </div>
-                          <p className="text-xs text-slate-350 mt-1 leading-relaxed">{alert.message}</p>
+                          <p className="text-xs text-slate-300 mt-1 leading-relaxed">{alert.message}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">

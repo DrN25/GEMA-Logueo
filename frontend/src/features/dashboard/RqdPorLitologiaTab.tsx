@@ -246,7 +246,7 @@ export default function RqdPorLitologiaTab({ visiblePoints }: { visiblePoints: D
                                     </div>
                                 ) : (
                                     <div className="w-10 h-full flex items-center justify-center">
-                                        <span className="text-[10px] text-slate-650 italic">S/D</span>
+                                        <span className="text-[10px] text-slate-500 italic">S/D</span>
                                     </div>
                                 )}
 
@@ -259,30 +259,26 @@ export default function RqdPorLitologiaTab({ visiblePoints }: { visiblePoints: D
                     {/* ── TOOLTIP FLOTANTE TOTALMENTE SÓLIDO (FUERA DE LAS COLUMNAS) ── */}
                     {activeHoveredStat && hoveredIndex !== -1 && (
                         <div
-                            className="absolute border-2 rounded-lg p-3 w-48 text-left text-[10px] pointer-events-none animate-fade-in space-y-1"
+                            className="absolute bg-navy-950 border-2 border-navy-700 rounded-lg p-3 w-48 text-left text-[10px] pointer-events-none animate-fade-in space-y-1 shadow-2xl"
                             style={{
-                                backgroundColor: '#0a1124',           // Fondo 100% Sólido sin transparencias
-                                borderColor: '#1e293b',               // Borde estructural sólido
-                                zIndex: 99999,                        // Prioridad absoluta por encima de todas las cajas
-                                opacity: 1,                           // Opacidad forzada a 1
+                                zIndex: 99999,
+                                opacity: 1,
                                 bottom: '30%',
-                                // Posicionar el tooltip dinámicamente de forma lateral respecto a la columna que tiene el foco
-                                left: `calc(${(hoveredIndex / boxplotStatsList.length) * 100}% + 25px)`,
-                                boxShadow: '0 12px 30px rgba(0, 0, 0, 0.95)'
+                                left: `calc(${(hoveredIndex / boxplotStatsList.length) * 100}% + 25px)`
                             }}
                         >
                             <p className="font-black text-slate-100 text-xs tracking-wider uppercase" style={{ color: activeHoveredStat.color }}>{activeHoveredStat.code}</p>
                             <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wide border-b border-navy-850 pb-1">{activeHoveredStat.classLabel} - N = {activeHoveredStat.count}</p>
 
                             <div className="grid grid-cols-2 gap-y-0.5 pt-1 font-mono font-medium text-slate-300">
-                                <span>Máx</span><span className="text-right font-bold text-white">{activeHoveredStat.max}</span>
-                                <span>Q3</span><span className="text-right font-bold text-white">{activeHoveredStat.q3}</span>
-                                <span>Mediana</span><span className="text-right font-bold text-white">{activeHoveredStat.median}</span>
-                                <span className="text-slate-450">Promedio</span><span className="text-right font-bold text-slate-300">{activeHoveredStat.avg}</span>
-                                <span>Q1</span><span className="text-right font-bold text-white">{activeHoveredStat.q1}</span>
-                                <span>Mín</span><span className="text-right font-bold text-white">{activeHoveredStat.min}</span>
-                                <span className="text-slate-450">IQR</span><span className="text-right font-bold text-slate-300">{activeHoveredStat.iqr}</span>
-                                <span className="text-slate-450">Outliers</span><span className="text-right font-bold text-slate-300">{activeHoveredStat.outliers.length}</span>
+                                <span>Máx</span><span className="text-right font-bold text-slate-100">{activeHoveredStat.max}</span>
+                                <span>Q3</span><span className="text-right font-bold text-slate-100">{activeHoveredStat.q3}</span>
+                                <span>Mediana</span><span className="text-right font-bold text-slate-100">{activeHoveredStat.median}</span>
+                                <span className="text-slate-400">Promedio</span><span className="text-right font-bold text-slate-200">{activeHoveredStat.avg}</span>
+                                <span>Q1</span><span className="text-right font-bold text-slate-100">{activeHoveredStat.q1}</span>
+                                <span>Mín</span><span className="text-right font-bold text-slate-100">{activeHoveredStat.min}</span>
+                                <span className="text-slate-400">IQR</span><span className="text-right font-bold text-slate-200">{activeHoveredStat.iqr}</span>
+                                <span className="text-slate-400">Outliers</span><span className="text-right font-bold text-slate-200">{activeHoveredStat.outliers.length}</span>
                             </div>
                         </div>
                     )}
@@ -326,22 +322,22 @@ export default function RqdPorLitologiaTab({ visiblePoints }: { visiblePoints: D
                     <ul className="space-y-2 text-xs font-semibold text-slate-300 leading-normal pl-4 list-disc">
                         {autoInterpretation.maxMedian && (
                             <li>
-                                Mayor mediana de RQD: <strong className="text-white">{autoInterpretation.maxMedian.code} ({autoInterpretation.maxMedian.median}%)</strong> — {autoInterpretation.maxMedian.classLabel}.
+                                Mayor mediana de RQD: <strong className="text-slate-100">{autoInterpretation.maxMedian.code} ({autoInterpretation.maxMedian.median}%)</strong> — {autoInterpretation.maxMedian.classLabel}.
                             </li>
                         )}
                         {autoInterpretation.minMedian && (
                             <li>
-                                Menor mediana de RQD: <strong className="text-white">{autoInterpretation.minMedian.code} ({autoInterpretation.minMedian.median}%)</strong> — {autoInterpretation.minMedian.classLabel}.
+                                Menor mediana de RQD: <strong className="text-slate-100">{autoInterpretation.minMedian.code} ({autoInterpretation.minMedian.median}%)</strong> — {autoInterpretation.minMedian.classLabel}.
                             </li>
                         )}
                         {autoInterpretation.maxIqr && (
                             <li>
-                                Mayor dispersión (IQR = <strong className="text-white">{autoInterpretation.maxIqr.iqr}%</strong>): <strong className="text-white">{autoInterpretation.maxIqr.code}</strong>.
+                                Mayor dispersión (IQR = <strong className="text-slate-100">{autoInterpretation.maxIqr.iqr}%</strong>): <strong className="text-slate-100">{autoInterpretation.maxIqr.code}</strong>.
                             </li>
                         )}
                         {autoInterpretation.maxOutliers && autoInterpretation.maxOutliers.outliers.length > 0 && (
                             <li>
-                                Más outliers: <strong className="text-white">{autoInterpretation.maxOutliers.code}</strong> con <strong className="text-white">{autoInterpretation.maxOutliers.outliers.length} valores atípicos</strong>.
+                                Más outliers: <strong className="text-slate-100">{autoInterpretation.maxOutliers.code}</strong> con <strong className="text-slate-100">{autoInterpretation.maxOutliers.outliers.length} valores atípicos</strong>.
                             </li>
                         )}
                         {autoInterpretation.emptyLitos.length > 0 && (

@@ -497,7 +497,7 @@ export default function BulkAuditor({
       {processingAuditId && status === 'loaded' && (
         <div className="bg-cyan-950/40 border border-cyan-500/20 rounded-xl p-3.5 flex items-center justify-between text-xs text-cyan-400 font-semibold shadow-[0_0_15px_rgba(6,182,212,0.05)] animate-fade-in">
           <div className="flex items-center gap-2">
-            <Loader2 size={14} className="animate-spin text-cyan-450" />
+            <Loader2 size={14} className="animate-spin text-cyan-400" />
             <span>Procesando nueva planilla en segundo plano...</span>
           </div>
           <div className="flex gap-2">
@@ -576,7 +576,7 @@ export default function BulkAuditor({
               <RefreshCw size={14} className="animate-spin" />
               <span>{status === 'uploading' ? 'Cargando Base de Datos...' : 'Revisión Geotécnica en Ejecución'}</span>
             </p>
-            <p className="text-xs text-slate-350 leading-relaxed font-semibold">
+            <p className="text-xs text-slate-300 leading-relaxed font-semibold">
               {status === 'uploading'
                 ? 'Estamos subiendo y pre-analizando el archivo Excel en el servidor...'
                 : 'Analizando las reglas de consistencia física y cruzada entre LGG y Estructural. Esto puede tomar de 5 a 15 minutos para planillas muy grandes.'
@@ -594,7 +594,7 @@ export default function BulkAuditor({
           <div className="pt-2">
             <button
               onClick={handleCancelProcess}
-              className="w-full flex items-center justify-center gap-2 bg-red-500/15 hover:bg-red-550 border border-red-500/30 hover:border-red-550 text-red-400 px-4 py-2.5 rounded-lg text-xs font-black transition-all active:scale-95 shadow-md"
+              className="w-full flex items-center justify-center gap-2 bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 hover:border-red-500 text-red-400 px-4 py-2.5 rounded-lg text-xs font-black transition-all active:scale-95 shadow-md"
             >
               <Trash2 size={14} />
               <span>Cancelar Proceso</span>
@@ -647,7 +647,7 @@ export default function BulkAuditor({
 
               <button
                 onClick={handleExportMarkdown}
-                className="flex items-center gap-1.5 bg-[#0f172a]/80 hover:bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-350 px-3.5 py-2 rounded-lg text-xs font-bold transition-all active:scale-95 shadow-md"
+                className="flex items-center gap-1.5 bg-navy-900 hover:bg-navy-850 border border-navy-800 hover:border-navy-700 text-slate-300 px-3.5 py-2 rounded-lg text-xs font-bold transition-all active:scale-95 shadow-md"
               >
                 <Download size={14} />
                 <span>Exportar MD</span>

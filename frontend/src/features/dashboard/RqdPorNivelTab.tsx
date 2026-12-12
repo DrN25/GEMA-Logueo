@@ -444,7 +444,7 @@ export default function RqdPorNivelTab({ visiblePoints }: { visiblePoints: DashP
             </div>
             <div className="flex justify-between col-span-2 py-0.5 my-0.5 border-y border-navy-900/60 bg-navy-950/40 px-1 rounded">
               <span className="text-cyan-400 font-extrabold">Mediana:</span>
-              <span className="text-white font-black text-xs">{hoveredGroup.median}%</span>
+              <span className="text-slate-100 font-black text-xs">{hoveredGroup.median}%</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-400">Q1:</span>
@@ -518,7 +518,7 @@ export default function RqdPorNivelTab({ visiblePoints }: { visiblePoints: DashP
               <h4 className="font-extrabold text-cyan-400 uppercase tracking-widest text-[10px]">2. Box Plot (Línea y Caja Central)</h4>
               <ul className="list-disc pl-4 space-y-1">
                 <li>
-                  <span className="font-bold text-slate-300">Punto Blanco Central</span>: Representa la <span className="font-bold text-white text-xs">Mediana (Percentil 50)</span>. Es el valor de RQD exacto que parte a la mitad los registros (50% arriba, 50% abajo), resistiendo distorsiones por valores atípicos.
+                  <span className="font-bold text-slate-300">Punto Blanco Central</span>: Representa la <span className="font-bold text-slate-100 text-xs">Mediana (Percentil 50)</span>. Es el valor de RQD exacto que parte a la mitad los registros (50% arriba, 50% abajo), resistiendo distorsiones por valores atípicos.
                 </li>
                 <li>
                   <span className="font-bold text-slate-300">Caja de Caja Gris</span>: Define el Rango Intercuartil (<span className="font-bold text-slate-200">Q1 a Q3</span>), que contiene el 50% de las corridas centrales. Cajas más grandes indican mayor dispersión o variabilidad estructural.

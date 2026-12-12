@@ -66,7 +66,7 @@ export default function AuditoriaHub({ apiBase }: AuditoriaHubProps) {
                             <Activity size={14} />
                             <span>Ensayos PLT Regulares</span>
                             <span className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded ${
-                                auditMode === 'plt' ? 'bg-navy-950/40 text-slate-900 dark:text-slate-950' : 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20'
+                                auditMode === 'plt' ? 'bg-black/25 text-white dark:text-slate-950' : 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20'
                             }`}>
                                 QA/QC
                             </span>

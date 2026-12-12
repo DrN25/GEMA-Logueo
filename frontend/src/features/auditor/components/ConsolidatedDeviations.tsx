@@ -106,7 +106,7 @@ export default function ConsolidatedDeviations({
                                     ? 'bg-orange-500/10 text-orange-400 border-orange-500/20'
                                     : val > 0
                                       ? 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20'
-                                      : 'bg-slate-900/30 text-slate-650 border-transparent'
+                                      : 'bg-slate-900/30 text-slate-500 border-transparent'
                               }`}>
                                 {val.toLocaleString()}
                               </span>

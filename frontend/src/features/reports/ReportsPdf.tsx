@@ -862,7 +862,7 @@ export default function ReportsPdf({ activeTaladro, taladros, onSelectTaladro }:
           <div className="flex items-center gap-2">
             <button
               onClick={handlePrint}
-              className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2 rounded-lg border border-emerald-500/20 shadow-md active:scale-95 transition-all"
+              className="flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs px-4 py-2 rounded-lg border border-emerald-500/20 shadow-md active:scale-95 transition-all"
             >
               <Printer size={14} />
               <span>Exportar PDF / Imprimir</span>

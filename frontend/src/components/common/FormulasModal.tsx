@@ -20,71 +20,61 @@ export default function FormulasModal({ isOpen, onClose }: FormulasModalProps) {
   const formulas = [
     {
       t: "1. Perforación (Perf.)",
-      bg: "#1a2040",
-      bc: "#3b5298",
+      cardClass: "bg-blue-500/10 border-blue-500/40",
       f: "Perf. = A − De",
       n: "Longitud total perforada en el tramo."
     },
     {
       t: "2. QA/QC — Perf./LR",
-      bg: "#1e1e0a",
-      bc: "#92750a",
+      cardClass: "bg-yellow-500/10 border-yellow-500/40",
       f: '=SI(LR > Perf.; "CHECK"; "")',
       n: "Si Long. Recuperada supera la Perforación → muestra ⚠ CHECK. Condición: LR no puede ser mayor que Perf."
     },
     {
-      t: "3. ∑ Frag\'s < 10 cm — CALCULADO",
-      bg: "#1e0f2a",
-      bc: "#7c3aed",
-      f: "Frag\'s<10 = LR − Frag\'s≥10 − LRF",
+      t: "3. ∑ Frag's < 10 cm — CALCULADO",
+      cardClass: "bg-purple-500/10 border-purple-500/40",
+      f: "Frag's<10 = LR − Frag's≥10 − LRF",
       n: "Fragmentos de testigo que NO aportan al RQD. Se calcula automáticamente como el residuo entre LR y las otras dos medidas."
     },
     {
-      t: "4. ∑ RQD+LRF+∑ Frag\'s<10 cm",
-      bg: "#0a1e20",
-      bc: "#0e7490",
+      t: "4. ∑ RQD+LRF+∑ Frag's<10 cm",
+      cardClass: "bg-cyan-500/10 border-cyan-500/40",
       f: 'SI(O([Frag≥10]="";[LRF]="";[Frag<10]="");"";[Frag≥10]+[LRF]+[Frag<10])',
-      n: "Si alguno de los tres campos está vacío → vacío. Resultado = ∑ RQD + LRF + Frag\'s<10 cm. Debe ser IGUAL a LR."
+      n: "Si alguno de los tres campos está vacío → vacío. Resultado = ∑ RQD + LRF + Frag's<10 cm. Debe ser IGUAL a LR."
     },
     {
       t: "5. QA/QC — LR/(RQD+LRF)",
-      bg: "#1e1400",
-      bc: "#92400e",
+      cardClass: "bg-amber-500/10 border-amber-500/40",
       f: 'SI([LR]=""; ""; SI([∑RQD+LRF+Frag<10] ≤ [Perf.]; ""; "CHECK"))',
       n: "Si la suma reconstruida del testigo (∑ RQD + LRF + Frag<10) supera la longitud perforada → muestra ⚠ CHECK. Si LR está vacío → vacío. No hay valor numérico: es solo una alerta de validación."
     },
     {
       t: "6. RQD% — Rock Quality Designation",
-      bg: "#0a1f0f",
-      bc: "#166534",
+      cardClass: "bg-emerald-500/10 border-emerald-500/40",
       f: "RQD% = (Frag≥10 ÷ LR) × 100",
       n: "Porcentaje de la longitud recuperada compuesto por fragmentos ≥10 cm. Si LR = 0, RQD% = 0."
     },
     {
       t: "7. Clasificación RQD",
-      bg: "#0f1f0f",
-      bc: "#15803d",
+      cardClass: "bg-green-500/10 border-green-500/40",
       f: "≥90% → Excelente  |  ≥75% → Buena  |  ≥50% → Regular  |  ≥25% → Mala  |  <25% → Muy mala",
       n: "Clasificación cualitativa de la calidad de la roca según el valor de RQD%."
     },
     {
       t: "8. N° Fracturas mecánicas — DATO DE ENTRADA",
-      bg: "#1a2040",
-      bc: "#3b5298",
+      cardClass: "bg-indigo-500/10 border-indigo-500/40",
       f: "INPUT — digitado por el usuario durante el logueo",
       n: "Número de fracturas mecánicas (inducidas por la perforación). Campo de entrada libre."
     },
     {
       t: "9. FRF — Frecuencia de Roca Fracturada",
-      bg: "#1e1800",
-      bc: "#92750a",
+      cardClass: "bg-amber-500/10 border-amber-500/40",
       f: "FRF = PISO( REDOND(LRF×100) ÷ 5 ) + 1   (si LRF > 0, sino FRF = 0)",
       n: "Equivale a REDONDEAR.MAS(COCIENTE(LRF×100; 5)+1; 0) en Excel. Ej: LRF=0.40 m → PISO(40/5)+1 = 8+1 = 9."
     },
     {
       t: "10. N° de Frac. Naturales — DATO DE ENTRADA",
-      bg: "#0a1f0f",
-      bc: "#166534",
+      cardClass: "bg-emerald-500/10 border-emerald-500/40",
       f: "INPUT — digitado por el usuario durante el logueo",
       n: "Número de fracturas naturales contadas en el testigo. Campo de entrada libre."
     }
@@ -230,18 +220,17 @@ export default function FormulasModal({ isOpen, onClose }: FormulasModalProps) {
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {formulas.map(k => (
-                  <div 
-                    key={k.t} 
-                    style={{ background: k.bg, borderColor: k.bc }} 
-                    className="border-2 rounded-xl p-4 flex flex-col justify-between shadow-md text-slate-100"
+                  <div
+                    key={k.t}
+                    className={`border-2 rounded-xl p-4 flex flex-col justify-between shadow-sm text-slate-100 ${k.cardClass}`}
                   >
                     <div>
-                      <div className="fontWeight-700 text-xs font-bold text-slate-100 mb-2">{k.t}</div>
-                      <div className="bg-black/35 rounded px-3 py-2 font-mono text-xs font-bold text-yellow-300 mb-3 break-words">
+                      <div className="text-xs font-black text-slate-100 mb-2">{k.t}</div>
+                      <div className="bg-slate-900 text-amber-300 dark:bg-black/40 dark:text-yellow-300 rounded px-3 py-2 font-mono text-xs font-bold mb-3 break-words border border-slate-700/60 dark:border-white/10">
                         {k.f}
                       </div>
                     </div>
-                    <div className="text-[11px] text-slate-400 italic flex items-start gap-1">
+                    <div className="text-[11px] text-slate-300 flex items-start gap-1.5 font-medium">
                       <span className="shrink-0 mt-0.5">ℹ</span>
                       <span>{k.n}</span>
                     </div>
@@ -282,8 +271,8 @@ export default function FormulasModal({ isOpen, onClose }: FormulasModalProps) {
                             )}
                           </div>
                           <div className="flex-1 space-y-1">
-                            <div className="font-mono font-bold text-yellow-300/90 dark:text-cyan-400">{rule.expr}</div>
-                            <div className="text-slate-400 font-medium text-[11px] leading-relaxed">{rule.msg}</div>
+                            <div className="font-mono font-bold text-amber-700 dark:text-cyan-400">{rule.expr}</div>
+                            <div className="text-slate-300 dark:text-slate-400 font-medium text-[11px] leading-relaxed">{rule.msg}</div>
                           </div>
                         </div>
                       ))}

@@ -1,8 +1,7 @@
 import { Trash2, Copy, ShieldAlert } from 'lucide-react';
 import type { GridColumn } from '../../components/common/BaseEditableGrid';
-import { GRID_HEADER_TONE } from '../../components/common/grid/gridTheme';
+import { GRID_HEADER_TONE, getLithologyCellStyle } from '../../components/common/grid/gridTheme';
 import { FormulaTooltipTrigger } from '../../components/common/FormulaTooltip';
-import { LITHOLOGY_CATALOG } from '../../utils/catalogData';
 import {
   EST_FORMA_LABELS,
   EST_FORMA_OPTIONS,
@@ -62,35 +61,11 @@ export interface Corrida {
 
 export const FORMA_LABELS: Record<number, string> = EST_FORMA_LABELS;
 
-export const getLithologyStyle = (val: string, darkMode: boolean = true) => {
-  const code = (val || '').toUpperCase();
-  const item = LITHOLOGY_CATALOG[code];
-  if (!item) {
-    return darkMode
-      ? { backgroundColor: 'rgba(168, 85, 247, 0.05)', color: '#cbd5e1' }
-      : { backgroundColor: '#f1f5f9', color: '#334155' };
-  }
-  if (darkMode) {
-    const hex = item.bg.replace('#', '');
-    const r = parseInt(hex.substring(0, 2), 16) || 0;
-    const g = parseInt(hex.substring(2, 4), 16) || 0;
-    const b = parseInt(hex.substring(4, 6), 16) || 0;
-    return {
-      backgroundColor: `rgba(${r}, ${g}, ${b}, 0.18)`,
-      color: item.bg,
-    };
-  }
-  return { backgroundColor: item.bg, color: item.text };
-};
+export const getLithologyStyle = (val: string, darkMode: boolean = true) =>
+  getLithologyCellStyle(val, darkMode);
 
-export const getLithologyStyleNullable = (val: string | undefined, darkMode: boolean = true) => {
-  if (!val || val === '-1') {
-    return darkMode
-      ? { backgroundColor: 'rgba(168, 85, 247, 0.05)', color: '#94a3b8' }
-      : { backgroundColor: 'rgba(0, 0, 0, 0.02)', color: '#64748b' };
-  }
-  return getLithologyStyle(val, darkMode);
-};
+export const getLithologyStyleNullable = (val: string | undefined, darkMode: boolean = true) =>
+  getLithologyCellStyle(val, darkMode, { nullable: true });
 
 interface GetStructuralColumnsProps {
   darkMode?: boolean;

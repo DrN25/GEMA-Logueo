@@ -308,7 +308,7 @@ export default function RqdSixChartsTab({ visiblePoints }: RqdSixChartsTabProps)
                         <p className="font-extrabold text-cyan-400 mb-1">Roca: {group.name}</p>
                         <p>Máx: {group.whiskerMax}%</p>
                         <p>Q3: {q3}%</p>
-                        <p className="font-bold text-white text-xs my-0.5">Med: {group.median}%</p>
+                        <p className="font-bold text-slate-100 text-xs my-0.5">Med: {group.median}%</p>
                         <p>Q1: {q1}%</p>
                         <p>Mín: {group.whiskerMin}%</p>
                       </div>
@@ -385,7 +385,7 @@ export default function RqdSixChartsTab({ visiblePoints }: RqdSixChartsTabProps)
                         <p className="font-extrabold text-cyan-400 mb-1">Cota: {group.bench}m</p>
                         <p>Máx RQD: {group.max}%</p>
                         <p>Q3: {q3}%</p>
-                        <p className="font-bold text-white text-xs my-0.5">Mediana: {group.median}%</p>
+                        <p className="font-bold text-slate-100 text-xs my-0.5">Mediana: {group.median}%</p>
                         <p>Q1: {q1}%</p>
                         <p>Mín RQD: {group.min}%</p>
                       </div>

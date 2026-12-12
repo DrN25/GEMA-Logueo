@@ -295,22 +295,22 @@ export default function CollarSurveyForm({
       )}
 
       {/* Identificación del Taladro */}
-      <div className="glass-panel p-5 rounded-xl border border-navy-800 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4 items-end">
+      <div className="glass-panel p-5 rounded-xl border border-navy-800 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-9 gap-4 items-end">
         {/* Código del Taladro */}
-        <div className="space-y-1.5 lg:col-span-2">
+        <div className="space-y-1.5 lg:col-span-3">
           <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">
             Código de Taladro
           </label>
           <div className="flex items-center gap-2">
-            <div className="relative flex-1">
+            <div className="relative flex-1 min-w-0">
               <input
                 id="input-sondaje-name"
                 type="text"
                 readOnly
                 value={safeCollar.name}
-                className="w-full bg-navy-950/90 border border-navy-800 rounded-lg pl-9 pr-4 py-2 text-cyan-300 font-black tracking-wider text-base cursor-not-allowed select-all shadow-inner"
+                className="w-full bg-navy-950/90 border border-navy-800 rounded-lg pl-8 pr-3 py-2 text-cyan-300 font-black tracking-wide text-sm cursor-not-allowed select-all shadow-inner"
               />
-              <Lock size={16} className="absolute left-3 top-2.5 text-cyan-500/60" />
+              <Lock size={14} className="absolute left-2.5 top-2.5 text-cyan-500/70" />
             </div>
             <button
               type="button"

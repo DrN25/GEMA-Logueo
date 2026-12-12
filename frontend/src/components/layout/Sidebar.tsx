@@ -79,7 +79,7 @@ export default function Sidebar({
   };
 
   return (
-    <aside className="dark w-64 glass-panel chrome-dark border-r border-navy-800 bg-navy-950 flex flex-col h-screen text-slate-300 select-none shadow-lg transition-all duration-300">
+    <aside className="w-64 glass-panel chrome-dark border-r border-navy-800 bg-navy-950 flex flex-col h-screen text-slate-300 select-none shadow-lg transition-all duration-300">
       {/* Brand Header */}
       <div className="p-5 border-b border-navy-800 flex items-center justify-between bg-navy-950">
         <div className="flex items-center gap-2.5">
@@ -87,7 +87,7 @@ export default function Sidebar({
             <span className="text-xs font-black text-cyan-400">GP</span>
           </div>
           <div>
-            <h1 className="text-base font-black text-slate-100 tracking-wider bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent">
+            <h1 className={`text-base font-black tracking-wider bg-gradient-to-r ${darkMode ? 'from-cyan-400 to-blue-500' : 'from-cyan-700 to-blue-700'} bg-clip-text text-transparent`}>
               LOGUEO 2026
             </h1>
             <p className="text-[9px] text-cyan-400 font-bold uppercase tracking-widest leading-none mt-0.5">
@@ -108,7 +108,7 @@ export default function Sidebar({
             <button
               type="button"
               onClick={onCloseMobile}
-              className="lg:hidden p-1.5 rounded-lg bg-navy-900 hover:bg-navy-850 border border-navy-800 text-slate-300 hover:text-white transition-all active:scale-95"
+              className="lg:hidden p-1.5 rounded-lg bg-navy-900 hover:bg-navy-850 border border-navy-800 text-slate-300 hover:text-slate-100 transition-all active:scale-95"
               title="Cerrar menú"
             >
               <X size={14} />

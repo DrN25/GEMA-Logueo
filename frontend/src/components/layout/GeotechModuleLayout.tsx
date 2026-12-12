@@ -127,7 +127,7 @@ export default function GeotechModuleLayout<T extends string = string>({
                         className={`flex items-center gap-1.5 border active:scale-95 px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm cursor-pointer whitespace-nowrap ${
                           showFilters
                             ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'
-                            : 'bg-navy-900 border-navy-700 text-slate-300 hover:bg-navy-850 hover:text-white'
+                            : 'bg-navy-900 border-navy-700 text-slate-300 hover:bg-navy-850 hover:text-slate-100'
                         }`}
                       >
                         <Filter size={13} />

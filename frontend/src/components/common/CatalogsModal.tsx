@@ -153,7 +153,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm select-none p-4 animate-fade-in">
-      <div className="glass-panel w-full max-w-7xl h-[88vh] rounded-2xl border border-navy-800 flex flex-col overflow-hidden shadow-2xl text-slate-300 bg-[#090f1d]/95">
+      <div className="glass-panel w-full max-w-7xl h-[88vh] rounded-2xl border border-navy-800 flex flex-col overflow-hidden shadow-2xl text-slate-300 bg-navy-950">
 
         {/* Modal Header */}
         <div className="p-5 border-b border-navy-800 flex items-center justify-between bg-navy-950/80 shrink-0">
@@ -218,7 +218,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
           </div>
 
           {/* Right Viewport Content */}
-          <div className="flex-1 overflow-y-auto p-6 bg-[#090f1d]/40 scrollbar-thin">
+          <div className="flex-1 overflow-y-auto p-6 bg-navy-950/60 scrollbar-thin">
             
             {/* 1.1 LITOLOGIA Y COLORES */}
             {activeTab === 'lithology' && (
@@ -241,7 +241,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <div
-                            className="w-10 h-7 rounded-md border border-white/20 flex items-center justify-center text-[10px] font-black tracking-wider shrink-0 shadow-sm"
+                            className="min-w-[3.75rem] px-1.5 h-7 rounded-md border border-slate-900/15 dark:border-white/20 flex items-center justify-center text-[10px] font-black tracking-wider shrink-0 shadow-sm whitespace-nowrap"
                             style={{ backgroundColor: item.bg, color: item.text }}
                           >
                             {code}

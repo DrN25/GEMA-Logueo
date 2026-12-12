@@ -162,28 +162,28 @@ export function downsampleScatterData(points: DashPoint[], xKey: string, yKey: s
   return downsampled;
 }
 
-export function rqdClass(rqd: number): { label: string; color: string } {
-  if (rqd >= 90) return { label: 'Excelente (I)', color: '#10b981' };
-  if (rqd >= 75) return { label: 'Buena (II)', color: '#3b82f6' };
-  if (rqd >= 50) return { label: 'Regular (III)', color: '#eab308' };
-  if (rqd >= 25) return { label: 'Mala (IV)', color: '#f97316' };
-  return { label: 'Muy Mala (V)', color: '#ef4444' };
+export function rqdClass(rqd: number): { label: string; color: string; textClass: string; badgeClass: string } {
+  if (rqd >= 90) return { label: 'Excelente (I)', color: '#10b981', textClass: 'text-emerald-400', badgeClass: 'bg-emerald-500/15 text-emerald-400' };
+  if (rqd >= 75) return { label: 'Buena (II)', color: '#3b82f6', textClass: 'text-blue-400', badgeClass: 'bg-blue-500/15 text-blue-400' };
+  if (rqd >= 50) return { label: 'Regular (III)', color: '#eab308', textClass: 'text-amber-400', badgeClass: 'bg-amber-500/15 text-amber-400' };
+  if (rqd >= 25) return { label: 'Mala (IV)', color: '#f97316', textClass: 'text-orange-400', badgeClass: 'bg-orange-500/15 text-orange-400' };
+  return { label: 'Muy Mala (V)', color: '#ef4444', textClass: 'text-red-400', badgeClass: 'bg-red-500/15 text-red-400' };
 }
 
-export function spacingClass(s: number): { label: string; color: string } {
-  if (s > 500) return { label: 'Muy Amplio', color: '#10b981' };
-  if (s > 200) return { label: 'Amplio', color: '#3b82f6' };
-  if (s > 60) return { label: 'Moderado', color: '#eab308' };
-  return { label: 'Muy Cerrado', color: '#ef4444' };
+export function spacingClass(s: number): { label: string; color: string; textClass: string } {
+  if (s > 500) return { label: 'Muy Amplio', color: '#10b981', textClass: 'text-emerald-400' };
+  if (s > 200) return { label: 'Amplio', color: '#3b82f6', textClass: 'text-blue-400' };
+  if (s > 60) return { label: 'Moderado', color: '#eab308', textClass: 'text-amber-400' };
+  return { label: 'Muy Cerrado', color: '#ef4444', textClass: 'text-red-400' };
 }
 
-export const LITHOLOGY_COLORS: Record<string, { fill: string; solid: string; label: string }> = {
-  INTRUSIVOS: { fill: 'rgba(244, 114, 182, 0.22)', solid: '#f472b6', label: 'Intrusivos' },
-  SEDIMENTARIOS: { fill: 'rgba(56, 189, 248, 0.22)', solid: '#38bdf8', label: 'Sedimentarios' },
-  METAMORFICAS: { fill: 'rgba(52, 211, 153, 0.22)', solid: '#34d399', label: 'Metamórficas' },
-  BRECHAS: { fill: 'rgba(253, 224, 71, 0.22)', solid: '#fde047', label: 'Brechas' },
-  ENDOSKARN: { fill: 'rgba(167, 139, 250, 0.22)', solid: '#a78bfa', label: 'Endoskarn' },
-  DESCONOCIDO: { fill: 'rgba(148, 163, 184, 0.10)', solid: '#94a3b8', label: 'Otros/Desconocido' }
+export const LITHOLOGY_COLORS: Record<string, { fill: string; solid: string; textClass: string; label: string }> = {
+  INTRUSIVOS: { fill: 'rgba(244, 114, 182, 0.22)', solid: '#f472b6', textClass: 'text-pink-400', label: 'Intrusivos' },
+  SEDIMENTARIOS: { fill: 'rgba(56, 189, 248, 0.22)', solid: '#38bdf8', textClass: 'text-sky-400', label: 'Sedimentarios' },
+  METAMORFICAS: { fill: 'rgba(52, 211, 153, 0.22)', solid: '#34d399', textClass: 'text-emerald-400', label: 'Metamórficas' },
+  BRECHAS: { fill: 'rgba(253, 224, 71, 0.22)', solid: '#fde047', textClass: 'text-amber-400', label: 'Brechas' },
+  ENDOSKARN: { fill: 'rgba(167, 139, 250, 0.22)', solid: '#a78bfa', textClass: 'text-violet-400', label: 'Endoskarn' },
+  DESCONOCIDO: { fill: 'rgba(148, 163, 184, 0.10)', solid: '#94a3b8', textClass: 'text-slate-400', label: 'Otros/Desconocido' }
 };
 
 export const getRqdColorClass = (pct: number): string => {

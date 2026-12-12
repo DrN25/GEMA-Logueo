@@ -277,9 +277,9 @@ export default function WaterControlReport({
                 name="PROFUNDIDAD (m)"
                 type="monotone"
                 dataKey="profundidad"
-                stroke="#ea580c"
+                stroke="#c2410c"
                 strokeWidth={2}
-                dot={{ r: 4, fill: '#ea580c', strokeWidth: 1 }}
+                dot={{ r: 4, fill: '#c2410c', strokeWidth: 1 }}
               />
             </ComposedChart>
           </ResponsiveContainer>

@@ -94,7 +94,7 @@ export default function AuditYearSelector({
                                             : 'bg-navy-900/40 text-slate-500 hover:text-slate-300 hover:bg-navy-800/60 border border-navy-850'
                                     }`}
                                 >
-                                    {isChecked && <Check size={12} strokeWidth={3} className="text-slate-950 shrink-0" />}
+                                    {isChecked && <Check size={12} strokeWidth={3} className="text-white dark:text-slate-950 shrink-0" />}
                                     <span>{yr}</span>
                                 </button>
                             );

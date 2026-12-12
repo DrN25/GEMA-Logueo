@@ -293,7 +293,7 @@ export default function Dashboard({
           <div className="flex items-end gap-2">
             <button
               onClick={applyAdvancedFilters}
-              className="w-full bg-cyan-500/10 border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/20 px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+              className="w-full bg-cyan-500/10 border border-cyan-500/40 text-cyan-800 dark:text-cyan-400 hover:bg-cyan-500/20 px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
               title="Aplicar filtros avanzados a la lista"
             >
               <Filter size={13} />
@@ -302,7 +302,7 @@ export default function Dashboard({
             {(advProyectoInput || advGeologoInput || advDiametroInput || advancedFilters.proyecto || advancedFilters.geologo || advancedFilters.diametro) && (
               <button
                 onClick={clearAdvancedFilters}
-                className="bg-navy-900 border border-navy-800 text-slate-300 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+                className="bg-navy-900 border border-navy-800 text-slate-300 hover:text-slate-100 px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
                 title="Limpiar campos de filtros avanzados"
               >
                 <RotateCcw size={12} />
@@ -448,7 +448,7 @@ export default function Dashboard({
                   <Calendar size={15} className="text-cyan-400 shrink-0" />
                 )}
                 <span>
-                  {isGlobalSearch ? 'Historial completo' : `En ${filterLabel}`}: Buscando <strong className="text-white font-bold">"{searchTerm}"</strong>
+                  {isGlobalSearch ? 'Historial completo' : `En ${filterLabel}`}: Buscando <strong className="text-slate-100 font-bold">"{searchTerm}"</strong>
                 </span>
               </div>
               <button
@@ -456,7 +456,7 @@ export default function Dashboard({
                   setLocalSearch('');
                   onClearSearch();
                 }}
-                className="flex items-center gap-1.5 bg-navy-950 border border-slate-700/80 text-slate-100 hover:bg-slate-900 hover:border-cyan-400 hover:text-cyan-300 font-bold px-3 py-1.5 rounded-lg text-[11px] transition-all shadow-md active:scale-95 shrink-0 ml-2 cursor-pointer"
+                className="flex items-center gap-1.5 bg-navy-950 border border-slate-700/80 text-slate-100 hover:bg-navy-850 hover:border-cyan-400 hover:text-cyan-300 font-bold px-3 py-1.5 rounded-lg text-[11px] transition-all shadow-md active:scale-95 shrink-0 ml-2 cursor-pointer"
                 title="Limpiar únicamente la búsqueda por código"
               >
                 <X size={13} className="text-slate-400 group-hover:text-cyan-400" />
@@ -471,12 +471,12 @@ export default function Dashboard({
               <div className="flex items-center gap-2 font-medium">
                 <Filter size={15} className="text-indigo-400 shrink-0" />
                 <span>
-                  Filtros activos: <strong className="text-white font-bold">{[advancedFilters.proyecto && `Proyecto: ${advancedFilters.proyecto}`, advancedFilters.geologo && `Geólogo: ${advancedFilters.geologo}`, advancedFilters.diametro && `Diámetro: ${advancedFilters.diametro}`].filter(Boolean).join(' · ')}</strong>
+                  Filtros activos: <strong className="text-slate-100 font-bold">{[advancedFilters.proyecto && `Proyecto: ${advancedFilters.proyecto}`, advancedFilters.geologo && `Geólogo: ${advancedFilters.geologo}`, advancedFilters.diametro && `Diámetro: ${advancedFilters.diametro}`].filter(Boolean).join(' · ')}</strong>
                 </span>
               </div>
               <button
                 onClick={clearAdvancedFilters}
-                className="flex items-center gap-1.5 bg-navy-950 border border-indigo-700/80 text-slate-100 hover:bg-slate-900 hover:border-indigo-400 hover:text-indigo-300 font-bold px-3 py-1.5 rounded-lg text-[11px] transition-all shadow-md active:scale-95 shrink-0 ml-2 cursor-pointer"
+                className="flex items-center gap-1.5 bg-navy-950 border border-indigo-700/80 text-slate-100 hover:bg-navy-850 hover:border-indigo-400 hover:text-indigo-300 font-bold px-3 py-1.5 rounded-lg text-[11px] transition-all shadow-md active:scale-95 shrink-0 ml-2 cursor-pointer"
                 title="Limpiar únicamente los filtros avanzados"
               >
                 <RotateCcw size={12} className="text-slate-400" />

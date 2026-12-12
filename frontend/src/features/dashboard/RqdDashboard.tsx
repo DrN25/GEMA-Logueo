@@ -279,6 +279,7 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
     const statsObj: Record<string, {
       name: string;
       color: string;
+      textClass: string;
       n: number;
       rqdSum: number;
       espSum: number;
@@ -290,6 +291,7 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
       statsObj[clase] = {
         name: LITHOLOGY_COLORS[clase].label,
         color: LITHOLOGY_COLORS[clase].solid,
+        textClass: LITHOLOGY_COLORS[clase].textClass,
         n: 0,
         rqdSum: 0,
         espSum: 0,
@@ -526,19 +528,16 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
             ) : stats ? (
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
                 {[
-                  { label: 'Muestras', value: stats.n, unit: '', sub: `${drillNames.length} taladros disponibles`, isDynamic: false },
-                  { label: 'RQD Promedio', value: stats.rqdAvg.toFixed(1), unit: '%', sub: rqdClass(stats.rqdAvg).label, color: rqdClass(stats.rqdAvg).color, isDynamic: true },
-                  { label: 'Espaciamiento Medio', value: Math.round(stats.espAvg), unit: 'mm', sub: spacingClass(stats.espAvg).label, color: spacingClass(stats.espAvg).color, isDynamic: true },
-                  { label: 'Dentro de Banda', value: stats.dentro, unit: '', sub: `${Math.round(stats.dentro / stats.n * 100)}% del total`, isDynamic: false },
-                  { label: 'Sobre Banda', value: stats.n - stats.dentro, unit: '', sub: 'Valores atípicos', isDynamic: false },
-                  { label: 'Metraje Calculado', value: (stats.n * 1.5).toFixed(1), unit: 'm', sub: 'Longitud equivalente', isDynamic: false },
+                  { label: 'Muestras', value: stats.n, unit: '', sub: `${drillNames.length} taladros disponibles`, textClass: 'text-slate-100' },
+                  { label: 'RQD Promedio', value: stats.rqdAvg.toFixed(1), unit: '%', sub: rqdClass(stats.rqdAvg).label, textClass: rqdClass(stats.rqdAvg).textClass },
+                  { label: 'Espaciamiento Medio', value: Math.round(stats.espAvg), unit: 'mm', sub: spacingClass(stats.espAvg).label, textClass: spacingClass(stats.espAvg).textClass },
+                  { label: 'Dentro de Banda', value: stats.dentro, unit: '', sub: `${Math.round(stats.dentro / stats.n * 100)}% del total`, textClass: 'text-slate-100' },
+                  { label: 'Sobre Banda', value: stats.n - stats.dentro, unit: '', sub: 'Valores atípicos', textClass: 'text-slate-100' },
+                  { label: 'Metraje Calculado', value: (stats.n * 1.5).toFixed(1), unit: 'm', sub: 'Longitud equivalente', textClass: 'text-slate-100' },
                 ].map((card, i) => (
                   <div key={i} className="glass-panel rounded-xl border border-navy-800 p-4 flex flex-col gap-1 bg-navy-950/40">
                     <span className="text-xs text-slate-500 font-semibold uppercase tracking-wider">{card.label}</span>
-                    <span
-                      className="text-2xl font-black"
-                      style={{ color: card.isDynamic ? (card.color as string) : undefined }}
-                    >
+                    <span className={`text-2xl font-black ${card.textClass}`}>
                       {card.value}{card.unit}
                     </span>
                     <span className="text-[10px] text-slate-500 font-semibold">{(card as any).sub}</span>
@@ -574,7 +573,7 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
                             : 'bg-navy-950/60 border-navy-800 text-slate-400 hover:border-navy-700 hover:text-slate-200'
                           }`}
                       >
-                        <span className={`w-2 h-2 rounded-full ${showBgBands ? 'bg-cyan-400 animate-pulse' : 'bg-slate-550'}`} />
+                        <span className={`w-2 h-2 rounded-full ${showBgBands ? 'bg-cyan-400 animate-pulse' : 'bg-slate-400'}`} />
                         Franjas de Fondo
                       </button>
                       <button
@@ -584,7 +583,7 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
                             : 'bg-navy-950/60 border-navy-800 text-slate-400 hover:border-navy-700 hover:text-slate-200'
                           }`}
                       >
-                        <span className={`w-2 h-2 rounded-full ${showDensityRibbon ? 'bg-cyan-400 animate-pulse' : 'bg-slate-550'}`} />
+                        <span className={`w-2 h-2 rounded-full ${showDensityRibbon ? 'bg-cyan-400 animate-pulse' : 'bg-slate-400'}`} />
                         Columna de Densidad
                       </button>
                     </>
@@ -596,7 +595,7 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
                         : 'bg-navy-950/60 border-navy-800 text-slate-400 hover:border-navy-700 hover:text-slate-200'
                       }`}
                   >
-                    <span className={`w-2 h-2 rounded-full ${colorByLithology ? 'bg-cyan-400 animate-pulse' : 'bg-slate-550'}`} />
+                    <span className={`w-2 h-2 rounded-full ${colorByLithology ? 'bg-cyan-400 animate-pulse' : 'bg-slate-400'}`} />
                     Color por Litología
                   </button>
                 </div>
@@ -680,7 +679,7 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
                         <tr key={row.key} className="hover:bg-navy-900/25 transition-colors font-semibold">
                           <td className="p-3 flex items-center gap-2">
                             <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: row.color }} />
-                            <span style={{ color: row.color }} className="font-extrabold">{row.name}</span>
+                            <span className={`font-extrabold ${row.textClass}`}>{row.name}</span>
                           </td>
                           <td className="p-3 text-center text-slate-300 font-bold">{row.n}</td>
                           <td className="p-3 text-center text-slate-100 font-extrabold">{row.rqdAvg.toFixed(1)}%</td>
@@ -735,9 +734,9 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
                           <tr key={t.name} className="border-b border-navy-900/40 hover:bg-navy-900/20 transition-colors">
                             <td className="px-4 py-2 font-bold text-sm" style={{ color: getDrillColor(t.name) }}>{t.name}</td>
                             <td className="px-4 py-2 text-slate-300 font-mono">{t.count_rqd_esp}</td>
-                            <td className="px-4 py-2 font-bold font-mono" style={{ color: cls.color }}>{t.rqd_avg}%</td>
+                            <td className={`px-4 py-2 font-bold font-mono ${cls.textClass}`}>{t.rqd_avg}%</td>
                             <td className="px-4 py-2">
-                              <span className="px-2 py-0.5 rounded-md text-xs font-bold" style={{ background: cls.color + '20', color: cls.color }}>{cls.label}</span>
+                              <span className={`px-2 py-0.5 rounded-md text-xs font-bold ${cls.badgeClass}`}>{cls.label}</span>
                             </td>
                             <td className="px-4 py-2 text-slate-300 font-mono">{t.spacing_avg} mm</td>
                             <td className="px-4 py-2 text-slate-300 font-mono">{t.ff_avg} fract/m</td>

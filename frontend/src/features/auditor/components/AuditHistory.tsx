@@ -47,7 +47,7 @@ export default function AuditHistory({
                   <span className="text-xs font-black text-slate-100 truncate max-w-[180px]" title={audit.archivo}>
                     {audit.archivo}
                   </span>
-                  <span className="text-xs bg-slate-800 px-2 py-0.5 rounded text-slate-450 font-bold">
+                  <span className="text-xs bg-slate-800 px-2 py-0.5 rounded text-slate-300 font-bold">
                     {audit.total_filas} registros
                   </span>
                 </div>
