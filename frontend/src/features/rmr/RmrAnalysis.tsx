@@ -3,6 +3,7 @@ import { TrendingUp, Search, RotateCcw, Database, Settings, Eye, EyeOff } from '
 import { LITHOLOGY_CATALOG } from '../../utils/catalogData';
 import RmrGrid from './components/RmrGrid';
 import RmrCharts from './components/RmrCharts';
+import PolicyInput from '../../components/common/PolicyInput';
 import { useRmrState } from './useRmrState';
 import SectionHeader from '../../components/ui/SectionHeader';
 import { LithologyTag } from '../../components/ui/LithologyTag';
@@ -157,11 +158,18 @@ export default function RmrAnalysis({
                   <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
                     Profundidad Máx.
                   </label>
-                  <input
-                    type="number"
+                  <PolicyInput
+                    specOverride={{
+                      kind: 'decimal',
+                      decimals: 2,
+                      int_digits: 4,
+                      min: 0,
+                      max: 9999.99,
+                      allow_minus_one: false,
+                    }}
                     placeholder="Ej. 150"
                     value={filterMaxDepth}
-                    onChange={(e) => setFilterMaxDepth(e.target.value)}
+                    onValueChange={(val) => setFilterMaxDepth(val === '' ? '' : String(val))}
                     className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2.5 py-1.5 text-slate-200 text-xs focus:outline-none focus:ring-1 focus:ring-cyan-500"
                   />
                 </div>

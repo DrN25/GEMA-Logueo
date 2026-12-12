@@ -19,9 +19,13 @@ export interface NumericFieldSpec {
   min?: number;
   max?: number;
   allow_minus_one?: boolean;
+  allow_negative?: boolean;
   mandatory?: boolean;
   strict_int?: boolean;
   readonly?: boolean;
+  max_length?: number;
+  uppercase?: boolean;
+  pattern?: string;
 }
 
 export type NumericRejectionReason =
@@ -30,7 +34,17 @@ export type NumericRejectionReason =
   | 'NEGATIVE_NOT_ALLOWED'
   | 'NON_INTEGER'
   | 'MAX_DIGITS_EXCEEDED'
-  | 'OUT_OF_RANGE';
+  | 'DECIMALS_EXCEEDED'
+  | 'OUT_OF_RANGE'
+  | 'MAX_LENGTH_EXCEEDED'
+  | 'PATTERN_MISMATCH';
+
+export interface TypingSanitizeResult {
+  accepted: boolean;
+  value: string;
+  reason?: NumericRejectionReason;
+  message?: string;
+}
 
 export interface NumericConfirmationResult {
   ok: boolean;
@@ -173,7 +187,28 @@ export function confirmNumericWithSpec(
   }
 
   if (parsed.status === 'NO_DATA') {
-    if (spec.allow_minus_one) {
+    if (spec.allow_minus_one && !spec.allow_negative) {
+      return { ok: true, status: 'NO_DATA', value: -1 };
+    }
+    if (spec.allow_negative || (spec.min !== undefined && spec.min <= -1)) {
+      if (spec.min !== undefined && -1 < spec.min) {
+        return {
+          ok: false,
+          status: 'INVALID',
+          value: null,
+          reason: 'OUT_OF_RANGE',
+          message: `El valor mínimo permitido es ${spec.min}.`,
+        };
+      }
+      if (spec.max !== undefined && -1 > spec.max) {
+        return {
+          ok: false,
+          status: 'INVALID',
+          value: null,
+          reason: 'OUT_OF_RANGE',
+          message: `El valor máximo permitido es ${spec.max}.`,
+        };
+      }
       return { ok: true, status: 'NO_DATA', value: -1 };
     }
     return {
@@ -187,8 +222,8 @@ export function confirmNumericWithSpec(
 
   const num = parsed.value;
 
-  // Reject ANY negative value BEFORE rounding (so -0.0001 cannot silently become 0)
-  if (num < 0) {
+  // Reject ANY negative value BEFORE rounding when negatives are forbidden (so -0.0001 cannot silently become 0)
+  if (num < 0 && !spec.allow_negative) {
     return {
       ok: false,
       status: 'INVALID',
@@ -214,7 +249,7 @@ export function confirmNumericWithSpec(
 
   if (spec.int_digits !== undefined) {
     const limit = 10 ** spec.int_digits;
-    if (Math.trunc(rounded) >= limit) {
+    if (Math.trunc(Math.abs(rounded)) >= limit) {
       return {
         ok: false,
         status: 'INVALID',
@@ -300,5 +335,192 @@ export function resolveGridNumericCommit(
     nextValue: (previousValue ?? '') as number | string,
     rejectionMessage: res.message || 'Valor inválido.',
   };
+}
+
+/**
+ * Live keystroke filter for numeric inputs driven by SSOT NumericFieldSpec.
+ * Enforces allowed sign (- / -1), integer vs decimal mode, max decimals, max integer digits,
+ * and immediate min/max bounds while still allowing intermediate partial typing states ('-', '0.').
+ */
+export function sanitizeNumericTyping(
+  rawInput: string,
+  spec: NumericFieldSpec
+): TypingSanitizeResult {
+  if (rawInput === '') {
+    return { accepted: true, value: '' };
+  }
+
+  if (rawInput.includes(',')) {
+    return {
+      accepted: false,
+      value: rawInput,
+      reason: 'INVALID_FORMAT',
+      message: 'Use punto (.) para decimales.',
+    };
+  }
+
+  if (/\s/.test(rawInput)) {
+    return {
+      accepted: false,
+      value: rawInput,
+      reason: 'INVALID_FORMAT',
+      message: 'No se permiten espacios en campos numéricos.',
+    };
+  }
+
+  const decimals = spec.decimals ?? 2;
+  const requireInt = Boolean(spec.strict_int) || decimals === 0;
+
+  if (requireInt && rawInput.includes('.')) {
+    return {
+      accepted: false,
+      value: rawInput,
+      reason: 'NON_INTEGER',
+      message: 'Este campo solo admite números enteros (sin decimales).',
+    };
+  }
+
+  const normalized =
+    rawInput === '.' ? '0.' : rawInput === '-.' ? '-0.' : rawInput;
+
+  if (!/^-?\d*(\.\d*)?$/.test(normalized)) {
+    return {
+      accepted: false,
+      value: rawInput,
+      reason: 'INVALID_FORMAT',
+      message: 'Solo se admiten caracteres numéricos.',
+    };
+  }
+
+  const isNeg = normalized.startsWith('-');
+  const allowsAnyNeg = Boolean(spec.allow_negative) || (spec.min !== undefined && spec.min < -1);
+  const allowsMinusOne = Boolean(spec.allow_minus_one);
+
+  if (isNeg) {
+    if (!allowsAnyNeg && !allowsMinusOne) {
+      return {
+        accepted: false,
+        value: rawInput,
+        reason: 'NEGATIVE_NOT_ALLOWED',
+        message: 'No se permiten valores negativos en este campo.',
+      };
+    }
+    if (!allowsAnyNeg && allowsMinusOne) {
+      if (normalized !== '-' && normalized !== '-1') {
+        return {
+          accepted: false,
+          value: rawInput,
+          reason: 'NEGATIVE_NOT_ALLOWED',
+          message: 'En este campo solo se permite -1 (S/D), no otros negativos.',
+        };
+      }
+      return { accepted: true, value: normalized };
+    }
+    if (normalized === '-') {
+      return { accepted: true, value: '-' };
+    }
+  }
+
+  const unsigned = isNeg ? normalized.slice(1) : normalized;
+  const [intPart = '', fracPart] = unsigned.split('.');
+
+  if (!requireInt && fracPart !== undefined && fracPart.length > decimals) {
+    return {
+      accepted: false,
+      value: rawInput,
+      reason: 'DECIMALS_EXCEEDED',
+      message: `Máximo ${decimals} decimal(es) permitido(s).`,
+    };
+  }
+
+  if (spec.int_digits !== undefined && intPart.length > spec.int_digits) {
+    return {
+      accepted: false,
+      value: rawInput,
+      reason: 'MAX_DIGITS_EXCEEDED',
+      message: `Máximo ${spec.int_digits} dígito(s) entero(s).`,
+    };
+  }
+
+  if (unsigned !== '') {
+    const parsed = Number(normalized);
+    if (Number.isFinite(parsed)) {
+      if (spec.max !== undefined && parsed > spec.max) {
+        return {
+          accepted: false,
+          value: rawInput,
+          reason: 'OUT_OF_RANGE',
+          message: `El valor máximo permitido es ${spec.max}.`,
+        };
+      }
+      if (isNeg && spec.min !== undefined && parsed < spec.min) {
+        return {
+          accepted: false,
+          value: rawInput,
+          reason: 'OUT_OF_RANGE',
+          message: `El valor mínimo permitido es ${spec.min}.`,
+        };
+      }
+      if (
+        !isNeg &&
+        spec.min !== undefined &&
+        spec.min >= 1 &&
+        (spec.max === undefined || spec.max < 10) &&
+        normalized === '0'
+      ) {
+        return {
+          accepted: false,
+          value: rawInput,
+          reason: 'OUT_OF_RANGE',
+          message: `El valor mínimo permitido es ${spec.min}.`,
+        };
+      }
+    }
+  }
+
+  return { accepted: true, value: normalized };
+}
+
+/**
+ * Live keystroke filter for text inputs (uppercase, max_length, optional regex pattern).
+ */
+export function sanitizeTextTyping(
+  rawInput: string,
+  spec: NumericFieldSpec | null,
+  options?: { multiline?: boolean }
+): TypingSanitizeResult {
+  let next = options?.multiline ? rawInput : rawInput.replace(/[\r\n]+/g, ' ');
+  if (spec?.uppercase) {
+    next = next.toUpperCase();
+  }
+  if (spec?.pattern && next !== '') {
+    const regex = new RegExp(spec.pattern);
+    if (!regex.test(next)) {
+      return {
+        accepted: false,
+        value: rawInput,
+        reason: 'PATTERN_MISMATCH',
+        message: 'Formato inválido (solo entero positivo o rango, ej. 34-35).',
+      };
+    }
+  }
+  if (spec?.max_length !== undefined && next.length > spec.max_length) {
+    const isPasteOverflow = next.length - spec.max_length > 1;
+    if (isPasteOverflow) {
+      return {
+        accepted: true,
+        value: next.slice(0, spec.max_length),
+        reason: 'MAX_LENGTH_EXCEEDED',
+        message: `Se limitó al máximo de ${spec.max_length} caracteres.`,
+      };
+    }
+    return {
+      accepted: false,
+      value: rawInput,
+      reason: 'MAX_LENGTH_EXCEEDED',
+      message: `Máximo ${spec.max_length} caracteres permitidos.`,
+    };
+  }
+  return { accepted: true, value: next };
 }
 

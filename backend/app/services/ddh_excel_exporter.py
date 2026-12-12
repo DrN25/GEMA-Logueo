@@ -9,6 +9,7 @@ from app.services.audit_artifact_store import new_sequence
 from app.reportes.stream_writer import StreamingReportWorkbook
 
 import os
+import re
 import math
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -301,13 +302,17 @@ def simplify_message(msg):
     return msg_clean
 
 
+def strip_rule_code_prefix(label: str) -> str:
+    """Elimina prefijos técnicos tipo '[rmr_herencia.CRU.2] ' al mostrar mensajes en reportes."""
+    return re.sub(r"^\s*\[[^\]]+\]\s*", "", str(label or "")).strip()
+
+
 def incident_group_key(inc_item: dict) -> str:
-    """Devuelve clave canónica de agrupación/catálogo para una incidencia (SSOT primero, legacy fallback)."""
+    """Devuelve clave canónica de agrupación/catálogo para una incidencia (SSOT primero, legacy fallback, sin código entre corchetes)."""
     rule_name = str(inc_item.get("rule_name") or "").strip()
-    rule_code = str(inc_item.get("rule_code") or "").strip()
     if rule_name:
-        return f"[{rule_code}] {rule_name}" if rule_code else rule_name
-    return simplify_message(inc_item.get("mensaje", ""))
+        return strip_rule_code_prefix(rule_name)
+    return strip_rule_code_prefix(simplify_message(inc_item.get("mensaje", "")))
 
 def get_safe_sheet_name(title, index):
     clean_title = "".join(c for c in title if c not in r':\/?*[]\'"').strip()

@@ -1,5 +1,6 @@
 import { AlertTriangle, Database, Plus, Trash2, Upload } from 'lucide-react';
 import type { Survey } from '../../../types/taladro';
+import PolicyInput from '../../../components/common/PolicyInput';
 
 interface SurveyTableSectionProps {
   surveys: Survey[];
@@ -7,8 +8,6 @@ interface SurveyTableSectionProps {
   eohValue?: number | null;
   isEohEmpty: boolean;
   getInputStyle: (fieldId: string) => string;
-  toInputValue: (val: number | string | null | undefined) => string;
-  fromInputValue: (valStr: string) => number;
   onSurveyChange: (index: number, field: keyof Survey, value: number) => void;
   onSurveyBlur: (index: number, field: keyof Survey) => void;
   onAddRow: () => void;
@@ -25,8 +24,6 @@ export default function SurveyTableSection({
   eohValue,
   isEohEmpty,
   getInputStyle,
-  toInputValue,
-  fromInputValue,
   onSurveyChange,
   onSurveyBlur,
   onAddRow,
@@ -100,59 +97,39 @@ export default function SurveyTableSection({
                 className="border-b border-navy-900/60 hover:bg-navy-900/20 transition-colors h-12"
               >
                 <td className="py-2 px-6">
-                  <input
+                  <PolicyInput
                     id={`survey-depth-${index}`}
-                    type="number"
-                    value={toInputValue(survey.depth)}
-                    onChange={(e) => onSurveyChange(index, 'depth', fromInputValue(e.target.value))}
+                    policyModule="survey"
+                    policyField="depth"
+                    value={survey.depth}
+                    onValueChange={(val) => onSurveyChange(index, 'depth', val)}
                     onBlur={() => onSurveyBlur(index, 'depth')}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        e.currentTarget.blur();
-                      }
-                    }}
-                    onWheel={(e) => e.currentTarget.blur()}
                     className={`w-full max-w-xs bg-navy-950/80 border rounded-lg px-3.5 py-2 text-xs font-semibold focus:outline-none ${getInputStyle(`survey-depth-${index}`)}`}
                     placeholder="0.0 m"
                   />
                 </td>
 
                 <td className="py-2 px-6">
-                  <input
+                  <PolicyInput
                     id={`survey-dip-${index}`}
-                    type="number"
-                    step="0.1"
-                    value={toInputValue(survey.dip)}
-                    onChange={(e) => onSurveyChange(index, 'dip', fromInputValue(e.target.value))}
+                    policyModule="survey"
+                    policyField="dip"
+                    value={survey.dip}
+                    onValueChange={(val) => onSurveyChange(index, 'dip', val)}
                     onBlur={() => onSurveyBlur(index, 'dip')}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        e.currentTarget.blur();
-                      }
-                    }}
-                    onWheel={(e) => e.currentTarget.blur()}
                     className={`w-full max-w-xs bg-navy-950/80 border rounded-lg px-3.5 py-2 text-xs font-semibold focus:outline-none ${getInputStyle(`survey-dip-${index}`)}`}
                     placeholder="0.0°"
                   />
                 </td>
 
                 <td className="py-2 px-6">
-                  <input
+                  <PolicyInput
                     id={`survey-azimuth-${index}`}
-                    type="number"
-                    step="0.1"
-                    value={toInputValue(survey.azimuth)}
-                    onChange={(e) => onSurveyChange(index, 'azimuth', fromInputValue(e.target.value))}
+                    policyModule="survey"
+                    policyField="azimuth"
+                    value={survey.azimuth}
+                    onValueChange={(val) => onSurveyChange(index, 'azimuth', val)}
                     onBlur={() => onSurveyBlur(index, 'azimuth')}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        e.currentTarget.blur();
-                      }
-                    }}
-                    onWheel={(e) => e.currentTarget.blur()}
                     className={`w-full max-w-xs bg-navy-950/80 border rounded-lg px-3.5 py-2 text-xs font-semibold focus:outline-none ${getInputStyle(`survey-azimuth-${index}`)}`}
                     placeholder="0.0°"
                   />

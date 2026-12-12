@@ -47,7 +47,7 @@ export function usePltState({
     const row = { ...updated[rowIdx] } as any;
 
     const numericKeys = [
-      'nro_caja', 'corrida_desde', 'corrida_hasta', 'from_m', 'to_m',
+      'corrida_desde', 'corrida_hasta', 'from_m', 'to_m',
       'este_m', 'norte_m', 'elevacion_msnm', 'd_mm', 'p_instr_kn'
     ];
 

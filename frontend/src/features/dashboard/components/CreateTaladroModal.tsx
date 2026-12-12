@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 import type { Taladro } from '../../../types/taladro';
 import ProjectMismatchModal from '../../../components/common/ProjectMismatchModal';
+import PolicyInput from '../../../components/common/PolicyInput';
 import {
   PROJECT_ALL_OPTION,
   PROJECT_OPTIONS,
@@ -162,13 +163,14 @@ export default function CreateTaladroModal({
                 Código del Taladro
               </label>
               <div className="relative">
-                <input
-                  type="text"
+                <PolicyInput
+                  policyModule="collar"
+                  policyField="name"
                   required
                   placeholder="ej. FEGT25-001"
                   value={name}
-                  onChange={(e) => {
-                    setName(e.target.value.toUpperCase());
+                  onValueChange={(val) => {
+                    setName(String(val ?? '').toUpperCase());
                     setRemoteDupInfo(null);
                   }}
                   className={`w-full bg-navy-950 border rounded-lg px-3 py-2 text-slate-100 text-xs focus:outline-none font-bold tracking-wider ${
@@ -231,11 +233,12 @@ export default function CreateTaladroModal({
                 <label className="text-xs font-black text-slate-400 uppercase tracking-wider block">
                   Geólogo
                 </label>
-                <input
-                  type="text"
+                <PolicyInput
+                  policyModule="collar"
+                  policyField="geologo"
                   required
                   value={geologo}
-                  onChange={(e) => setGeologo(e.target.value)}
+                  onValueChange={(val) => setGeologo(String(val ?? ''))}
                   className="w-full bg-navy-950 border border-navy-800 rounded-lg px-3 py-2 text-slate-100 text-xs focus:outline-none focus:ring-1 focus:ring-cyan-500 font-semibold"
                 />
               </div>
@@ -262,12 +265,12 @@ export default function CreateTaladroModal({
                 <label className="text-xs font-black text-slate-400 uppercase tracking-wider block">
                   Inclinación (&deg;)
                 </label>
-                <input
-                  type="number"
-                  step="0.1"
+                <PolicyInput
+                  policyModule="collar"
+                  policyField="inclinacion"
                   required
                   value={inclinacion}
-                  onChange={(e) => setInclinacion(parseFloat(e.target.value) || 0)}
+                  onValueChange={(val) => setInclinacion(val === '' ? 0 : Number(val))}
                   className="w-full bg-navy-950 border border-navy-800 rounded-lg px-3 py-2 text-slate-100 text-xs focus:outline-none focus:ring-1 focus:ring-cyan-500 font-semibold"
                 />
               </div>

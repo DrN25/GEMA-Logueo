@@ -160,10 +160,10 @@ export function buildCellAlertIndex(
   return rowMap;
 }
 
-export function resolveNumericSpecForColumn<T>(
+export function resolveFieldSpecForColumn<T>(
   colDef: GridColumn<T>,
   idPrefix: string
-): NumericFieldSpec {
+): NumericFieldSpec | null {
   const colKeyStr = String(colDef.key);
   if (colDef.numericSpec) return colDef.numericSpec;
   if (colDef.policyModule && colDef.policyField) {
@@ -171,11 +171,26 @@ export function resolveNumericSpecForColumn<T>(
     if (fromMod) return fromMod;
   }
   const inferredModule: PolicyModuleKey | null =
-    idPrefix === 'lgg-cell' ? 'lgg' : idPrefix === 'struct-cell' ? 'est' : null;
+    idPrefix === 'lgg-cell'
+      ? 'lgg'
+      : idPrefix === 'struct-cell'
+        ? 'est'
+        : idPrefix === 'plt-cell'
+          ? 'plt'
+          : null;
   if (inferredModule) {
     const fromPolicy = getFieldSpec(inferredModule, colKeyStr);
     if (fromPolicy) return fromPolicy;
   }
+  return null;
+}
+
+export function resolveNumericSpecForColumn<T>(
+  colDef: GridColumn<T>,
+  idPrefix: string
+): NumericFieldSpec {
+  const resolved = resolveFieldSpecForColumn(colDef, idPrefix);
+  if (resolved) return resolved;
   return {
     kind: 'decimal',
     decimals: stepToDecimals(colDef.step),

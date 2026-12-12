@@ -439,6 +439,9 @@ export function getLggColumns({
       label: 'N° de Fracturas Naturales',
       width: 'w-20',
       type: 'number',
+      step: '1',
+      min: 0,
+      max: 99,
       headerBgClass: defaultHeader
     },
     {
@@ -446,6 +449,9 @@ export function getLggColumns({
       label: 'N° Frac. Nat. (Buz<30°)',
       width: 'w-20',
       type: 'number',
+      step: '1',
+      min: 0,
+      max: 99,
       headerBgClass: defaultHeader
     },
     {
@@ -453,6 +459,9 @@ export function getLggColumns({
       label: 'N° Frac. Nat. (30°< Buz <60°)',
       width: 'w-20',
       type: 'number',
+      step: '1',
+      min: 0,
+      max: 99,
       headerBgClass: defaultHeader
     },
     {
@@ -460,6 +469,9 @@ export function getLggColumns({
       label: 'N° Frac. Nat. (Buz>60°)',
       width: 'w-20',
       type: 'number',
+      step: '1',
+      min: 0,
+      max: 99,
       headerBgClass: defaultHeader
     },
     {
@@ -523,6 +535,9 @@ export function getLggColumns({
       label: 'Rugosidad (ISRM)',
       width: 'w-20',
       type: 'number',
+      step: '1',
+      min: 1,
+      max: 9,
       headerBgClass: defaultHeader
     },
     {
@@ -530,6 +545,7 @@ export function getLggColumns({
       label: 'JRC10',
       width: 'w-20',
       type: 'number',
+      step: '0.01',
       headerBgClass: defaultHeader
     },
     {
@@ -578,7 +594,7 @@ export function getLggColumns({
       label: 'Espesor Relleno (mm)',
       width: 'w-20',
       type: 'number',
-      step: '0.1',
+      step: '0.01',
       headerBgClass: defaultHeader
     },
     {

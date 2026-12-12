@@ -2404,6 +2404,8 @@ export const LOGUEO_POLICY = {
         "kind": "decimal",
         "decimals": 2,
         "int_digits": 3,
+        "min": 0,
+        "max": 999.99,
         "allow_minus_one": false,
         "mandatory": true
       },
@@ -2411,6 +2413,8 @@ export const LOGUEO_POLICY = {
         "kind": "decimal",
         "decimals": 2,
         "int_digits": 3,
+        "min": 0,
+        "max": 999.99,
         "allow_minus_one": false,
         "mandatory": true
       },
@@ -2418,6 +2422,8 @@ export const LOGUEO_POLICY = {
         "kind": "decimal",
         "decimals": 2,
         "int_digits": 1,
+        "min": 0,
+        "max": 9.99,
         "allow_minus_one": false,
         "mandatory": true
       },
@@ -2425,6 +2431,8 @@ export const LOGUEO_POLICY = {
         "kind": "decimal",
         "decimals": 2,
         "int_digits": 1,
+        "min": 0,
+        "max": 9.99,
         "allow_minus_one": true,
         "mandatory": true
       },
@@ -2432,6 +2440,8 @@ export const LOGUEO_POLICY = {
         "kind": "decimal",
         "decimals": 2,
         "int_digits": 1,
+        "min": 0,
+        "max": 9.99,
         "allow_minus_one": true,
         "mandatory": true
       },
@@ -2439,6 +2449,8 @@ export const LOGUEO_POLICY = {
         "kind": "decimal",
         "decimals": 2,
         "int_digits": 1,
+        "min": 0,
+        "max": 9.99,
         "allow_minus_one": true,
         "mandatory": true
       },
@@ -2549,6 +2561,8 @@ export const LOGUEO_POLICY = {
         "kind": "decimal",
         "decimals": 2,
         "int_digits": 4,
+        "min": 0,
+        "max": 9999.99,
         "allow_minus_one": true,
         "mandatory": true
       },
@@ -2556,12 +2570,15 @@ export const LOGUEO_POLICY = {
         "kind": "decimal",
         "decimals": 2,
         "int_digits": 4,
+        "min": 0,
+        "max": 9999.99,
         "allow_minus_one": true,
         "mandatory": true
       },
       "rugosidad": {
         "kind": "catalog_int",
         "decimals": 0,
+        "int_digits": 1,
         "min": 1,
         "max": 9,
         "allow_minus_one": true,
@@ -2573,6 +2590,8 @@ export const LOGUEO_POLICY = {
         "kind": "decimal",
         "decimals": 2,
         "int_digits": 2,
+        "min": 0,
+        "max": 99.99,
         "allow_minus_one": true,
         "mandatory": true
       },
@@ -2623,6 +2642,8 @@ export const LOGUEO_POLICY = {
         "kind": "decimal",
         "decimals": 2,
         "int_digits": 3,
+        "min": 0,
+        "max": 999.99,
         "allow_minus_one": false,
         "mandatory": true,
         "readonly": true
@@ -2631,6 +2652,8 @@ export const LOGUEO_POLICY = {
         "kind": "decimal",
         "decimals": 2,
         "int_digits": 3,
+        "min": 0,
+        "max": 999.99,
         "allow_minus_one": false,
         "mandatory": true,
         "readonly": true
@@ -2639,6 +2662,8 @@ export const LOGUEO_POLICY = {
         "kind": "decimal",
         "decimals": 2,
         "int_digits": 3,
+        "min": 0,
+        "max": 999.99,
         "allow_minus_one": true,
         "mandatory": true
       },
@@ -2674,6 +2699,8 @@ export const LOGUEO_POLICY = {
         "kind": "decimal",
         "decimals": 2,
         "int_digits": 3,
+        "min": 0,
+        "max": 999.99,
         "allow_minus_one": true,
         "mandatory": true
       },
@@ -2681,6 +2708,8 @@ export const LOGUEO_POLICY = {
         "kind": "decimal",
         "decimals": 2,
         "int_digits": 3,
+        "min": 0,
+        "max": 999.99,
         "allow_minus_one": true,
         "mandatory": true
       },
@@ -2688,6 +2717,8 @@ export const LOGUEO_POLICY = {
         "kind": "decimal",
         "decimals": 2,
         "int_digits": 3,
+        "min": 0,
+        "max": 999.99,
         "allow_minus_one": true,
         "mandatory": false
       },
@@ -2695,12 +2726,15 @@ export const LOGUEO_POLICY = {
         "kind": "decimal",
         "decimals": 2,
         "int_digits": 3,
+        "min": 0,
+        "max": 999.99,
         "allow_minus_one": true,
         "mandatory": false
       },
       "forma": {
         "kind": "catalog_int",
         "decimals": 0,
+        "int_digits": 1,
         "min": 1,
         "max": 6,
         "allow_minus_one": true,
@@ -2711,6 +2745,7 @@ export const LOGUEO_POLICY = {
       "rugosidad": {
         "kind": "catalog_int",
         "decimals": 0,
+        "int_digits": 1,
         "min": 1,
         "max": 9,
         "allow_minus_one": true,
@@ -2722,6 +2757,8 @@ export const LOGUEO_POLICY = {
         "kind": "decimal",
         "decimals": 2,
         "int_digits": 2,
+        "min": 0,
+        "max": 99.99,
         "allow_minus_one": true,
         "mandatory": true
       },
@@ -2729,6 +2766,8 @@ export const LOGUEO_POLICY = {
         "kind": "decimal",
         "decimals": 2,
         "int_digits": 4,
+        "min": 0,
+        "max": 9999.99,
         "allow_minus_one": true,
         "mandatory": true
       },
@@ -2742,6 +2781,8 @@ export const LOGUEO_POLICY = {
         "kind": "decimal",
         "decimals": 2,
         "int_digits": 4,
+        "min": 0,
+        "max": 9999.99,
         "allow_minus_one": true,
         "mandatory": true
       },
@@ -2790,6 +2831,271 @@ export const LOGUEO_POLICY = {
         "allow_minus_one": false,
         "mandatory": true,
         "strict_int": true
+      }
+    },
+    "collar": {
+      "name": {
+        "kind": "text",
+        "allow_minus_one": false,
+        "mandatory": true,
+        "max_length": 25,
+        "uppercase": true
+      },
+      "proyecto": {
+        "kind": "catalog",
+        "allow_minus_one": false,
+        "mandatory": true
+      },
+      "geologo": {
+        "kind": "text",
+        "allow_minus_one": false,
+        "mandatory": true,
+        "max_length": 25,
+        "uppercase": true
+      },
+      "diametro": {
+        "kind": "catalog",
+        "allow_minus_one": false,
+        "mandatory": true
+      },
+      "inclinacion": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 2,
+        "min": -90,
+        "max": 90,
+        "allow_negative": true,
+        "allow_minus_one": true,
+        "mandatory": true
+      },
+      "campana": {
+        "kind": "integer",
+        "decimals": 0,
+        "int_digits": 4,
+        "min": 2000,
+        "max": 2035,
+        "allow_minus_one": false,
+        "mandatory": true,
+        "strict_int": true
+      },
+      "turno": {
+        "kind": "catalog",
+        "allow_minus_one": false,
+        "mandatory": false
+      },
+      "collar_este": {
+        "kind": "decimal",
+        "decimals": 3,
+        "int_digits": 9,
+        "min": 0,
+        "allow_minus_one": false,
+        "mandatory": true
+      },
+      "collar_norte": {
+        "kind": "decimal",
+        "decimals": 3,
+        "int_digits": 9,
+        "min": 0,
+        "allow_minus_one": false,
+        "mandatory": true
+      },
+      "collar_cota": {
+        "kind": "decimal",
+        "decimals": 3,
+        "int_digits": 7,
+        "min": 0,
+        "allow_minus_one": false,
+        "mandatory": true
+      },
+      "prof_final_eoh": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 4,
+        "min": 0,
+        "max": 9999.99,
+        "allow_minus_one": false,
+        "mandatory": true
+      },
+      "comentarios": {
+        "kind": "text",
+        "allow_minus_one": false,
+        "mandatory": false,
+        "max_length": 500
+      },
+      "collar_este_proyectado": {
+        "kind": "decimal",
+        "decimals": 3,
+        "int_digits": 9,
+        "min": 0,
+        "allow_minus_one": false,
+        "mandatory": false
+      },
+      "collar_norte_proyectado": {
+        "kind": "decimal",
+        "decimals": 3,
+        "int_digits": 9,
+        "min": 0,
+        "allow_minus_one": false,
+        "mandatory": false
+      },
+      "collar_cota_proyectado": {
+        "kind": "decimal",
+        "decimals": 3,
+        "int_digits": 7,
+        "min": 0,
+        "allow_minus_one": false,
+        "mandatory": false
+      },
+      "prof_final_eoh_proyectada": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 4,
+        "min": 0,
+        "max": 9999.99,
+        "allow_minus_one": false,
+        "mandatory": false
+      },
+      "comentarios_proyectado": {
+        "kind": "text",
+        "allow_minus_one": false,
+        "mandatory": false,
+        "max_length": 500
+      }
+    },
+    "survey": {
+      "depth": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 4,
+        "min": 0,
+        "max": 9999.99,
+        "allow_minus_one": false,
+        "mandatory": true
+      },
+      "dip": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 2,
+        "min": 0,
+        "max": 90,
+        "allow_minus_one": false,
+        "mandatory": true
+      },
+      "azimuth": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 3,
+        "min": 0,
+        "max": 360,
+        "allow_minus_one": false,
+        "mandatory": true
+      }
+    },
+    "plt": {
+      "nro_muestra": {
+        "kind": "text",
+        "allow_minus_one": false,
+        "mandatory": true,
+        "max_length": 20,
+        "uppercase": true
+      },
+      "nro_caja": {
+        "kind": "text",
+        "allow_minus_one": false,
+        "mandatory": true,
+        "max_length": 10,
+        "pattern": "^[1-9]\\d*([-/]\\d*)?$"
+      },
+      "corrida_desde": {
+        "kind": "decimal",
+        "decimals": 3,
+        "int_digits": 4,
+        "min": 0,
+        "max": 9999.999,
+        "allow_minus_one": false,
+        "mandatory": true
+      },
+      "corrida_hasta": {
+        "kind": "decimal",
+        "decimals": 3,
+        "int_digits": 4,
+        "min": 0,
+        "max": 9999.999,
+        "allow_minus_one": false,
+        "mandatory": true
+      },
+      "from_m": {
+        "kind": "decimal",
+        "decimals": 3,
+        "int_digits": 4,
+        "min": 0,
+        "max": 9999.999,
+        "allow_minus_one": false,
+        "mandatory": true
+      },
+      "to_m": {
+        "kind": "decimal",
+        "decimals": 3,
+        "int_digits": 4,
+        "min": 0,
+        "max": 9999.999,
+        "allow_minus_one": false,
+        "mandatory": true
+      },
+      "este_m": {
+        "kind": "decimal",
+        "decimals": 4,
+        "int_digits": 6,
+        "min": 0,
+        "allow_minus_one": false,
+        "mandatory": true
+      },
+      "norte_m": {
+        "kind": "decimal",
+        "decimals": 4,
+        "int_digits": 7,
+        "min": 0,
+        "allow_minus_one": false,
+        "mandatory": true
+      },
+      "elevacion_msnm": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 6,
+        "min": 0,
+        "allow_minus_one": false,
+        "mandatory": true
+      },
+      "d_mm": {
+        "kind": "decimal",
+        "decimals": 2,
+        "int_digits": 3,
+        "min": 0.01,
+        "max": 999.99,
+        "allow_minus_one": false,
+        "mandatory": true
+      },
+      "p_instr_kn": {
+        "kind": "decimal",
+        "decimals": 4,
+        "int_digits": 4,
+        "min": 0.0001,
+        "max": 9999.9999,
+        "allow_minus_one": false,
+        "mandatory": true
+      },
+      "ejecutadoPor": {
+        "kind": "text",
+        "allow_minus_one": false,
+        "mandatory": true,
+        "max_length": 15,
+        "uppercase": true
+      },
+      "observaciones": {
+        "kind": "text",
+        "allow_minus_one": false,
+        "mandatory": false,
+        "max_length": 300
       }
     }
   }

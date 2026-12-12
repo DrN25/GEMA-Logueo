@@ -5,6 +5,7 @@ import SectionHeader from '../../components/ui/SectionHeader';
 import SurveyTableSection from './components/SurveyTableSection';
 import RenameTaladroModal from './components/RenameTaladroModal';
 import ProjectMismatchModal from '../../components/common/ProjectMismatchModal';
+import PolicyInput from '../../components/common/PolicyInput';
 import type { ValidationAlert } from '../../types/validation';
 import type { Survey, Collar } from '../../types/taladro';
 import {
@@ -124,36 +125,8 @@ export default function CollarSurveyForm({
 
 
 
-  // --- Funciones de Conversión de Vacíos para Surveys (Manejo de vacíos reales) ---
-  const toInputValue = (val: number | string | null | undefined): string => {
-    if (val === undefined || val === null || val === '') {
-      return '';
-    }
-    return val.toString();
-  };
-
-  const fromInputValue = (valStr: string): number => {
-    if (!valStr || valStr.trim() === '') return '' as unknown as number;
-    const parsed = parseFloat(valStr);
-    return isNaN(parsed) ? ('' as unknown as number) : parsed;
-  };
-
   const isEmptyValue = (val: number | string | null | undefined): boolean => {
     return val === undefined || val === null || val === '';
-  };
-
-  // --- Funciones de Conversión de Vacíos para Collar (0 es valor real, no vacío) ---
-  const toCollarInputValue = (val: number | string | null | undefined): string => {
-    if (val === undefined || val === null || val === '') {
-      return '';
-    }
-    return val.toString();
-  };
-
-  const fromCollarInputValue = (valStr: string): number => {
-    if (!valStr || valStr.trim() === '') return '' as unknown as number;
-    const parsed = parseFloat(valStr);
-    return isNaN(parsed) ? ('' as unknown as number) : parsed;
   };
 
   const isCollarEmptyValue = (val: number | string | null | undefined): boolean => {
@@ -341,11 +314,12 @@ export default function CollarSurveyForm({
         {/* Geólogo */}
         <div className="space-y-1.5">
           <label className="text-xs font-bold text-slate-400 uppercase tracking-widest block">Geólogo</label>
-          <input
+          <PolicyInput
             id="header-geologo"
-            type="text"
+            policyModule="collar"
+            policyField="geologo"
             value={safeCollar.geologo || ''}
-            onChange={(e) => onCollarChange({ ...safeCollar, geologo: e.target.value })}
+            onValueChange={(val) => onCollarChange({ ...safeCollar, geologo: String(val ?? '') })}
             className="w-full bg-navy-950 border border-navy-800 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 font-semibold transition-all"
             placeholder="Geólogo"
           />
@@ -408,12 +382,12 @@ export default function CollarSurveyForm({
         {/* Inclinación / Dip (°) */}
         <div className="space-y-1.5">
           <label className="text-xs font-bold text-slate-400 uppercase tracking-widest block">Inclinación (°)</label>
-          <input
+          <PolicyInput
             id="header-inclinacion"
-            type="number"
-            step="0.1"
-            value={toInputValue(safeCollar.inclinacion)}
-            onChange={(e) => onCollarChange({ ...safeCollar, inclinacion: fromInputValue(e.target.value) })}
+            policyModule="collar"
+            policyField="inclinacion"
+            value={safeCollar.inclinacion}
+            onValueChange={(val) => onCollarChange({ ...safeCollar, inclinacion: val })}
             className="w-full bg-navy-950 border border-navy-800 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 font-semibold transition-all"
             placeholder="-60"
           />
@@ -435,12 +409,12 @@ export default function CollarSurveyForm({
               <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
                 Este Proyectado (X - m)
               </label>
-              <input
+              <PolicyInput
                 id="header-collar_este_proyectado"
-                type="number"
-                value={toCollarInputValue(safeCollar.collar_este_proyectado)}
-                onChange={(e) => handleCollarChangeWithClamping('collar_este_proyectado', fromCollarInputValue(e.target.value))}
-                onWheel={(e) => e.currentTarget.blur()}
+                policyModule="collar"
+                policyField="collar_este_proyectado"
+                value={safeCollar.collar_este_proyectado}
+                onValueChange={(val) => handleCollarChangeWithClamping('collar_este_proyectado', val)}
                 className={`w-full bg-navy-900 border rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:ring-2 ${getInputStyle('collar_este_proyectado')}`}
                 placeholder="Vacío"
               />
@@ -451,12 +425,12 @@ export default function CollarSurveyForm({
               <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
                 Norte Proyectado (Y - m)
               </label>
-              <input
+              <PolicyInput
                 id="header-collar_norte_proyectado"
-                type="number"
-                value={toCollarInputValue(safeCollar.collar_norte_proyectado)}
-                onChange={(e) => handleCollarChangeWithClamping('collar_norte_proyectado', fromCollarInputValue(e.target.value))}
-                onWheel={(e) => e.currentTarget.blur()}
+                policyModule="collar"
+                policyField="collar_norte_proyectado"
+                value={safeCollar.collar_norte_proyectado}
+                onValueChange={(val) => handleCollarChangeWithClamping('collar_norte_proyectado', val)}
                 className={`w-full bg-navy-900 border rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:ring-2 ${getInputStyle('collar_norte_proyectado')}`}
                 placeholder="Vacío"
               />
@@ -467,12 +441,12 @@ export default function CollarSurveyForm({
               <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
                 Cota Proyectada (Z - msnm)
               </label>
-              <input
+              <PolicyInput
                 id="header-collar_cota_proyectado"
-                type="number"
-                value={toCollarInputValue(safeCollar.collar_cota_proyectado)}
-                onChange={(e) => handleCollarChangeWithClamping('collar_cota_proyectado', fromCollarInputValue(e.target.value))}
-                onWheel={(e) => e.currentTarget.blur()}
+                policyModule="collar"
+                policyField="collar_cota_proyectado"
+                value={safeCollar.collar_cota_proyectado}
+                onValueChange={(val) => handleCollarChangeWithClamping('collar_cota_proyectado', val)}
                 className={`w-full bg-navy-900 border rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:ring-2 ${getInputStyle('collar_cota_proyectado')}`}
                 placeholder="Vacío"
               />
@@ -483,13 +457,12 @@ export default function CollarSurveyForm({
               <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
                 Prof. EOH Proyectada (m)
               </label>
-              <input
+              <PolicyInput
                 id="header-prof_final_eoh_proyectada"
-                type="number"
-                step="0.01"
-                value={toCollarInputValue(safeCollar.prof_final_eoh_proyectada)}
-                onChange={(e) => handleCollarChangeWithClamping('prof_final_eoh_proyectada', fromCollarInputValue(e.target.value))}
-                onWheel={(e) => e.currentTarget.blur()}
+                policyModule="collar"
+                policyField="prof_final_eoh_proyectada"
+                value={safeCollar.prof_final_eoh_proyectada}
+                onValueChange={(val) => handleCollarChangeWithClamping('prof_final_eoh_proyectada', val)}
                 className={`w-full bg-navy-900 border rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:ring-2 ${getInputStyle('prof_final_eoh_proyectada')}`}
                 placeholder="Vacío"
               />
@@ -501,6 +474,7 @@ export default function CollarSurveyForm({
                 Comentarios Proyectado
               </label>
               <textarea
+                maxLength={500}
                 value={safeCollar.comentarios_proyectado || ''}
                 onChange={(e) => onCollarChange({ ...safeCollar, comentarios_proyectado: e.target.value })}
                 rows={2}
@@ -524,12 +498,12 @@ export default function CollarSurveyForm({
               <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
                 Este Oficial (X - m)
               </label>
-              <input
+              <PolicyInput
                 id="header-collar_este"
-                type="number"
-                value={toCollarInputValue(safeCollar.collar_este)}
-                onChange={(e) => handleCollarChangeWithClamping('collar_este', fromCollarInputValue(e.target.value))}
-                onWheel={(e) => e.currentTarget.blur()}
+                policyModule="collar"
+                policyField="collar_este"
+                value={safeCollar.collar_este}
+                onValueChange={(val) => handleCollarChangeWithClamping('collar_este', val)}
                 className={`w-full bg-navy-900 border rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:ring-2 ${getInputStyle('collar_este')}`}
                 placeholder="Vacío"
               />
@@ -540,12 +514,12 @@ export default function CollarSurveyForm({
               <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
                 Norte Oficial (Y - m)
               </label>
-              <input
+              <PolicyInput
                 id="header-collar_norte"
-                type="number"
-                value={toCollarInputValue(safeCollar.collar_norte)}
-                onChange={(e) => handleCollarChangeWithClamping('collar_norte', fromCollarInputValue(e.target.value))}
-                onWheel={(e) => e.currentTarget.blur()}
+                policyModule="collar"
+                policyField="collar_norte"
+                value={safeCollar.collar_norte}
+                onValueChange={(val) => handleCollarChangeWithClamping('collar_norte', val)}
                 className={`w-full bg-navy-900 border rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:ring-2 ${getInputStyle('collar_norte')}`}
                 placeholder="Vacío"
               />
@@ -556,12 +530,12 @@ export default function CollarSurveyForm({
               <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
                 Cota Oficial (Z - msnm)
               </label>
-              <input
+              <PolicyInput
                 id="header-collar_cota"
-                type="number"
-                value={toCollarInputValue(safeCollar.collar_cota)}
-                onChange={(e) => handleCollarChangeWithClamping('collar_cota', fromCollarInputValue(e.target.value))}
-                onWheel={(e) => e.currentTarget.blur()}
+                policyModule="collar"
+                policyField="collar_cota"
+                value={safeCollar.collar_cota}
+                onValueChange={(val) => handleCollarChangeWithClamping('collar_cota', val)}
                 className={`w-full bg-navy-900 border rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:ring-2 ${getInputStyle('collar_cota')}`}
                 placeholder="Vacío"
               />
@@ -572,20 +546,13 @@ export default function CollarSurveyForm({
               <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
                 Prof. Final EOH Oficial (m)
               </label>
-              <input
+              <PolicyInput
                 id="header-prof_final_eoh"
-                type="number"
-                step="0.01"
-                value={toCollarInputValue(safeCollar.prof_final_eoh)}
-                onChange={(e) => handleCollarChangeWithClamping('prof_final_eoh', fromCollarInputValue(e.target.value))}
+                policyModule="collar"
+                policyField="prof_final_eoh"
+                value={safeCollar.prof_final_eoh}
+                onValueChange={(val) => handleCollarChangeWithClamping('prof_final_eoh', val)}
                 onBlur={handleEOHBlur}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    e.currentTarget.blur();
-                  }
-                }}
-                onWheel={(e) => e.currentTarget.blur()}
                 className={`w-full bg-navy-900 border rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:ring-2 ${getInputStyle('prof_final_eoh')}`}
                 placeholder="Vacío"
               />
@@ -597,6 +564,7 @@ export default function CollarSurveyForm({
                 Comentarios
               </label>
               <textarea
+                maxLength={500}
                 value={safeCollar.comentarios || ''}
                 onChange={(e) => onCollarChange({ ...safeCollar, comentarios: e.target.value })}
                 rows={2}
@@ -614,8 +582,6 @@ export default function CollarSurveyForm({
         eohValue={safeCollar.prof_final_eoh}
         isEohEmpty={isCollarEmptyValue(safeCollar.prof_final_eoh)}
         getInputStyle={getInputStyle}
-        toInputValue={toInputValue}
-        fromInputValue={fromInputValue}
         onSurveyChange={handleSurveyChangeNoClamping}
         onSurveyBlur={handleSurveyBlur}
         onAddRow={addSurveyRow}

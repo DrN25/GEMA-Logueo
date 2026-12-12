@@ -2,9 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   confirmNumericWithSpec,
   resolveGridNumericCommit,
+  sanitizeNumericTyping,
+  sanitizeTextTyping,
 } from '../../../utils/numericCell';
 import {
   normalizeSelectOptions,
+  resolveFieldSpecForColumn,
   resolveNumericSpecForColumn,
   type NavigationDirection,
 } from './gridUtils';
@@ -51,12 +54,44 @@ export function FloatingEditor<T>({
     [column, row, rowIndex]
   );
 
+  const fieldSpec = useMemo(
+    () => resolveFieldSpecForColumn(column, idPrefix),
+    [column, idPrefix]
+  );
+
+  const numericSpec = useMemo(() => {
+    if (column.type !== 'number') return null;
+    return resolveNumericSpecForColumn(column, idPrefix);
+  }, [column, idPrefix]);
+
   const hasInitialDraft = initialDraft !== undefined && initialDraft !== null;
-  const [draft, setDraft] = useState<string>(() => {
-    if (hasInitialDraft) return initialDraft;
-    if (baselineValue === undefined || baselineValue === null) return '';
-    return String(baselineValue);
-  });
+  const rawInitialDraft = initialDraft ?? '';
+
+  const initialComputed = useMemo(() => {
+    if (!hasInitialDraft) {
+      if (baselineValue === undefined || baselineValue === null) {
+        return { value: '', warning: null as string | null };
+      }
+      return { value: String(baselineValue), warning: null as string | null };
+    }
+    if (column.type === 'number' && numericSpec) {
+      const check = sanitizeNumericTyping(rawInitialDraft, numericSpec);
+      return check.accepted
+        ? { value: check.value, warning: null }
+        : { value: '', warning: check.message || 'Entrada inválida.' };
+    }
+    if (column.type === 'text' && fieldSpec) {
+      const check = sanitizeTextTyping(rawInitialDraft, fieldSpec);
+      return check.accepted
+        ? { value: check.value, warning: check.message || null }
+        : { value: '', warning: check.message || 'Entrada inválida.' };
+    }
+    return { value: rawInitialDraft, warning: null as string | null };
+  }, [hasInitialDraft, rawInitialDraft, baselineValue, column.type, numericSpec, fieldSpec]);
+
+  const [draft, setDraft] = useState<string>(initialComputed.value);
+  const [typingWarning, setTypingWarning] = useState<string | null>(initialComputed.warning);
+  const typingTimerRef = useRef<number | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const selectRef = useRef<HTMLSelectElement>(null);
@@ -64,16 +99,31 @@ export function FloatingEditor<T>({
 
   const isSelect = column.type === 'select';
 
+  const triggerTypingWarning = (msg: string | null) => {
+    if (typingTimerRef.current) {
+      window.clearTimeout(typingTimerRef.current);
+      typingTimerRef.current = null;
+    }
+    setTypingWarning(msg);
+    if (msg) {
+      typingTimerRef.current = window.setTimeout(() => {
+        setTypingWarning(null);
+        typingTimerRef.current = null;
+      }, 2400);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (typingTimerRef.current) window.clearTimeout(typingTimerRef.current);
+    };
+  }, []);
+
   const selectOptions = useMemo(() => {
     if (!isSelect) return [];
     const dynamicOpts = column.getOptions ? column.getOptions(row, rowIndex) : column.options;
     return normalizeSelectOptions(dynamicOpts, draft || baselineValue, column.formatOptionLabel);
   }, [isSelect, column, row, rowIndex, draft, baselineValue]);
-
-  const numericSpec = useMemo(() => {
-    if (column.type !== 'number') return null;
-    return resolveNumericSpecForColumn(column, idPrefix);
-  }, [column, idPrefix]);
 
   const liveNumericFeedback = useMemo(() => {
     if (column.type !== 'number' || !numericSpec) return null;
@@ -87,6 +137,7 @@ export function FloatingEditor<T>({
   }, [column.type, numericSpec, draft]);
 
   useEffect(() => {
+    const hasInitialDraftFlag = hasInitialDraft;
     finishedRef.current = false;
     if (isSelect && selectRef.current) {
       selectRef.current.focus({ preventScroll: true });
@@ -95,7 +146,7 @@ export function FloatingEditor<T>({
     if (inputRef.current) {
       inputRef.current.focus({ preventScroll: true });
       if (column.type !== 'date') {
-        if (hasInitialDraft) {
+        if (hasInitialDraftFlag) {
           const len = inputRef.current.value.length;
           try {
             inputRef.current.setSelectionRange(len, len);
@@ -131,9 +182,28 @@ export function FloatingEditor<T>({
       return;
     }
 
+    if (column.type === 'text' && fieldSpec?.pattern) {
+      const cleanedText = valueToCommit.trim();
+      if (cleanedText !== '' && /[-/]$/.test(cleanedText)) {
+        onCommit(
+          {
+            nextValue: (baselineValue ?? '') as string,
+            accepted: false,
+            rejectionMessage: 'Formato incompleto (ej. 34-35 o 34).',
+          },
+          navDirection
+        );
+        return;
+      }
+    }
+
+    const sanitizedFinal =
+      column.type === 'text' && fieldSpec
+        ? sanitizeTextTyping(valueToCommit, fieldSpec).value.trim()
+        : valueToCommit;
     const nextValue = column.formatCommitValue
-      ? column.formatCommitValue(valueToCommit, row)
-      : valueToCommit;
+      ? column.formatCommitValue(sanitizedFinal, row)
+      : sanitizedFinal;
     onCommit({ nextValue, accepted: true }, navDirection);
   };
 
@@ -175,21 +245,52 @@ export function FloatingEditor<T>({
     }
   };
 
-  const tooltipText = liveNumericFeedback || alertMessage;
+  const tooltipText = typingWarning || liveNumericFeedback || alertMessage;
   const isCriticalTooltip =
+    Boolean(typingWarning) ||
     Boolean(liveNumericFeedback) ||
     alertSeverity === 'CRITICA' ||
     alertSeverity === 'CRITICAL' ||
     alertSeverity === 'ALERTA' ||
     alertSeverity === 'VACIO';
 
-  const borderClass = liveNumericFeedback
+  const borderClass = typingWarning || liveNumericFeedback
     ? 'border-rose-500 ring-2 ring-rose-500/30'
     : isCriticalTooltip && alertMessage
       ? 'border-rose-400 ring-2 ring-rose-400/25'
       : alertMessage
         ? 'border-amber-400 ring-2 ring-amber-400/25'
         : 'border-cyan-400 ring-2 ring-cyan-400/25';
+
+  const handleInputChange = (rawNext: string) => {
+    if (column.type === 'number' && numericSpec) {
+      const res = sanitizeNumericTyping(rawNext, numericSpec);
+      if (!res.accepted) {
+        triggerTypingWarning(res.message || 'Valor inválido.');
+        return;
+      }
+      triggerTypingWarning(null);
+      setDraft(res.value);
+      return;
+    }
+    if (column.type === 'text' && fieldSpec) {
+      const res = sanitizeTextTyping(rawNext, fieldSpec);
+      if (!res.accepted) {
+        triggerTypingWarning(res.message || 'Texto inválido.');
+        return;
+      }
+      triggerTypingWarning(res.message || null);
+      setDraft(res.value);
+      return;
+    }
+    triggerTypingWarning(null);
+    setDraft(rawNext);
+  };
+
+  const localTodayIso = useMemo(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }, []);
 
   const surfaceClass = darkMode
     ? 'bg-[#0b1629] text-[#f1f5f9]'
@@ -243,8 +344,10 @@ export function FloatingEditor<T>({
           aria-label={column.label}
           type={column.type === 'date' ? 'date' : 'text'}
           inputMode={column.type === 'number' ? 'decimal' : undefined}
+          maxLength={column.type === 'text' ? fieldSpec?.max_length : undefined}
+          max={column.type === 'date' && idPrefix === 'plt-cell' ? localTodayIso : undefined}
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => handleInputChange(e.target.value)}
           onBlur={() => resolveAndCommit(null)}
           onKeyDown={handleKeyDown}
           onWheel={column.type === 'number' ? (e) => e.currentTarget.blur() : undefined}

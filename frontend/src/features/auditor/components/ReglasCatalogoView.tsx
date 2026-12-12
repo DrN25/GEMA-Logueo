@@ -86,7 +86,7 @@ export default function ReglasCatalogoView({
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [selectedModule, setSelectedModule] = useState<string>('TODOS');
   const [selectedSeverity, setSelectedSeverity] = useState<string>('TODAS');
-  const [selectedLayer, setSelectedLayer] = useState<string>('TODAS');
+  const [selectedLayer, setSelectedLayer] = useState<string>('FRONT_BACK');
   const [selectedColumn, setSelectedColumn] = useState<string>('TODAS');
   const [sortBy, setSortBy] = useState<'code' | 'module' | 'severity'>('code');
 
@@ -158,9 +158,20 @@ export default function ReglasCatalogoView({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedRule]);
 
+  const layerFilteredReglas = useMemo(() => {
+    if (selectedLayer === 'TODAS') return reglas;
+    return reglas.filter((r) => {
+      const scopes = (r.scope || []).map((s) => s.toUpperCase());
+      if (selectedLayer === 'FRONT_BACK') {
+        return scopes.includes('FRONT') || scopes.includes('BACK');
+      }
+      return scopes.includes(selectedLayer);
+    });
+  }, [reglas, selectedLayer]);
+
   const columnStats = useMemo(() => {
     const counts: Record<string, number> = {};
-    reglas.forEach((r) => {
+    layerFilteredReglas.forEach((r) => {
       if (!matchesModuleFilter(r.module, selectedModule)) return;
       (r.columns || []).forEach((col) => {
         const trimmed = col.trim();
@@ -168,29 +179,25 @@ export default function ReglasCatalogoView({
       });
     });
     return Object.entries(counts).sort((a, b) => b[1] - a[1]);
-  }, [reglas, selectedModule]);
+  }, [layerFilteredReglas, selectedModule]);
 
   const topQuickColumns = useMemo(() => columnStats.slice(0, 12).map(([c]) => c), [columnStats]);
 
   const metrics = useMemo(() => {
-    const total = reglas.length;
-    const alertas = reglas.filter((r) => r.severity === 'ALERTA').length;
-    const advertencias = reglas.filter((r) => r.severity === 'ADVERTENCIA').length;
-    const vacios = reglas.filter((r) => r.severity === 'VACIO').length;
-    const informativas = reglas.filter((r) => r.severity === 'INFORMATIVA').length;
+    const total = layerFilteredReglas.length;
+    const alertas = layerFilteredReglas.filter((r) => r.severity === 'ALERTA').length;
+    const advertencias = layerFilteredReglas.filter((r) => r.severity === 'ADVERTENCIA').length;
+    const vacios = layerFilteredReglas.filter((r) => r.severity === 'VACIO').length;
+    const informativas = layerFilteredReglas.filter((r) => r.severity === 'INFORMATIVA').length;
     return { total, alertas, advertencias, vacios, informativas };
-  }, [reglas]);
+  }, [layerFilteredReglas]);
 
   const filteredReglas = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    return reglas
+    return layerFilteredReglas
       .filter((r) => {
         if (!matchesModuleFilter(r.module, selectedModule)) return false;
         if (selectedSeverity !== 'TODAS' && r.severity !== selectedSeverity) return false;
-        if (selectedLayer !== 'TODAS') {
-          const scopes = (r.scope || []).map((s) => s.toUpperCase());
-          if (!scopes.includes(selectedLayer)) return false;
-        }
         if (selectedColumn !== 'TODAS') {
           const hasCol = (r.columns || []).some(
             (col) => col.toLowerCase() === selectedColumn.toLowerCase()
@@ -232,7 +239,7 @@ export default function ReglasCatalogoView({
         }
         return a.code.localeCompare(b.code);
       });
-  }, [reglas, searchTerm, selectedModule, selectedSeverity, selectedLayer, selectedColumn, sortBy]);
+  }, [layerFilteredReglas, searchTerm, selectedModule, selectedSeverity, selectedColumn, sortBy]);
 
   const handleCopyCode = (code: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
@@ -249,7 +256,7 @@ export default function ReglasCatalogoView({
     setSearchTerm('');
     setSelectedModule('TODOS');
     setSelectedSeverity('TODAS');
-    setSelectedLayer('TODAS');
+    setSelectedLayer('FRONT_BACK');
     setSelectedColumn('TODAS');
     setSortBy('code');
   };
@@ -258,7 +265,7 @@ export default function ReglasCatalogoView({
     searchTerm !== '' ||
     selectedModule !== 'TODOS' ||
     selectedSeverity !== 'TODAS' ||
-    selectedLayer !== 'TODAS' ||
+    selectedLayer !== 'FRONT_BACK' ||
     selectedColumn !== 'TODAS';
 
   return (
@@ -334,8 +341,8 @@ export default function ReglasCatalogoView({
           {MODULE_GROUPS.map((m) => {
             const count =
               m.id === 'TODOS'
-                ? reglas.length
-                : reglas.filter((r) => matchesModuleFilter(r.module, m.id)).length;
+                ? layerFilteredReglas.length
+                : layerFilteredReglas.filter((r) => matchesModuleFilter(r.module, m.id)).length;
             const active = selectedModule === m.id;
             return (
               <button
@@ -388,8 +395,9 @@ export default function ReglasCatalogoView({
           </div>
 
           {/* Filtro por Capa */}
-          <div className="inline-flex p-0.5 bg-navy-950 rounded-xl border border-navy-800 shrink-0">
+          <div className="inline-flex flex-wrap p-0.5 bg-navy-950 rounded-xl border border-navy-800 shrink-0">
             {[
+              { id: 'FRONT_BACK', label: 'Front / Back' },
               { id: 'TODAS', label: 'Todas las capas' },
               { id: 'FRONT', label: 'Front' },
               { id: 'BACK', label: 'Back' },

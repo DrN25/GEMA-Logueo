@@ -99,6 +99,8 @@ export function getPltColumns({
       label: 'Nro Muestra',
       width: 'w-24',
       type: 'text',
+      policyModule: 'plt',
+      policyField: 'nro_muestra',
       isSticky: true,
       stickyLeft: 334,
       headerBgClass: GRID_HEADER_TONE.sticky,
@@ -110,25 +112,36 @@ export function getPltColumns({
       key: 'nro_caja',
       label: 'Nro Caja',
       width: 'w-20',
-      type: 'number'
+      type: 'text',
+      policyModule: 'plt',
+      policyField: 'nro_caja'
     },
     {
       key: 'corrida_desde',
       label: 'Corrida Desde (m)',
       width: 'w-32',
-      type: 'number'
+      type: 'number',
+      step: '0.001',
+      policyModule: 'plt',
+      policyField: 'corrida_desde'
     },
     {
       key: 'corrida_hasta',
       label: 'Corrida Hasta (m)',
       width: 'w-32',
-      type: 'number'
+      type: 'number',
+      step: '0.001',
+      policyModule: 'plt',
+      policyField: 'corrida_hasta'
     },
     {
       key: 'from_m',
       label: 'From',
       width: 'w-20',
       type: 'number',
+      step: '0.001',
+      policyModule: 'plt',
+      policyField: 'from_m',
       headerBgClass: GRID_HEADER_TONE.blue,
       cellClassName: getCellSectionClass('from_m')
     },
@@ -137,6 +150,9 @@ export function getPltColumns({
       label: 'To',
       width: 'w-20',
       type: 'number',
+      step: '0.001',
+      policyModule: 'plt',
+      policyField: 'to_m',
       headerBgClass: GRID_HEADER_TONE.blue,
       cellClassName: getCellSectionClass('to_m')
     },
@@ -178,19 +194,28 @@ export function getPltColumns({
       key: 'este_m',
       label: 'Este (m)',
       width: 'w-28',
-      type: 'number'
+      type: 'number',
+      step: '0.0001',
+      policyModule: 'plt',
+      policyField: 'este_m'
     },
     {
       key: 'norte_m',
       label: 'Norte (m)',
       width: 'w-28',
-      type: 'number'
+      type: 'number',
+      step: '0.0001',
+      policyModule: 'plt',
+      policyField: 'norte_m'
     },
     {
       key: 'elevacion_msnm',
       label: 'Elevación (msnm)',
       width: 'w-32',
-      type: 'number'
+      type: 'number',
+      step: '0.01',
+      policyModule: 'plt',
+      policyField: 'elevacion_msnm'
     },
     {
       key: 'long_de_muestra_mm',
@@ -282,6 +307,9 @@ export function getPltColumns({
       label: 'D (mm)',
       width: 'w-24',
       type: 'number',
+      step: '0.01',
+      policyModule: 'plt',
+      policyField: 'd_mm',
       headerBgClass: GRID_HEADER_TONE.blue,
       cellClassName: getCellSectionClass('d_mm')
     },
@@ -313,6 +341,9 @@ export function getPltColumns({
       label: 'P instr (kN)',
       width: 'w-28',
       type: 'number',
+      step: '0.0001',
+      policyModule: 'plt',
+      policyField: 'p_instr_kn',
       headerBgClass: GRID_HEADER_TONE.amber,
       cellClassName: getCellSectionClass('p_instr_kn')
     },
@@ -338,7 +369,9 @@ export function getPltColumns({
       key: 'ejecutadoPor',
       label: 'Ejecutado por',
       width: 'w-28',
-      type: 'text'
+      type: 'text',
+      policyModule: 'plt',
+      policyField: 'ejecutadoPor'
     },
     {
       key: 'is_mpa',
@@ -438,7 +471,9 @@ export function getPltColumns({
       key: 'observaciones',
       label: 'Observaciones',
       width: 'w-48',
-      type: 'text'
+      type: 'text',
+      policyModule: 'plt',
+      policyField: 'observaciones'
     },
     {
       key: 'accion',
