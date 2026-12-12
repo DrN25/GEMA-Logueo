@@ -20,7 +20,11 @@ import {
   setConnectionState,
 } from './utils/apiClient';
 import Topbar from './components/layout/Topbar';
-import MainDashboard from './features/dashboard/MainDashboard';
+import MainDashboard, {
+  EMPTY_ADVANCED_FILTERS,
+  type AdvancedFiltersState,
+  type DashboardSortCol,
+} from './features/dashboard/MainDashboard';
 import CollarView from './features/collar/CollarView';
 import LggView from './features/lgg/LggView';
 import StructuralView from './features/structural/StructuralView';
@@ -233,20 +237,12 @@ export default function App() {
       return '';
     }
   });
-  const [isGlobalSearch, setIsGlobalSearch] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('geolog_dashboard_is_global') === 'true';
-    } catch (e) {
-      return false;
-    }
-  });
+  const [isGlobalSearch, setIsGlobalSearch] = useState<boolean>(false);
 
-  // Filtros avanzados del dashboard (proyecto / geólogo / diámetro)
-  const [advancedFilters, setAdvancedFilters] = useState<{ proyecto: string; geologo: string; diametro: string }>({
-    proyecto: '',
-    geologo: '',
-    diametro: ''
-  });
+  // Filtros avanzados y ordenamiento del dashboard (patrón GEMA-Mapeo)
+  const [advancedFilters, setAdvancedFilters] = useState<AdvancedFiltersState>(EMPTY_ADVANCED_FILTERS);
+  const [orderBy, setOrderBy] = useState<DashboardSortCol>('fecha_registro');
+  const [orderDir, setOrderDir] = useState<'asc' | 'desc'>('desc');
 
   // Totales devueltos por el servidor (paginación server-side)
   const [serverTotalFiltered, setServerTotalFiltered] = useState<number>(0);
@@ -407,7 +403,7 @@ export default function App() {
     dr?: string,
     term?: string,
     globalSearch?: boolean,
-    adv?: { proyecto: string; geologo: string; diametro: string },
+    adv?: AdvancedFiltersState,
     projOverride?: ProjectScope,
   ) => {
     const params = new URLSearchParams();
@@ -449,6 +445,12 @@ export default function App() {
     }
     if (advActive.geologo.trim()) params.set('geologo', advActive.geologo.trim());
     if (advActive.diametro.trim()) params.set('diametro', advActive.diametro.trim());
+    if (advActive.rqdMin.trim() && !isNaN(Number(advActive.rqdMin))) params.set('rqd_min', advActive.rqdMin.trim());
+    if (advActive.rqdMax.trim() && !isNaN(Number(advActive.rqdMax))) params.set('rqd_max', advActive.rqdMax.trim());
+    if (advActive.rmr76Min.trim() && !isNaN(Number(advActive.rmr76Min))) params.set('rmr76_min', advActive.rmr76Min.trim());
+    if (advActive.rmr76Max.trim() && !isNaN(Number(advActive.rmr76Max))) params.set('rmr76_max', advActive.rmr76Max.trim());
+    if (advActive.rmr89Min.trim() && !isNaN(Number(advActive.rmr89Min))) params.set('rmr89_min', advActive.rmr89Min.trim());
+    if (advActive.rmr89Max.trim() && !isNaN(Number(advActive.rmr89Max))) params.set('rmr89_max', advActive.rmr89Max.trim());
     return params;
   };
 
@@ -457,7 +459,7 @@ export default function App() {
     dr?: string,
     term?: string,
     globalSearch?: boolean,
-    adv?: { proyecto: string; geologo: string; diametro: string },
+    adv?: AdvancedFiltersState,
     projOverride?: ProjectScope,
     signal?: AbortSignal,
     reqSeq?: number,
@@ -762,15 +764,27 @@ export default function App() {
       list = list.filter(t => taladroMatchesProjectScope(t.proyecto, selectedProject));
     }
 
-    // 2. Filtros avanzados (proyecto / geólogo / diámetro) — antes de paginar
+    // 2. Filtros avanzados (proyecto / geólogo / diámetro / rangos RQD-RMR) — antes de paginar
     const advP = advancedFilters.proyecto.trim().toLowerCase();
     const advG = advancedFilters.geologo.trim().toLowerCase();
     const advD = advancedFilters.diametro.trim().toLowerCase();
-    if (advP || advG || advD) {
+    const rqdMin = advancedFilters.rqdMin.trim() ? Number(advancedFilters.rqdMin) : null;
+    const rqdMax = advancedFilters.rqdMax.trim() ? Number(advancedFilters.rqdMax) : null;
+    const rmr76Min = advancedFilters.rmr76Min.trim() ? Number(advancedFilters.rmr76Min) : null;
+    const rmr76Max = advancedFilters.rmr76Max.trim() ? Number(advancedFilters.rmr76Max) : null;
+    const rmr89Min = advancedFilters.rmr89Min.trim() ? Number(advancedFilters.rmr89Min) : null;
+    const rmr89Max = advancedFilters.rmr89Max.trim() ? Number(advancedFilters.rmr89Max) : null;
+    if (advP || advG || advD || rqdMin !== null || rqdMax !== null || rmr76Min !== null || rmr76Max !== null || rmr89Min !== null || rmr89Max !== null) {
       list = list.filter(t =>
         (!advP || (t.proyecto && t.proyecto.toLowerCase().includes(advP))) &&
         (!advG || (t.geologo && t.geologo.toLowerCase().includes(advG))) &&
-        (!advD || (t.diametro && t.diametro.toLowerCase().includes(advD)))
+        (!advD || (t.diametro && t.diametro.toLowerCase().includes(advD))) &&
+        (rqdMin === null || (t.rqd_pct !== null && t.rqd_pct !== undefined && t.rqd_pct >= rqdMin)) &&
+        (rqdMax === null || (t.rqd_pct !== null && t.rqd_pct !== undefined && t.rqd_pct <= rqdMax)) &&
+        (rmr76Min === null || (t.rmr_76 !== null && t.rmr_76 !== undefined && t.rmr_76 >= rmr76Min)) &&
+        (rmr76Max === null || (t.rmr_76 !== null && t.rmr_76 !== undefined && t.rmr_76 <= rmr76Max)) &&
+        (rmr89Min === null || (t.rmr_89 !== null && t.rmr_89 !== undefined && t.rmr_89 >= rmr89Min)) &&
+        (rmr89Max === null || (t.rmr_89 !== null && t.rmr_89 !== undefined && t.rmr_89 <= rmr89Max))
       );
     }
 
@@ -883,29 +897,46 @@ export default function App() {
     return filteredTaladros.slice(start, start + pageSize);
   }, [filteredTaladros, page, pageSize, isOfflineMode]);
 
-  // Handlers para búsqueda y paginación
-  const handleSearchSubmit = (term: string, isGlobal: boolean) => {
-    setSearchTerm(term);
+  // Handlers para búsqueda, filtros avanzados, ordenamiento y paginación
+  const handleApplyAllFilters = (codigo: string, isGlobal: boolean, filters: AdvancedFiltersState) => {
+    setSearchTerm(codigo);
     setIsGlobalSearch(isGlobal);
-    fetchTaladros(1, activeDateRange, term, isGlobal, advancedFilters);
+    setAdvancedFilters(filters);
+    setPage(1);
+    fetchTaladros(1, activeDateRange, codigo, isGlobal, filters);
   };
 
-  const handleClearSearch = () => {
+  const handleClearAllFilters = () => {
     setSearchTerm('');
     setIsGlobalSearch(false);
-    fetchTaladros(1, activeDateRange, '', false, advancedFilters);
+    setAdvancedFilters(EMPTY_ADVANCED_FILTERS);
+    setPage(1);
+    fetchTaladros(1, activeDateRange, '', false, EMPTY_ADVANCED_FILTERS);
   };
 
   const handleFilterChange = (filters: { dateRange?: string }) => {
     if (filters.dateRange) {
       setActiveDateRange(filters.dateRange);
+      setPage(1);
       fetchTaladros(1, filters.dateRange, searchTerm, isGlobalSearch, advancedFilters);
     }
   };
 
-  const handleAdvancedFiltersChange = (filters: { proyecto: string; geologo: string; diametro: string }) => {
+  const handleAdvancedFiltersChange = (filters: AdvancedFiltersState) => {
     setAdvancedFilters(filters);
+    setPage(1);
     fetchTaladros(1, activeDateRange, searchTerm, isGlobalSearch, filters);
+  };
+
+  const handleSortChange = (col: DashboardSortCol) => {
+    const nextDir: 'asc' | 'desc' =
+      orderBy === col
+        ? orderDir === 'asc' ? 'desc' : 'asc'
+        : col === 'name' || col === 'proyecto' ? 'asc' : 'desc';
+    setOrderBy(col);
+    setOrderDir(nextDir);
+    setPage(1);
+    fetchTaladros(1, activeDateRange, searchTerm, isGlobalSearch, advancedFilters, selectedProject, undefined, col, nextDir);
   };
 
   const handlePageChange = (newPage: number) => {
@@ -915,6 +946,7 @@ export default function App() {
 
   const handlePageSizeChange = (newSize: number) => {
     setPageSize(newSize);
+    setPage(1);
     fetchTaladros(1, activeDateRange, searchTerm, isGlobalSearch, advancedFilters);
   };
 
@@ -964,9 +996,11 @@ export default function App() {
     dr?: string,
     term?: string,
     globalSearch?: boolean,
-    adv?: { proyecto: string; geologo: string; diametro: string },
+    adv?: AdvancedFiltersState,
     projOverride?: ProjectScope,
     opts?: { throwOnError?: boolean },
+    sortColOverride?: DashboardSortCol,
+    sortDirOverride?: 'asc' | 'desc',
   ) => {
     dashboardAbortRef.current?.abort();
     const controller = new AbortController();
@@ -980,6 +1014,8 @@ export default function App() {
       const params = buildDashboardQueryParams(dr, term, globalSearch, adv, projActive);
       params.set('page', String(p || page));
       params.set('page_size', String(pageSize));
+      params.set('order_by', sortColOverride ?? orderBy);
+      params.set('order_dir', sortDirOverride ?? orderDir);
 
       const drActive = dr || activeDateRange;
       const termActive = term !== undefined ? term : searchTerm;
@@ -2448,10 +2484,12 @@ export default function App() {
                 loading={dashboardLoading}
                 kpisLoading={kpisLoading}
                 searchTerm={searchTerm}
-                isGlobalSearch={isGlobalSearch}
                 activeDateRange={activeDateRange}
-                onSearchSubmit={handleSearchSubmit}
-                onClearSearch={handleClearSearch}
+                orderBy={orderBy}
+                orderDir={orderDir}
+                onSortChange={handleSortChange}
+                onApplyAllFilters={handleApplyAllFilters}
+                onClearAllFilters={handleClearAllFilters}
                 onPageChange={handlePageChange}
                 onPageSizeChange={handlePageSizeChange}
                 onFilterChange={handleFilterChange}

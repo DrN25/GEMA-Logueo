@@ -98,6 +98,130 @@ def safe_int(val, default: int = -1) -> int:
 # Endpoints de Dashboard e Historial
 # ──────────────────────────────────────────────────────────────────────────────
 
+def _build_dashboard_aggs(db: Session):
+    """Subqueries agregadas por SondajeID para listado y KPIs (sin consultas N+1)."""
+    interval_len = case(
+        (models.LogueoGeotecnicoGeneral.IntervaloA > models.LogueoGeotecnicoGeneral.IntervaloDe,
+         models.LogueoGeotecnicoGeneral.IntervaloA - models.LogueoGeotecnicoGeneral.IntervaloDe),
+        else_=0.0,
+    )
+    has_valid_rqd = (
+        models.LogueoGeotecnicoGeneral.SumaFragmentos10cm.isnot(None)
+        & (models.LogueoGeotecnicoGeneral.SumaFragmentos10cm >= 0)
+        & (models.LogueoGeotecnicoGeneral.IntervaloA > models.LogueoGeotecnicoGeneral.IntervaloDe)
+    )
+    lgg_agg = db.query(
+        models.LogueoGeotecnicoGeneral.SondajeID.label("sid"),
+        func.sum(interval_len).label("perf_total"),
+        func.sum(case((has_valid_rqd, models.LogueoGeotecnicoGeneral.SumaFragmentos10cm), else_=0.0)).label("rqd_valid_m"),
+        func.sum(case((has_valid_rqd, interval_len), else_=0.0)).label("rqd_base_m"),
+        func.count().label("corridas_count"),
+    ).group_by(models.LogueoGeotecnicoGeneral.SondajeID).subquery()
+
+    rmr_run_len = case(
+        (models.ValidacionRMR.IntervaloA > models.ValidacionRMR.IntervaloDe,
+         models.ValidacionRMR.IntervaloA - models.ValidacionRMR.IntervaloDe),
+        else_=func.coalesce(models.ValidacionRMR.LongitudCorrida, 1.0),
+    )
+    valid_rmr76 = models.ValidacionRMR.RMR76_Total.isnot(None) & (models.ValidacionRMR.RMR76_Total >= 0)
+    valid_rmr89 = models.ValidacionRMR.RMR89_Total.isnot(None) & (models.ValidacionRMR.RMR89_Total >= 0)
+    rmr_agg = db.query(
+        models.ValidacionRMR.SondajeID.label("sid"),
+        func.sum(case((valid_rmr76, models.ValidacionRMR.RMR76_Total * rmr_run_len), else_=0.0)).label("rmr76_num"),
+        func.sum(case((valid_rmr76, rmr_run_len), else_=0.0)).label("rmr76_den"),
+        func.sum(case((valid_rmr89, models.ValidacionRMR.RMR89_Total * rmr_run_len), else_=0.0)).label("rmr89_num"),
+        func.sum(case((valid_rmr89, rmr_run_len), else_=0.0)).label("rmr89_den"),
+    ).group_by(models.ValidacionRMR.SondajeID).subquery()
+
+    est_agg = db.query(
+        models.LogueoEstructural.SondajeID.label("sid"),
+        func.count().label("estructuras_count"),
+    ).group_by(models.LogueoEstructural.SondajeID).subquery()
+
+    plt_agg = db.query(
+        models.EnsayoPLT.SondajeID.label("sid"),
+        func.count().label("plt_count"),
+    ).filter(models.EnsayoPLT.SondajeID.isnot(None)).group_by(models.EnsayoPLT.SondajeID).subquery()
+
+    survey_agg = db.query(
+        models.Survey.SondajeID.label("sid"),
+        func.count().label("surveys_count"),
+    ).group_by(models.Survey.SondajeID).subquery()
+
+    raw_rqd = (lgg_agg.c.rqd_valid_m * 100.0) / func.nullif(lgg_agg.c.rqd_base_m, 0)
+    rqd_pct_expr = case(
+        (lgg_agg.c.rqd_base_m > 0, case((raw_rqd > 100.0, 100.0), else_=raw_rqd)),
+        else_=None,
+    )
+    rmr76_expr = case(
+        (rmr_agg.c.rmr76_den > 0, rmr_agg.c.rmr76_num / func.nullif(rmr_agg.c.rmr76_den, 0)),
+        else_=None,
+    )
+    rmr89_expr = case(
+        (rmr_agg.c.rmr89_den > 0, rmr_agg.c.rmr89_num / func.nullif(rmr_agg.c.rmr89_den, 0)),
+        else_=None,
+    )
+    return lgg_agg, rmr_agg, est_agg, plt_agg, survey_agg, rqd_pct_expr, rmr76_expr, rmr89_expr
+
+
+def _apply_dashboard_filters(
+    query,
+    *,
+    rqd_pct_expr,
+    rmr76_expr,
+    rmr89_expr,
+    fecha_desde: Optional[str],
+    fecha_hasta: Optional[str],
+    q: Optional[str],
+    search_global: bool,
+    project_scope: Optional[str],
+    geologo: Optional[str],
+    diametro: Optional[str],
+    rqd_min: Optional[float],
+    rqd_max: Optional[float],
+    rmr76_min: Optional[float],
+    rmr76_max: Optional[float],
+    rmr89_min: Optional[float],
+    rmr89_max: Optional[float],
+):
+    if not search_global:
+        if fecha_desde:
+            try:
+                desde = datetime.strptime(fecha_desde, "%Y-%m-%d")
+                query = query.filter(models.Sondaje.FechaRegistro >= desde)
+            except ValueError:
+                pass
+        if fecha_hasta:
+            try:
+                hasta = datetime.strptime(fecha_hasta, "%Y-%m-%d") + timedelta(days=1)
+                query = query.filter(models.Sondaje.FechaRegistro < hasta)
+            except ValueError:
+                pass
+
+    if q and q.strip():
+        query = query.filter(models.Sondaje.CodigoSondaje.ilike(f"%{q.strip()}%"))
+
+    query = apply_project_filter(query, models.Sondaje.Proyecto, project_scope)
+    if geologo and geologo.strip():
+        query = query.filter(models.Sondaje.Geotecnico.ilike(f"%{geologo.strip()}%"))
+    if diametro and diametro.strip():
+        query = query.filter(models.Sondaje.DiametroPerfora.ilike(f"%{diametro.strip()}%"))
+
+    if rqd_min is not None:
+        query = query.filter(rqd_pct_expr >= rqd_min)
+    if rqd_max is not None:
+        query = query.filter(rqd_pct_expr <= rqd_max)
+    if rmr76_min is not None:
+        query = query.filter(rmr76_expr >= rmr76_min)
+    if rmr76_max is not None:
+        query = query.filter(rmr76_expr <= rmr76_max)
+    if rmr89_min is not None:
+        query = query.filter(rmr89_expr >= rmr89_min)
+    if rmr89_max is not None:
+        query = query.filter(rmr89_expr <= rmr89_max)
+    return query
+
+
 @router.get("/dashboard-stats")
 def get_dashboard_stats(
     fecha_desde: Optional[str] = Query(None, description="YYYY-MM-DD"),
@@ -107,6 +231,12 @@ def get_dashboard_stats(
     project_scope: Optional[str] = Depends(resolve_request_project_scope),
     geologo: Optional[str] = Query(None),
     diametro: Optional[str] = Query(None),
+    rqd_min: Optional[float] = Query(None, ge=0, le=100),
+    rqd_max: Optional[float] = Query(None, ge=0, le=100),
+    rmr76_min: Optional[float] = Query(None, ge=0, le=100),
+    rmr76_max: Optional[float] = Query(None, ge=0, le=100),
+    rmr89_min: Optional[float] = Query(None, ge=0, le=100),
+    rmr89_max: Optional[float] = Query(None, ge=0, le=100),
     db: Session = Depends(get_db),
 ):
     """Calcula estadísticas geomecánicas reales directo de SQL Server para el Dashboard.
@@ -115,30 +245,32 @@ def get_dashboard_stats(
     reflejen el subconjunto filtrado activo (patrón Mapeo: data.kpis).
     """
     try:
-        # ── Subconjunto de sondajes filtrados (misma lógica que el listado) ──
-        sondaje_q = db.query(models.Sondaje.SondajeID)
+        lgg_agg, rmr_agg, _, _, _, rqd_pct_expr, rmr76_expr, rmr89_expr = _build_dashboard_aggs(db)
 
-        if not search_global:
-            if fecha_desde:
-                try:
-                    desde = datetime.strptime(fecha_desde, "%Y-%m-%d")
-                    sondaje_q = sondaje_q.filter(models.Sondaje.FechaRegistro >= desde)
-                except ValueError:
-                    pass
-            if fecha_hasta:
-                try:
-                    hasta = datetime.strptime(fecha_hasta, "%Y-%m-%d") + timedelta(days=1)
-                    sondaje_q = sondaje_q.filter(models.Sondaje.FechaRegistro < hasta)
-                except ValueError:
-                    pass
-
-        if q and q.strip():
-            sondaje_q = sondaje_q.filter(models.Sondaje.CodigoSondaje.ilike(f"%{q.strip()}%"))
-        sondaje_q = apply_project_filter(sondaje_q, models.Sondaje.Proyecto, project_scope)
-        if geologo and geologo.strip():
-            sondaje_q = sondaje_q.filter(models.Sondaje.Geotecnico.ilike(f"%{geologo.strip()}%"))
-        if diametro and diametro.strip():
-            sondaje_q = sondaje_q.filter(models.Sondaje.DiametroPerfora.ilike(f"%{diametro.strip()}%"))
+        sondaje_q = (
+            db.query(models.Sondaje.SondajeID)
+            .outerjoin(lgg_agg, lgg_agg.c.sid == models.Sondaje.SondajeID)
+            .outerjoin(rmr_agg, rmr_agg.c.sid == models.Sondaje.SondajeID)
+        )
+        sondaje_q = _apply_dashboard_filters(
+            sondaje_q,
+            rqd_pct_expr=rqd_pct_expr,
+            rmr76_expr=rmr76_expr,
+            rmr89_expr=rmr89_expr,
+            fecha_desde=fecha_desde,
+            fecha_hasta=fecha_hasta,
+            q=q,
+            search_global=search_global,
+            project_scope=project_scope,
+            geologo=geologo,
+            diametro=diametro,
+            rqd_min=rqd_min,
+            rqd_max=rqd_max,
+            rmr76_min=rmr76_min,
+            rmr76_max=rmr76_max,
+            rmr89_min=rmr89_min,
+            rmr89_max=rmr89_max,
+        )
 
         total_sondajes = sondaje_q.count()
 
@@ -167,11 +299,15 @@ def get_dashboard_stats(
         perf_hoy = float(lgg_agg_row[1]) if lgg_agg_row[1] is not None else 0.0
         tot_rqd_m = float(lgg_agg_row[2]) if lgg_agg_row[2] is not None else 0.0
 
-        # RMR89 Promedio (del subconjunto filtrado)
-        rmr_avg_raw = db.query(func.avg(models.ValidacionRMR.RMR89_Total)).filter(
+        # RMR76 y RMR89 Promedios (del subconjunto filtrado)
+        rmr_row = db.query(
+            func.avg(case(((models.ValidacionRMR.RMR76_Total >= 0), models.ValidacionRMR.RMR76_Total), else_=None)),
+            func.avg(case(((models.ValidacionRMR.RMR89_Total >= 0), models.ValidacionRMR.RMR89_Total), else_=None)),
+        ).filter(
             models.ValidacionRMR.SondajeID.in_(sondaje_q)
-        ).scalar()
-        rmr_avg = float(rmr_avg_raw) if rmr_avg_raw is not None else 0.0
+        ).one()
+        rmr_76_avg = round(float(rmr_row[0]), 1) if rmr_row[0] is not None else None
+        rmr_avg = float(rmr_row[1]) if rmr_row[1] is not None else 0.0
 
         # RQD % Promedio: Suma(Fragmentos>=10cm) / Suma(Avance) * 100
         rqd_avg = 0.0
@@ -188,6 +324,7 @@ def get_dashboard_stats(
             "total_taladros": total_sondajes,
             "perf_total_m": round(perf_total, 2),
             "perf_total_hoy": round(perf_hoy, 2),
+            "rmr_76_promedio": rmr_76_avg,
             "rmr_promedio": round(rmr_avg, 1),
             "rqd_promedio": round(rqd_avg, 1),
             "geologo_mas_reciente": last_geologo
@@ -198,6 +335,7 @@ def get_dashboard_stats(
             "total_taladros": 0,
             "perf_total_m": 0.0,
             "perf_total_hoy": 0.0,
+            "rmr_76_promedio": None,
             "rmr_promedio": 0.0,
             "rqd_promedio": 0.0,
             "geologo_mas_reciente": "N/A"
@@ -207,6 +345,11 @@ def get_dashboard_stats(
 def list_taladros(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=200),
+    order_by: str = Query(
+        "fecha_registro",
+        pattern="^(fecha_registro|name|proyecto|perf_total|rqd_pct|rmr_76|rmr_89|corridas_count|estructuras_count|plt_count)$",
+    ),
+    order_dir: str = Query("desc", pattern="^(asc|desc)$"),
     fecha_desde: Optional[str] = Query(None, description="YYYY-MM-DD"),
     fecha_hasta: Optional[str] = Query(None, description="YYYY-MM-DD"),
     q: Optional[str] = Query(None, description="Buscar por código de sondaje"),
@@ -214,77 +357,99 @@ def list_taladros(
     project_scope: Optional[str] = Depends(resolve_request_project_scope),
     geologo: Optional[str] = Query(None),
     diametro: Optional[str] = Query(None),
+    rqd_min: Optional[float] = Query(None, ge=0, le=100),
+    rqd_max: Optional[float] = Query(None, ge=0, le=100),
+    rmr76_min: Optional[float] = Query(None, ge=0, le=100),
+    rmr76_max: Optional[float] = Query(None, ge=0, le=100),
+    rmr89_min: Optional[float] = Query(None, ge=0, le=100),
+    rmr89_max: Optional[float] = Query(None, ge=0, le=100),
     db: Session = Depends(get_db),
 ):
-    """Listado PAGINADO de sondajes con filtros en SQL (patrón GEMA-Mapeo).
+    """Listado PAGINADO de sondajes con filtros y métricas agregadas en SQL (patrón GEMA-Mapeo).
 
-    Devuelve solo la página solicitada: {items, total_filtered, total_pages, page, page_size}.
-    Los conteos (corridas, surveys) y el metraje total se calculan con subqueries
-    agregadas (1 sola query, sin N+1).
+    Devuelve {items, total_filtered, total_pages, page, page_size} en una sola consulta sin N+1.
     """
     try:
-        # ── Agregados en una sola consulta (elimina el N+1 del listado anterior) ──
-        lgg_agg = db.query(
-            models.LogueoGeotecnicoGeneral.SondajeID.label("sid"),
-            func.sum(
-                models.LogueoGeotecnicoGeneral.IntervaloA - models.LogueoGeotecnicoGeneral.IntervaloDe
-            ).label("perf_total"),
-            func.count().label("corridas_count"),
-        ).group_by(models.LogueoGeotecnicoGeneral.SondajeID).subquery()
-
-        survey_agg = db.query(
-            models.Survey.SondajeID.label("sid"),
-            func.count().label("surveys_count"),
-        ).group_by(models.Survey.SondajeID).subquery()
+        lgg_agg, rmr_agg, est_agg, plt_agg, survey_agg, rqd_pct_expr, rmr76_expr, rmr89_expr = _build_dashboard_aggs(db)
 
         query = (
             db.query(
                 models.Sondaje,
                 lgg_agg.c.perf_total,
                 lgg_agg.c.corridas_count,
+                rqd_pct_expr.label("rqd_pct"),
+                rmr76_expr.label("rmr_76"),
+                rmr89_expr.label("rmr_89"),
+                est_agg.c.estructuras_count,
+                plt_agg.c.plt_count,
                 survey_agg.c.surveys_count,
             )
             .outerjoin(lgg_agg, lgg_agg.c.sid == models.Sondaje.SondajeID)
+            .outerjoin(rmr_agg, rmr_agg.c.sid == models.Sondaje.SondajeID)
+            .outerjoin(est_agg, est_agg.c.sid == models.Sondaje.SondajeID)
+            .outerjoin(plt_agg, plt_agg.c.sid == models.Sondaje.SondajeID)
             .outerjoin(survey_agg, survey_agg.c.sid == models.Sondaje.SondajeID)
         )
 
-        # ── Filtros (search_global=true ignora el rango de fechas, como Mapeo) ──
-        if not search_global:
-            if fecha_desde:
-                try:
-                    desde = datetime.strptime(fecha_desde, "%Y-%m-%d")
-                    query = query.filter(models.Sondaje.FechaRegistro >= desde)
-                except ValueError:
-                    pass
-            if fecha_hasta:
-                try:
-                    hasta = datetime.strptime(fecha_hasta, "%Y-%m-%d") + timedelta(days=1)
-                    query = query.filter(models.Sondaje.FechaRegistro < hasta)
-                except ValueError:
-                    pass
+        query = _apply_dashboard_filters(
+            query,
+            rqd_pct_expr=rqd_pct_expr,
+            rmr76_expr=rmr76_expr,
+            rmr89_expr=rmr89_expr,
+            fecha_desde=fecha_desde,
+            fecha_hasta=fecha_hasta,
+            q=q,
+            search_global=search_global,
+            project_scope=project_scope,
+            geologo=geologo,
+            diametro=diametro,
+            rqd_min=rqd_min,
+            rqd_max=rqd_max,
+            rmr76_min=rmr76_min,
+            rmr76_max=rmr76_max,
+            rmr89_min=rmr89_min,
+            rmr89_max=rmr89_max,
+        )
 
-        if q and q.strip():
-            query = query.filter(models.Sondaje.CodigoSondaje.ilike(f"%{q.strip()}%"))
-
-        query = apply_project_filter(query, models.Sondaje.Proyecto, project_scope)
-        if geologo and geologo.strip():
-            query = query.filter(models.Sondaje.Geotecnico.ilike(f"%{geologo.strip()}%"))
-        if diametro and diametro.strip():
-            query = query.filter(models.Sondaje.DiametroPerfora.ilike(f"%{diametro.strip()}%"))
-
-        # ── Total + paginación ──
+        # ── Total + ordenamiento (coincidencia exacta primero si hay q, como Mapeo) ──
         total_filtered = query.count()
         total_pages = max(1, (total_filtered + page_size - 1) // page_size)
 
+        order_map = {
+            "fecha_registro": models.Sondaje.FechaRegistro,
+            "name": models.Sondaje.CodigoSondaje,
+            "proyecto": models.Sondaje.Proyecto,
+            "perf_total": func.coalesce(lgg_agg.c.perf_total, 0.0),
+            "rqd_pct": func.coalesce(rqd_pct_expr, -1.0),
+            "rmr_76": func.coalesce(rmr76_expr, -1.0),
+            "rmr_89": func.coalesce(rmr89_expr, -1.0),
+            "corridas_count": func.coalesce(lgg_agg.c.corridas_count, 0),
+            "estructuras_count": func.coalesce(est_agg.c.estructuras_count, 0),
+            "plt_count": func.coalesce(plt_agg.c.plt_count, 0),
+        }
+        order_col = order_map.get(order_by, models.Sondaje.FechaRegistro)
+        order_expr = order_col.asc() if order_dir == "asc" else order_col.desc()
+
+        order_clauses = []
+        if q and q.strip():
+            q_clean = q.strip().lower()
+            exact_order = case(
+                (func.lower(models.Sondaje.CodigoSondaje) == q_clean, 0),
+                (func.lower(models.Sondaje.CodigoSondaje).like(f"{q_clean}%"), 1),
+                else_=2,
+            )
+            order_clauses.append(exact_order)
+        order_clauses.extend([order_expr, models.Sondaje.SondajeID.desc()])
+
         items = (
-            query.order_by(models.Sondaje.FechaRegistro.desc(), models.Sondaje.SondajeID.desc())
+            query.order_by(*order_clauses)
             .offset((page - 1) * page_size)
             .limit(page_size)
             .all()
         )
 
         results = []
-        for s, perf_total, corridas_count, surveys_count in items:
+        for s, perf_total, corridas_count, rqd_pct, rmr_76, rmr_89, estructuras_count, plt_count, surveys_count in items:
             results.append({
                 "name": s.CodigoSondaje,
                 "proyecto": normalize_concrete_project(s.Proyecto) or (s.Proyecto or ""),
@@ -292,9 +457,14 @@ def list_taladros(
                 "diametro": s.DiametroPerfora or "HQ3",
                 "inclinacion": float(s.InclinacionTaladro) if s.InclinacionTaladro is not None else -60.0,
                 "fecha_registro": s.FechaRegistro.strftime("%Y-%m-%d") if s.FechaRegistro else "",
-                "corridas_count": corridas_count or 0,
-                "surveys_count": surveys_count or 0,
-                "perf_total": round(float(perf_total or 0.0), 2)
+                "corridas_count": int(corridas_count or 0),
+                "estructuras_count": int(estructuras_count or 0),
+                "plt_count": int(plt_count or 0),
+                "surveys_count": int(surveys_count or 0),
+                "perf_total": round(float(perf_total or 0.0), 2),
+                "rqd_pct": round(float(rqd_pct), 1) if rqd_pct is not None else None,
+                "rmr_76": round(float(rmr_76), 1) if rmr_76 is not None else None,
+                "rmr_89": round(float(rmr_89), 1) if rmr_89 is not None else None,
             })
 
         return {

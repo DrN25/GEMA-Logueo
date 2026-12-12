@@ -148,6 +148,11 @@ export interface TaladroSummary {
   inclinacion: number;
   fecha_registro: string;
   corridas_count: number;
+  estructuras_count?: number;
+  plt_count?: number;
   surveys_count: number;
   perf_total?: number;
+  rqd_pct?: number | null;
+  rmr_76?: number | null;
+  rmr_89?: number | null;
 }

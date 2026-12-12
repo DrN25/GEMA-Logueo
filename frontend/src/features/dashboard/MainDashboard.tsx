@@ -15,7 +15,6 @@ import {
   X,
   ChevronDown,
   Activity,
-  Globe,
   RotateCcw,
   ArrowUpDown
 } from 'lucide-react';
@@ -31,25 +30,63 @@ import {
   type ProjectScope,
 } from '../../utils/projectScope';
 
-export interface TaladroSummary {
-  name: string;
-  proyecto: string;
-  geologo: string;
-  diametro: string;
-  inclinacion: number;
-  fecha_registro: string;
-  corridas_count: number;
-  surveys_count: number;
-  perf_total?: number;
-}
+import type { TaladroSummary } from '../../types/taladro';
+export type { TaladroSummary };
 
 export interface DashboardKPIs {
   total_taladros: number;
   perf_total_m: number;
   perf_total_hoy: number;
+  rmr_76_promedio?: number | null;
   rmr_promedio: number;
   rqd_promedio: number;
   geologo_mas_reciente: string;
+}
+
+export interface AdvancedFiltersState {
+  proyecto: string;
+  geologo: string;
+  diametro: string;
+  rqdMin: string;
+  rqdMax: string;
+  rmr76Min: string;
+  rmr76Max: string;
+  rmr89Min: string;
+  rmr89Max: string;
+}
+
+export type DashboardSortCol =
+  | 'fecha_registro'
+  | 'name'
+  | 'proyecto'
+  | 'perf_total'
+  | 'rqd_pct'
+  | 'rmr_76'
+  | 'rmr_89'
+  | 'corridas_count'
+  | 'estructuras_count'
+  | 'plt_count';
+
+export const EMPTY_ADVANCED_FILTERS: AdvancedFiltersState = {
+  proyecto: '',
+  geologo: '',
+  diametro: '',
+  rqdMin: '',
+  rqdMax: '',
+  rmr76Min: '',
+  rmr76Max: '',
+  rmr89Min: '',
+  rmr89Max: '',
+};
+
+/** Sanitiza entrada numérica decimal [0..100] con hasta 2 decimales sin usar <input type="number"> (evita cambios con scroll). */
+function sanitizePercentRangeInput(raw: string): string | null {
+  const clean = raw.replace(',', '.').trim();
+  if (clean === '') return '';
+  if (!/^\d{0,3}(\.\d{0,2})?$/.test(clean)) return null;
+  const num = Number(clean);
+  if (!Number.isFinite(num) || num > 100) return null;
+  return clean;
 }
 
 interface DashboardProps {
@@ -62,17 +99,19 @@ interface DashboardProps {
   loading: boolean;
   kpisLoading?: boolean;
   searchTerm: string;
-  isGlobalSearch: boolean;
   activeDateRange: string;
   pendingTaladros?: PendingTaladroSummary[];
   pendingTaladroNames?: string[];
-  onSearchSubmit: (term: string, isGlobal: boolean) => void;
-  onClearSearch: () => void;
+  orderBy: DashboardSortCol;
+  orderDir: 'asc' | 'desc';
+  onSortChange: (col: DashboardSortCol) => void;
+  onApplyAllFilters: (codigo: string, isGlobal: boolean, adv: AdvancedFiltersState) => void;
+  onClearAllFilters: () => void;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
   onFilterChange: (filters: { dateRange?: string }) => void;
-  onAdvancedFiltersChange: (filters: { proyecto: string; geologo: string; diametro: string }) => void;
-  advancedFilters: { proyecto: string; geologo: string; diametro: string };
+  onAdvancedFiltersChange: (filters: AdvancedFiltersState) => void;
+  advancedFilters: AdvancedFiltersState;
   selectedProject: ProjectScope;
   onSwitchProjectScope: (newScope: ProjectScope) => void;
   checkNameExists?: (name: string) => Promise<{ exists: boolean; proyecto?: string | null }>;
@@ -96,12 +135,14 @@ export default function Dashboard({
   loading,
   kpisLoading = false,
   searchTerm,
-  isGlobalSearch,
   activeDateRange,
   pendingTaladros = [],
   pendingTaladroNames = [],
-  onSearchSubmit,
-  onClearSearch,
+  orderBy,
+  orderDir,
+  onSortChange,
+  onApplyAllFilters,
+  onClearAllFilters,
   onPageChange,
   onPageSizeChange,
   onFilterChange,
@@ -117,60 +158,91 @@ export default function Dashboard({
   onRegisterCampana,
 }: DashboardProps & { availableCampanas?: string[]; onRegisterCampana?: (yearOrName: string) => Promise<string | null> }) {
   const [showModal, setShowModal] = useState(false);
-  const [localSearch, setLocalSearch] = useState(searchTerm);
-  const [sortCol, setSortCol] = useState<'name' | 'fecha_registro' | 'proyecto' | 'perf_total' | 'corridas_count' | null>(null);
-  const [sortAsc, setSortAsc] = useState(true);
 
-  const toggleSort = (col: 'name' | 'fecha_registro' | 'proyecto' | 'perf_total' | 'corridas_count') => {
-    if (sortCol === col) setSortAsc((p) => !p);
-    else {
-      setSortCol(col);
-      setSortAsc(col === 'name' || col === 'proyecto');
-    }
-  };
+  // Borradores locales dentro de Filtros avanzados (estilo GEMA-Mapeo: siempre respeta rango activo)
+  const [localCodigo, setLocalCodigo] = useState(searchTerm);
+  const [localAdv, setLocalAdv] = useState<AdvancedFiltersState>(advancedFilters);
+  const [filtersOpen, setFiltersOpen] = useState<boolean>(() => Boolean(
+    searchTerm.trim() ||
+    (selectedProject === PROJECT_ALL_OPTION && advancedFilters.proyecto.trim()) ||
+    advancedFilters.geologo.trim() ||
+    advancedFilters.diametro.trim() ||
+    advancedFilters.rqdMin.trim() ||
+    advancedFilters.rqdMax.trim() ||
+    advancedFilters.rmr76Min.trim() ||
+    advancedFilters.rmr76Max.trim() ||
+    advancedFilters.rmr89Min.trim() ||
+    advancedFilters.rmr89Max.trim()
+  ));
 
-  const sortedTaladros = !sortCol
-    ? taladros
-    : [...taladros].sort((a, b) => {
-        const av = a[sortCol] ?? '';
-        const bv = b[sortCol] ?? '';
-        if (typeof av === 'number' && typeof bv === 'number') {
-          return sortAsc ? av - bv : bv - av;
-        }
-        return sortAsc
-          ? String(av).localeCompare(String(bv))
-          : String(bv).localeCompare(String(av));
-      });
-
-  // Sincronizar búsqueda local cuando el prop externo cambia
   useEffect(() => {
-    setLocalSearch(searchTerm);
+    setLocalCodigo(searchTerm);
   }, [searchTerm]);
 
-  // Filtros avanzados: borrador local en inputs; los valores APLICADOS vienen
-  // de App.tsx (se aplican en el pipeline ANTES de la paginación).
-  const [advProyectoInput, setAdvProyectoInput] = useState(advancedFilters.proyecto);
-  const [advGeologoInput, setAdvGeologoInput] = useState(advancedFilters.geologo);
-  const [advDiametroInput, setAdvDiametroInput] = useState(advancedFilters.diametro);
+  useEffect(() => {
+    setLocalAdv({
+      ...advancedFilters,
+      proyecto: selectedProject === PROJECT_ALL_OPTION ? advancedFilters.proyecto : selectedProject,
+    });
+  }, [selectedProject, advancedFilters]);
+
+  const appliedFiltersCount = [
+    searchTerm.trim(),
+    selectedProject === PROJECT_ALL_OPTION ? advancedFilters.proyecto.trim() : '',
+    advancedFilters.geologo.trim(),
+    advancedFilters.diametro.trim(),
+    advancedFilters.rqdMin.trim(),
+    advancedFilters.rqdMax.trim(),
+    advancedFilters.rmr76Min.trim(),
+    advancedFilters.rmr76Max.trim(),
+    advancedFilters.rmr89Min.trim(),
+    advancedFilters.rmr89Max.trim(),
+  ].filter(Boolean).length;
+
+  const hasAppliedFilters = appliedFiltersCount > 0;
 
   useEffect(() => {
-    setAdvProyectoInput(selectedProject === PROJECT_ALL_OPTION ? advancedFilters.proyecto : selectedProject);
-  }, [selectedProject, advancedFilters.proyecto]);
+    if (hasAppliedFilters) setFiltersOpen(true);
+  }, [hasAppliedFilters]);
+  const hasDraftInputs = Boolean(
+    localCodigo.trim() ||
+    (selectedProject === PROJECT_ALL_OPTION && localAdv.proyecto.trim()) ||
+    localAdv.geologo.trim() ||
+    localAdv.diametro.trim() ||
+    localAdv.rqdMin.trim() ||
+    localAdv.rqdMax.trim() ||
+    localAdv.rmr76Min.trim() ||
+    localAdv.rmr76Max.trim() ||
+    localAdv.rmr89Min.trim() ||
+    localAdv.rmr89Max.trim()
+  );
 
-  const applyAdvancedFilters = () => {
-    onAdvancedFiltersChange({
-      proyecto: selectedProject === PROJECT_ALL_OPTION ? advProyectoInput : '',
-      geologo: advGeologoInput,
-      diametro: advDiametroInput
+  const applyAllFilters = () => {
+    onApplyAllFilters(localCodigo.trim(), false, {
+      ...localAdv,
+      proyecto: selectedProject === PROJECT_ALL_OPTION ? localAdv.proyecto : '',
     });
   };
 
-  const clearAdvancedFilters = () => {
-    setAdvProyectoInput(selectedProject === PROJECT_ALL_OPTION ? '' : selectedProject);
-    setAdvGeologoInput('');
-    setAdvDiametroInput('');
-    onAdvancedFiltersChange({ proyecto: '', geologo: '', diametro: '' });
+  const clearAllFilters = () => {
+    setLocalCodigo('');
+    setLocalAdv({
+      ...EMPTY_ADVANCED_FILTERS,
+      proyecto: selectedProject === PROJECT_ALL_OPTION ? '' : selectedProject,
+    });
+    onClearAllFilters();
   };
+
+  const renderSortIcon = (col: DashboardSortCol) => (
+    <ArrowUpDown
+      size={12}
+      className={
+        orderBy === col
+          ? `text-cyan-400 ${orderDir === 'asc' ? 'rotate-180' : ''} transition-transform`
+          : 'opacity-50'
+      }
+    />
+  );
 
   const formatDate = (d: Date) => {
     const day = d.getDate().toString().padStart(2, '0');
@@ -212,7 +284,7 @@ export default function Dashboard({
         <div className="flex items-center gap-2.5">
           <button
             onClick={() => setShowModal(true)}
-            className="flex items-center gap-2 bg-cyan-500/10 border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/20 hover:border-cyan-400 font-bold transition-all duration-200 active:scale-95 shadow-[0_0_12px_rgba(6,182,212,0.12)] px-4 py-2 rounded-lg text-xs"
+            className="flex items-center gap-2 bg-cyan-500/10 border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/20 hover:border-cyan-400 font-bold transition-all duration-200 active:scale-95 shadow-[0_0_12px_rgba(6,182,212,0.12)] px-4 py-2 rounded-lg text-xs cursor-pointer"
           >
             <Plus size={16} />
             <span>Crear Nuevo Taladro</span>
@@ -233,7 +305,7 @@ export default function Dashboard({
           <button
             key={chip.key}
             onClick={() => onFilterChange({ dateRange: chip.key })}
-            className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95 border ${activeDateRange === chip.key
+            className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95 border cursor-pointer ${activeDateRange === chip.key
               ? 'bg-cyan-500/20 border-cyan-500/50 text-cyan-300 shadow-[0_0_10px_rgba(6,182,212,0.15)]'
               : 'bg-navy-900/40 border-navy-700/70 text-slate-400 hover:text-slate-200 hover:border-navy-600'
               }`}
@@ -243,92 +315,232 @@ export default function Dashboard({
         ))}
       </div>
 
-      {/* Advanced Filters Panel */}
-      <details className="group">
+      {/* Advanced Filters Panel (Estilo GEMA-Mapeo: incluye Código de Sondaje + Rangos RQD/RMR) */}
+      <details
+        className="group"
+        open={filtersOpen}
+        onToggle={(e) => setFiltersOpen(e.currentTarget.open)}
+      >
         <summary className="flex items-center gap-2 text-xs text-slate-400 font-semibold cursor-pointer hover:text-slate-200 transition-all select-none list-none">
           <Filter size={14} className="text-cyan-400" />
           <span>Filtros avanzados</span>
-          <ChevronDown size={12} className="group-open:rotate-180 transition-transform" />
+          {hasAppliedFilters && (
+            <span className="ml-1 px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 text-xs font-black">
+              {appliedFiltersCount} {appliedFiltersCount === 1 ? 'activo' : 'activos'}
+            </span>
+          )}
+          <ChevronDown size={13} className="group-open:rotate-180 transition-transform" />
         </summary>
-        <div className="mt-3 p-4 bg-navy-950/40 border border-navy-800 rounded-xl grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="space-y-1">
-            <label className="text-xs font-black text-slate-500 uppercase tracking-wider block">Proyecto</label>
-            <select
-              value={selectedProject !== PROJECT_ALL_OPTION ? selectedProject : advProyectoInput}
-              disabled={selectedProject !== PROJECT_ALL_OPTION}
-              onChange={(e) => {
-                const nextP = e.target.value;
-                setAdvProyectoInput(nextP);
-                onAdvancedFiltersChange({
-                  proyecto: nextP,
-                  geologo: advGeologoInput,
-                  diametro: advDiametroInput
-                });
-              }}
-              title={
-                selectedProject !== PROJECT_ALL_OPTION
-                  ? 'Filtro controlado por el selector de proyecto de la barra lateral'
-                  : 'Filtrar taladros por proyecto'
-              }
-              className="w-full bg-navy-950 border border-navy-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-cyan-500 disabled:opacity-70 disabled:cursor-not-allowed font-semibold"
-            >
-              <option value="">Todos</option>
-              {PROJECT_OPTIONS.map((p) => (
-                <option key={p} value={p}>{p}</option>
-              ))}
-            </select>
-          </div>
-          <div className="space-y-1">
-            <label className="text-xs font-black text-slate-500 uppercase tracking-wider block">Geólogo</label>
-            <input
-              type="text"
-              placeholder="RD/RB, CBA..."
-              value={advGeologoInput}
-              onChange={(e) => setAdvGeologoInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') applyAdvancedFilters();
-              }}
-              className="w-full bg-navy-950 border border-navy-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-cyan-500"
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-xs font-black text-slate-500 uppercase tracking-wider block">Diámetro</label>
-            <input
-              type="text"
-              placeholder="HQ3, NQ3..."
-              value={advDiametroInput}
-              onChange={(e) => setAdvDiametroInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') applyAdvancedFilters();
-              }}
-              className="w-full bg-navy-950 border border-navy-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-cyan-500"
-            />
-          </div>
-          <div className="flex items-end gap-2">
-            <button
-              onClick={applyAdvancedFilters}
-              className="w-full bg-cyan-500/10 border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/20 px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
-              title="Aplicar filtros avanzados a la lista"
-            >
-              <Filter size={13} />
-              <span>Aplicar Filtros</span>
-            </button>
-            {(advProyectoInput || advGeologoInput || advDiametroInput || advancedFilters.proyecto || advancedFilters.geologo || advancedFilters.diametro) && (
-              <button
-                onClick={clearAdvancedFilters}
-                className="bg-navy-900 border border-navy-800 text-slate-300 hover:text-slate-100 px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
-                title="Limpiar campos de filtros avanzados"
+
+        <div className="mt-3 p-4 bg-navy-950/40 border border-navy-800 rounded-xl space-y-4">
+          {/* Fila 1: Código de Sondaje + Proyecto + Geólogo + Diámetro */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs font-black text-slate-500 uppercase tracking-wider block">
+                Código de Taladro <span className="text-cyan-400 font-semibold normal-case">(exacto primero)</span>
+              </label>
+              <div className="relative">
+                <Search size={13} className="absolute left-2.5 top-2.5 text-slate-500 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Ej. DDHY-FBMI26-004..."
+                  value={localCodigo}
+                  onChange={(e) => setLocalCodigo(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') applyAllFilters(); }}
+                  className="w-full bg-navy-950 border border-navy-800 rounded-lg pl-8 pr-7 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+                />
+                {localCodigo && (
+                  <button
+                    type="button"
+                    onClick={() => setLocalCodigo('')}
+                    className="absolute right-2 top-2 text-slate-500 hover:text-slate-200 cursor-pointer"
+                    title="Limpiar código"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-black text-slate-500 uppercase tracking-wider block">Proyecto</label>
+              <select
+                value={selectedProject !== PROJECT_ALL_OPTION ? selectedProject : localAdv.proyecto}
+                disabled={selectedProject !== PROJECT_ALL_OPTION}
+                onChange={(e) => {
+                  const nextP = e.target.value;
+                  const nextAdv = { ...localAdv, proyecto: nextP };
+                  setLocalAdv(nextAdv);
+                  onApplyAllFilters(localCodigo.trim(), false, nextAdv);
+                }}
+                title={
+                  selectedProject !== PROJECT_ALL_OPTION
+                    ? 'Filtro controlado por el selector de proyecto de la barra lateral'
+                    : 'Filtrar taladros por proyecto'
+                }
+                className="w-full bg-navy-950 border border-navy-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-cyan-500 disabled:opacity-70 disabled:cursor-not-allowed font-semibold"
               >
-                <RotateCcw size={12} />
-                <span>Limpiar</span>
+                <option value="">Todos</option>
+                {PROJECT_OPTIONS.map((p) => (
+                  <option key={p} value={p}>{p}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-black text-slate-500 uppercase tracking-wider block">Geólogo</label>
+              <input
+                type="text"
+                placeholder="RD/RB, CBA..."
+                value={localAdv.geologo}
+                onChange={(e) => setLocalAdv({ ...localAdv, geologo: e.target.value })}
+                onKeyDown={(e) => { if (e.key === 'Enter') applyAllFilters(); }}
+                className="w-full bg-navy-950 border border-navy-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-black text-slate-500 uppercase tracking-wider block">Diámetro</label>
+              <input
+                type="text"
+                placeholder="HQ3, NQ3..."
+                value={localAdv.diametro}
+                onChange={(e) => setLocalAdv({ ...localAdv, diametro: e.target.value })}
+                onKeyDown={(e) => { if (e.key === 'Enter') applyAllFilters(); }}
+                className="w-full bg-navy-950 border border-navy-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+              />
+            </div>
+          </div>
+
+          {/* Fila 2: Calidad Geomecánica (Rango Mín - Máx ponderado por sondaje) */}
+          <div>
+            <label className="text-xs font-black text-slate-500 uppercase tracking-wider block mb-2">
+              Calidad Geomecánica Promedio <span className="font-semibold normal-case text-slate-400">(rango Mín – Máx)</span>
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* RQD % */}
+              <div className="space-y-1">
+                <span className="text-xs font-black text-cyan-400 uppercase tracking-wider block">RQD %</span>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="Mín (0)"
+                    value={localAdv.rqdMin}
+                    onChange={(e) => {
+                      const v = sanitizePercentRangeInput(e.target.value);
+                      if (v !== null) setLocalAdv({ ...localAdv, rqdMin: v });
+                    }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') applyAllFilters(); }}
+                    className="w-full bg-navy-950 border border-cyan-500/25 focus:border-cyan-500/60 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+                  />
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="Máx (100)"
+                    value={localAdv.rqdMax}
+                    onChange={(e) => {
+                      const v = sanitizePercentRangeInput(e.target.value);
+                      if (v !== null) setLocalAdv({ ...localAdv, rqdMax: v });
+                    }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') applyAllFilters(); }}
+                    className="w-full bg-navy-950 border border-cyan-500/25 focus:border-cyan-500/60 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+                  />
+                </div>
+              </div>
+
+              {/* RMR 76 */}
+              <div className="space-y-1">
+                <span className="text-xs font-black text-amber-400 uppercase tracking-wider block">RMR &apos;76</span>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="Mín (0)"
+                    value={localAdv.rmr76Min}
+                    onChange={(e) => {
+                      const v = sanitizePercentRangeInput(e.target.value);
+                      if (v !== null) setLocalAdv({ ...localAdv, rmr76Min: v });
+                    }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') applyAllFilters(); }}
+                    className="w-full bg-navy-950 border border-amber-500/25 focus:border-amber-500/60 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  />
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="Máx (100)"
+                    value={localAdv.rmr76Max}
+                    onChange={(e) => {
+                      const v = sanitizePercentRangeInput(e.target.value);
+                      if (v !== null) setLocalAdv({ ...localAdv, rmr76Max: v });
+                    }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') applyAllFilters(); }}
+                    className="w-full bg-navy-950 border border-amber-500/25 focus:border-amber-500/60 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  />
+                </div>
+              </div>
+
+              {/* RMR 89 */}
+              <div className="space-y-1">
+                <span className="text-xs font-black text-pink-400 uppercase tracking-wider block">RMR &apos;89</span>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="Mín (0)"
+                    value={localAdv.rmr89Min}
+                    onChange={(e) => {
+                      const v = sanitizePercentRangeInput(e.target.value);
+                      if (v !== null) setLocalAdv({ ...localAdv, rmr89Min: v });
+                    }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') applyAllFilters(); }}
+                    className="w-full bg-navy-950 border border-pink-500/25 focus:border-pink-500/60 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-pink-500"
+                  />
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="Máx (100)"
+                    value={localAdv.rmr89Max}
+                    onChange={(e) => {
+                      const v = sanitizePercentRangeInput(e.target.value);
+                      if (v !== null) setLocalAdv({ ...localAdv, rmr89Max: v });
+                    }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') applyAllFilters(); }}
+                    className="w-full bg-navy-950 border border-pink-500/25 focus:border-pink-500/60 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-pink-500"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Acciones de Filtros Avanzados */}
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+            {(hasDraftInputs || hasAppliedFilters) && (
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="flex items-center gap-1.5 text-xs font-bold text-rose-400 hover:text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 hover:border-rose-500/50 px-3 py-1.5 rounded-lg transition-all active:scale-95 shadow-sm cursor-pointer"
+                title="Limpiar todos los filtros"
+              >
+                <RotateCcw size={13} />
+                <span>Limpiar filtros</span>
               </button>
             )}
+            <button
+              type="button"
+              onClick={applyAllFilters}
+              className="bg-cyan-500/10 border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/20 px-5 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer shadow-sm"
+              title="Aplicar búsqueda y filtros avanzados"
+            >
+              <Filter size={13} />
+              <span>Aplicar</span>
+            </button>
           </div>
         </div>
       </details>
 
-      {/* Real Geotechnical KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+      {/* Real Geotechnical KPI Cards (alineados con Mapeo: RMR 76 + RMR 89 + RQD) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3">
         {/* Date Card */}
         <div className="glass-panel p-4 rounded-xl border border-navy-800 bg-navy-950/20 flex items-center justify-between shadow-lg">
           <div className="space-y-1 min-w-0">
@@ -361,16 +573,28 @@ export default function Dashboard({
           <Construction size={20} className="text-emerald-500/40 animate-pulse shrink-0 ml-1" />
         </div>
 
+        {/* RMR 76 Avg */}
+        <div className="glass-panel p-4 rounded-xl border border-navy-800 bg-navy-950/20 flex items-center justify-between shadow-lg">
+          <div className="space-y-1 min-w-0">
+            <span className="text-xs font-black text-slate-500 uppercase tracking-widest block">RMR &apos;76 Prom.</span>
+            <span className="text-xl font-black text-amber-400 block">
+              {kpis?.rmr_76_promedio !== null && kpis?.rmr_76_promedio !== undefined ? kpis.rmr_76_promedio.toFixed(1) : '—'}
+            </span>
+            <span className="text-xs font-bold text-amber-400 block leading-none truncate">Bieniawski &apos;76</span>
+          </div>
+          <TrendingUp size={20} className="text-amber-400/40 shrink-0 ml-1" />
+        </div>
+
         {/* RMR 89 Avg */}
         <div className="glass-panel p-4 rounded-xl border border-navy-800 bg-navy-950/20 flex items-center justify-between shadow-lg">
           <div className="space-y-1 min-w-0">
-            <span className="text-xs font-black text-slate-500 uppercase tracking-widest block">RMR Promedio</span>
-            <span className="text-xl font-black text-indigo-400 block">{kpis?.rmr_promedio ? kpis.rmr_promedio.toFixed(1) : '—'}</span>
-            <span className="text-xs font-bold text-indigo-400 block leading-none truncate">
-              {kpis?.rmr_promedio ? (kpis.rmr_promedio >= 81 ? 'Clase I (Muy Buena)' : kpis.rmr_promedio >= 61 ? 'Clase II (Buena)' : kpis.rmr_promedio >= 41 ? 'Clase III (Regular)' : kpis.rmr_promedio >= 21 ? 'Clase IV (Mala)' : 'Clase V (Muy Mala)') : 'RMR \'89 General'}
+            <span className="text-xs font-black text-slate-500 uppercase tracking-widest block">RMR &apos;89 Prom.</span>
+            <span className="text-xl font-black text-pink-400 block">{kpis?.rmr_promedio ? kpis.rmr_promedio.toFixed(1) : '—'}</span>
+            <span className="text-xs font-bold text-pink-400 block leading-none truncate">
+              {kpis?.rmr_promedio ? (kpis.rmr_promedio >= 81 ? 'Clase I (Muy Buena)' : kpis.rmr_promedio >= 61 ? 'Clase II (Buena)' : kpis.rmr_promedio >= 41 ? 'Clase III (Regular)' : kpis.rmr_promedio >= 21 ? 'Clase IV (Mala)' : 'Clase V (Muy Mala)') : 'Bieniawski \'89'}
             </span>
           </div>
-          <TrendingUp size={20} className="text-indigo-400/40 shrink-0 ml-1" />
+          <TrendingUp size={20} className="text-pink-400/40 shrink-0 ml-1" />
         </div>
 
         {/* RQD Avg */}
@@ -390,8 +614,9 @@ export default function Dashboard({
             const geo = (kpis?.geologo_mas_reciente || '').trim();
             if (!geo) return;
             const nextGeo = advancedFilters.geologo === geo ? '' : geo;
-            setAdvGeologoInput(nextGeo);
-            onAdvancedFiltersChange({ ...advancedFilters, geologo: nextGeo });
+            const nextAdv = { ...advancedFilters, geologo: nextGeo };
+            setLocalAdv(nextAdv);
+            onAdvancedFiltersChange(nextAdv);
           }}
           title="Clic para filtrar taladros de este geólogo"
           className={`glass-panel p-4 rounded-xl border bg-navy-950/20 flex items-center justify-between shadow-lg text-left transition-all cursor-pointer hover:border-cyan-500/50 active:scale-[0.98] ${
@@ -413,158 +638,81 @@ export default function Dashboard({
         </button>
       </div>
 
-      {/* Search Bar with Explicit Buttons + Table Grid */}
+      {/* Tabla de Sondajes y Paginación (limpia, estilo GEMA-Mapeo) */}
       <div className="glass-panel p-5 rounded-xl border border-navy-800 bg-navy-950/15 shadow-xl space-y-4">
-        {/* Search Controls Bar */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 max-w-3xl w-full">
-            <div className="relative flex-1">
-              <Search size={14} className="absolute left-3 top-3.5 text-slate-500" />
-              <input
-                type="text"
-                placeholder="Escriba código de taladro (ej. FEGT25-001)..."
-                value={localSearch}
-                onChange={(e) => setLocalSearch(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    onSearchSubmit(localSearch, isGlobalSearch);
-                  }
-                }}
-                className="w-full bg-navy-950/80 border border-navy-800 rounded-lg pl-9 pr-8 py-2.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-cyan-500 font-medium"
-              />
-              {localSearch && (
-                <button
-                  onClick={() => {
-                    setLocalSearch('');
-                    onClearSearch();
-                  }}
-                  className="absolute right-2.5 top-3 text-slate-500 hover:text-slate-200 transition-colors"
-                  title="Limpiar texto de búsqueda"
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => onSearchSubmit(localSearch, false)}
-                className="bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/20 hover:border-cyan-400/60 font-bold px-3.5 py-2.5 rounded-lg text-xs transition-all shadow-[0_0_10px_rgba(6,182,212,0.1)] active:scale-95 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-                title={`Buscar dentro del rango activo (${filterLabel})`}
-              >
-                <Search size={13} className="text-cyan-400" />
-                <span>Buscar en {filterLabel}</span>
-              </button>
-
-              <button
-                onClick={() => onSearchSubmit(localSearch, true)}
-                className={`border font-bold px-3.5 py-2.5 rounded-lg text-xs transition-all active:scale-95 flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                  isGlobalSearch && searchTerm.trim()
-                    ? 'bg-violet-500/15 border-violet-500/40 text-violet-300 shadow-[0_0_12px_rgba(139,92,246,0.2)]'
-                    : 'bg-navy-900/80 border-navy-700/80 text-slate-300 hover:bg-navy-850 hover:border-cyan-500/40 hover:text-cyan-300'
-                }`}
-                title="Buscar en todo el historial completo de la base de datos (ignora filtro de fecha)"
-              >
-                <Globe size={13} className={isGlobalSearch && searchTerm.trim() ? "text-violet-400 animate-pulse" : "text-slate-400"} />
-                <span>Buscar en todo el historial</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Indicador de Búsqueda por Nombre / Código */}
-          {searchTerm.trim() && (
-            <div className="flex items-center justify-between gap-3 bg-cyan-500/10 border border-cyan-500/30 rounded-xl px-4 py-2 text-xs text-cyan-300 animate-fade-in shadow-md">
-              <div className="flex items-center gap-2 font-medium">
-                {isGlobalSearch ? (
-                  <Globe size={15} className="text-violet-400 shrink-0 animate-pulse" />
-                ) : (
-                  <Calendar size={15} className="text-cyan-400 shrink-0" />
-                )}
-                <span>
-                  {isGlobalSearch ? 'Historial completo' : `En ${filterLabel}`}: Buscando <strong className="text-slate-100 font-bold">"{searchTerm}"</strong>
-                </span>
-              </div>
-              <button
-                onClick={() => {
-                  setLocalSearch('');
-                  onClearSearch();
-                }}
-                className="flex items-center gap-1.5 bg-navy-950 border border-slate-700/80 text-slate-100 hover:bg-navy-850 hover:border-cyan-400 hover:text-cyan-300 font-bold px-3 py-1.5 rounded-lg text-xs transition-all shadow-md active:scale-95 shrink-0 ml-2 cursor-pointer"
-                title="Limpiar únicamente la búsqueda por código"
-              >
-                <X size={13} className="text-slate-400 group-hover:text-cyan-400" />
-                <span>Limpiar búsqueda</span>
-              </button>
-            </div>
-          )}
-
-          {/* Indicador de Filtros Avanzados Aplicados */}
-          {(advancedFilters.proyecto || advancedFilters.geologo || advancedFilters.diametro) && (
-            <div className="flex items-center justify-between gap-3 bg-indigo-500/10 border border-indigo-500/30 rounded-xl px-4 py-2 text-xs text-indigo-300 animate-fade-in shadow-md">
-              <div className="flex items-center gap-2 font-medium">
-                <Filter size={15} className="text-indigo-400 shrink-0" />
-                <span>
-                  Filtros activos: <strong className="text-slate-100 font-bold">{[advancedFilters.proyecto && `Proyecto: ${advancedFilters.proyecto}`, advancedFilters.geologo && `Geólogo: ${advancedFilters.geologo}`, advancedFilters.diametro && `Diámetro: ${advancedFilters.diametro}`].filter(Boolean).join(' · ')}</strong>
-                </span>
-              </div>
-              <button
-                onClick={clearAdvancedFilters}
-                className="flex items-center gap-1.5 bg-navy-950 border border-indigo-700/80 text-slate-100 hover:bg-navy-850 hover:border-indigo-400 hover:text-indigo-300 font-bold px-3 py-1.5 rounded-lg text-xs transition-all shadow-md active:scale-95 shrink-0 ml-2 cursor-pointer"
-                title="Limpiar únicamente los filtros avanzados"
-              >
-                <RotateCcw size={12} className="text-slate-400" />
-                <span>Limpiar filtros</span>
-              </button>
-            </div>
-          )}
-        </div>
-
         {/* Drillhole Table Grid */}
         <div className="overflow-x-auto rounded-lg border border-navy-900 bg-navy-950/30">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="text-xs text-slate-500 font-black uppercase tracking-wider border-b border-navy-800/80 bg-navy-900/40 h-9">
-                <th className="py-2.5 px-4">
-                  <button type="button" onClick={() => toggleSort('name')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
+                <th className="py-2.5 px-3">
+                  <button type="button" onClick={() => onSortChange('name')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
                     <span>Taladro / Sondaje</span>
-                    <ArrowUpDown size={11} className={sortCol === 'name' ? 'text-cyan-400' : 'opacity-60'} />
+                    {renderSortIcon('name')}
                   </button>
                 </th>
-                <th className="py-2.5 px-4">
-                  <button type="button" onClick={() => toggleSort('fecha_registro')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
+                <th className="py-2.5 px-3">
+                  <button type="button" onClick={() => onSortChange('fecha_registro')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
                     <span>Fecha</span>
-                    <ArrowUpDown size={11} className={sortCol === 'fecha_registro' ? 'text-cyan-400' : 'opacity-60'} />
+                    {renderSortIcon('fecha_registro')}
                   </button>
                 </th>
-                <th className="py-2.5 px-4">
-                  <button type="button" onClick={() => toggleSort('proyecto')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
+                <th className="py-2.5 px-3">
+                  <button type="button" onClick={() => onSortChange('proyecto')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
                     <span>Proyecto</span>
-                    <ArrowUpDown size={11} className={sortCol === 'proyecto' ? 'text-cyan-400' : 'opacity-60'} />
+                    {renderSortIcon('proyecto')}
                   </button>
                 </th>
-                <th className="py-2.5 px-4 text-center">
-                  <button type="button" onClick={() => toggleSort('perf_total')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
-                    <span>Metraje Logueado (m)</span>
-                    <ArrowUpDown size={11} className={sortCol === 'perf_total' ? 'text-cyan-400' : 'opacity-60'} />
+                <th className="py-2.5 px-3 text-center">
+                  <button type="button" onClick={() => onSortChange('perf_total')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
+                    <span>Metraje (m)</span>
+                    {renderSortIcon('perf_total')}
                   </button>
                 </th>
-                <th className="py-2.5 px-4">Geólogo</th>
-                <th className="py-2.5 px-4 text-center">Diámetro</th>
-                <th className="py-2.5 px-4 text-center">Inclinación</th>
-                <th className="py-2.5 px-4 text-center">
-                  <button type="button" onClick={() => toggleSort('corridas_count')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
+                <th className="py-2.5 px-3 text-center">
+                  <button type="button" onClick={() => onSortChange('corridas_count')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
                     <span>Corridas</span>
-                    <ArrowUpDown size={11} className={sortCol === 'corridas_count' ? 'text-cyan-400' : 'opacity-60'} />
+                    {renderSortIcon('corridas_count')}
                   </button>
                 </th>
-                <th className="py-2.5 px-4 text-center">Acciones</th>
+                <th className="py-2.5 px-3 text-center">
+                  <button type="button" onClick={() => onSortChange('estructuras_count')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
+                    <span>Estructuras</span>
+                    {renderSortIcon('estructuras_count')}
+                  </button>
+                </th>
+                <th className="py-2.5 px-3 text-center">
+                  <button type="button" onClick={() => onSortChange('plt_count')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
+                    <span>PLT</span>
+                    {renderSortIcon('plt_count')}
+                  </button>
+                </th>
+                <th className="py-2.5 px-3 text-center text-cyan-400">
+                  <button type="button" onClick={() => onSortChange('rqd_pct')} className="inline-flex items-center gap-1 hover:opacity-80 cursor-pointer uppercase">
+                    <span>RQD %</span>
+                    {renderSortIcon('rqd_pct')}
+                  </button>
+                </th>
+                <th className="py-2.5 px-3 text-center text-amber-400">
+                  <button type="button" onClick={() => onSortChange('rmr_76')} className="inline-flex items-center gap-1 hover:opacity-80 cursor-pointer uppercase">
+                    <span>RMR 76</span>
+                    {renderSortIcon('rmr_76')}
+                  </button>
+                </th>
+                <th className="py-2.5 px-3 text-center text-pink-400">
+                  <button type="button" onClick={() => onSortChange('rmr_89')} className="inline-flex items-center gap-1 hover:opacity-80 cursor-pointer uppercase">
+                    <span>RMR 89</span>
+                    {renderSortIcon('rmr_89')}
+                  </button>
+                </th>
+                <th className="py-2.5 px-3 text-center">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-navy-900/30 text-slate-200 font-medium">
               {loading && [...Array(pageSize)].map((_, i) => (
                 <tr key={`skeleton-${i}`} className="h-11 animate-pulse">
-                  {[...Array(9)].map((_, j) => (
-                    <td key={j} className="py-2.5 px-4">
+                  {[...Array(11)].map((_, j) => (
+                    <td key={j} className="py-2.5 px-3">
                       <div className="h-3 bg-navy-800/60 rounded w-3/4 mx-auto" />
                     </td>
                   ))}
@@ -578,9 +726,9 @@ export default function Dashboard({
                   onClick={() => onSelectTaladro(pt.name)}
                   className="bg-amber-500/[0.04] hover:bg-navy-900/40 cursor-pointer transition-colors h-11"
                 >
-                  <td className="py-2.5 px-4 font-black text-slate-100 tracking-wide">
+                  <td className="py-2.5 px-3 font-black text-slate-100 tracking-wide">
                     <div className="flex items-center gap-2">
-                      <MapPin size={13} className="text-amber-400" />
+                      <MapPin size={13} className="text-amber-400 shrink-0" />
                       <span>{pt.name}</span>
                       {TALADRO_SOURCE_LABELS.local && (
                         <span
@@ -592,35 +740,40 @@ export default function Dashboard({
                       )}
                     </div>
                   </td>
-                  <td className="py-2.5 px-4 text-slate-400 text-xs">{pt.fecha_registro || '—'}</td>
-                  <td className="py-2.5 px-4 text-slate-400">{pt.proyecto || '—'}</td>
-                  <td className="py-2.5 px-4 text-center text-slate-300 font-bold">
+                  <td className="py-2.5 px-3 text-slate-400 text-xs">{pt.fecha_registro || '—'}</td>
+                  <td className="py-2.5 px-3 text-slate-400">{pt.proyecto || '—'}</td>
+                  <td className="py-2.5 px-3 text-center text-slate-300 font-bold">
                     {(pt.perf_total || 0).toFixed(1)} m
                   </td>
-                  <td className="py-2.5 px-4 text-slate-400">
-                    <div className="flex items-center gap-1.5">
-                      <User size={12} className="text-slate-500" />
-                      <span>{pt.geologo || '—'}</span>
-                    </div>
-                  </td>
-                  <td className="py-2.5 px-4 text-center text-slate-300 font-semibold">{pt.diametro || '—'}</td>
-                  <td className="py-2.5 px-4 text-center text-slate-400">{pt.inclinacion}&deg;</td>
-                  <td className="py-2.5 px-4 text-center">
+                  <td className="py-2.5 px-3 text-center">
                     <span className="bg-navy-900 border border-amber-500/30 text-amber-400 px-2 py-0.5 rounded text-xs font-bold">
                       {pt.corridas_count}
                     </span>
                   </td>
-                  <td className="py-2.5 px-4 text-center" onClick={(e) => e.stopPropagation()}>
+                  <td className="py-2.5 px-3 text-center">
+                    <span className="bg-navy-900 border border-amber-500/30 text-amber-400 px-2 py-0.5 rounded text-xs font-bold">
+                      {pt.estructuras_count ?? 0}
+                    </span>
+                  </td>
+                  <td className="py-2.5 px-3 text-center">
+                    <span className="bg-navy-900 border border-amber-500/30 text-amber-400 px-2 py-0.5 rounded text-xs font-bold">
+                      {pt.plt_count ?? 0}
+                    </span>
+                  </td>
+                  <td className="py-2.5 px-3 text-center text-slate-500 font-semibold">—</td>
+                  <td className="py-2.5 px-3 text-center text-slate-500 font-semibold">—</td>
+                  <td className="py-2.5 px-3 text-center text-slate-500 font-semibold">—</td>
+                  <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
                     <div className="flex gap-2 justify-center">
                       <button
                         onClick={() => onSelectTaladro(pt.name)}
-                        className="bg-amber-500/10 border border-amber-500/40 text-amber-400 hover:bg-amber-500/20 hover:border-amber-400 font-bold transition-all shadow-sm active:scale-95 px-3 py-1.5 rounded-lg text-xs"
+                        className="bg-amber-500/10 border border-amber-500/40 text-amber-400 hover:bg-amber-500/20 hover:border-amber-400 font-bold transition-all shadow-sm active:scale-95 px-3 py-1.5 rounded-lg text-xs cursor-pointer"
                       >
                         Ingresar
                       </button>
                       <button
                         onClick={() => onDeleteTaladro(pt.name)}
-                        className="p-1.5 rounded-lg border border-red-500/20 bg-red-500/5 text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-all active:scale-90"
+                        className="p-1.5 rounded-lg border border-red-500/20 bg-red-500/5 text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-all active:scale-90 cursor-pointer"
                         title="Descartar borrador"
                       >
                         <Trash2 size={13} />
@@ -631,7 +784,7 @@ export default function Dashboard({
               ))}
 
               {/* Taladros Registrados en BD */}
-              {!loading && sortedTaladros.map(t => {
+              {!loading && taladros.map(t => {
                 const isPending = pendingTaladroNames.some(p => p.trim().toUpperCase() === t.name.trim().toUpperCase());
                 return (
                   <tr
@@ -639,9 +792,9 @@ export default function Dashboard({
                     onClick={() => onSelectTaladro(t.name)}
                     className="hover:bg-navy-900/20 cursor-pointer transition-colors h-11"
                   >
-                    <td className="py-2.5 px-4 font-black text-slate-100 tracking-wide">
+                    <td className="py-2.5 px-3 font-black text-slate-100 tracking-wide whitespace-nowrap">
                       <div className="flex items-center gap-2">
-                        <MapPin size={13} className="text-cyan-400" />
+                        <MapPin size={13} className="text-cyan-400 shrink-0" />
                         <span>{t.name}</span>
                         {isPending && (
                           <span
@@ -653,8 +806,8 @@ export default function Dashboard({
                         )}
                       </div>
                     </td>
-                    <td className="py-2.5 px-4 text-slate-400 text-xs">{t.fecha_registro}</td>
-                    <td className="py-2.5 px-4" onClick={(e) => e.stopPropagation()}>
+                    <td className="py-2.5 px-3 text-slate-400 text-xs whitespace-nowrap">{t.fecha_registro}</td>
+                    <td className="py-2.5 px-3" onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
                         onClick={() => {
@@ -662,15 +815,16 @@ export default function Dashboard({
                           const proj = t.proyecto || '';
                           if (!proj) return;
                           const next = advancedFilters.proyecto === proj ? '' : proj;
-                          setAdvProyectoInput(next);
-                          onAdvancedFiltersChange({ ...advancedFilters, proyecto: next });
+                          const nextAdv = { ...advancedFilters, proyecto: next };
+                          setLocalAdv(nextAdv);
+                          onAdvancedFiltersChange(nextAdv);
                         }}
                         title={
                           selectedProject !== PROJECT_ALL_OPTION
                             ? `Proyecto activo: ${selectedProject}`
                             : 'Clic para filtrar por este proyecto'
                         }
-                        className={`px-2 py-0.5 rounded-md text-xs font-semibold border transition-colors ${getProjectBadgeClass(t.proyecto)} ${
+                        className={`px-2 py-0.5 rounded-md text-xs font-semibold border transition-colors whitespace-nowrap ${getProjectBadgeClass(t.proyecto)} ${
                           selectedProject === PROJECT_ALL_OPTION
                             ? 'hover:brightness-110 cursor-pointer'
                             : 'cursor-default'
@@ -679,46 +833,56 @@ export default function Dashboard({
                         {t.proyecto || '—'}
                       </button>
                     </td>
-                    <td className="py-2.5 px-4 text-center text-slate-300 font-bold">
+                    <td className="py-2.5 px-3 text-center text-slate-300 font-bold whitespace-nowrap">
                       {(t.perf_total || 0).toFixed(1)} m
                     </td>
-                    <td className="py-2.5 px-4" onClick={(e) => e.stopPropagation()}>
-                      {t.geologo ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const next = advancedFilters.geologo === t.geologo ? '' : t.geologo;
-                            setAdvGeologoInput(next);
-                            onAdvancedFiltersChange({ ...advancedFilters, geologo: next });
-                          }}
-                          title="Clic para filtrar por este geólogo"
-                          className="inline-flex items-center gap-1.5 text-slate-300 hover:text-cyan-400 transition-colors cursor-pointer"
-                        >
-                          <User size={12} className="text-slate-500" />
-                          <span>{t.geologo}</span>
-                        </button>
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-4 text-center text-slate-300 font-semibold">{t.diametro}</td>
-                    <td className="py-2.5 px-4 text-center text-slate-400">{t.inclinacion}&deg;</td>
-                    <td className="py-2.5 px-4 text-center">
+                    <td className="py-2.5 px-3 text-center">
                       <span className="bg-navy-900 border border-navy-800 text-cyan-400 px-2 py-0.5 rounded text-xs font-bold">
                         {t.corridas_count}
                       </span>
                     </td>
-                    <td className="py-2.5 px-4 text-center" onClick={(e) => e.stopPropagation()}>
+                    <td className="py-2.5 px-3 text-center">
+                      <span className="bg-navy-900 border border-navy-800 text-indigo-400 px-2 py-0.5 rounded text-xs font-bold">
+                        {t.estructuras_count ?? 0}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-center">
+                      <span className="bg-navy-900 border border-navy-800 text-emerald-400 px-2 py-0.5 rounded text-xs font-bold">
+                        {t.plt_count ?? 0}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                      {t.rqd_pct !== null && t.rqd_pct !== undefined ? (
+                        <span className="text-cyan-400 font-black">{t.rqd_pct.toFixed(1)}%</span>
+                      ) : (
+                        <span className="text-slate-500">—</span>
+                      )}
+                    </td>
+                    <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                      {t.rmr_76 !== null && t.rmr_76 !== undefined ? (
+                        <span className="text-amber-400 font-black">{t.rmr_76.toFixed(1)}</span>
+                      ) : (
+                        <span className="text-slate-500">—</span>
+                      )}
+                    </td>
+                    <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                      {t.rmr_89 !== null && t.rmr_89 !== undefined ? (
+                        <span className="text-pink-400 font-black">{t.rmr_89.toFixed(1)}</span>
+                      ) : (
+                        <span className="text-slate-500">—</span>
+                      )}
+                    </td>
+                    <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
                       <div className="flex gap-2 justify-center">
                         <button
                           onClick={() => onSelectTaladro(t.name)}
-                          className="bg-cyan-500/10 border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/20 hover:border-cyan-400 font-bold transition-all shadow-sm active:scale-95 px-3 py-1.5 rounded-lg text-xs"
+                          className="bg-cyan-500/10 border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/20 hover:border-cyan-400 font-bold transition-all shadow-sm active:scale-95 px-3 py-1.5 rounded-lg text-xs cursor-pointer"
                         >
                           Ingresar
                         </button>
                         <button
                           onClick={() => onDeleteTaladro(t.name)}
-                          className="p-1.5 rounded-lg border border-red-500/20 bg-red-500/5 text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-all active:scale-90"
+                          className="p-1.5 rounded-lg border border-red-500/20 bg-red-500/5 text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-all active:scale-90 cursor-pointer"
                           title="Eliminar taladro"
                         >
                           <Trash2 size={13} />
@@ -731,8 +895,8 @@ export default function Dashboard({
 
               {!loading && taladros.length === 0 && pendingTaladros.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-500 text-xs font-semibold">
-                    No se encontraron taladros en este rango. {activeDateRange === 'hoy' ? 'Registra el primero del día.' : 'Prueba cambiando el filtro de fecha o búsqueda.'}
+                  <td colSpan={11} className="py-12 text-center text-slate-500 text-xs font-semibold">
+                    No se encontraron taladros en este rango. {activeDateRange === 'hoy' ? 'Registra el primero del día.' : 'Prueba cambiando el filtro de fecha o los filtros avanzados.'}
                   </td>
                 </tr>
               )}

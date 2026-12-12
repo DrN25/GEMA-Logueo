@@ -47,6 +47,8 @@ export interface PendingTaladroSummary {
   inclinacion: number;
   fecha_registro: string;
   corridas_count: number;
+  estructuras_count?: number;
+  plt_count?: number;
   surveys_count: number;
   perf_total?: number;
 }
@@ -126,6 +128,8 @@ export function getPendingTaladroSummaries(): PendingTaladroSummary[] {
       if (!data?.name) continue;
 
       const corridas = Array.isArray(data.corridas) ? data.corridas : [];
+      const discontinuidades = Array.isArray(data.discontinuidades) ? data.discontinuidades : [];
+      const ensayosPlt = Array.isArray(data.ensayos_plt) ? data.ensayos_plt : [];
       const surveys = Array.isArray(data.surveys) ? data.surveys : [];
 
       let perf_total = 0;
@@ -145,6 +149,8 @@ export function getPendingTaladroSummaries(): PendingTaladroSummary[] {
         inclinacion: typeof data.inclinacion === 'number' ? data.inclinacion : -60.0,
         fecha_registro: data.fecha_registro || '',
         corridas_count: corridas.length,
+        estructuras_count: discontinuidades.length,
+        plt_count: ensayosPlt.length,
         surveys_count: surveys.length,
         perf_total: Math.round(perf_total * 100) / 100
       });
