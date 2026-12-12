@@ -44,7 +44,7 @@ export const getCellSectionClass = (colKey: string): string => {
 interface PltColumnBuilderProps {
   darkMode: boolean;
   collar: any;
-  handleCellChange: (idx: number, field: keyof EnsayoPlt, val: any) => void;
+  handleCellChange?: (idx: number, field: keyof EnsayoPlt, val: any) => void;
   deleteRow: (idx: number) => void;
   duplicateRow?: (idx: number) => void;
 }
@@ -52,7 +52,6 @@ interface PltColumnBuilderProps {
 export function getPltColumns({
   darkMode,
   collar,
-  handleCellChange,
   deleteRow,
   duplicateRow
 }: PltColumnBuilderProps): GridColumn<EnsayoPlt>[] {
@@ -94,30 +93,13 @@ export function getPltColumns({
       key: 'fecha',
       label: 'Fecha',
       width: 'w-[110px]',
-      type: 'text',
+      type: 'date',
       isSticky: true,
       stickyLeft: 128,
       headerBgClass: 'bg-navy-900',
-      renderCell: (row, idx, isSelected) => {
-        if (!isSelected) {
-          return (
-            <span className="text-slate-300 block text-center truncate py-1.5 font-semibold select-all">
-              {row.fecha || ''}
-            </span>
-          );
-        }
-        return (
-          <div className="w-full h-full p-0 bg-transparent">
-            <input
-              id={`plt-cell-${idx}-fecha`}
-              type="date"
-              value={row.fecha || ''}
-              onChange={(e) => handleCellChange(idx, 'fecha', e.target.value)}
-              className="w-full h-full px-2 bg-transparent border-0 text-cyan-200 font-bold text-center focus:outline-none focus:ring-1 focus:ring-blue-500 text-xs"
-            />
-          </div>
-        );
-      }
+      getDisplayValue: (row) => (
+        <span className="text-slate-300 font-semibold">{row.fecha || ''}</span>
+      ),
     },
     {
       key: 'taladro' as any,
@@ -141,26 +123,9 @@ export function getPltColumns({
       isSticky: true,
       stickyLeft: 334,
       headerBgClass: 'bg-navy-900 text-center',
-      renderCell: (row, idx, isSelected) => {
-        if (!isSelected) {
-          return (
-            <span className="text-slate-100 block text-center truncate font-bold py-1.5 select-all">
-              {row.nro_muestra || ''}
-            </span>
-          );
-        }
-        return (
-          <div className="w-full h-full p-0 bg-transparent">
-            <input
-              id={`plt-cell-${idx}-nro_muestra`}
-              type="text"
-              value={row.nro_muestra || ''}
-              onChange={(e) => handleCellChange(idx, 'nro_muestra', e.target.value)}
-              className="w-full h-full px-2 bg-transparent border-0 text-cyan-200 font-bold text-center focus:outline-none focus:ring-1 focus:ring-blue-500 text-xs"
-            />
-          </div>
-        );
-      }
+      getDisplayValue: (row) => (
+        <span className="text-slate-100 font-bold">{row.nro_muestra || ''}</span>
+      ),
     },
     {
       key: 'nro_caja',
@@ -287,32 +252,8 @@ export function getPltColumns({
       options: LITO1_OPTIONS,
       headerBgClass: 'bg-purple-500/10 text-purple-600 dark:text-purple-300 border-purple-500/20',
       cellClassName: getCellSectionClass('litologia_1'),
-      renderCell: (row, idx, isSelected) => {
-        const style = getLithologyStyle(row.litologia_1 || '', isDark);
-        if (!isSelected) {
-          return (
-            <div className="w-full h-full flex items-center justify-center p-1" style={style}>
-              <span className="font-bold py-1.5 truncate text-center select-all">{row.litologia_1 || '-'}</span>
-            </div>
-          );
-        }
-        return (
-          <div className="w-full h-full flex items-center p-1" style={style}>
-            <select
-              id={`plt-cell-${idx}-litologia_1`}
-              value={row.litologia_1 === undefined || row.litologia_1 === null || row.litologia_1 === '' ? '' : String(row.litologia_1)}
-              onChange={(e) => handleCellChange(idx, 'litologia_1', e.target.value)}
-              className="w-full h-full bg-transparent px-2 text-current border-0 focus:outline-none focus:ring-1 focus:ring-blue-500 font-bold text-center cursor-pointer text-xs"
-              style={{ color: style.color }}
-            >
-              <option value="" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>—</option>
-              {LITO1_OPTIONS.map(opt => (
-                <option key={opt} value={opt} className={isDark ? "bg-navy-950 text-slate-200" : "bg-white text-slate-800"}>{opt}</option>
-              ))}
-            </select>
-          </div>
-        );
-      }
+      getCellStyle: (row) => getLithologyStyle(row.litologia_1 || '', isDark),
+      getDisplayValue: (row) => <span className="font-bold">{row.litologia_1 || '-'}</span>,
     },
     {
       key: 'litologia_2',
@@ -322,34 +263,12 @@ export function getPltColumns({
       options: LITO2_OPTIONS,
       headerBgClass: 'bg-purple-500/10 text-purple-600 dark:text-purple-300 border-purple-500/20',
       cellClassName: getCellSectionClass('litologia_2'),
-      renderCell: (row, idx, isSelected) => {
-        const style = getLithologyStyle(row.litologia_2 || '', isDark);
-        if (!isSelected) {
-          return (
-            <div className="w-full h-full flex items-center justify-center p-1" style={style}>
-              <span className="font-bold py-1.5 truncate text-center select-all">
-                {row.litologia_2 === undefined || row.litologia_2 === null || row.litologia_2 === '-1' || row.litologia_2 === '' ? '-' : String(row.litologia_2)}
-              </span>
-            </div>
-          );
-        }
-        return (
-          <div className="w-full h-full flex items-center p-1" style={style}>
-            <select
-              id={`plt-cell-${idx}-litologia_2`}
-              value={row.litologia_2 === undefined || row.litologia_2 === null || row.litologia_2 === '' ? '' : String(row.litologia_2)}
-              onChange={(e) => handleCellChange(idx, 'litologia_2', e.target.value)}
-              className="w-full h-full bg-transparent px-2 text-current border-0 focus:outline-none focus:ring-1 focus:ring-blue-500 font-bold text-center cursor-pointer text-xs"
-              style={{ color: style.color }}
-            >
-              <option value="" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>—</option>
-              {LITO2_OPTIONS.map(opt => (
-                <option key={opt} value={opt} className={isDark ? "bg-navy-950 text-slate-200" : "bg-white text-slate-800"}>{opt}</option>
-              ))}
-            </select>
-          </div>
-        );
-      }
+      getCellStyle: (row) => getLithologyStyle(row.litologia_2 || '', isDark),
+      getDisplayValue: (row) => (
+        <span className="font-bold">
+          {row.litologia_2 === undefined || row.litologia_2 === null || row.litologia_2 === '-1' || row.litologia_2 === '' ? '-' : String(row.litologia_2)}
+        </span>
+      ),
     },
     {
       key: 'litologia_3',
@@ -359,34 +278,12 @@ export function getPltColumns({
       options: LITO3_OPTIONS,
       headerBgClass: 'bg-purple-500/10 text-purple-600 dark:text-purple-300 border-purple-500/20',
       cellClassName: getCellSectionClass('litologia_3'),
-      renderCell: (row, idx, isSelected) => {
-        const style = getLithologyStyle(row.litologia_3 || '', isDark);
-        if (!isSelected) {
-          return (
-            <div className="w-full h-full flex items-center justify-center p-1" style={style}>
-              <span className="font-bold py-1.5 truncate text-center select-all">
-                {row.litologia_3 === undefined || row.litologia_3 === null || row.litologia_3 === '-1' || row.litologia_3 === '' ? '-' : String(row.litologia_3)}
-              </span>
-            </div>
-          );
-        }
-        return (
-          <div className="w-full h-full flex items-center p-1" style={style}>
-            <select
-              id={`plt-cell-${idx}-litologia_3`}
-              value={row.litologia_3 === undefined || row.litologia_3 === null || row.litologia_3 === '' ? '' : String(row.litologia_3)}
-              onChange={(e) => handleCellChange(idx, 'litologia_3', e.target.value)}
-              className="w-full h-full bg-transparent px-2 text-current border-0 focus:outline-none focus:ring-1 focus:ring-blue-500 font-bold text-center cursor-pointer text-xs"
-              style={{ color: style.color }}
-            >
-              <option value="" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>—</option>
-              {LITO3_OPTIONS.map(opt => (
-                <option key={opt} value={opt} className={isDark ? "bg-navy-950 text-slate-200" : "bg-white text-slate-800"}>{opt}</option>
-              ))}
-            </select>
-          </div>
-        );
-      }
+      getCellStyle: (row) => getLithologyStyle(row.litologia_3 || '', isDark),
+      getDisplayValue: (row) => (
+        <span className="font-bold">
+          {row.litologia_3 === undefined || row.litologia_3 === null || row.litologia_3 === '-1' || row.litologia_3 === '' ? '-' : String(row.litologia_3)}
+        </span>
+      ),
     },
     {
       key: 'tipo_litologico',
@@ -580,7 +477,11 @@ export function getPltColumns({
           <div className="flex justify-center items-center gap-1.5 h-full bg-navy-950/95 px-1">
             {duplicateRow && (
               <button
-                onClick={() => duplicateRow(idx)}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  duplicateRow(idx);
+                }}
                 className="p-1.5 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/20 hover:text-cyan-300 transition-all duration-150 active:scale-90 flex items-center justify-center shadow-sm cursor-pointer"
                 title="Clonar este ensayo"
               >
@@ -588,7 +489,11 @@ export function getPltColumns({
               </button>
             )}
             <button
-              onClick={() => deleteRow(idx)}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                deleteRow(idx);
+              }}
               className="p-1.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-all duration-150 active:scale-90 flex items-center justify-center shadow-sm cursor-pointer"
               title="Eliminar este ensayo"
             >

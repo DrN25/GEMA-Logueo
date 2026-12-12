@@ -14,12 +14,6 @@ interface UseStructuralStateProps {
   onSelectRow: (index: number | null) => void;
 }
 
-const EDITABLE_COLS: (keyof Discontinuidad)[] = [
-  'profundidad', 'tipo_estructura', 'alfa', 'beta', 'dip', 'azimuth', 'forma', 'rugosidad',
-  'jrc10', 'abertura', 'weathering', 'espesor', 'relleno1', 'relleno2',
-  'dureza_pared', 'agua', 'geotecnico', 'comentario'
-];
-
 export function useStructuralState({
   discontinuidades,
   corridas,
@@ -237,73 +231,6 @@ export function useStructuralState({
     onSelectRow(updated.length > 0 ? 0 : null);
   }, [discontinuidades, onDiscontinuidadesChange, onSelectRow]);
 
-  // --- Teclado / Navegación ---
-  const handleKeyDown = useCallback((
-    e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>,
-    rowIndex: number,
-    colName: keyof Discontinuidad
-  ) => {
-    const colIndex = EDITABLE_COLS.indexOf(colName);
-    if (colIndex === -1) return;
-
-    let targetRow = rowIndex;
-    let targetColIndex = colIndex;
-
-    if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      targetRow = Math.max(0, rowIndex - 1);
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      targetRow = Math.min(discontinuidades.length - 1, rowIndex + 1);
-    } else if (e.key === 'ArrowLeft') {
-      const target = e.target as HTMLInputElement;
-      if (e.currentTarget.tagName === 'SELECT' || target.selectionStart === 0) {
-        e.preventDefault();
-        targetColIndex = Math.max(0, colIndex - 1);
-      } else {
-        return;
-      }
-    } else if (e.key === 'ArrowRight') {
-      const target = e.target as HTMLInputElement;
-      if (e.currentTarget.tagName === 'SELECT' || target.selectionEnd === target.value.length) {
-        e.preventDefault();
-        targetColIndex = Math.min(EDITABLE_COLS.length - 1, colIndex + 1);
-      } else {
-        return;
-      }
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      if (colIndex === EDITABLE_COLS.length - 1) {
-        addDiscontinuidadRow();
-        setTimeout(() => {
-          const nextElement = document.getElementById(`struct-cell-${EDITABLE_COLS[0]}-${discontinuidades.length}`);
-          if (nextElement) {
-            nextElement.focus();
-          }
-        }, 100);
-        return;
-      } else {
-        targetColIndex = colIndex + 1;
-      }
-    } else {
-      return;
-    }
-
-    const nextColKey = EDITABLE_COLS[targetColIndex];
-    const nextElementId = `struct-cell-${nextColKey}-${targetRow}`;
-    onSelectRow(targetRow);
-
-    setTimeout(() => {
-      const element = document.getElementById(nextElementId) as HTMLInputElement | HTMLSelectElement;
-      if (element) {
-        element.focus();
-        if (element.tagName === 'INPUT') {
-          (element as HTMLInputElement).select();
-        }
-      }
-    }, 10);
-  }, [discontinuidades.length, addDiscontinuidadRow, onSelectRow]);
-
   return {
     filteredDiscontinuidades,
     filterTipoEst,
@@ -316,6 +243,5 @@ export function useStructuralState({
     addDiscontinuidadRow,
     insertDiscontinuidadRow,
     deleteRow,
-    handleKeyDown
   };
 }

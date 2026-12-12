@@ -126,7 +126,7 @@ interface LggColumnBuilderProps {
   lastRowGeologo: (idx: number) => string;
   lastRowFecha: (idx: number) => string;
   lastRowTaladroName: (idx: number) => string;
-  handleCellChange: (idx: number, field: any, val: any) => void;
+  handleCellChange?: (idx: number, field: any, val: any) => void;
   deleteCorridaRow: (idx: number) => void;
   insertCorridaRow: (idx: number) => void;
   proyecto?: string;
@@ -137,7 +137,6 @@ export function getLggColumns({
   lastRowGeologo,
   lastRowFecha,
   lastRowTaladroName,
-  handleCellChange,
   deleteCorridaRow,
   insertCorridaRow,
   proyecto,
@@ -345,41 +344,16 @@ export function getLggColumns({
       width: 'w-24',
       type: 'select',
       headerBgClass: defaultHeader,
-      renderCell: (row, _idx, isSelected) => {
-        const style = getLithologyStyleNullable(row.lito1, isDark);
+      getOptions: () => getProjectLithologyOptions(proyecto).lito1Options,
+      getCellStyle: (row) => getLithologyStyleNullable(row.lito1, isDark),
+      getDisplayValue: (row) => {
         const disp = formatCodeDisplay(row.lito1);
-        const { lito1Options } = getProjectLithologyOptions(proyecto);
-        if (!isSelected) {
-          return (
-            <div className="w-full h-full flex items-center justify-center px-1" style={style}>
-              <span className={`font-bold py-1.5 truncate text-center select-all ${disp.isEmpty ? 'text-slate-500 italic' : ''}`}>
-                {disp.text}
-              </span>
-            </div>
-          );
-        }
         return (
-          <div className="w-full h-full flex items-center justify-center px-1" style={style}>
-            <select
-              id={`lgg-cell-lito1-${row.originalIndex}`}
-              value={row.lito1 ?? ''}
-              onChange={(e) => handleCellChange(row.originalIndex, 'lito1', e.target.value)}
-              className="w-full bg-transparent border-0 py-1 text-center font-bold focus:outline-none cursor-pointer text-xs"
-              style={{ color: style.color }}
-            >
-              <option value="" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>—</option>
-              {(row.lito1 && !lito1Options.includes(row.lito1) && row.lito1 !== "-1") && (
-                <option value={row.lito1}>{row.lito1}</option>
-              )}
-              {lito1Options.map(opt => (
-                <option key={opt} value={opt} className={isDark ? "bg-navy-950 text-slate-300" : "bg-white text-slate-800"}>
-                  {opt}
-                </option>
-              ))}
-            </select>
-          </div>
+          <span className={`font-bold ${disp.isEmpty ? 'text-slate-500 italic' : ''}`}>
+            {disp.text}
+          </span>
         );
-      }
+      },
     },
     {
       key: 'lito2',
@@ -387,41 +361,16 @@ export function getLggColumns({
       width: 'w-24',
       type: 'select',
       headerBgClass: defaultHeader,
-      renderCell: (row, _idx, isSelected) => {
-        const style = getLithologyStyleNullable(row.lito2, isDark);
+      getOptions: (row) => getProjectLithologyOptions(proyecto, row.lito1).lito2Options,
+      getCellStyle: (row) => getLithologyStyleNullable(row.lito2, isDark),
+      getDisplayValue: (row) => {
         const disp = formatCodeDisplay(row.lito2);
-        const { lito2Options } = getProjectLithologyOptions(proyecto, row.lito1);
-        if (!isSelected) {
-          return (
-            <div className="w-full h-full flex items-center justify-center px-1" style={style}>
-              <span className={`font-bold py-1.5 truncate text-center select-all ${disp.isEmpty ? 'text-slate-500 italic' : ''}`}>
-                {disp.text}
-              </span>
-            </div>
-          );
-        }
         return (
-          <div className="w-full h-full flex items-center justify-center px-1" style={style}>
-            <select
-              id={`lgg-cell-lito2-${row.originalIndex}`}
-              value={row.lito2 ?? ''}
-              onChange={(e) => handleCellChange(row.originalIndex, 'lito2', e.target.value)}
-              className="w-full bg-transparent border-0 py-1 text-center font-bold focus:outline-none cursor-pointer text-xs"
-              style={{ color: style.color }}
-            >
-              <option value="" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>—</option>
-              {(row.lito2 && !lito2Options.includes(row.lito2) && row.lito2 !== "-1") && (
-                <option value={row.lito2}>{row.lito2}</option>
-              )}
-              {lito2Options.map(opt => (
-                <option key={opt} value={opt} className={isDark ? "bg-navy-950 text-slate-300" : "bg-white text-slate-800"}>
-                  {opt}
-                </option>
-              ))}
-            </select>
-          </div>
+          <span className={`font-bold ${disp.isEmpty ? 'text-slate-500 italic' : ''}`}>
+            {disp.text}
+          </span>
         );
-      }
+      },
     },
     {
       key: 'lito3',
@@ -429,41 +378,16 @@ export function getLggColumns({
       width: 'w-24',
       type: 'select',
       headerBgClass: defaultHeader,
-      renderCell: (row, _idx, isSelected) => {
-        const style = getLithologyStyleNullable(row.lito3, isDark);
+      getOptions: (row) => getProjectLithologyOptions(proyecto, row.lito1, row.lito2).lito3Options,
+      getCellStyle: (row) => getLithologyStyleNullable(row.lito3, isDark),
+      getDisplayValue: (row) => {
         const disp = formatCodeDisplay(row.lito3);
-        const { lito3Options } = getProjectLithologyOptions(proyecto, row.lito1, row.lito2);
-        if (!isSelected) {
-          return (
-            <div className="w-full h-full flex items-center justify-center px-1" style={style}>
-              <span className={`font-bold py-1.5 truncate text-center select-all ${disp.isEmpty ? 'text-slate-500 italic' : ''}`}>
-                {disp.text}
-              </span>
-            </div>
-          );
-        }
         return (
-          <div className="w-full h-full flex items-center justify-center px-1" style={style}>
-            <select
-              id={`lgg-cell-lito3-${row.originalIndex}`}
-              value={row.lito3 ?? ''}
-              onChange={(e) => handleCellChange(row.originalIndex, 'lito3', e.target.value)}
-              className="w-full bg-transparent border-0 py-1 text-center font-bold focus:outline-none cursor-pointer text-xs"
-              style={{ color: style.color }}
-            >
-              <option value="" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>—</option>
-              {(row.lito3 && !lito3Options.includes(row.lito3) && row.lito3 !== "-1") && (
-                <option value={row.lito3}>{row.lito3}</option>
-              )}
-              {lito3Options.map(opt => (
-                <option key={opt} value={opt} className={isDark ? "bg-navy-950 text-slate-300" : "bg-white text-slate-800"}>
-                  {opt}
-                </option>
-              ))}
-            </select>
-          </div>
+          <span className={`font-bold ${disp.isEmpty ? 'text-slate-500 italic' : ''}`}>
+            {disp.text}
+          </span>
         );
-      }
+      },
     },
     {
       key: 'grupo_geologico' as any,
@@ -493,39 +417,27 @@ export function getLggColumns({
       width: 'w-24',
       type: 'select',
       headerBgClass: defaultHeader,
-      renderCell: (row, _idx, isSelected) => {
+      options: SSOT_RESISTENCIA_OPTIONS,
+      getValue: (row) => {
+        const rawRes = row.resistencia ?? '';
+        return rawRes === '' ? '' : normalizeStrength(rawRes);
+      },
+      formatCommitValue: (raw) => (raw === '' ? '' : normalizeStrength(raw)),
+      getCellStyle: (row) => {
         const rawRes = row.resistencia ?? '';
         const normRes = rawRes === '' ? '' : normalizeStrength(rawRes);
-        const style = getResistenciaStyle(normRes || '-1', isDark);
+        return getResistenciaStyle(normRes || '-1', isDark);
+      },
+      getDisplayValue: (row) => {
+        const rawRes = row.resistencia ?? '';
+        const normRes = rawRes === '' ? '' : normalizeStrength(rawRes);
         const disp = formatCodeDisplay(normRes);
-        if (!isSelected) {
-          return (
-            <div className="w-full h-full flex items-center justify-center px-1" style={style}>
-              <span className={`font-bold py-1.5 truncate text-center select-all ${disp.isEmpty ? 'text-slate-500 italic' : ''}`}>
-                {disp.text}
-              </span>
-            </div>
-          );
-        }
         return (
-          <div className="w-full h-full flex items-center justify-center px-1" style={style}>
-            <select
-              id={`lgg-cell-resistencia-${row.originalIndex}`}
-              value={normRes}
-              onChange={(e) => handleCellChange(row.originalIndex, 'resistencia', e.target.value === '' ? '' : normalizeStrength(e.target.value))}
-              className="w-full bg-transparent border-0 py-1 text-center font-bold focus:outline-none cursor-pointer text-xs"
-              style={{ color: style.color }}
-            >
-              <option value="" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>—</option>
-              {SSOT_RESISTENCIA_OPTIONS.map(opt => (
-                <option key={opt} value={opt} className={isDark ? "bg-navy-950 text-slate-300" : "bg-white text-slate-800"}>
-                  {opt === "-1" ? "S/D (-1)" : opt}
-                </option>
-              ))}
-            </select>
-          </div>
+          <span className={`font-bold ${disp.isEmpty ? 'text-slate-500 italic' : ''}`}>
+            {disp.text}
+          </span>
         );
-      }
+      },
     },
     {
       key: 'tipo_est1',
@@ -647,37 +559,16 @@ export function getLggColumns({
       width: 'w-20',
       type: 'select',
       headerBgClass: defaultHeader,
-      renderCell: (row, _idx, isSelected) => {
-        const style = getIntemperismoStyle(row.intemperismo, isDark);
+      options: SSOT_INTEMPERISMO_OPTIONS,
+      getCellStyle: (row) => getIntemperismoStyle(row.intemperismo, isDark),
+      getDisplayValue: (row) => {
         const disp = formatCodeDisplay(row.intemperismo);
-        if (!isSelected) {
-          return (
-            <div className="w-full h-full flex items-center justify-center px-1" style={style}>
-              <span className={`font-bold py-1.5 truncate text-center select-all ${disp.isEmpty ? 'text-slate-500 italic' : ''}`}>
-                {disp.text}
-              </span>
-            </div>
-          );
-        }
         return (
-          <div className="w-full h-full flex items-center justify-center px-1" style={style}>
-            <select
-              id={`lgg-cell-intemperismo-${row.originalIndex}`}
-              value={row.intemperismo ?? ''}
-              onChange={(e) => handleCellChange(row.originalIndex, 'intemperismo', e.target.value)}
-              className="w-full bg-transparent border-0 py-1 text-center font-bold focus:outline-none cursor-pointer text-xs"
-              style={{ color: style.color }}
-            >
-              <option value="" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>—</option>
-              {SSOT_INTEMPERISMO_OPTIONS.map(opt => (
-                <option key={opt} value={opt} className={isDark ? "bg-navy-950 text-slate-300" : "bg-white text-slate-800"}>
-                  {opt === "-1" ? "S/D (-1)" : opt}
-                </option>
-              ))}
-            </select>
-          </div>
+          <span className={`font-bold ${disp.isEmpty ? 'text-slate-500 italic' : ''}`}>
+            {disp.text}
+          </span>
         );
-      }
+      },
     },
     {
       key: 'relleno1',
@@ -693,31 +584,15 @@ export function getLggColumns({
       width: 'w-20',
       type: 'select',
       headerBgClass: defaultHeader,
-      renderCell: (row, _idx, isSelected) => {
+      options: SSOT_RELLENO2_OPTIONS,
+      getDisplayValue: (row) => {
         const disp = formatCodeDisplay(row.relleno2);
-        if (!isSelected) {
-          return (
-            <span className={`block text-center truncate py-1.5 font-semibold select-all ${disp.isEmpty ? 'text-slate-500 italic' : disp.isNoData ? 'text-slate-400 text-[10px]' : 'text-slate-300'}`}>
-              {disp.text}
-            </span>
-          );
-        }
         return (
-          <select
-            id={`lgg-cell-relleno2-${row.originalIndex}`}
-            value={row.relleno2 ?? ''}
-            onChange={(e) => handleCellChange(row.originalIndex, 'relleno2', e.target.value)}
-            className="w-full bg-transparent border-0 px-1 py-1 text-center text-slate-300 focus:outline-none cursor-pointer focus:ring-1 focus:ring-blue-500 rounded text-xs"
-          >
-            <option value="" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>—</option>
-            {SSOT_RELLENO2_OPTIONS.map(opt => (
-              <option key={opt} value={opt} className={isDark ? "bg-navy-950 text-slate-300" : "bg-white text-slate-800"}>
-                {opt === "-1" ? "S/D (-1)" : opt}
-              </option>
-            ))}
-          </select>
+          <span className={`font-semibold ${disp.isEmpty ? 'text-slate-500 italic' : disp.isNoData ? 'text-slate-400 text-[10px]' : 'text-slate-300'}`}>
+            {disp.text}
+          </span>
         );
-      }
+      },
     },
     {
       key: 'espesor',
@@ -760,37 +635,16 @@ export function getLggColumns({
       width: 'w-20',
       type: 'select',
       headerBgClass: defaultHeader,
-      renderCell: (row, _idx, isSelected) => {
-        const style = getAguaStyle(row.agua_obs, isDark);
+      options: SSOT_AGUA_OPTIONS,
+      getCellStyle: (row) => getAguaStyle(row.agua_obs, isDark),
+      getDisplayValue: (row) => {
         const disp = formatCodeDisplay(row.agua_obs);
-        if (!isSelected) {
-          return (
-            <div className="w-full h-full flex items-center justify-center px-1" style={style}>
-              <span className={`font-bold py-1.5 truncate text-center select-all ${disp.isEmpty ? 'text-slate-500 italic' : ''}`}>
-                {disp.text}
-              </span>
-            </div>
-          );
-        }
         return (
-          <div className="w-full h-full flex items-center justify-center px-1" style={style}>
-            <select
-              id={`lgg-cell-agua_obs-${row.originalIndex}`}
-              value={row.agua_obs ?? ''}
-              onChange={(e) => handleCellChange(row.originalIndex, 'agua_obs', e.target.value)}
-              className="w-full bg-transparent border-0 py-1 text-center font-bold focus:outline-none cursor-pointer text-xs"
-              style={{ color: style.color }}
-            >
-              <option value="" className={isDark ? "bg-navy-950 text-slate-500" : "bg-white text-slate-400"}>—</option>
-              {SSOT_AGUA_OPTIONS.map(opt => (
-                <option key={opt} value={opt} className={isDark ? "bg-navy-950 text-slate-300" : "bg-white text-slate-800"}>
-                  {opt === "-1" ? "S/D (-1)" : opt}
-                </option>
-              ))}
-            </select>
-          </div>
+          <span className={`font-bold ${disp.isEmpty ? 'text-slate-500 italic' : ''}`}>
+            {disp.text}
+          </span>
         );
-      }
+      },
     },
     {
       key: 'geologo' as any,
@@ -884,14 +738,22 @@ export function getLggColumns({
         return (
           <div className="flex justify-center items-center gap-1.5 h-full bg-navy-950/95 px-1">
             <button
-              onClick={() => insertCorridaRow(row.originalIndex)}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                insertCorridaRow(row.originalIndex);
+              }}
               className="p-1.5 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/20 hover:text-cyan-300 transition-all duration-150 active:scale-90 flex items-center justify-center shadow-sm cursor-pointer"
               title="Clonar esta corrida abajo"
             >
               <Copy size={13} />
             </button>
             <button
-              onClick={() => deleteCorridaRow(row.originalIndex)}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                deleteCorridaRow(row.originalIndex);
+              }}
               className="p-1.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-all duration-150 active:scale-90 flex items-center justify-center shadow-sm cursor-pointer"
               title="Eliminar esta corrida"
             >

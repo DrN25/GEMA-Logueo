@@ -233,7 +233,7 @@ export default function GeotechModuleLayout({
               </div>
 
               <div className="text-[11px] text-slate-400 font-medium hidden md:block">
-                Foco en celdas con <span className="font-bold text-slate-300">Teclas de Dirección</span> • <span className="font-bold text-slate-300">ENTER</span> para avanzar.
+                <span className="font-bold text-slate-300">Flechas / Tab</span> navegar • <span className="font-bold text-slate-300">ENTER / F2 / Escribir</span> editar • <span className="font-bold text-slate-300">ESC</span> cancelar.
               </div>
             </div>
 

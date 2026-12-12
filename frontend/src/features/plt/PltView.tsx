@@ -6,6 +6,7 @@ import ExcelImportModal from '../../components/common/ExcelImportModal';
 import PltQaqcPanel from './components/PltQaqcPanel';
 import PltDashboardPanel from './components/PltDashboardPanel';
 import BaseEditableGrid from '../../components/common/BaseEditableGrid';
+import { dispatchFocusGridCell } from '../../components/common/grid/types';
 import { usePltState } from './usePltState';
 import { getPltColumns } from './pltColumns';
 import GeotechModuleLayout from '../../components/layout/GeotechModuleLayout';
@@ -132,6 +133,17 @@ export default function PltView({
 
     if (index !== null) {
       onSelectRow(index); // Asegurar que la fila se seleccione en App.tsx
+      if (fieldName) {
+        setTimeout(() => {
+          dispatchFocusGridCell({
+            idPrefix: 'plt-cell',
+            rowIndex: index!,
+            colKey: fieldName,
+            openEditor: true,
+          });
+        }, 60);
+        return;
+      }
     }
 
     setTimeout(() => {

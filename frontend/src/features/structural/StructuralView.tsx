@@ -69,7 +69,6 @@ export default function StructuralView({
     addDiscontinuidadRow,
     insertDiscontinuidadRow,
     deleteRow,
-    handleKeyDown,
   } = useStructuralState({
     discontinuidades,
     corridas,
@@ -79,30 +78,18 @@ export default function StructuralView({
   });
 
   // --- PATRÓN DE CALLBACKS ESTABLES CON REF ---
-  const cellChangeRef = useRef(handleCellChange);
   const deleteRowRef = useRef(deleteRow);
   const insertRowRef = useRef(insertDiscontinuidadRow);
-  const keyDownRef = useRef(handleKeyDown);
 
-  cellChangeRef.current = handleCellChange;
   deleteRowRef.current = deleteRow;
   insertRowRef.current = insertDiscontinuidadRow;
-  keyDownRef.current = handleKeyDown;
 
-  const stableHandleCellChange = useCallback(
-    (idx: number, field: any, val: any) => cellChangeRef.current(idx, field, val),
-    []
-  );
   const stableDeleteRow = useCallback(
     (idx: number) => deleteRowRef.current(idx),
     []
   );
   const stableInsertRow = useCallback(
     (idx: number) => insertRowRef.current(idx),
-    []
-  );
-  const stableKeyDown = useCallback(
-    (e: any, idx: number, col: any) => keyDownRef.current(e, idx, col),
     []
   );
 
@@ -112,12 +99,10 @@ export default function StructuralView({
       darkMode,
       activeTaladroName,
       corridas,
-      handleCellChange: stableHandleCellChange,
       deleteRow: stableDeleteRow,
       insertDiscontinuidadRow: stableInsertRow,
-      handleKeyDown: stableKeyDown
     });
-  }, [darkMode, activeTaladroName, corridas, stableHandleCellChange, stableDeleteRow, stableInsertRow, stableKeyDown]);
+  }, [darkMode, activeTaladroName, corridas, stableDeleteRow, stableInsertRow]);
 
   const handleExportExcel = () => {
     try {
@@ -239,7 +224,13 @@ export default function StructuralView({
                 onSelectRow(null);
               }
             }}
-            onCellChange={() => { }}
+            onCellChange={(displayIdx, field, val) => {
+              const origIdx = filteredDiscontinuidades[displayIdx]?.originalIndex;
+              if (origIdx !== undefined) {
+                handleCellChange(origIdx, field as keyof Discontinuidad, val);
+              }
+            }}
+            onAddRow={addDiscontinuidadRow}
             alerts={alerts}
             idPrefix="struct-cell"
             getRowKey={(row, idx) => row.disc.id || idx}

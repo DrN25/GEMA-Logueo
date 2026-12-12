@@ -12,6 +12,7 @@ import LggView from './features/lgg/LggView';
 import StructuralView from './features/structural/StructuralView';
 import RmrAnalysis from './features/rmr/RmrAnalysis';
 import ValidationPanel from './components/common/ValidationPanel';
+import { dispatchFocusGridCell } from './components/common/grid/types';
 import CatalogsModal from './components/common/CatalogsModal';
 import FormulasModal from './components/common/FormulasModal';
 import SaveResultModal from './components/common/SaveResultModal';
@@ -1755,6 +1756,17 @@ export default function App() {
     // Sincronizar la selección global de fila de inmediato para habilitar los inputs correspondientes
     if (index !== null) {
       setSelectedRowIndex(index);
+      if (fieldName && (idPrefix === 'lgg-cell' || idPrefix === 'struct-cell' || idPrefix === 'plt-cell')) {
+        setTimeout(() => {
+          dispatchFocusGridCell({
+            idPrefix,
+            rowIndex: index!,
+            colKey: fieldName,
+            openEditor: true,
+          });
+        }, 70);
+        return;
+      }
     }
 
     // 3. Esperar renderizado y enfocar el ID estandarizado
