@@ -1,6 +1,8 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 
+from app.database import engine
 from app.routers import taladros, catalogs, calculations, auditoria, auditoria_plt, validation, reports
 
 app = FastAPI(
@@ -34,3 +36,12 @@ def read_root():
         "service": "Geolog Pro 2.0 API",
         "documentation": "/docs"
     }
+
+@app.get("/api/health")
+def health_check():
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return {"status": "ok", "db": "connected"}
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Database unreachable: {exc}")

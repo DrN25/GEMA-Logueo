@@ -9,7 +9,16 @@ import {
 
 import Sidebar from './components/layout/Sidebar';
 import NoTaladroSelectedView from './components/layout/NoTaladroSelectedView';
+import ConnectionLostOverlay from './components/common/ConnectionLostOverlay';
 import { getStoredDarkMode, persistTheme } from './utils/theme';
+import { CONNECTION_CONFIG } from './config/connection';
+import {
+  apiFetch,
+  confirmConnection,
+  onConnectionChange,
+  pingBackendFast,
+  setConnectionState,
+} from './utils/apiClient';
 import Topbar from './components/layout/Topbar';
 import MainDashboard from './features/dashboard/MainDashboard';
 import CollarView from './features/collar/CollarView';
@@ -140,21 +149,24 @@ export default function App() {
     getDynamicFallbackCampanas()
   );
 
-  useEffect(() => {
-    fetchCampanas();
-  }, []);
-
-  const fetchCampanas = async () => {
+  const fetchCampanas = async (opts?: { throwOnError?: boolean }) => {
     try {
-      const res = await fetch(`${API_BASE}/api/catalogs/campanas`);
+      const res = await apiFetch(`${API_BASE}/api/catalogs/campanas`, {
+        timeoutMs: 60_000,
+        retries: 1,
+        baseDelayMs: 1_500,
+      });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data) && data.length > 0) {
           setAvailableCampanas(mergeAndSortCampanas(data));
         }
+      } else if (opts?.throwOnError) {
+        throw new Error(`HTTP error ${res.status}`);
       }
     } catch (e) {
       console.warn("Could not fetch campanas catalog from backend:", e);
+      if (opts?.throwOnError) throw e;
     }
   };
 
@@ -283,6 +295,20 @@ export default function App() {
   const [syncMessage, setSyncMessage] = useState<string>('Conectado al servidor de base de datos.');
 
   const [isLoadingTaladro, setIsLoadingTaladro] = useState<boolean>(false);
+  const [dbOnline, setDbOnline] = useState<boolean>(true);
+  const [connectionLost, setConnectionLost] = useState<boolean>(false);
+  const [backendReady, setBackendReady] = useState<boolean>(false);
+  const [bootAttempt, setBootAttempt] = useState<number>(1);
+  const [bootFailed, setBootFailed] = useState<boolean>(false);
+  const bootLoaderRef = useRef<
+    (opts?: { signal?: AbortSignal; isDisposed?: () => boolean }) => Promise<void>
+  >(async () => {});
+  const backendReadyRef = useRef<boolean>(false);
+  const hasPendingRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    backendReadyRef.current = backendReady;
+  }, [backendReady]);
 
   // Snapshot y Hash del estado del taladro en BD
   const [dbSnapshotHash, setDbSnapshotHash] = useState<number | null>(() => {
@@ -333,6 +359,11 @@ export default function App() {
   const [unsavedTaladrosCount, setUnsavedTaladrosCount] = useState<number>(() => {
     return getUnsavedTaladros().length;
   });
+
+  const hasPendingChanges = syncStatus === 'unsaved' || unsavedTaladrosCount > 0;
+  useEffect(() => {
+    hasPendingRef.current = hasPendingChanges;
+  }, [hasPendingChanges]);
 
   // Resúmenes de borradores locales puros (que NO existen en BD) filtrados por proyecto activo
   const pendingTaladroSummaries = useMemo(
@@ -455,15 +486,230 @@ export default function App() {
     }
   };
 
-  // Fetch drillhole lists on mount & cleanup timers/requests on unmount
+  // Boot gate + heartbeat + monitor de conexión con backend (patrón GEMA-Mapeo)
+  const loadInitialBackend = useCallback(
+    async (opts?: { signal?: AbortSignal; isDisposed?: () => boolean }) => {
+      if (opts?.isDisposed?.() || opts?.signal?.aborted) return;
+      setBootFailed(false);
+      try {
+        const healthRes = await apiFetch(`${API_BASE}/api/health`, {
+          timeoutMs: 60_000,
+          retries: 1,
+          baseDelayMs: 2_000,
+          signal: opts?.signal,
+        });
+        if (opts?.isDisposed?.() || opts?.signal?.aborted) return;
+        if (!healthRes.ok) {
+          throw new Error(`HTTP ${healthRes.status}`);
+        }
+        await Promise.all([
+          fetchCampanas({ throwOnError: true }),
+          fetchTaladros(
+            page,
+            activeDateRange,
+            searchTerm,
+            isGlobalSearch,
+            advancedFilters,
+            selectedProject,
+            { throwOnError: true }
+          ),
+        ]);
+        if (opts?.isDisposed?.() || opts?.signal?.aborted) return;
+        setDbOnline(true);
+        setConnectionLost(false);
+        setConnectionState('online');
+        backendReadyRef.current = true;
+        setBackendReady(true);
+        setBootAttempt(1);
+      } catch (e: any) {
+        if (opts?.isDisposed?.() || opts?.signal?.aborted || e?.name === 'AbortError') return;
+        console.warn('Error conectando con el backend durante el arranque:', e);
+        setDbOnline(false);
+        setBootFailed(true);
+      }
+    },
+    []
+  );
+
   useEffect(() => {
-    fetchTaladros(page, activeDateRange, searchTerm, isGlobalSearch, advancedFilters, selectedProject);
+    bootLoaderRef.current = loadInitialBackend;
+  }, [loadInitialBackend]);
+
+  useEffect(() => {
+    let disposed = false;
+    const bootController = new AbortController();
+    let bootRetryTimer: ReturnType<typeof setTimeout> | null = null;
+    let heartbeatTimer: ReturnType<typeof setTimeout> | null = null;
+    let lastActivityAt = Date.now();
+    let offlineDetected = false;
+
+    const scheduleBootRetry = () => {
+      if (disposed || backendReadyRef.current) return;
+      if (bootRetryTimer) clearTimeout(bootRetryTimer);
+      bootRetryTimer = setTimeout(async () => {
+        if (disposed || backendReadyRef.current) return;
+        setBootAttempt((prev) => prev + 1);
+        await bootLoaderRef.current({
+          signal: bootController.signal,
+          isDisposed: () => disposed,
+        });
+        if (!disposed && !backendReadyRef.current) {
+          scheduleBootRetry();
+        }
+      }, 10_000);
+    };
+
+    const initBoot = async () => {
+      await bootLoaderRef.current({
+        signal: bootController.signal,
+        isDisposed: () => disposed,
+      });
+      if (!disposed && !backendReadyRef.current) {
+        scheduleBootRetry();
+      }
+    };
+
+    const runHeartbeat = async () => {
+      if (disposed || !backendReadyRef.current) return;
+      const elapsed = Date.now() - lastActivityAt;
+      if (
+        CONNECTION_CONFIG.stopPingsAfterKeepAwake &&
+        elapsed >= CONNECTION_CONFIG.keepAwakeMs &&
+        !offlineDetected
+      ) {
+        scheduleHeartbeat();
+        return;
+      }
+
+      const ok = await pingBackendFast(API_BASE);
+      if (disposed || !backendReadyRef.current) return;
+
+      if (ok) {
+        offlineDetected = false;
+        setDbOnline(true);
+        setConnectionLost(false);
+        setConnectionState('online');
+        if (!hasPendingRef.current) {
+          setSyncStatus((prev) => (prev === 'offline' ? 'synced' : prev));
+          setSyncMessage((prev) =>
+            prev.includes('offline') || prev.includes('Sin conexión')
+              ? 'Conectado al servidor de base de datos.'
+              : prev
+          );
+        }
+      } else {
+        const confirmed = await confirmConnection(API_BASE);
+        if (disposed || !backendReadyRef.current) return;
+        if (confirmed) {
+          offlineDetected = false;
+          setDbOnline(true);
+          setConnectionLost(false);
+          if (!hasPendingRef.current) {
+            setSyncStatus('synced');
+            setSyncMessage('Conectado al servidor de base de datos.');
+          }
+        } else {
+          offlineDetected = true;
+          setDbOnline(false);
+          setConnectionLost(true);
+          setSyncStatus('offline');
+          setSyncMessage('Sin conexión con el servidor backend.');
+        }
+      }
+
+      scheduleHeartbeat();
+    };
+
+    const scheduleHeartbeat = () => {
+      if (disposed) return;
+      if (heartbeatTimer) clearTimeout(heartbeatTimer);
+      const isHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+      const delay = offlineDetected
+        ? CONNECTION_CONFIG.reconnectIntervalMs
+        : isHidden
+          ? CONNECTION_CONFIG.hiddenIntervalMs
+          : CONNECTION_CONFIG.activeIntervalMs;
+      heartbeatTimer = setTimeout(() => {
+        void runHeartbeat();
+      }, delay);
+    };
+
+    const markActivity = () => {
+      lastActivityAt = Date.now();
+    };
+
+    const handleVisibilityChange = () => {
+      markActivity();
+      if (document.visibilityState === 'visible' && backendReadyRef.current) {
+        void runHeartbeat();
+      } else {
+        scheduleHeartbeat();
+      }
+    };
+
+    const unsubConn = onConnectionChange((state) => {
+      if (disposed || !backendReadyRef.current) return;
+      if (state === 'offline') {
+        offlineDetected = true;
+        setDbOnline(false);
+        setConnectionLost(true);
+        setSyncStatus('offline');
+        setSyncMessage('Sin conexión con el servidor backend.');
+        scheduleHeartbeat();
+      } else {
+        offlineDetected = false;
+        setDbOnline(true);
+        setConnectionLost(false);
+        if (!hasPendingRef.current) {
+          setSyncStatus('synced');
+          setSyncMessage('Conectado al servidor de base de datos.');
+        }
+        scheduleHeartbeat();
+      }
+    });
+
+    window.addEventListener('pointerdown', markActivity, { passive: true });
+    window.addEventListener('keydown', markActivity, { passive: true });
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    void initBoot();
+    scheduleHeartbeat();
+
     return () => {
+      disposed = true;
+      bootController.abort();
+      unsubConn();
+      if (bootRetryTimer) clearTimeout(bootRetryTimer);
+      if (heartbeatTimer) clearTimeout(heartbeatTimer);
+      window.removeEventListener('pointerdown', markActivity);
+      window.removeEventListener('keydown', markActivity);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       if (projectSwitchTimerRef.current) clearTimeout(projectSwitchTimerRef.current);
       dashboardAbortRef.current?.abort();
       selectTaladroAbortRef.current?.abort();
     };
   }, []);
+
+  const handleRetryConnection = async () => {
+    const ok = await confirmConnection(API_BASE);
+    if (ok) {
+      setDbOnline(true);
+      setConnectionLost(false);
+      if (!hasPendingRef.current) {
+        setSyncStatus('synced');
+        setSyncMessage('Conectado al servidor de base de datos.');
+      }
+      await fetchCampanas();
+      await fetchTaladros(
+        page,
+        activeDateRange,
+        searchTerm,
+        isGlobalSearch,
+        advancedFilters,
+        selectedProject
+      );
+    }
+  };
 
   // Filtrado y paginación en memoria para resiliencia offline/online
   // Fecha local YYYY-MM-DD (evita el desfase UTC de toISOString en zonas negativas)
@@ -720,6 +966,7 @@ export default function App() {
     globalSearch?: boolean,
     adv?: { proyecto: string; geologo: string; diametro: string },
     projOverride?: ProjectScope,
+    opts?: { throwOnError?: boolean },
   ) => {
     dashboardAbortRef.current?.abort();
     const controller = new AbortController();
@@ -741,9 +988,11 @@ export default function App() {
 
       void fetchDashboardStats(drActive, termActive, gSearch, advActive, projActive, controller.signal, reqSeq);
 
-      const res = await fetch(`${API_BASE}/api/taladros?${params}`, {
+      const res = await apiFetch(`${API_BASE}/api/taladros?${params}`, {
         headers: buildProjectScopeHeaders(projActive),
         signal: controller.signal,
+        timeoutMs: 60_000,
+        retries: opts?.throwOnError ? 1 : 3,
       });
       if (reqSeq !== dashboardReqSeqRef.current) return;
       if (res.ok) {
@@ -752,38 +1001,30 @@ export default function App() {
         setTaladros(data.items || []);
         setServerTotalFiltered(data.total_filtered ?? (data.items || []).length);
         setServerTotalPages(Math.max(1, data.total_pages || 1));
-        setSyncStatus('synced');
-        setSyncMessage('Conectado al servidor de base de datos.');
+        setDbOnline(true);
+        if (!hasPendingRef.current) {
+          setSyncStatus('synced');
+          setSyncMessage('Conectado al servidor de base de datos.');
+        }
       } else {
         throw new Error("HTTP error " + res.status);
       }
     } catch (e: any) {
       if (e?.name === 'AbortError') return;
       if (reqSeq !== dashboardReqSeqRef.current) return;
-      console.warn("Backend server not reachable. Loading cached storage local database.", e);
+      console.warn("Backend server not reachable:", e);
+      setDbOnline(false);
       setSyncStatus('offline');
-      setSyncMessage("Servidor backend offline. Usando almacenamiento local temporal.");
+      setSyncMessage("Sin conexión con el servidor backend.");
 
-      // Load offline summaries from localStorage (cache completo para filtrar en memoria)
+      if (opts?.throwOnError) {
+        throw e;
+      }
+
+      // Cargar caché local solo si el usuario ya había guardado resúmenes reales (sin datos ficticios FEGT25-001)
       const cached = localStorage.getItem('geolog_taladros_summaries');
       if (cached) {
         setTaladros(JSON.parse(cached));
-      } else {
-        // Mock data fallback if no cache
-        const mockSummary: TaladroSummary[] = [
-          {
-            name: "FEGT25-001",
-            proyecto: "Ferrobamba",
-            geologo: "RD/RB",
-            diametro: "HQ3",
-            inclinacion: -60.0,
-            fecha_registro: "2026-06-02",
-            corridas_count: 3,
-            surveys_count: 2
-          }
-        ];
-        setTaladros(mockSummary);
-        localStorage.setItem('geolog_taladros_summaries', JSON.stringify(mockSummary));
       }
     } finally {
       if (reqSeq === dashboardReqSeqRef.current) {
@@ -2038,7 +2279,63 @@ export default function App() {
     setActiveTaladro({ ...activeTaladro, ensayos_plt: updatedPlts });
   };
 
-
+  if (!backendReady) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen bg-navy-950 text-slate-100 font-sans select-none px-4 sm:px-6">
+        <div className="w-full max-w-md rounded-2xl p-6 sm:p-8 border border-navy-800 bg-navy-900/80 shadow-xl flex flex-col items-center gap-4 text-center">
+          <svg
+            className="w-11 h-11 animate-spin text-cyan-400"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle
+              cx="12"
+              cy="12"
+              r="9.5"
+              stroke="currentColor"
+              strokeWidth="3"
+              strokeOpacity="0.2"
+            />
+            <path
+              d="M12 2.5a9.5 9.5 0 0 1 9.5 9.5"
+              stroke="currentColor"
+              strokeWidth="3"
+              strokeLinecap="round"
+            />
+          </svg>
+          <div className="space-y-2">
+            <p className="text-sm sm:text-base font-bold text-slate-100 tracking-wide">
+              Cargando interfaz de logueo geotécnico...
+            </p>
+            {bootAttempt > 1 && !bootFailed && (
+              <p className="text-xs font-semibold text-cyan-400">
+                Despertando servidor... (intento {bootAttempt})
+              </p>
+            )}
+            {bootFailed && (
+              <div className="space-y-3 pt-1">
+                <p className="text-xs font-semibold leading-relaxed text-amber-400">
+                  No se pudo conectar con el servidor tras varios intentos (intento {bootAttempt}). Reintentando automáticamente cada 10s...
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBootAttempt((prev) => prev + 1);
+                    void loadInitialBackend();
+                  }}
+                  className="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition-colors cursor-pointer"
+                >
+                  Reintentar
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+        <ConnectionLostOverlay isOpen={connectionLost} onRetry={handleRetryConnection} />
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen overflow-hidden text-slate-200 bg-navy-950 font-sans">
@@ -2097,6 +2394,7 @@ export default function App() {
           syncStatus={syncStatus}
           syncMessage={syncMessage}
           unsavedCount={unsavedTaladrosCount}
+          dbOnline={dbOnline}
           handleSaveActive={() => setShowSaveConfirmModal(true)}
           onDiscardClick={() => setShowDiscardModal(true)}
           setActiveTaladro={setActiveTaladro}
@@ -2432,6 +2730,8 @@ export default function App() {
           </div>
         </div>
       )}
+
+      <ConnectionLostOverlay isOpen={connectionLost} onRetry={handleRetryConnection} />
     </div>
   );
 }

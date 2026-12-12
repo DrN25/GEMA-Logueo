@@ -8,6 +8,7 @@ interface TopbarProps {
   syncStatus: 'synced' | 'unsaved' | 'saving' | 'offline';
   syncMessage: string;
   unsavedCount?: number;
+  dbOnline?: boolean;
   handleSaveActive: () => void;
   onDiscardClick?: () => void;
   setActiveTaladro: (val: null) => void;
@@ -22,6 +23,7 @@ export default function Topbar({
   syncStatus,
   syncMessage,
   unsavedCount = 0,
+  dbOnline = true,
   handleSaveActive,
   onDiscardClick,
   setActiveTaladro,
@@ -70,7 +72,7 @@ export default function Topbar({
             className={`w-2.5 h-2.5 rounded-full shrink-0 ${
               syncStatus === 'saving'
                 ? 'bg-blue-500 animate-pulse'
-                : syncStatus === 'offline'
+                : !dbOnline || syncStatus === 'offline'
                   ? 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.6)]'
                   : 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]'
             }`}
@@ -78,7 +80,7 @@ export default function Topbar({
           <span className="text-xs text-slate-400 font-semibold hidden lg:inline">
             {syncStatus === 'saving'
               ? 'Guardando datos...'
-              : syncStatus === 'offline'
+              : !dbOnline || syncStatus === 'offline'
                 ? 'SQL Server Desconectado'
                 : 'SQL Server Conectado'}
           </span>
