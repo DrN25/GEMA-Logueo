@@ -2300,6 +2300,7 @@ export default function App() {
                 activeTaladro={activeTaladro}
                 taladros={taladros}
                 onSelectTaladro={(name) => handleSelectTaladro(name, false)}
+                apiBase={API_BASE}
               />
             </div>
           )}

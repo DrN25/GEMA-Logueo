@@ -1,8 +1,12 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { calculateRowRmr } from '../../utils/formulaEngine';
-import { FileText, Printer } from 'lucide-react';
+import { FileText, Printer, Download, RefreshCw, Loader2 } from 'lucide-react';
 import WaterControlReport from './WaterControlReport';
 import DailyOperationReport from './DailyOperationReport';
+import IndividualDrillholeReport, {
+  type IndividualReportData,
+  type IndividualReportFigures,
+} from './IndividualDrillholeReport';
 import SectionHeader from '../../components/ui/SectionHeader';
 import SegmentedTabs from '../../components/ui/SegmentedTabs';
 import './reportsPrint.css';
@@ -19,10 +23,17 @@ interface ReportsPdfProps {
   activeTaladro: Taladro;
   taladros: TaladroSummary[];
   onSelectTaladro: (name: string) => void;
+  apiBase?: string;
 }
 
-export default function ReportsPdf({ activeTaladro, taladros, onSelectTaladro }: ReportsPdfProps) {
-  const [activeTab, setActiveTab] = useState<'water' | 'daily'>('water');
+export default function ReportsPdf({ activeTaladro, taladros, onSelectTaladro, apiBase = '' }: ReportsPdfProps) {
+  const [activeTab, setActiveTab] = useState<'individual' | 'water' | 'daily'>('individual');
+  const [individualReport, setIndividualReport] = useState<IndividualReportData | null>(null);
+  const [individualFigures, setIndividualFigures] = useState<IndividualReportFigures | null>(null);
+  const [individualLoading, setIndividualLoading] = useState<boolean>(false);
+  const [individualError, setIndividualError] = useState<string | null>(null);
+  const [exportingType, setExportingType] = useState<'docx' | 'pdf' | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [selectedTurno, setSelectedTurno] = useState<'D' | 'N'>('D');
 
@@ -504,12 +515,89 @@ export default function ReportsPdf({ activeTaladro, taladros, onSelectTaladro }:
 
   const azimutDisplay = activeTaladro.surveys[0]?.azimuth !== undefined ? `${activeTaladro.surveys[0].azimuth}°` : '-';
 
+  const fetchIndividualPreview = useCallback(async (signal?: AbortSignal) => {
+    if (!activeTaladro) return;
+    setIndividualLoading(true);
+    setIndividualError(null);
+    setExportError(null);
+    try {
+      const res = await fetch(`${apiBase}/api/reports/individual/preview`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(activeTaladro),
+        signal,
+      });
+      if (!res.ok) {
+        const detail = await res.text();
+        throw new Error(detail || `Error HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      setIndividualReport(data.report);
+      setIndividualFigures(data.figures);
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
+      setIndividualError(err?.message || 'Error al generar vista previa del informe.');
+    } finally {
+      if (!signal?.aborted) {
+        setIndividualLoading(false);
+      }
+    }
+  }, [activeTaladro, apiBase]);
+
+  useEffect(() => {
+    if (activeTab !== 'individual' || !activeTaladro) return;
+    const ctrl = new AbortController();
+    void fetchIndividualPreview(ctrl.signal);
+    return () => ctrl.abort();
+  }, [activeTab, fetchIndividualPreview, activeTaladro]);
+
+  const handleDownloadIndividualFile = async (format: 'docx' | 'pdf') => {
+    if (!activeTaladro || exportingType) return;
+    setExportingType(format);
+    setExportError(null);
+    try {
+      const res = await fetch(`${apiBase}/api/reports/individual/${format}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(activeTaladro),
+      });
+      if (!res.ok) {
+        let msg = `Error HTTP ${res.status}`;
+        try {
+          const j = await res.json();
+          if (j?.detail) msg = String(j.detail);
+        } catch {
+          // ignore
+        }
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const safeName = (activeTaladro.name || 'sondaje').replace(/[^A-Za-z0-9._-]+/g, '_');
+      a.download = `Reporte_individual_${safeName}.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      setExportError(err?.message || `No se pudo descargar el archivo ${format.toUpperCase()}.`);
+    } finally {
+      setExportingType(null);
+    }
+  };
+
   return (
     <div className="flex-1 flex flex-col min-w-0 overflow-y-auto space-y-4 select-text">
       <SectionHeader
         icon={<FileText size={18} />}
-        title="Exportación PDF (Fidelidad de Campo)"
-        subtitle="Replicación exacta de formatos físicos A4 del proyecto de perforación"
+        title="Reportes e Informes Técnicos"
+        subtitle={
+          activeTab === 'individual'
+            ? 'Informe técnico individual generado automáticamente desde el sondaje y convertido DOCX ↔ PDF'
+            : 'Replicación exacta de formatos físicos A4 del proyecto de perforación'
+        }
         className="no-print"
         actions={
           <>
@@ -517,18 +605,52 @@ export default function ReportsPdf({ activeTaladro, taladros, onSelectTaladro }:
               activeTab={activeTab}
               onChange={setActiveTab}
               tabs={[
+                { id: 'individual', label: 'Informe Individual' },
                 { id: 'water', label: 'Control de Agua' },
                 { id: 'daily', label: 'Reporte Diario' },
               ]}
             />
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs px-4 py-2 rounded-lg border border-emerald-500/20 shadow-md active:scale-95 transition-all cursor-pointer whitespace-nowrap"
-            >
-              <Printer size={14} />
-              <span>Exportar PDF / Imprimir</span>
-            </button>
+            {activeTab === 'individual' ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void fetchIndividualPreview()}
+                  disabled={individualLoading}
+                  title="Regenerar vista previa del informe"
+                  className="flex items-center gap-1.5 bg-navy-900 hover:bg-navy-800 text-slate-200 font-bold text-xs px-3 py-2 rounded-lg border border-navy-700 shadow-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw size={13} className={individualLoading ? 'animate-spin' : ''} />
+                  <span>Actualizar</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadIndividualFile('docx')}
+                  disabled={exportingType !== null || individualLoading}
+                  className="flex items-center gap-1.5 bg-cyan-700 hover:bg-cyan-800 text-white font-bold text-xs px-3.5 py-2 rounded-lg border border-cyan-500/20 shadow-md active:scale-95 transition-all cursor-pointer whitespace-nowrap disabled:opacity-50"
+                >
+                  {exportingType === 'docx' ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+                  <span>Descargar DOCX</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadIndividualFile('pdf')}
+                  disabled={exportingType !== null || individualLoading}
+                  className="flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs px-3.5 py-2 rounded-lg border border-emerald-500/20 shadow-md active:scale-95 transition-all cursor-pointer whitespace-nowrap disabled:opacity-50"
+                >
+                  {exportingType === 'pdf' ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+                  <span>Descargar PDF</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs px-4 py-2 rounded-lg border border-emerald-500/20 shadow-md active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+              >
+                <Printer size={14} />
+                <span>Exportar PDF / Imprimir</span>
+              </button>
+            )}
           </>
         }
       >
@@ -544,43 +666,52 @@ export default function ReportsPdf({ activeTaladro, taladros, onSelectTaladro }:
             </select>
           </div>
 
-          <div className="space-y-1">
-            <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Fecha del Reporte</label>
-            <div className="flex gap-1.5">
-              <select
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="flex-1 bg-navy-900 border border-navy-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none font-bold"
-              >
-                {availableDates.map(d => (
-                  <option key={d} value={d}>{d}</option>
-                ))}
-              </select>
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="bg-navy-900 border border-navy-800 rounded-lg px-2 text-xs text-slate-200 focus:outline-none"
-              />
-            </div>
-          </div>
+          {activeTab !== 'individual' && (
+            <>
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Fecha del Reporte</label>
+                <div className="flex gap-1.5">
+                  <select
+                    value={selectedDate}
+                    onChange={(e) => setSelectedDate(e.target.value)}
+                    className="flex-1 bg-navy-900 border border-navy-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none font-bold"
+                  >
+                    {availableDates.map(d => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="date"
+                    value={selectedDate}
+                    onChange={(e) => setSelectedDate(e.target.value)}
+                    className="bg-navy-900 border border-navy-800 rounded-lg px-2 text-xs text-slate-200 focus:outline-none"
+                  />
+                </div>
+              </div>
 
-          <div className="space-y-1">
-            <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Turno del Reporte</label>
-            <select
-              value={selectedTurno}
-              onChange={(e) => setSelectedTurno(e.target.value as 'D' | 'N')}
-              className="w-full bg-navy-900 border border-navy-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none font-bold"
-            >
-              <option value="D">Día (D)</option>
-              <option value="N">Noche (N)</option>
-            </select>
-          </div>
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Turno del Reporte</label>
+                <select
+                  value={selectedTurno}
+                  onChange={(e) => setSelectedTurno(e.target.value as 'D' | 'N')}
+                  className="w-full bg-navy-900 border border-navy-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none font-bold"
+                >
+                  <option value="D">Día (D)</option>
+                  <option value="N">Noche (N)</option>
+                </select>
+              </div>
+            </>
+          )}
         </div>
+        {exportError && (
+          <div className="mt-2 px-3 py-2 rounded-lg bg-red-500/15 border border-red-500/30 text-red-400 text-xs font-semibold">
+            {exportError}
+          </div>
+        )}
       </SectionHeader>
 
       {/* WYSIWYG White Paper Container */}
-      <div className="print-card w-full max-w-[950px] mx-auto bg-white text-zinc-900 border border-zinc-200 shadow-2xl p-6 md:p-8 rounded-lg select-text">
+      <div className={activeTab === 'individual' ? 'w-full max-w-[960px] mx-auto pb-8 select-text' : 'print-card w-full max-w-[950px] mx-auto bg-white text-zinc-900 border border-zinc-200 shadow-2xl p-6 md:p-8 rounded-lg select-text'}>
 
         {/* Tab 1: Water Control Report */}
         {activeTab === 'water' && (
@@ -613,6 +744,16 @@ export default function ReportsPdf({ activeTaladro, taladros, onSelectTaladro }:
             removeActivityRow={removeActivityRow}
             handleActivityChange={handleActivityChange}
             azimutDisplay={azimutDisplay}
+          />
+        )}
+
+        {/* Tab 3: Individual Technical Drillhole Report */}
+        {activeTab === 'individual' && (
+          <IndividualDrillholeReport
+            report={individualReport}
+            figures={individualFigures}
+            loading={individualLoading}
+            error={individualError}
           />
         )}
 
