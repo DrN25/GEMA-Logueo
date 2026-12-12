@@ -357,10 +357,17 @@ def test_sec5_7_lithology_project_isolation_and_combos():
         _eval([_valid_est_row(lito1="OVD", lito2="OVD", lito3="OVD", tipo_estructura="VN")], lgg_runs=ovd_lgg, op=Operation.EXCEL_REVIEW)
     )
 
-    # Lito diff vs LGG on exact run (using real Ferrobamba triple ('LMT','LMT','LMT'))
+    # Lito diff vs LGG on exact run: Lito 1 mismatch outside CON/VN warns; Lito 2/3 diff or CON/VN are valid
     res_diff = _eval([_valid_est_row(lito1="LMT", lito2="LMT", lito3="LMT")])
     assert "est.lito1.CRU.1" in _codes(res_diff)
     assert "lito1.CRU.2" in _codes(_eval([_valid_est_row(lito1="LMT", lito2="LMT", lito3="LMT")], op=Operation.EXCEL_REVIEW))
+    assert "est.lito1.CRU.1" not in _codes(_eval([_valid_est_row(tipo_estructura="CON", lito1="LMT", lito2="LMT", lito3="LMT")]))
+    assert "est.lito1.CRU.1" not in _codes(
+        _eval(
+            [_valid_est_row(lito1="LMT", lito2="LMT", lito3="LMT_M")],
+            lgg_runs=[_valid_lgg_run(lito1="LMT", lito2="GSK", lito3="LMT_M")],
+        )
+    )
 
     # Invalid combo lito1-lito2 and lito1-lito2-lito3
     res_c2 = _eval([_valid_est_row(lito1="MZB", lito2="AN", lito3="MZB_EQ")])
@@ -427,19 +434,16 @@ def test_sec8_to_12_structure_and_angles():
     assert "est.beta.CRU.1" in _codes(_eval([_valid_est_row(alfa=-1, dip=-1)]))
     assert "beta.CRU.2" in _codes(_eval([_valid_est_row(alfa=-1, dip=-1)], op=Operation.EXCEL_REVIEW))
 
-    # Dip & Azimuth optional when blank + -1 on Alfa/Beta, and cross checks
+    # Dip & Azimuth optional when blank + -1 (even with alfa/beta >= 0), and inverse cross checks when Dip/Azimuth >= 0 with alfa/beta = -1
     assert _est_findings(_eval([_valid_est_row(alfa=-1, beta=-1, dip="", azimuth="", tipo_estructura="SE", forma=-1, rugosidad=-1, jrc10=-1, abertura=-1, espesor=-1, relleno1=-1, relleno2=-1)])) == []
+    assert _est_findings(_eval([_valid_est_row(alfa=45, beta=120, dip="", azimuth="")])) == []
     assert "est.dip.COD.1" in _codes(_eval([_valid_est_row(dip=95)]))
     assert "dip.LIM.2" in _codes(_eval([_valid_est_row(dip=95)], op=Operation.EXCEL_REVIEW))
-    assert "est.dip.CRU.1" in _codes(_eval([_valid_est_row(dip="")]))
-    assert "dip.CRU.2" in _codes(_eval([_valid_est_row(dip=-1)], op=Operation.EXCEL_REVIEW))
     assert "est.dip.CRU.3" in _codes(_eval([_valid_est_row(alfa=-1, beta=-1, dip=40, azimuth=-1)]))
     assert "dip.CRU.4" in _codes(_eval([_valid_est_row(alfa=-1, beta=-1, dip=40, azimuth=-1)], op=Operation.EXCEL_REVIEW))
 
     assert "est.azimuth.COD.1" in _codes(_eval([_valid_est_row(azimuth=365)]))
     assert "azimuth.LIM.2" in _codes(_eval([_valid_est_row(azimuth=365)], op=Operation.EXCEL_REVIEW))
-    assert "est.azimuth.CRU.1" in _codes(_eval([_valid_est_row(azimuth="")]))
-    assert "azimuth.CRU.2" in _codes(_eval([_valid_est_row(azimuth=-1)], op=Operation.EXCEL_REVIEW))
     assert "est.azimuth.CRU.3" in _codes(_eval([_valid_est_row(alfa=45, beta=-1, dip=42, azimuth=100)]))
     assert "azimuth.CRU.4" in _codes(_eval([_valid_est_row(alfa=45, beta=-1, dip=42, azimuth=100)], op=Operation.EXCEL_REVIEW))
 
@@ -546,9 +550,12 @@ def test_sec21_to_25_dureza_agua_geotecnico_comentario_campana():
     assert mild_f[0].field == "weathering"
     assert "dureza_pared.CRU.4" in _codes(_eval([_valid_est_row(weathering="CWC", dureza_pared="R2")], op=Operation.EXCEL_REVIEW))
 
-    # Dureza > LGG res max (R5 > R3)
+    # Dureza vs LGG res max: +1 valid (R4 vs R3), +2 warn CRU.5/.6 (R5 vs R3), +3+ alert CRU.7/.8 (R6 vs R3)
+    assert "est.dureza_pared.CRU.5" not in _codes(_eval([_valid_est_row(weathering="UWF", dureza_pared="R4")]))
     assert "est.dureza_pared.CRU.5" in _codes(_eval([_valid_est_row(weathering="UWF", dureza_pared="R5")]))
     assert "dureza_pared.CRU.6" in _codes(_eval([_valid_est_row(weathering="UWF", dureza_pared="R5")], op=Operation.EXCEL_REVIEW))
+    assert "est.dureza_pared.CRU.7" in _codes(_eval([_valid_est_row(weathering="UWF", dureza_pared="R6")]))
+    assert "dureza_pared.CRU.8" in _codes(_eval([_valid_est_row(weathering="UWF", dureza_pared="R6")], op=Operation.EXCEL_REVIEW))
 
     # Agua
     assert "est.agua.OBL.1" in _codes(_eval([_valid_est_row(agua="")]))

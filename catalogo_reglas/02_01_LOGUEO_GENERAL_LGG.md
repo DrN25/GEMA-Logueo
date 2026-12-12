@@ -378,7 +378,7 @@ La columna **Guardar desde UI + Front** responde si es posible registrar **los v
 | `rqd_m.COD.19` / `rqd_m.COD.20` | RQD bajo (<20%) con intemperismo SWD | **Dado:** `rqd_m` físico válido, `rec_m > 0` y `RQD% < 20`<br>**Cuando:** `intemperismo = SWD`<br>**Entonces:** advierte en `intemperismo`. | Front / Back | `ADVERTENCIA` | `intemperismo` |
 | `rqd_m.COD.21` / `rqd_m.COD.22` | RQD bajo (<20%) con roca fresca UWF | **Dado:** `rqd_m` físico válido, `rec_m > 0` y `RQD% < 20`<br>**Cuando:** `intemperismo = UWF`<br>**Entonces:** emite alerta en `intemperismo`. | Front / Back | `ALERTA` | `intemperismo` |
 | `rqd_m.COD.23` / `rqd_m.COD.24` | RQD alto (>80%) con ≥ 10 frac./m | **Dado:** `rqd_m` físico válido con `RQD% > 80`, `rec_m ≥ 0.50`, `lrf_m = 0`, `small_frag_m = 0` y `frac_nat ≥ 0`<br>**Cuando:** `frac_nat / rec_m ≥ 10`<br>**Entonces:** advierte en `rqd_m`. | Front / Back | `ADVERTENCIA` | `rqd_m` |
-| `rqd_m.COD.25` / `rqd_m.COD.26` | RQD bajo (<20%) con ≤ 2 frac./m | **Dado:** `rqd_m` físico válido con `RQD% < 20`, `rec_m ≥ 0.50`, `rec_m / (a - de) ≥ 0.80` y `frac_nat ≥ 0`<br>**Cuando:** `frac_nat / rec_m ≤ 2`<br>**Entonces:** advierte en `rqd_m`. | Front / Back | `ADVERTENCIA` | `rqd_m` |
+| `rqd_m.COD.25` / `rqd_m.COD.26` | RQD bajo (<20%) con ≤ 2 frac./m | **Dado:** `rqd_m` físico válido con `RQD% < 20`, `rec_m ≥ 0.50`, `rec_m / (a - de) ≥ 0.80`, `lito1 ∉ {OVD, QT}` válido, `lrf_m = 0`, `frf = 0` *(o ausente/sin dato)* y `frac_nat ≥ 0`<br>**Cuando:** `frac_nat / rec_m ≤ 2`<br>**Entonces:** advierte en `rqd_m`.<br>*Cobertura `OVD/QT`, presencia de roca fracturada (`lrf_m > 0` o `frf > 0`), o faltante/inválido en dependencias → `INDETERMINADO` / no aplica.* | Front / Back | `ADVERTENCIA` | `rqd_m` |
 
 ### 4.2. Casos de prueba
 
@@ -460,7 +460,7 @@ La columna **Guardar desde UI + Front** responde si es posible registrar **los v
 | `TC.rqd_m.074` | RQD de 19 por ciento activa advertencia | `0.19` | `BR`; `perf=1`, `rec_m=1`, `frac_nat=0` | Acepta | `rqd_m.COD.25` · ADVERTENCIA | `rqd_m.COD.26` · ADVERTENCIA | Sí (campo) |
 | `TC.rqd_m.075` | Conteo no determinado desactiva advertencia de fracturas | `0.10` | `BR`; `perf=1`, `rec_m=1`, `frac_nat=-1` | Acepta | — | — | Sí (campo) |
 | `TC.rqd_m.076` | RQD bajo con fragmentos menores conocidos | `0.10` | `BR`; `perf=1`, `rec_m=1`, `frac_nat=0`, `small_frag_m=0.50` | Acepta | `rqd_m.COD.25` · ADVERTENCIA | `rqd_m.COD.26` · ADVERTENCIA | Sí (campo) |
-| `TC.rqd_m.077` | RQD bajo con LRF positivo conocido | `0.10` | `BR`; `perf=1`, `rec_m=1`, `frac_nat=0`, `lrf_m=0.10` | Acepta | `rqd_m.COD.25` · ADVERTENCIA | `rqd_m.COD.26` · ADVERTENCIA | Sí (campo) |
+| `TC.rqd_m.077` | RQD bajo con LRF o FRF positivo exime `COD.25/.26` | `0.10` | `BR`; `perf=1`, `rec_m=1`, `frac_nat=0`, `lrf_m=0.10` (aplica igual con `lrf_m=0.60, frf=13` u `OVD`) | Acepta | — | — | Sí (campo) |
 | `TC.rqd_m.078` | Coincidencia R1 (ADV) y fracturas altas (ADV) | `0.90` | `BR`; `perf=1`, `rec_m=1`, `frac_nat=10`, `resistencia=R1` | Acepta | `rqd_m.COD.7` · ADVERTENCIA<br>`rqd_m.COD.23` · ADVERTENCIA | `rqd_m.COD.8` · ADVERTENCIA<br>`rqd_m.COD.24` · ADVERTENCIA | Sí (campo) |
 | `TC.rqd_m.079` | Coincidencia R0 (ADV), RS (ALERTA) y fracturas (ADV) | `0.90` | `BR`; `perf=1`, `rec_m=1`, `frac_nat=10`, `resistencia=R0`, `intemperismo=RS` | Acepta | `rqd_m.COD.7` · ADVERTENCIA<br>`rqd_m.COD.13` · ALERTA<br>`rqd_m.COD.23` · ADVERTENCIA | `rqd_m.COD.8` · ADVERTENCIA<br>`rqd_m.COD.14` · ALERTA<br>`rqd_m.COD.24` · ADVERTENCIA | No |
 | `TC.rqd_m.080` | Coincidencia R5 (ADV), SWD (ADV) y pocas fracturas (ADV) | `0.10` | `BR`; `perf=1`, `rec_m=1`, `frac_nat=0`, `resistencia=R5`, `intemperismo=SWD` | Acepta | `rqd_m.COD.15` · ADVERTENCIA<br>`rqd_m.COD.19` · ADVERTENCIA<br>`rqd_m.COD.25` · ADVERTENCIA | `rqd_m.COD.16` · ADVERTENCIA<br>`rqd_m.COD.20` · ADVERTENCIA<br>`rqd_m.COD.26` · ADVERTENCIA | Sí (campo) |
@@ -558,7 +558,7 @@ La columna **Guardar desde UI + Front** responde si es posible registrar **los v
 - **Obligatorio:** sí
 - **Admite `-1`:** Sí
 
-**Identificación SQL:** el inventario propone `LongitudFragmentos`; verificar correspondencia con el esquema real, sin cambiar la regla funcional.
+**Identificación SQL y compatibilidad Excel:** el inventario propone `LongitudFragmentos`; verificar correspondencia con el esquema real. En libros Excel de formato estándar (`30` columnas) que no incluyen la columna `small_frag_m`, el lector no debe inferirla por índice posicional (`LITO 1`): toda regla propia de `small_frag_m` queda en `INDETERMINADO` y omitida para ese libro.
 
 ### 6.1. Catálogo de reglas
 
@@ -637,7 +637,7 @@ La columna **Guardar desde UI + Front** responde si es posible registrar **los v
 - **Obligatorio:** sí cuando `lrf_m` tiene valor válido (incluido `-1`)
 - **Admite `-1`:** Solo si `lrf_m=-1`
 
-**Fórmula:** si `lrf_m=-1`, FRF=`-1`; si `lrf_m=0`, FRF=`0`; si `lrf_m>0`, FRF=`floor(LRF_cm/5)+1`, con `LRF_cm=lrf_m×100` en centímetros enteros. `-1` solo se admite por dependencia `-1`.
+**Fórmula y lectura Excel:** si `lrf_m=-1`, FRF=`-1`; si `lrf_m=0`, FRF=`0`; si `lrf_m>0`, FRF=`floor(LRF_cm/5)+1`, con `LRF_cm=lrf_m×100` en centímetros enteros. `-1` solo se admite por dependencia `-1`. En Excel `LGG`, reconocer la cabecera `'FRF (original)'` directamente sin usar mapeo posicional sobre `Resist. Máx. Estimada`.
 
 ### 7.1. Catálogo de reglas
 
@@ -943,11 +943,11 @@ En las tablas, `B30/B60/B90` son los tres conteos por buzamiento. Para los TC or
 | `TC.lito1.017` | Guion medio o espacio interno (`LMT-M`, `"MZ B"`) | `LMT-M` | `BL1` (Excel) | Conserva texto visible | `lito1.COD.1` · ALERTA | `lito1.COD.2` · ALERTA | **No** |
 | `TC.lito1.018` | Código de `Lito 2` o `Lito 3` puesto en `lito1` (`GSK`, `LMT_M`) | `GSK` | `BL1` (Excel); `lito2=LMT`, `lito3=LMT_M` | Conserva texto visible | `lito1.COD.1` · ALERTA | `lito1.COD.2` · ALERTA | **No** |
 | `TC.lito1.019` | Código fuera del catálogo de Ferrobamba (`DI`) | `DI` | `BL1` | No está en selector Ferro | `lito1.COD.1` · ALERTA | `lito1.COD.2` · ALERTA | **No** |
-| `TC.lito1.020` | Códigos fuera del catálogo de Chalcobamba / Charcas (`MBF1`, `AN`, `OVD`) | `MBF1` | `BL1`; `proyecto=Chalcobamba` o `Charcas` (aplica igual a `OVD`) | No está en selector | `lito1.COD.1` · ALERTA | `lito1.COD.2` · ALERTA | **No** |
+| `TC.lito1.020` | Códigos fuera del catálogo de Chalcobamba / Charcas (`MBF1`, `AN`, `LA`) | `MBF1` | `BL1`; `proyecto=Chalcobamba` o `Charcas` (aplica igual a `AN` y `LA`) | No está en selector | `lito1.COD.1` · ALERTA | `lito1.COD.2` · ALERTA | **No** |
 | `TC.lito1.021` | Pegado de `lito1`, `lito2` y `lito3` juntos en celda `lito1` | `"MZB / MZB / MZB_EQ"` | `BL1` | UI rechaza valor fuera de lista; Excel conserva texto | `lito1.COD.1` · ALERTA | `lito1.COD.2` · ALERTA | **No** |
 | `TC.lito1.022` | Proyecto vacío o no reconocido con `lito1` válido | `MZB` | `BL1`; `proyecto=(vacío)` o `"Proyecto X"` | Catálogo `INDETERMINADO` | — (en `lito1`; incidencia en `proyecto`) | — (en `lito1`; incidencia en `proyecto`) | No (por `proyecto`) |
 | `TC.lito1.023` | Taladro inicia directo en roca (sin `OVD` ni `QT`) | `MZB` | `BL1`; `MZB/MZB/MZB_EQ`; todo el taladro sin `OVD` ni `QT` | Acepta | — | — | Sí |
-| `TC.lito1.024` | `OVD` único al inicio del taladro | `OVD` | `BL1` + `OVD`; `OVD/OVD/OVD` (aplica igual a `OVD/OVD/-`) | Acepta | — | — | Sí |
+| `TC.lito1.024` | `OVD` único al inicio del taladro en los tres proyectos (`K=-1` en Chalco/Charcas) | `OVD` | `BL1` + `OVD`; `OVD/OVD/OVD` (aplica igual a `OVD/OVD/-` y en `Chalcobamba`/`Charcas`) | Acepta | — | — | Sí |
 | `TC.lito1.025` | Bloque continuo de varias corridas `OVD` desde fila 1 | `OVD` | `BL1` + `OVD`; filas 1–3 `[0, 4.5]` son `OVD`; fila 4 es `MZB` | Acepta las tres filas `OVD` | — | — | Sí |
 | `TC.lito1.026` | `OVD` en fila 2 debajo de roca firme (`MZB` en fila 1) | `OVD` | `BL1` + `OVD`; fila 1 `[0, 1.5]` es `MZB`; fila 2 `[1.5, 3.0]` es `OVD` | Acepta | `lito1.COD.3` · ADVERTENCIA | `lito1.COD.4` · ADVERTENCIA | Sí |
 | `TC.lito1.027` | `OVD` reaparece debajo de roca tras `OVD` inicial | `OVD` | `BL1` + `OVD`; fila 1 `OVD`; fila 2 `MZB`; fila 3 `OVD` | Acepta (advierte fila 3) | `lito1.COD.3` · ADVERTENCIA (fila 3) | `lito1.COD.4` · ADVERTENCIA (fila 3) | Sí |
@@ -1131,9 +1131,9 @@ En las tablas, `B30/B60/B90` son los tres conteos por buzamiento. Para los TC or
 | `resistencia` | `UWF` (Fresca) | `SWD` (Leve) | `MWM` (Moderada) | `HWA` (Alta) | `CWC` (Completa) | `RS` (Suelo residual) |
 |---|---|---|---|---|---|---|
 | `R0` | `ALERTA` | `ADVERTENCIA` | `ADVERTENCIA` | `ADVERTENCIA` | Válido | Válido |
-| `R1` | `ADVERTENCIA` | `ADVERTENCIA` | `ADVERTENCIA` | Válido | Válido | `ADVERTENCIA` |
-| `R2` | `ADVERTENCIA` | Válido | Válido | Válido | `ADVERTENCIA` | `ALERTA` |
-| `R3` | Válido | Válido | Válido | `ADVERTENCIA` | `ADVERTENCIA` | `ALERTA` |
+| `R1` | `ADVERTENCIA` | Válido | Válido | Válido | Válido | `ADVERTENCIA` |
+| `R2` | Válido | Válido | Válido | Válido | `ADVERTENCIA` | `ALERTA` |
+| `R3` | Válido | Válido | Válido | Válido | `ADVERTENCIA` | `ALERTA` |
 | `R4` | Válido | Válido | Válido | `ADVERTENCIA` | `ADVERTENCIA` | `ALERTA` |
 | `R5` | Válido | Válido | `ADVERTENCIA` | `ADVERTENCIA` | `ADVERTENCIA` | `ALERTA` |
 | `R6` | Válido | `ADVERTENCIA` | `ADVERTENCIA` | `ADVERTENCIA` | `ADVERTENCIA` | `ALERTA` |
@@ -1162,9 +1162,9 @@ En las tablas, `B30/B60/B90` son los tres conteos por buzamiento. Para los TC or
 | `TC.resistencia.003` | Campo vacío con `rec_m=0` | `(vacío)` | `BRes`; `LMT/LMT/LMT_M, rec_m=0, rqd_m=0, lrf_m=0, small_frag_m=0, frac_nat=0, intemp=-1, tipo_est1=-1` | Queda vacío | `resistencia.OBL.1` · VACIO<br>`rec_m.COD.5` · ADVERTENCIA (externa) | `resistencia.OBL.2` · VACIO<br>`rec_m.COD.6` · ADVERTENCIA (externa) | **No** |
 | `TC.resistencia.004` | Campo vacío en cobertura `OVD` también bloquea | `(vacío)` | `BRes`; `OVD/OVD/OVD, rqd_m=-1, small_frag_m=-1, frac_nat=-1, intemp=RS, tipo_est1=-1` | Queda vacío | `resistencia.OBL.1` · VACIO | `resistencia.OBL.2` · VACIO | **No** |
 | `TC.resistencia.005` | Combinación válida `R0` con `CWC` o `RS` | `R0` | `BRes`; `intemperismo=CWC` (aplica igual a `RS`) | Acepta | — | — | Sí |
-| `TC.resistencia.006` | Combinación válida `R1` con `HWA` o `CWC` | `R1` | `BRes`; `intemperismo=HWA` (aplica igual a `CWC`) | Acepta | — | — | Sí |
-| `TC.resistencia.007` | Combinación válida `R2` con `SWD`, `MWM` o `HWA` | `R2` | `BRes`; `intemperismo=SWD` (aplica igual a `MWM` y `HWA`) | Acepta | — | — | Sí |
-| `TC.resistencia.008` | Combinaciones válidas `R3` y `R4` con `MWM`, `SWD` o `UWF` | `R4` | `BRes`; `intemperismo=SWD` (aplica igual a `R3`, y a `MWM`/`UWF`) | Acepta | — | — | Sí |
+| `TC.resistencia.006` | Combinación válida `R1` con `SWD`, `MWM`, `HWA` o `CWC` | `R1` | `BRes`; `intemperismo=HWA` (aplica igual a `SWD`, `MWM` y `CWC`) | Acepta | — | — | Sí |
+| `TC.resistencia.007` | Combinación válida `R2` con `UWF`, `SWD`, `MWM` o `HWA` | `R2` | `BRes`; `intemperismo=SWD` (aplica igual a `UWF`, `MWM` y `HWA`) | Acepta | — | — | Sí |
+| `TC.resistencia.008` | Combinaciones válidas `R3` (`UWF..HWA`) y `R4` (`UWF..MWM`) | `R4` | `BRes`; `intemperismo=SWD` (aplica igual a `R3` con `UWF..HWA`, y `R4` con `MWM`/`UWF`) | Acepta | — | — | Sí |
 | `TC.resistencia.009` | Combinaciones válidas `R5` (`UWF`, `SWD`) y `R6` (`UWF`) | `R6` | `BRes`; `intemperismo=UWF` (aplica igual a `R5` con `UWF`/`SWD`) | Acepta | — | — | Sí |
 | `TC.resistencia.010` | Minúsculas y espacios externos aceptados sin alerta | `" r4 "` | `BRes` (Excel) | Muestra `R4` | — | — | Sí |
 | `TC.resistencia.011` | Código fuera de rango (`R7` o `R-1`) | `R7` | `BRes` (Excel) | No está en selector; conserva `R7` | `resistencia.COD.1` · ALERTA | `resistencia.COD.2` · ALERTA | **No** |
@@ -1182,9 +1182,9 @@ En las tablas, `B30/B60/B90` son los tres conteos por buzamiento. Para los TC or
 | `TC.resistencia.023` | Contradicción directa `R2` o `R3` con suelo residual `RS` | `R2` | `BRes`; `intemperismo=RS` (aplica igual a `R3`) | Acepta | `resistencia.COD.5` · ALERTA | `resistencia.COD.6` · ALERTA | **No** |
 | `TC.resistencia.024` | Contradicción directa `R4`, `R5` o `R6` con suelo residual `RS` | `R4` | `BRes`; `intemperismo=RS` (aplica igual a `R5` y `R6`) | Acepta | `resistencia.COD.5` · ALERTA | `resistencia.COD.6` · ALERTA | **No** |
 | `TC.resistencia.025` | Desajuste `R0` con `SWD`, `MWM` o `HWA` | `R0` | `BRes`; `intemperismo=HWA` (aplica igual a `SWD` y `MWM`) | Acepta | `resistencia.CRU.1` · ADVERTENCIA | `resistencia.COD.7` · ADVERTENCIA | Sí |
-| `TC.resistencia.026` | Desajuste `R1` con `UWF`, `SWD`, `MWM` o `RS` | `R1` | `BRes`; `intemperismo=RS` (aplica igual a `UWF`, `SWD` y `MWM`) | Acepta | `resistencia.CRU.1` · ADVERTENCIA | `resistencia.COD.7` · ADVERTENCIA | Sí |
-| `TC.resistencia.027` | Desajuste `R2` con `UWF` o `CWC` | `R2` | `BRes`; `intemperismo=CWC` (aplica igual a `UWF`) | Acepta | `resistencia.CRU.1` · ADVERTENCIA | `resistencia.COD.7` · ADVERTENCIA | Sí |
-| `TC.resistencia.028` | Desajuste `R3` o `R4` con `HWA` o `CWC` | `R3` | `BRes`; `intemperismo=HWA` (aplica igual a `R4` y a `CWC`) | Acepta | `resistencia.CRU.1` · ADVERTENCIA | `resistencia.COD.7` · ADVERTENCIA | Sí |
+| `TC.resistencia.026` | Desajuste `R1` con `UWF` o `RS` (`SWD`/`MWM` admitidos) | `R1` | `BRes`; `intemperismo=RS` (aplica igual a `UWF`) | Acepta | `resistencia.CRU.1` · ADVERTENCIA | `resistencia.COD.7` · ADVERTENCIA | Sí |
+| `TC.resistencia.027` | Desajuste `R2` con `CWC` (`UWF` admitido) | `R2` | `BRes`; `intemperismo=CWC` | Acepta | `resistencia.CRU.1` · ADVERTENCIA | `resistencia.COD.7` · ADVERTENCIA | Sí |
+| `TC.resistencia.028` | Desajuste `R3` con `CWC`, y `R4` con `HWA` o `CWC` (`R3+HWA` admitido) | `R4` | `BRes`; `intemperismo=HWA` (aplica igual a `R3+CWC` y `R4+CWC`) | Acepta | `resistencia.CRU.1` · ADVERTENCIA | `resistencia.COD.7` · ADVERTENCIA | Sí |
 | `TC.resistencia.029` | Desajuste `R5` con `MWM`, `HWA` o `CWC` | `R5` | `BRes`; `intemperismo=MWM` (aplica igual a `HWA` y `CWC`) | Acepta | `resistencia.CRU.1` · ADVERTENCIA | `resistencia.COD.7` · ADVERTENCIA | Sí |
 | `TC.resistencia.030` | Desajuste `R6` con `SWD`, `MWM`, `HWA` o `CWC` | `R6` | `BRes`; `intemperismo=HWA` (aplica igual a `SWD`, `MWM` y `CWC`) | Acepta | `resistencia.CRU.1` · ADVERTENCIA | `resistencia.COD.7` · ADVERTENCIA | Sí |
 | `TC.resistencia.031` | Intemperismo vacío, `-1` o inválido (`W9`) suspende cruce de tabla | `R4` | `BRes`; `intemperismo=-1` (aplica igual a vacío o `W9`) | Acepta `R4` | — (en `resistencia`; incidencia en `intemperismo` si aplica) | — (en `resistencia`) | Sí (si `intemp=-1`) |
@@ -1394,7 +1394,7 @@ En las tablas, `B30/B60/B90` son los tres conteos por buzamiento. Para los TC or
 | `TC.intemperismo.028` | `CWC` o `RS` con `tipo_est1=SE` y `rec_m=0` no duplica `COD.6/CRU.2` | `CWC` | `BInt`; `LMT/LMT/LMT_M, rec_m=0, rqd_m=0, lrf_m=0, small_frag_m=0, frac_nat=0, frac_buz=(0,0,0), res=R0, abertura=0.00, espesor=0.00, tipo_est1=SE` | Acepta `CWC` | `rec_m.COD.5` · ADVERTENCIA (externa)<br>`tipo_est1.COD.9` · ADVERTENCIA (externa en `tipo_est1`) | `rec_m.COD.6` · ADVERTENCIA (externa)<br>`tipo_est1.CRU.3` · ADVERTENCIA (externa en `tipo_est1`) | Sí |
 | `TC.intemperismo.029` | `CWC` con `tipo_est1=SE` y `rec_m` vacío deja `COD.6/CRU.2` en `INDETERMINADO` | `CWC` | `BInt`; `res=R0, rec_m=(vacío), tipo_est1=SE` | Acepta `CWC` | — (en `intemperismo`; `rec_m` falla aparte) | — (en `intemperismo`; `rec_m` falla aparte) | **No** (por `rec_m`) |
 | `TC.intemperismo.030` | `HWA` con `tipo_est1=SE` y recuperación positiva sin `COD.6/CRU.2` | `HWA` | `BInt`; `res=R1, rec_m=0.40, rqd_m=0.00, lrf_m=0.00, small_frag_m=0.40, frac_nat=0, frac_buz=(0,0,0), abertura=0.00, espesor=0.00, tipo_est1=SE` | Acepta `HWA` | — | — | Sí |
-| `TC.intemperismo.031` | Desajuste de matriz `§15` (`R4 + CWC`) advierte en `intemperismo` | `CWC` | `BInt`; `res=R4` (aplica igual a `R3+HWA`, `R5+MWM`, `R6+CWC`) | Acepta `CWC` | `resistencia.CRU.1` · ADVERTENCIA | `resistencia.COD.7` · ADVERTENCIA | Sí |
+| `TC.intemperismo.031` | Desajuste de matriz `§15` (`R4 + CWC` / `R4 + HWA`) advierte en `intemperismo` | `CWC` | `BInt`; `res=R4` (aplica igual a `R3+CWC`, `R4+HWA`, `R5+MWM`, `R6+CWC`) | Acepta `CWC` | `resistencia.CRU.1` · ADVERTENCIA | `resistencia.COD.7` · ADVERTENCIA | Sí |
 | `TC.intemperismo.032` | Caso compuesto (`R4 + CWC + RQD%=100% + SE`) acumula reglas independientes | `CWC` | `BInt`; `res=R4, rqd_m=1.50, small_frag_m=0.00, frac_nat=0, frac_buz=(0,0,0), abertura=0.00, espesor=0.00, tipo_est1=SE` | Acepta `CWC` | `intemperismo.COD.6` · ADVERTENCIA<br>`resistencia.CRU.1` · ADVERTENCIA<br>`rqd_m.COD.11` · ADVERTENCIA | `intemperismo.CRU.2` · ADVERTENCIA<br>`resistencia.COD.7` · ADVERTENCIA<br>`rqd_m.COD.12` · ADVERTENCIA | Sí |
 | `TC.intemperismo.033` | Contradicción directa de matriz `§15` (`R2–R6 + RS` o `R0 + UWF`) | `RS` | `BInt`; `res=R2, rqd_m=0.00, lrf_m=1.50, small_frag_m=0.00, frf=31, frac_nat=5, frac_buz=(2,2,1), tipo_est1=RF` (aplica igual a `UWF` con `R0, rqd_m=0.75, tipo_est1=JN`) | Acepta `RS` | `resistencia.COD.5` · ALERTA (externa en `resistencia`) | `resistencia.COD.6` · ALERTA (externa en `resistencia`) | **No** (por `resistencia`) |
 | `TC.intemperismo.034` | `UWF` o `SWD` con `rec_m=0` dispara `rec_m.COD.37/.38` en `intemperismo` | `UWF` | `BInt`; `LMT/LMT/LMT_M, rec_m=0, rqd_m=0, lrf_m=0, small_frag_m=0, frac_nat=0, frac_buz=(0,0,0), res=-1, tipo_est1=-1` (aplica igual a `SWD`) | Acepta `UWF` | `rec_m.COD.5` · ADVERTENCIA (externa)<br>`rec_m.COD.37` · ALERTA | `rec_m.COD.6` · ADVERTENCIA (externa)<br>`rec_m.COD.38` · ALERTA | **No** |
@@ -1941,7 +1941,7 @@ Base común (`BCamp`): misma base válida de §27 (`BCom`), con `geologo="TA"` y
 | Tema | Decisión necesaria |
 |---|---|
 | `PEND.HVY.01` / `PEND.HVY.02` | Confirmar umbrales exactos de caída brusca de `RQD%` y tramos triturados continuos entre corridas adyacentes antes de incorporarlos al catálogo activo. |
-| `OVD` en Chalcobamba | Confirmar si `OVD` tendrá también `Factor K` oficial en Chalcobamba para habilitarlo en su catálogo. |
+| `OVD` en Chalcobamba / Charcas | **Aprobado:** se habilitan `OVD | OVD | OVD` y `OVD | OVD | -` en Chalcobamba / Charcas con `Factor K = -1` (mismo criterio que `QT`). |
 | `rec_m=0` | Confirmar si `frac_nat` debe ser `0`, `-1` o ambos. **No cambiar hoy las reglas anteriores de recuperación cero.** |
 | `nivel_freatico` × `agua_obs` | Confirmar si se agregará columna persistida de nivel freático por sondaje antes de habilitar un cruce hidrogeológico (en §25 se excluye el umbral fijo `92 m / 97 m`). |
 | Edición por fila de `geologo` en UI | Confirmar si la grilla LGG UI habilitará edición e importación por corrida de `geologo` —como ya existe en BD (`GeotecnicoID`) y en Excel reales con múltiples geotécnicos por taladro— o si seguirá en solo lectura desde Collar. |

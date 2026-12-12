@@ -362,7 +362,7 @@
       "layer": "Front / Back"
     },
     "lgg.rqd_m.COD.25": {
-      "description": "Dado: rqd_m físico válido con RQD% < 20, rec_m ≥ 0.50, rec_m / (a - de) ≥ 0.80 y frac_nat ≥ 0\nCuando: frac_nat / rec_m ≤ 2\nEntonces: advierte en rqd_m.",
+      "description": "Dado: rqd_m físico válido con RQD% < 20, rec_m ≥ 0.50, rec_m / (a - de) ≥ 0.80, lito1 ∉ {OVD, QT} válido, lrf_m = 0, frf = 0 (o ausente/sin dato) y frac_nat ≥ 0\nCuando: frac_nat / rec_m ≤ 2\nEntonces: advierte en rqd_m.\nCobertura OVD/QT, presencia de roca fracturada (lrf_m > 0 o frf > 0), o faltante/inválido en dependencias → INDETERMINADO / no aplica.",
       "columns": [
         "rqd_m"
       ],
@@ -1510,7 +1510,7 @@
       "layer": "Front / Back"
     },
     "est.lito1.CRU.1": {
-      "description": "Dado: tramo (de, a) coincide exactamente con una corrida LGG del taladro, y ambas tríadas (lito1, lito2, lito3) de Estructural y LGG son válidas\nCuando: (lito1, lito2, lito3) en Estructural ≠ (lito1, lito2, lito3) de esa corrida LGG\nEntonces: advierte en lito1.\nSin coincidencia exacta (de, a) en LGG, o tríada faltante/inválida → INDETERMINADO.",
+      "description": "Dado: tramo (de, a) coincide exactamente con una corrida LGG del taladro, lito1 válida en Estructural y LGG, y tipo_estructura ∉ {CON, VN} válido\nCuando: lito1 en Estructural ≠ lito1 de esa corrida LGG\nEntonces: advierte en lito1 (variaciones puntuales en lito2/lito3 o en contactos/vetas CON/VN son válidas sin advertencia).\nSin coincidencia exacta (de, a) en LGG, CON/VN, o dependencia faltante/inválida → INDETERMINADO.",
       "columns": [
         "lito1"
       ],
@@ -1683,14 +1683,6 @@
       "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
       "layer": "Front / Back"
     },
-    "est.dip.CRU.1": {
-      "description": "Dado: 0 ≤ alfa ≤ 90 válido y dip válido (vacío, -1 o en rango)\nCuando: dip está vacío o vale -1\nEntonces: advierte en dip.\nalfa vacío, -1 o inválido, o dip fuera de rango → INDETERMINADO.",
-      "columns": [
-        "dip"
-      ],
-      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
-      "layer": "Front / Back"
-    },
     "est.dip.CRU.3": {
       "description": "Dado: alfa en dominio válido (-1 o [0, 90]) y 0 ≤ dip ≤ 90 válido\nCuando: alfa = -1 y dip ≥ 0\nEntonces: advierte en dip.\nalfa vacío o inválido, o dip vacío/-1/inválido → INDETERMINADO.",
       "columns": [
@@ -1701,14 +1693,6 @@
     },
     "est.azimuth.COD.1": {
       "description": "Cuando: no está vacío\nEntonces: debe ser número en [0, 360] o -1 exacto (admite decimales).",
-      "columns": [
-        "azimuth"
-      ],
-      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
-      "layer": "Front / Back"
-    },
-    "est.azimuth.CRU.1": {
-      "description": "Dado: 0 ≤ beta ≤ 360 válido y azimuth válido (vacío, -1 o en rango)\nCuando: azimuth está vacío o vale -1\nEntonces: advierte en azimuth.\nbeta vacío, -1 o inválido, o azimuth fuera de rango → INDETERMINADO.",
       "columns": [
         "azimuth"
       ],
@@ -2116,7 +2100,15 @@
       "layer": "Front / Back"
     },
     "est.dureza_pared.CRU.5": {
-      "description": "Dado: tramo (de, a) coincide exactamente con una corrida LGG del taladro, y tanto dureza_pared como resistencia de esa corrida LGG están en {R0..R6}\nCuando: rango de dureza_pared (0..6) > rango de resistencia LGG\nEntonces: advierte en dureza_pared (sin fallback por profundidad si (de, a) no coincide exactamente con LGG).\nSin coincidencia exacta (de, a) en LGG, o alguna resistencia vacía/-1/inválida → INDETERMINADO.",
+      "description": "Dado: tramo (de, a) coincide exactamente con una corrida LGG del taladro, y tanto dureza_pared como resistencia de esa corrida LGG están en {R0..R6}\nCuando: rango de dureza_pared (0..6) - rango de resistencia LGG = 2 (tolerancia de +1 rango entre promedio de corrida y pared puntual)\nEntonces: advierte en dureza_pared (sin fallback por profundidad si (de, a) no coincide exactamente con LGG).\nSin coincidencia exacta (de, a) en LGG, o alguna resistencia vacía/-1/inválida → INDETERMINADO.",
+      "columns": [
+        "dureza_pared"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.dureza_pared.CRU.7": {
+      "description": "Dado: tramo (de, a) coincide exactamente con una corrida LGG del taladro, y tanto dureza_pared como resistencia LGG están en {R0..R6}\nCuando: rango de dureza_pared - rango de resistencia LGG ≥ 3\nEntonces: emite alerta en dureza_pared.\nSin coincidencia exacta (de, a) en LGG, o alguna resistencia vacía/-1/inválida → INDETERMINADO.",
       "columns": [
         "dureza_pared"
       ],
@@ -2290,7 +2282,7 @@
       "layer": "RMR - LGG"
     },
     "rmr.rmr_herencia.CRU.2": {
-      "description": "Dado: fila RMR enlazada a LGG y campo c ∈ {lito1, lito2, lito3, resistencia, tipo_estructura, rugosidad, relleno, intemperismo, campana} válido en LGG\nCuando: normalizando espacios externos y mayúsculas (y enteros para campana/rugosidad), RMR ≠ LGG (o queda vacío cuando LGG ≠ -1; o tiene código cuando LGG = -1)\nEntonces: emite alerta en esa columna.\nSin par en LGG o campo LGG vacío → INDETERMINADO.",
+      "description": "Dado: fila RMR enlazada a LGG y campo c ∈ {lito1, lito2, lito3, resistencia, tipo_estructura, rugosidad, relleno, intemperismo, campana} válido en LGG (para campana, además la hoja RMR debe incluir columna Campaña)\nCuando: normalizando espacios externos y mayúsculas (y enteros para campana/rugosidad), RMR ≠ LGG (o queda vacío cuando LGG ≠ -1; o tiene código cuando LGG = -1)\nEntonces: emite alerta en esa columna.\nSin par en LGG, campo LGG vacío o columna Campaña ausente en la hoja RMR → INDETERMINADO.",
       "columns": [
         "rmr_herencia",
         "campo",
@@ -2424,7 +2416,7 @@
       "layer": "Back"
     },
     "rmr.presencia_agua.CAL.1": {
-      "description": "Dado: a ≥ 0 y umbral NF configurado para el proyecto/libro (dry = NF - 5)\nEntonces: asigna CDC si a < NF - 5, DPH si NF - 5 ≤ a < NF, y WTM si a ≥ NF. En Back, si presencia_agua (∉ {-1, \"\"}) difiere del código teórico, emite alerta R310 (debe leer dry_threshold/nf_threshold del libro, no hardcodear 92/97).\na vacío/inválido o sin NF aplicable → INDETERMINADO.",
+      "description": "Dado: a ≥ 0 y umbral NF configurado en la política del sistema (por defecto NF = 97.0 m, seco = NF - 5 = 92.0 m)\nEntonces: asigna CDC si a < NF - 5, DPH si NF - 5 ≤ a < NF, y WTM si a ≥ NF. En Back, si presencia_agua (∉ {-1, \"\"}) difiere del código teórico, emite alerta R310.\na vacío/inválido → INDETERMINADO.",
       "columns": [
         "presencia_agua"
       ],

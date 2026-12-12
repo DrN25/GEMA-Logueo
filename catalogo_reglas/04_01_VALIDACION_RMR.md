@@ -52,7 +52,7 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 ## 1. Existencia y Correspondencia de Taladros y Corridas (`LGG ↔ RMR`)
 
 - **Ámbito:** integridad estructural entre las corridas de `LGG` y las filas de `Validación_RMR` / `RMR` (`Back`) o la grilla derivada (`UI`).
-- **Clave de enlace en Back:** coincidencia de `sondaje` + `corrida` (o intervalo `(de, a)` exacto a `2` decimales cuando no hay `corrida`).
+- **Clave de enlace en Back:** coincidencia prioritaria por `(corrida, de, a)`, luego por tramo `(de, a)` exacto a `2` decimales (cuando `corrida` falta o se reinicia/duplica en un bloque profundo del taladro), y solo por número de `corrida` como último respaldo. Así se evitan falsos cruces entre bloques distintos del mismo sondaje cuando `corrida` se repite.
 
 ### 1.1. Catálogo de reglas
 
@@ -94,7 +94,7 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 |---|---|---|---|---|---|
 | `rmr_herencia.LIM.1` | Error de fórmula Excel en celda RMR | **Cuando:** una celda de la fila RMR contiene `#VALUE!`, `#REF!`, `#N/A`, `#DIV/0!`, `ERROR`, `Error`, `CHECK`, `Revisar` o booleano `FALSE` (de `CALIDAD DE ROCA` en `RMR = 0`)<br>**Entonces:** emite alerta en la columna afectada. | Back | `ALERTA` | *(columna con error)* |
 | `rmr_herencia.CRU.1` | Campo numérico heredado difiere de LGG | **Dado:** fila RMR enlazada a `LGG`, y campo numérico `c ∈ {rec_m, rqd_m, lrf_m, frf, frac_nat, abertura_mm, jrc10, espesor_relleno}` válido en `LGG`<br>**Cuando:** en `LGG` vale `≥ 0` (o `-1` en `abertura_mm`) y el valor en RMR está vacío o difiere (`|RMR - LGG| > 0.001` en decimales; `RMR ≠ LGG` en enteros); o cuando en `LGG` vale `-1` (`≠ abertura_mm`) y en RMR aparece un número `≠ -1`<br>**Entonces:** emite alerta en esa columna *(en Excel, `-1` en `LGG` pasado a celda vacía `""` es válido sin error)*.<br>*Sin par en `LGG` o campo `LGG` vacío/no numérico → `INDETERMINADO`.* | Back | `ALERTA` | *(campo discordante)* |
-| `rmr_herencia.CRU.2` | Campo categórico o año heredado difiere de LGG | **Dado:** fila RMR enlazada a `LGG` y campo `c ∈ {lito1, lito2, lito3, resistencia, tipo_estructura, rugosidad, relleno, intemperismo, campana}` válido en `LGG`<br>**Cuando:** normalizando espacios externos y mayúsculas (y enteros para `campana`/`rugosidad`), `RMR ≠ LGG` (o queda vacío cuando `LGG ≠ -1`; o tiene código cuando `LGG = -1`)<br>**Entonces:** emite alerta en esa columna.<br>*Sin par en `LGG` o campo `LGG` vacío → `INDETERMINADO`.* | Back | `ALERTA` | *(campo discordante)* |
+| `rmr_herencia.CRU.2` | Campo categórico o año heredado difiere de LGG | **Dado:** fila RMR enlazada a `LGG` y campo `c ∈ {lito1, lito2, lito3, resistencia, tipo_estructura, rugosidad, relleno, intemperismo, campana}` válido en `LGG` (para `campana`, además la hoja `RMR` debe incluir columna `Campaña`)<br>**Cuando:** normalizando espacios externos y mayúsculas (y enteros para `campana`/`rugosidad`), `RMR ≠ LGG` (o queda vacío cuando `LGG ≠ -1`; o tiene código cuando `LGG = -1`)<br>**Entonces:** emite alerta en esa columna.<br>*Sin par en `LGG`, campo `LGG` vacío o columna `Campaña` ausente en la hoja `RMR` → `INDETERMINADO`.* | Back | `ALERTA` | *(campo discordante)* |
 
 ### 2.2. Casos de prueba
 
@@ -109,6 +109,8 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 | `TC.rmr_herencia.005` | Discrepancia numérica respecto a `LGG` (`rqd_m` o `abertura_mm`) | `LGG!rqd_m = 0.80` vs `RMR!rqd_m = 0.70` | `BHe` | `rmr_herencia.CRU.1` (`R405`) · ALERTA (en `rqd_m`) |
 | `TC.rmr_herencia.006` | Discrepancia en litología o relleno (`LMT/MBL` o `cwf` vs `ca`) | `RMR!lito1 = LMT` vs `LGG!lito1 = MZB` | `BHe` | `rmr_herencia.CRU.2` (`R406`) · ALERTA (en `lito1`) |
 | `TC.rmr_herencia.007` | Variación de espacios/mayúsculas en código (`" Ca "` vs `"ca"`) | `RMR!relleno = " CA "` vs `LGG!relleno1 = "ca"` | `BHe` | — *(normalización equivalente)* |
+| `TC.rmr_herencia.008` | Hoja `RMR` sin columna `Campaña` en el Excel deja `campana` en `INDETERMINADO` | Hoja `RMR` sin cabecera `Campaña` | `BHe` (`LGG!campana=2025`) | — *(sin falso error por columna ausente)* |
+| `TC.rmr_herencia.009` | Reinicio de `Corrida = 1` en bloque profundo enlaza por tramo `(de, a)` exacto | `RMR` tiene `C1 (0–1.5)` y `C1 (150–151.5)` igual que `LGG` | `BHe` | Enlaza cada fila RMR con su par `(de, a)` en LGG *(reporta duplicado solo en `rmr_corrida.CRU.3`)* |
 
 ---
 ## 3. Métricas Derivadas de Corrida (`long_corrida`, `rec_pct`, `rqd_pct`)
@@ -180,11 +182,11 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 | **`2`** | Relleno duro | `FBX`, `SIO`, `QZ`, `SU`, `OX`, `ep` | `Brecha de falla`, `Silicatos`, `Cuarzo`, `Sulfuros`, `Oxido de cobre`, `Epídota` |
 | **`3`** | Sin relleno | `cwf` | `Limpia, sin relleno`, `Sin relleno` |
 
-**Criterio teórico `Presencia de Agua` (`DATOS LG` y `calculator.py:108-119`):** usa la cota final `a` respecto al Nivel Freático configurado `NF` (`umbral_seco = NF - 5`):
+**Criterio teórico `Presencia de Agua` (política SSOT del sistema y `calculator.py:108-119`):** usa la cota final `a` respecto al Nivel Freático configurado en el sistema `NF` (`umbral_seco = NF - 5`), sin depender de pestañas externas del Excel:
 - `a < NF - 5` → `CDC` (Completamente seco)
 - `NF - 5 ≤ a < NF` → `DPH` (Húmedo)
 - `a ≥ NF` → `WTM` (Mojado)
-*(Por defecto en `UI / BD` y `Validacion_logueo_con _formuls.xlsx`: `NF = 97.0 m → 92 / 97 m`; en `rmr_reader.py`: `NF = 80.0 m → 75 / 80 m` cuando no se lee `DATOS LG`).*
+*(Parámetro por defecto del sistema en `UI / BD` y `Back`: **`NF = 97.0 m` → `92.0 / 97.0 m`**).*
 
 ### 5.1. Catálogo de reglas
 
@@ -192,7 +194,7 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 |---|---|---|---|---|---|
 | `clasificacion_relleno.CAL.1` | Cálculo de Clasificación de Relleno | **Dado:** `relleno` en catálogo oficial (`≠ -1`, normalizado sin distinguir mayúsculas/minúsculas)<br>**Entonces:** asigna `{1, 2, 3}` según tabla oficial. En `Back`, si `clasificacion_relleno ≠ clase_esperada`, emite alerta `R421`. *(Corregir `RmrGrid.tsx:20-24`, hoy sensible a mayúsculas).*<br>*`relleno` vacío, `-1` o fuera de catálogo → `INDETERMINADO`.* | UI / Back | `ALERTA` *(Back)* | `clasificacion_relleno` |
 | `presencia_agua.COD.1` | Presencia de Agua fuera de catálogo | **Cuando:** `presencia_agua` no está vacío ni vale `-1`<br>**Entonces:** debe pertenecer a `{CDC, DPH, WTM, DGE, FGF}` (`R114`). | Back | `ALERTA` | `presencia_agua` |
-| `presencia_agua.CAL.1` | Cálculo de Presencia de Agua por NF | **Dado:** `a ≥ 0` y umbral `NF` configurado para el proyecto/libro (`dry = NF - 5`)<br>**Entonces:** asigna `CDC` si `a < NF - 5`, `DPH` si `NF - 5 ≤ a < NF`, y `WTM` si `a ≥ NF`. En `Back`, si `presencia_agua` (`∉ {-1, ""}`) difiere del código teórico, emite alerta `R310` *(debe leer `dry_threshold`/`nf_threshold` del libro, no hardcodear `92/97`)*.<br>*`a` vacío/inválido o sin `NF` aplicable → `INDETERMINADO`.* | UI / Back | `ALERTA` *(Back)* | `presencia_agua` |
+| `presencia_agua.CAL.1` | Cálculo de Presencia de Agua por NF | **Dado:** `a ≥ 0` y umbral `NF` configurado en la política del sistema (por defecto `NF = 97.0 m`, `seco = NF - 5 = 92.0 m`)<br>**Entonces:** asigna `CDC` si `a < NF - 5`, `DPH` si `NF - 5 ≤ a < NF`, y `WTM` si `a ≥ NF`. En `Back`, si `presencia_agua` (`∉ {-1, ""}`) difiere del código teórico, emite alerta `R310`.<br>*`a` vacío/inválido → `INDETERMINADO`.* | UI / Back | `ALERTA` *(Back)* | `presencia_agua` |
 
 ### 5.2. Casos de prueba
 
@@ -205,7 +207,7 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 | `TC.rmr_derivados.003` | Caso real `FEGT25-022`: `cwf` clasificado como `1` | `relleno = cwf, clasif = 1` | `clasif_relleno = 3` | `clasificacion_relleno.CAL.1` (`R421`) · ALERTA |
 | `TC.rmr_derivados.004` | Relleno desconocido (`"XYZ"`) no debe asumir clase `1` silenciosamente | `relleno = "XYZ", clasif = 1` | Hoy muestra `1` por fallback en `UI / BD` (corregir) | `INDETERMINADO` |
 | `TC.rmr_derivados.005` | Fronteras Agua `NF = 97 m` (`91.99` → `CDC`, `92.00` → `DPH`, `96.99` → `DPH`, `97.00` → `WTM`) | `a = 91.99` vs `92.00` vs `97.00` | `CDC` / `DPH` / `WTM` | Coincide → — ; distinto (`CDC` en `92.00`) → `presencia_agua.CAL.1` · ALERTA |
-| `TC.rmr_derivados.006` | Agua teórica con `NF = 80 m` de `DATOS LG` (`74.99 → CDC`, `75.00 → DPH`, `80.00 → WTM`) | `a = 76.00`, `presencia_agua = DPH`, `NF=80` | Con `waterTableM=80`: `DPH` | — *(hoy `rmr_rules.py` falla al hardcodear `92/97`)* |
+| `TC.rmr_derivados.006` | Agua teórica con `NF` explícitamente configurado (`80 m` → `75 / 80 m`) | `a = 76.00`, `presencia_agua = DPH`, `NF=80` configurado | Con `waterTableM=80`: `DPH` | — *(sin depender de hoja externa `DATOS LG`)* |
 | `TC.rmr_derivados.007` | Código fuera de catálogo (`"SECO"`, `"H2O"`) | `presencia_agua = "SECO"` | Ignorado (calcula con `a`) | `presencia_agua.COD.1` (`R114`) · ALERTA |
 
 ---

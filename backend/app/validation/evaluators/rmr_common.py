@@ -311,6 +311,19 @@ def _match_lgg_run(
     runs = by_tal.get(tal_norm, [])
     if not runs:
         return None, ""
+    has_interval = de_dec is not None and a_dec is not None
+    if corrida_num is not None and corrida_num > 0 and has_interval:
+        for ref in runs:
+            if (
+                ref.corrida == corrida_num
+                and abs(ref.de_dec - de_dec) <= TOL_DEC
+                and abs(ref.a_dec - a_dec) <= TOL_DEC
+            ):
+                return ref, "corrida_interval"
+    if has_interval:
+        for ref in runs:
+            if abs(ref.de_dec - de_dec) <= TOL_DEC and abs(ref.a_dec - a_dec) <= TOL_DEC:
+                return ref, "interval"
     if uses_global_id:
         if corrida_num is not None and 1 <= corrida_num <= len(runs):
             return runs[corrida_num - 1], "corrida_ordinal"
@@ -319,12 +332,6 @@ def _match_lgg_run(
         for ref in runs:
             if ref.corrida == corrida_num:
                 return ref, "corrida"
-    if de_dec is not None and a_dec is not None:
-        has_any_corrida = any(ref.corrida is not None and ref.corrida > 0 for ref in runs)
-        if not has_any_corrida or corrida_num is None or corrida_num <= 0:
-            for ref in runs:
-                if abs(ref.de_dec - de_dec) <= TOL_DEC and abs(ref.a_dec - a_dec) <= TOL_DEC:
-                    return ref, "interval"
     return None, ""
 
 

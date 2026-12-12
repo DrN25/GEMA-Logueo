@@ -15,6 +15,7 @@ def normalize_text(text: Any) -> str:
     if text is None:
         return ""
     s = str(text).lower()
+    s = s.replace("%", "pct")
     s = s.replace("≥", "mayorigual").replace("≤", "menorigual")
     s = s.replace(">=", "mayorigual").replace("<=", "menorigual").replace(">", "mayor").replace("<", "menor")
     s = s.replace("∑", "sum").replace("σ", "sum").replace("ς", "sum").replace("Σ", "sum")

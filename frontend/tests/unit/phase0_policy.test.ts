@@ -17,7 +17,7 @@ describe('Phase 0 SSOT Policy & Numeric Cell Controller', () => {
   it('loads exact Ferrobamba & Chalcobamba catalogs and policy limits from SSOT', () => {
     expect(LOGUEO_POLICY.version).toBe('2026-12-11.v1');
     expect(LOGUEO_POLICY.projects.ferrobamba.combinations).toHaveLength(105);
-    expect(LOGUEO_POLICY.projects.chalcobamba.combinations).toHaveLength(101);
+    expect(LOGUEO_POLICY.projects.chalcobamba.combinations).toHaveLength(103);
     expect(LOGUEO_POLICY.thresholds.max_run_length_m).toBe(1.6);
 
     const lggSpecs = LOGUEO_POLICY.field_specs.lgg as Record<string, unknown>;

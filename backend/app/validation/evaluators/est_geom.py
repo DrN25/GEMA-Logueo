@@ -276,28 +276,6 @@ def eval_beta_no_alfa(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCa
     return evaluate_est_rows(snap, rule, policy, op, check)
 
 
-def _make_missing_calc_angle_eval(
-    src_pf_attr: str,
-    src_valid_attr: str,
-    calc_pf_attr: str,
-    calc_valid_attr: str,
-    src_label: str,
-    calc_label: str,
-) -> EvaluatorFn:
-    def _eval(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCatalogs, op: Operation, outcomes):
-        def check(row: EstPreparedRow, idx: int, ctx: EstContext, pol: PolicyCatalogs, rl: RuleSpec, oper: Operation):
-            src_pf: PreparedField = getattr(row, src_pf_attr)
-            calc_pf: PreparedField = getattr(row, calc_pf_attr)
-            calc_dom_ok = calc_pf.is_empty or calc_pf.is_no_data or getattr(row, calc_valid_attr)
-            if not getattr(row, src_valid_attr) or not calc_dom_ok:
-                return (), True
-            if calc_pf.is_empty or calc_pf.is_no_data:
-                return [est_finding(rl, oper, row, f"{src_label} medido pero {calc_label} está vacío o vale -1.", valor_actual=calc_pf.raw)], False
-            return (), False
-        return evaluate_est_rows(snap, rule, policy, op, check)
-    return _eval
-
-
 def _make_orphan_calc_angle_eval(
     src_pf_attr: str,
     src_valid_attr: str,
@@ -411,10 +389,8 @@ EST_GEOM_EVALUATORS: Dict[str, EvaluatorFn] = {
     "est.beta.non_int": _make_non_int_eval("beta_dec", "beta_valid_range", "beta", "Beta"),
     "est.beta.no_alfa": eval_beta_no_alfa,
     "est.dip.dom": _make_angle_dom_eval("dip", "dip_dec", MAX_ALFA, "Dip"),
-    "est.dip.missing_with_alfa": _make_missing_calc_angle_eval("alfa", "alfa_valid_range", "dip", "dip_valid_range", "Alfa", "Dip"),
     "est.dip.with_alfa_m1": _make_orphan_calc_angle_eval("alfa", "alfa_valid_range", "dip", "dip_valid_range", "Alfa", "Dip"),
     "est.az.dom": _make_angle_dom_eval("azimuth", "azimuth_dec", MAX_BETA, "Azimuth"),
-    "est.az.missing_with_beta": _make_missing_calc_angle_eval("beta", "beta_valid_range", "azimuth", "azimuth_valid_range", "Beta", "Azimuth"),
     "est.az.with_beta_m1": _make_orphan_calc_angle_eval("beta", "beta_valid_range", "azimuth", "azimuth_valid_range", "Beta", "Azimuth"),
     "est.camp.obl": eval_camp_obl,
     "est.camp.lim": eval_camp_lim,

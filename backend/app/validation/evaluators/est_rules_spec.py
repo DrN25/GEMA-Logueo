@@ -59,7 +59,7 @@ EST_RULE_SPECS: Tuple[RuleSpec, ...] = (
     _r("lito1.OBL.1", "lito1.OBL.2", "Lito 1 vacío o sin dato (-1)", "lito1", Severity.VACIO, "est.lito1.obl"),
     _r("lito1.COD.1", "lito1.COD.2", "Lito 1 fuera de catálogo", "lito1", Severity.ALERTA, "est.lito1.cat"),
     _r("lito1.COD.3", "lito1.COD.4", "Cobertura (OVD/QT) con rasgos de roca", "lito1", Severity.ADVERTENCIA, "est.lito1.cov_rock_traits"),
-    _r("lito1.CRU.1", "lito1.CRU.2", "Litología (Lito 1-3) distinta a LGG", "lito1", Severity.ADVERTENCIA, "est.lito1.diff_lgg"),
+    _r("lito1.CRU.1", "lito1.CRU.2", "Litología primaria distinta a LGG", "lito1", Severity.ADVERTENCIA, "est.lito1.diff_lgg"),
     _r("lito2.OBL.1", "lito2.OBL.2", "Lito 2 vacío o sin dato (-1)", "lito2", Severity.VACIO, "est.lito2.obl"),
     _r("lito2.COD.1", "lito2.COD.2", "Lito 2 fuera de catálogo", "lito2", Severity.ALERTA, "est.lito2.cat"),
     _r("lito2.COD.3", "lito2.COD.4", "Combinación Lito 1-Lito 2 inválida", "lito2", Severity.ALERTA, "est.lito2.combo"),
@@ -84,11 +84,9 @@ EST_RULE_SPECS: Tuple[RuleSpec, ...] = (
     _r("beta.CRU.1", "beta.CRU.2", "Beta informado sin Alfa (-1)", "beta", Severity.ADVERTENCIA, "est.beta.no_alfa"),
     # §11 dip
     _r("dip.COD.1", "dip.LIM.2", "Dip fuera de dominio (0-90 o -1)", "dip", Severity.ALERTA, "est.dip.dom"),
-    _r("dip.CRU.1", "dip.CRU.2", "Alfa medido sin Dip calculado", "dip", Severity.ADVERTENCIA, "est.dip.missing_with_alfa"),
     _r("dip.CRU.3", "dip.CRU.4", "Dip informado sin Alfa (-1)", "dip", Severity.ADVERTENCIA, "est.dip.with_alfa_m1"),
     # §12 azimuth
     _r("azimuth.COD.1", "azimuth.LIM.2", "Azimuth fuera de dominio (0-360 o -1)", "azimuth", Severity.ALERTA, "est.az.dom"),
-    _r("azimuth.CRU.1", "azimuth.CRU.2", "Beta medido sin Azimuth calculado", "azimuth", Severity.ADVERTENCIA, "est.az.missing_with_beta"),
     _r("azimuth.CRU.3", "azimuth.CRU.4", "Azimuth informado sin Beta (-1)", "azimuth", Severity.ADVERTENCIA, "est.az.with_beta_m1"),
     # §13 forma
     _r("forma.OBL.1", "forma.OBL.2", "Forma vacía", "forma", Severity.VACIO, "est.forma.obl"),
@@ -147,7 +145,8 @@ EST_RULE_SPECS: Tuple[RuleSpec, ...] = (
     _r("dureza_pared.COD.2", "dureza_pared.COD.3", "Dureza sin dato (-1) en roca", "dureza_pared", Severity.ADVERTENCIA, "est.dur.m1_rock"),
     _r("dureza_pared.CRU.1", "dureza_pared.CRU.2", "Contradicción extrema Dureza-Weathering", "dureza_pared", Severity.ALERTA, "est.dur.wth_alerta"),
     _r("dureza_pared.CRU.3", "dureza_pared.CRU.4", "Desajuste leve Dureza-Weathering", "weathering", Severity.ADVERTENCIA, "est.dur.wth_adv"),
-    _r("dureza_pared.CRU.5", "dureza_pared.CRU.6", "Dureza supera resistencia de corrida LGG", "dureza_pared", Severity.ADVERTENCIA, "est.dur.gt_lgg_res"),
+    _r("dureza_pared.CRU.5", "dureza_pared.CRU.6", "Dureza supera en 2 rangos resistencia LGG", "dureza_pared", Severity.ADVERTENCIA, "est.dur.gt_lgg_res_2"),
+    _r("dureza_pared.CRU.7", "dureza_pared.CRU.8", "Dureza supera en 3+ rangos resistencia LGG", "dureza_pared", Severity.ALERTA, "est.dur.gt_lgg_res_3"),
     # §22 agua
     _r("agua.OBL.1", "agua.OBL.2", "Agua vacía", "agua", Severity.VACIO, "est.agua.obl"),
     _r("agua.COD.1", "agua.LIM.2", "Agua fuera de catálogo", "agua", Severity.ALERTA, "est.agua.cat"),

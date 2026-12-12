@@ -219,7 +219,7 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 | `lito1.LIM.1` | UI Lito 1: herencia LGG y carga Excel | **Cuando:** edita `profundidad` en UI<br>**Entonces:** autocompleta `lito1` en solo lectura desde la corrida LGG coincidente (sin poner `-1` ni `-`).<br>**Cuando:** importa Excel<br>**Entonces:** conserva el valor original de la fila sin sustituirlo por LGG ni `-1`. | UI | — | — |
 | `lito1.COD.1` / `lito1.COD.2` | Lito 1 fuera de catálogo | **Dado:** `proyecto` reconocido (`Ferrobamba`, `Chalcobamba` o `Charcas`)<br>**Cuando:** `lito1` no está vacío ni vale `-1`<br>**Entonces:** debe existir en `Lito 1` del catálogo oficial del proyecto.<br>*`proyecto` faltante o no reconocido → `INDETERMINADO`.* | Front / Back | `ALERTA` | `lito1` |
 | `lito1.COD.3` / `lito1.COD.4` | Cobertura (OVD/QT) con rasgos de roca | **Dado:** `lito1 ∈ {OVD, QT}` válido<br>**Cuando:** `weathering = UWF`, `dureza_pared ∈ {R5, R6}` o `tipo_estructura ∈ {VN, BED, SZ}`<br>**Entonces:** advierte en `lito1` (vacíos o `-1` no disparan).<br>*Faltante o falla en `lito1` → `INDETERMINADO`.* | Front / Back | `ADVERTENCIA` | `lito1` |
-| `lito1.CRU.1` / `lito1.CRU.2` | Litología (Lito 1–3) distinta a LGG | **Dado:** tramo `(de, a)` coincide exactamente con una corrida LGG del taladro, y ambas tríadas `(lito1, lito2, lito3)` de Estructural y LGG son válidas<br>**Cuando:** `(lito1, lito2, lito3)` en Estructural `≠` `(lito1, lito2, lito3)` de esa corrida LGG<br>**Entonces:** advierte en `lito1`.<br>*Sin coincidencia exacta `(de, a)` en LGG, o tríada faltante/inválida → `INDETERMINADO`.* | Front / Back | `ADVERTENCIA` | `lito1` |
+| `lito1.CRU.1` / `lito1.CRU.2` | Litología primaria distinta a LGG | **Dado:** tramo `(de, a)` coincide exactamente con una corrida LGG del taladro, `lito1` válida en Estructural y LGG, y `tipo_estructura ∉ {CON, VN}` válido<br>**Cuando:** `lito1` en Estructural `≠` `lito1` de esa corrida LGG<br>**Entonces:** advierte en `lito1` (variaciones puntuales en `lito2`/`lito3` o en contactos/vetas `CON`/`VN` son válidas sin advertencia).<br>*Sin coincidencia exacta `(de, a)` en LGG, `CON`/`VN`, o dependencia faltante/inválida → `INDETERMINADO`.* | Front / Back | `ADVERTENCIA` | `lito1` |
 
 ### 5.2. Casos de prueba
 
@@ -232,10 +232,10 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 | `TC.lito1.003` | Marcador `-1` prohibido | `-1` | `BL1` (Excel) | Conserva literal | `lito1.OBL.1` · VACIO | `lito1.OBL.2` · VACIO | **No** |
 | `TC.lito1.004` | Coincidencia exacta con corrida LGG en Ferrobamba (`MZB/MZB/MZB_EQ`) | `MZB` | `BL1` | Acepta `MZB` | — | — | Sí |
 | `TC.lito1.005` | Minúsculas y espacios externos normalizados (`" mzq "` en `Charcas`) | `" mzq "` | `BL1` (Excel); `proyecto=Charcas`; LGG y EST ambas en `MZQ/MZQ/MZQ_1A` | Muestra `MZQ` | — | — | Sí |
-| `TC.lito1.006` | Código fuera de catálogo (`GD`, `DI` en Ferro, `OVD` en Chalco) | `GD` | `BL1` (Excel; igual `DI` en Ferro y `OVD` en `Chalcobamba`) | Conserva literal | `lito1.COD.1` · ALERTA | `lito1.COD.2` · ALERTA | **No** |
-| `TC.lito1.007` | Cobertura `OVD` o `QT` con `UWF`, `R5/R6` o `VN/BED/SZ` (`COD.3/.4`) | `OVD` | `BL1` + `COv`; `weathering=UWF` (aplica igual con `dureza_pared=R5` o `tipo_estructura=VN`) | Acepta | `lito1.COD.3` · ADVERTENCIA | `lito1.COD.4` · ADVERTENCIA | Sí |
-| `TC.lito1.008` | Discrepancia válida de `lito1` contra corrida LGG (`LMT` dentro de `MZB`) | `LMT` | `BL1` (Excel); `lito2=GSK, lito3=LMT_M` en tramo `0.00–1.50` (`MZB/MZB/MZB_EQ`) | Conserva `LMT/GSK/LMT_M` | `lito1.CRU.1` · ADVERTENCIA | `lito1.CRU.2` · ADVERTENCIA | Sí |
-| `TC.lito1.009` | Igual `lito1` y distinto `lito2` o `lito3` respecto a LGG (`LMT/LMT` vs `LMT/GSK`) | `LMT` | `BL1` (Excel); `de=1.50, a=3.00, profundidad=2.10` (LGG `LMT/GSK/LMT_M`), EST `LMT/LMT/LMT_M` | Conserva valores | `lito1.CRU.1` · ADVERTENCIA | `lito1.CRU.2` · ADVERTENCIA | Sí |
+| `TC.lito1.006` | Código fuera de catálogo (`GD`, `DI` en Ferro, `LA` en Chalco/Charcas) | `GD` | `BL1` (Excel; igual `DI` en Ferro y `LA` en `Chalcobamba`/`Charcas`) | Conserva literal | `lito1.COD.1` · ALERTA | `lito1.COD.2` · ALERTA | **No** |
+| `TC.lito1.007` | Cobertura `OVD` o `QT` con `UWF`, `R5/R6` o `VN/BED/SZ` (`COD.3/.4`) | `OVD` | `BL1` + `COv`; `weathering=UWF` (aplica igual con `dureza_pared=R5` o `tipo_estructura=VN`, y en `Chalcobamba`/`Charcas`) | Acepta | `lito1.COD.3` · ADVERTENCIA | `lito1.COD.4` · ADVERTENCIA | Sí |
+| `TC.lito1.008` | Discrepancia válida de `lito1` contra corrida LGG (`LMT` dentro de `MZB`, no `CON/VN`) | `LMT` | `BL1` (Excel); `lito2=GSK, lito3=LMT_M, tipo_estructura=JN` en tramo `0.00–1.50` (`MZB/MZB/MZB_EQ`) | Conserva `LMT/GSK/LMT_M` | `lito1.CRU.1` · ADVERTENCIA | `lito1.CRU.2` · ADVERTENCIA | Sí |
+| `TC.lito1.009` | Igual `lito1` con distinto `lito2`/`lito3` respecto a LGG (`LMT/LMT` vs `LMT/GSK`) o contacto/vetilla `CON`/`VN` exento | `LMT` | `BL1` (Excel); `de=1.50, a=3.00, profundidad=2.10` (LGG `LMT/GSK/LMT_M`), EST `LMT/LMT/LMT_M` (o `MZB` con `tipo_estructura=CON`/`VN`) | Conserva valores | — | — | Sí |
 | `TC.lito1.010` | Tramo interpolado o inexistente suspende cruce `CRU.1/.2` sin *fallback* | `LMT` | `BL1` (Excel); `de=0.00, a=1.00, profundidad=0.80`, `lito2=GSK, lito3=LMT_M` | Conserva valores | `de.CRU.3` · ALERTA (externa; `lito1.CRU.1` = `INDETERMINADO`) | `de.CRU.4` · ALERTA (`CRU.2` = `INDETERMINADO`) | **No** |
 | `TC.lito1.011` | Herencia UI en solo lectura al asignar `profundidad` e importación Excel literal (solo UI) | `MZB` / `LMT` | Edición manual en `profundidad=2.10` vs importar Excel con `lito1=GD` | Manual muestra `LMT` desde LGG; Excel conserva `GD` sin reemplazar | No evaluado (solo UI) | No evaluado (solo UI) | No evaluado (solo UI) |
 
@@ -254,7 +254,7 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 | `lito2.COD.1` / `lito2.COD.2` | Lito 2 fuera de catálogo | **Dado:** `proyecto` reconocido<br>**Cuando:** `lito2` no está vacío ni vale `-1`<br>**Entonces:** debe existir en `Lito 2` del catálogo del proyecto.<br>*`proyecto` faltante o no reconocido → `INDETERMINADO`.* | Front / Back | `ALERTA` | `lito2` |
 | `lito2.COD.3` / `lito2.COD.4` | Combinación Lito 1–Lito 2 inválida | **Dado:** `proyecto`, `lito1` y `lito2` válidos<br>**Cuando:** no existe fila con `(lito1, lito2)` en el catálogo<br>**Entonces:** emite alerta en `lito2`.<br>*Faltante o falla en alguna dependencia → `INDETERMINADO`.* | Front / Back | `ALERTA` | `lito2` |
 
-*Reglas externas relacionadas:* la discrepancia de `(lito1, lito2, lito3)` contra la corrida LGG se evalúa y reporta en `lito1.CRU.1/.2` (`§5`).
+*Reglas externas relacionadas:* la discrepancia de `lito1` contra la corrida LGG (excluyendo `CON`/`VN`) se evalúa y reporta en `lito1.CRU.1/.2` (`§5`).
 
 ### 6.2. Casos de prueba
 
@@ -268,7 +268,7 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 | `TC.lito2.004` | Código válido con espacios externos y minúsculas (`" gsk "`) | `" gsk "` | `BL2` (Excel) | Muestra `GSK` | — | — | Sí |
 | `TC.lito2.005` | Código fuera de catálogo (`EEP`, `DI` en Ferro) | `EEP` | `BL2` (Excel) | Conserva literal | `lito2.COD.1` · ALERTA | `lito2.COD.2` · ALERTA | **No** |
 | `TC.lito2.006` | Combinación incompatible con `lito1` (`LMT/HFL` en Ferro) | `HFL` | `BL2` (Excel); `lito1=LMT, lito3=LMT_M` | Conserva `HFL` | `lito2.COD.3` · ALERTA (`lito3` y `lito1.CRU.1` = `INDETERMINADO`) | `lito2.COD.4` · ALERTA | **No** |
-| `TC.lito2.007` | Combinación válida en cascada distinta de LGG (`LMT/MBL/LMT_M` en tramo `LMT/GSK/LMT_M`) | `MBL` | `BL2` (Excel) | Conserva `MBL` | `lito1.CRU.1` · ADVERTENCIA (externa en `lito1`) | `lito1.CRU.2` · ADVERTENCIA (externa) | Sí |
+| `TC.lito2.007` | Combinación válida en cascada distinta de LGG en `Lito 2` (`LMT/MBL/LMT_M` en tramo `LMT/GSK/LMT_M`) | `MBL` | `BL2` (Excel) | Conserva `MBL` | — (`lito1` coincide) | — (`lito1` coincide) | Sí |
 | `TC.lito2.008` | `lito1` vacío o inválido deja cascada de `lito2` en `INDETERMINADO` | `GSK` | `BL2` (Excel); `lito1=GD` | Conserva `GSK` | — (en `lito2`; `lito1.COD.1` externa) | — (en `lito2`; `lito1.COD.2` externa) | **No** |
 
 ---
@@ -287,7 +287,7 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 | `lito3.COD.3` / `lito3.COD.4` | Combinación Lito 1–Lito 2–Lito 3 inválida | **Dado:** `proyecto`, `(lito1, lito2)` combinando y `lito3` válidos<br>**Cuando:** no existe `(lito1, lito2, lito3)` en el catálogo<br>**Entonces:** emite alerta en `lito3`.<br>*Faltante o falla en alguna dependencia → `INDETERMINADO`.* | Front / Back | `ALERTA` | `lito3` |
 | `lito3.COD.5` / `lito3.COD.6` | Estratificación BED en rocas intrusivas | **Dado:** `(lito1, lito2, lito3)` válida cuyo `Grupo Geológico` es `INTRUSIVOS`<br>**Cuando:** `tipo_estructura = BED`<br>**Entonces:** advierte en `tipo_estructura`.<br>*Combinación inválida → `INDETERMINADO`.* | Front / Back | `ADVERTENCIA` | `tipo_estructura` |
 
-*Reglas externas relacionadas:* la discrepancia de `(lito1, lito2, lito3)` contra la corrida LGG se evalúa en `lito1.CRU.1/.2` (`§5`).
+*Reglas externas relacionadas:* la discrepancia de `lito1` contra la corrida LGG se evalúa en `lito1.CRU.1/.2` (`§5`).
 
 ### 7.2. Casos de prueba
 
@@ -303,7 +303,7 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 | `TC.lito3.006` | Guion `"-"` inválido donde la combinación no lo admite (`MZB/MZB/-`) | `-` | `BL3` (Excel); `MZB/MZB` en Ferro | Conserva `"-"` | `lito3.COD.3` · ALERTA | `lito3.COD.4` · ALERTA | **No** |
 | `TC.lito3.007` | Subtipo válido pero cruzado con otra roca (`MZM_F` bajo `MZB/MZB`) | `MZM_F` | `BL3` (Excel) | Conserva `MZM_F` | `lito3.COD.3` · ALERTA | `lito3.COD.4` · ALERTA | **No** |
 | `TC.lito3.008` | `tipo_estructura = BED` en `INTRUSIVOS` (`MZB/MZB/MZB_EQ`) | `MZB_EQ` | `BL3`; `tipo_estructura=BED` | Acepta | `lito3.COD.5` · ADVERTENCIA (en `tipo_estructura`) | `lito3.COD.6` · ADVERTENCIA (en `tipo_estructura`) | Sí |
-| `TC.lito3.009` | Subtipo distinto a LGG dentro de la misma roca (`MZB_P` vs `MZB_EQ`) | `MZB_P` | `BL3` (Excel); LGG tiene `MZB/MZB/MZB_EQ` | Conserva `MZB_P` | `lito1.CRU.1` · ADVERTENCIA (externa en `lito1`) | `lito1.CRU.2` · ADVERTENCIA (externa) | Sí |
+| `TC.lito3.009` | Subtipo distinto a LGG manteniendo igual `lito1` (`MZB_P` vs `MZB_EQ`) | `MZB_P` | `BL3` (Excel); LGG tiene `MZB/MZB/MZB_EQ` | Conserva `MZB_P` | — (`lito1` coincide) | — (`lito1` coincide) | Sí |
 
 ---
 ## 8. `tipo_estructura` — Tipo de Estructura Geológica
@@ -372,7 +372,7 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 
 | ID | Caso | `alfa` | Contexto | UI | Incidencias Front | Incidencias Back | Guardar UI + Front |
 |---|---|---|---|---|---|---|---|
-| `TC.alfa.001` | Campo obligatorio vacío | `(vacío)` | `BAl` (Excel) | Conserva vacío sin rellenar `45` | `alfa.OBL.1` · VACIO (`COD.2`, `COD.3`, `dip.CRU.*` = `INDETERMINADO`) | `alfa.OBL.2` · VACIO | **No** |
+| `TC.alfa.001` | Campo obligatorio vacío | `(vacío)` | `BAl` (Excel) | Conserva vacío sin rellenar `45` | `alfa.OBL.1` · VACIO (`COD.2`, `COD.3`, `dip.CRU.3` = `INDETERMINADO`) | `alfa.OBL.2` · VACIO | **No** |
 | `TC.alfa.002` | Solo espacios equivale a vacío | `"   "` | `BAl` (Excel) | Recorta a vacío | `alfa.OBL.1` · VACIO | `alfa.OBL.2` · VACIO | **No** |
 | `TC.alfa.003` | Límites extremos válidos `0` y `90` | `0` | `BAl` (aplica igual con `90`) | Acepta `0` | — | — | Sí |
 | `TC.alfa.004` | Marcador `-1` en decimal `"-1.00"` aceptado como `-1` | `-1.00` | `BAl` + `COv` (`OVD/OVD/OVD, tipo_estructura=-1, beta=-1, dip="", azimuth=""`) | Acepta `-1` | — | — | Sí |
@@ -403,7 +403,7 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 | `beta.COD.2` / `beta.LIM.3` | Beta no entero | **Dado:** `0 ≤ beta ≤ 360` válido<br>**Cuando:** `beta` tiene parte decimal distinta de `.00`<br>**Entonces:** advierte en `beta`.<br>*Vacío, `-1` o fuera de `[0, 360]` → `INDETERMINADO`.* | Front / Back | `ADVERTENCIA` | `beta` |
 | `beta.CRU.1` / `beta.CRU.2` | Beta informado sin Alfa (-1) | **Dado:** `alfa` y `beta` en dominio válido (`-1` o `≥ 0`)<br>**Cuando:** `beta ≥ 0` y `alfa = -1`<br>**Entonces:** advierte en `beta`.<br>*Faltante o fuera de rango en `alfa` o `beta` → `INDETERMINADO`.* | Front / Back | `ADVERTENCIA` | `beta` |
 
-*Reglas externas relacionadas:* `profundidad.CRU.7/.8` (duplicado usa `beta` a `1` dec. en `§4`), `tipo_estructura.CRU.1/.2` (`SE` con `beta ≥ 0` en `§8`), y `azimuth.CRU.1/.4` (consistencia `beta`–`azimuth` en `§12`).
+*Reglas externas relacionadas:* `profundidad.CRU.7/.8` (duplicado usa `beta` a `1` dec. en `§4`), `tipo_estructura.CRU.1/.2` (`SE` con `beta ≥ 0` en `§8`), y `azimuth.CRU.3/.4` (azimuth informado sin `beta` en `§12`).
 
 ### 10.2. Casos de prueba
 
@@ -411,7 +411,7 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 
 | ID | Caso | `beta` | Contexto | UI | Incidencias Front | Incidencias Back | Guardar UI + Front |
 |---|---|---|---|---|---|---|---|
-| `TC.beta.001` | Campo obligatorio vacío | `(vacío)` | `BBe` (Excel) | Conserva vacío | `beta.OBL.1` · VACIO (`COD.2`, `CRU.1`, `azimuth.CRU.*` = `INDETERMINADO`) | `beta.OBL.2` · VACIO | **No** |
+| `TC.beta.001` | Campo obligatorio vacío | `(vacío)` | `BBe` (Excel) | Conserva vacío | `beta.OBL.1` · VACIO (`COD.2`, `CRU.1`, `azimuth.CRU.3` = `INDETERMINADO`) | `beta.OBL.2` · VACIO | **No** |
 | `TC.beta.002` | Solo espacios equivale a vacío | `"   "` | `BBe` (Excel) | Recorta a vacío | `beta.OBL.1` · VACIO | `beta.OBL.2` · VACIO | **No** |
 | `TC.beta.003` | Límites extremos válidos `0` y `360` | `360` | `BBe` (aplica igual con `0`) | Acepta `360` | — | — | Sí |
 | `TC.beta.004` | Sondaje no orientado en roca (`alfa=45, dip=42.50, beta=-1, azimuth=""`) | `-1` | `BBe`; `azimuth=""` | Acepta `-1` | — | — | Sí |
@@ -421,16 +421,16 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 | `TC.beta.008` | `beta ≥ 0` con `alfa = -1` dispara `CRU.1/.2` | `120` | `BBe`; `tipo_estructura=RF, alfa=-1, dip=""` (`RF` evita `alfa.COD.3`) | Acepta `120` | `beta.CRU.1` · ADVERTENCIA | `beta.CRU.2` · ADVERTENCIA | Sí |
 | `TC.beta.009` | `beta = 0` con `alfa = -1` también dispara `CRU.1/.2` | `0` | `BBe`; `tipo_estructura=RF, alfa=-1, dip=""` | Acepta `0` | `beta.CRU.1` · ADVERTENCIA | `beta.CRU.2` · ADVERTENCIA | Sí |
 | `TC.beta.010` | `beta ≥ 0` con `alfa` vacío o inválido deja `CRU.1/.2` en `INDETERMINADO` | `120` | `BBe` (Excel); `alfa=(vacío), dip=""` | Conserva `120` | — (en `beta`; `alfa.OBL.1` externa) | — (en `beta`; `alfa.OBL.2` externa) | **No** |
-| `TC.beta.011` | `beta ≥ 0` con `tipo_estructura=SE` dispara `tipo_estructura.CRU.1/.2` | `120` | `BBe`; `tipo_estructura=SE, alfa=-1, dip="", azimuth="", abertura=0.00, espesor=0.00, relleno1=-1` | Acepta `120` | `tipo_estructura.CRU.1` · ADVERTENCIA (en `beta`)<br>`beta.CRU.1` · ADVERTENCIA<br>`azimuth.CRU.1` · ADVERTENCIA (externa) | Idem | Sí |
-| `TC.beta.012` | `beta ≥ 0` con `azimuth` vacío o `-1` dispara `azimuth.CRU.1/.2` | `120` | `BBe`; `azimuth=""` (igual con `azimuth=-1`) | Acepta `120` | `azimuth.CRU.1` · ADVERTENCIA (en `azimuth`) | `azimuth.CRU.2` · ADVERTENCIA (en `azimuth`) | Sí |
+| `TC.beta.011` | `beta ≥ 0` con `tipo_estructura=SE` dispara `tipo_estructura.CRU.1/.2` | `120` | `BBe`; `tipo_estructura=SE, alfa=-1, dip="", azimuth="", abertura=0.00, espesor=0.00, relleno1=-1` | Acepta `120` | `tipo_estructura.CRU.1` · ADVERTENCIA (en `beta`)<br>`beta.CRU.1` · ADVERTENCIA | Idem | Sí |
+| `TC.beta.012` | `beta ≥ 0` con `azimuth` vacío o `-1` permitido (campo calculado opcional) | `120` | `BBe`; `azimuth=""` (igual con `azimuth=-1`) | Acepta `120` | — | — | Sí |
 | `TC.beta.013` | UI no recorta `370` a `360` ni rechaza decimales antes de Front (solo UI) | `370` / `120.5` | Edición manual e importación Excel en grilla `LG EST` | `370` visible con alerta; `120.5` pasa a `120.50` con advertencia | No evaluado (solo UI) | No evaluado (solo UI) | No evaluado (solo UI) |
 
 ---
 ## 11. `dip` — Buzamiento Calculado / Orientado (°)
 
 - **Columna BD:** `dbo.LogueoEstructural.Dip` (`NUMERIC(6,2)`)
-- **Tipo:** `NUMERIC(6,2)` · **Origen:** cálculo / ingreso manual / Excel · **Obligatorio:** no (opcional cuando `alfa = -1`; requerido por consistencia si `alfa ≥ 0`) · **Admite `-1`:** sí
-- **Alcance decimal:** a diferencia de `alfa`, `dip` sí admite decimales (`0.00` a `90.00`) sin advertencia de no entero.
+- **Tipo:** `NUMERIC(6,2)` · **Origen:** cálculo / ingreso manual / Excel · **Obligatorio:** no (opcional en captura y en campañas `2025–2026` donde se calcula posteriormente) · **Admite `-1`:** sí
+- **Alcance decimal y retiro `dip.CRU.1/.2`:** a diferencia de `alfa`, `dip` sí admite decimales (`0.00` a `90.00`) sin advertencia de no entero. Al ser un campo opcional que se calcula posteriormente a partir de `alfa`/`beta`, se retira `dip.CRU.1/.2` (*Alfa medido sin Dip calculado*): `alfa ≥ 0` con `dip` vacío o `-1` es válido sin advertencia.
 
 ### 11.1. Catálogo de reglas
 
@@ -438,7 +438,6 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 |---|---|---|---|---|---|
 | `dip.LIM.1` | UI Dip: formato decimal y carga Excel | **Cuando:** edita manualmente y confirma<br>**Entonces:** redondea a `2` decimales, admite vacío, `-1` y hasta `3` enteros (`0.00` a `999.99`), y rechaza negativos `≠ -1` sin aplicar *clamping* a `[0, 90]`.<br>**Cuando:** importa Excel<br>**Entonces:** conserva vacíos, `-1` y decimales originales sin sustituirlos. | UI | — | — |
 | `dip.COD.1` / `dip.LIM.2` | Dip fuera de dominio (0–90 o -1) | **Cuando:** no está vacío<br>**Entonces:** debe ser número en `[0, 90]` o `-1` exacto (admite decimales). | Front / Back | `ALERTA` | `dip` |
-| `dip.CRU.1` / `dip.CRU.2` | Alfa medido sin Dip calculado | **Dado:** `0 ≤ alfa ≤ 90` válido y `dip` válido (vacío, `-1` o en rango)<br>**Cuando:** `dip` está vacío o vale `-1`<br>**Entonces:** advierte en `dip`.<br>*`alfa` vacío, `-1` o inválido, o `dip` fuera de rango → `INDETERMINADO`.* | Front / Back | `ADVERTENCIA` | `dip` |
 | `dip.CRU.3` / `dip.CRU.4` | Dip informado sin Alfa (-1) | **Dado:** `alfa` en dominio válido (`-1` o `[0, 90]`) y `0 ≤ dip ≤ 90` válido<br>**Cuando:** `alfa = -1` y `dip ≥ 0`<br>**Entonces:** advierte en `dip`.<br>*`alfa` vacío o inválido, o `dip` vacío/`-1`/inválido → `INDETERMINADO`.* | Front / Back | `ADVERTENCIA` | `dip` |
 
 *Reglas externas relacionadas:* `tipo_estructura.CRU.1/.2` (`SE` con `dip ≥ 0` advierte en `dip` en `§8`).
@@ -455,17 +454,17 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 | `TC.dip.004` | Redondeo manual a `2` decimales (`42.575 → 42.58`) (solo UI) | `42.575` | Edición manual en `BDi` | Redondea a `42.58` al confirmar | No evaluado (solo UI) | No evaluado (solo UI) | Sí |
 | `TC.dip.005` | Superior a `90` (`90.01` o `95`) | `90.01` | `BDi` (Excel) | Conserva `90.01` sin recortar | `dip.COD.1` · ALERTA (`CRU.*` = `INDETERMINADO`) | `dip.LIM.2` · ALERTA | **No** |
 | `TC.dip.006` | Negativo distinto de `-1` (`-0.01`, `-2`) o texto (`"N/A"`) | `-0.01` | `BDi` (Excel; igual `"N/A"`) | Manual rechaza negativos; Excel conserva literal | `dip.COD.1` · ALERTA | `dip.LIM.2` · ALERTA | **No** |
-| `TC.dip.007` | `alfa ≥ 0` con `dip` vacío o `-1` dispara `CRU.1/.2` | `(vacío)` | `BDi` (`alfa=45`; aplica igual con `dip=-1` o `alfa=0`) | Queda vacío / `-1` | `dip.CRU.1` · ADVERTENCIA | `dip.CRU.2` · ADVERTENCIA | Sí |
+| `TC.dip.007` | `alfa ≥ 0` con `dip` vacío o `-1` permitido (campo opcional, regla `CRU.1/.2` retirada) | `(vacío)` | `BDi` (`alfa=45`; aplica igual con `dip=-1` o `alfa=0`) | Queda vacío / `-1` | — | — | Sí |
 | `TC.dip.008` | `alfa = -1` con `dip ≥ 0` dispara `CRU.3/.4` | `42.50` | `BDi`; `tipo_estructura=RF, alfa=-1, beta=-1, azimuth=""` (aplica igual con `dip=0.00`) | Acepta `42.50` | `dip.CRU.3` · ADVERTENCIA | `dip.CRU.4` · ADVERTENCIA | Sí |
-| `TC.dip.009` | `alfa` vacío o inválido suspende `CRU.1/.2` y `CRU.3/.4` (`INDETERMINADO`) | `(vacío)` / `42.50` | `BDi` (Excel); `alfa=95` (o `alfa=""`) | Conserva valores | — (en `dip`; `alfa.COD.1` / `OBL.1` externa) | — (en `dip`; `alfa.LIM.2` / `OBL.2` externa) | **No** |
+| `TC.dip.009` | `alfa` vacío o inválido suspende `CRU.3/.4` (`INDETERMINADO`) | `42.50` | `BDi` (Excel); `alfa=95` (o `alfa=""`) | Conserva valores | — (en `dip`; `alfa.COD.1` / `OBL.1` externa) | — (en `dip`; `alfa.LIM.2` / `OBL.2` externa) | **No** |
 | `TC.dip.010` | `dip ≥ 0` con `tipo_estructura=SE` dispara `tipo_estructura.CRU.1/.2` | `42.50` | `BDi`; `tipo_estructura=SE, alfa=-1, beta=-1, azimuth="", abertura=0.00, espesor=0.00, relleno1=-1` | Acepta `42.50` | `tipo_estructura.CRU.1` · ADVERTENCIA (en `dip`)<br>`dip.CRU.3` · ADVERTENCIA | Idem | Sí |
 
 ---
 ## 12. `azimuth` — Dirección de Buzamiento / Azimut Calculado (°)
 
 - **Columna BD:** `dbo.LogueoEstructural.Azimuth` (`NUMERIC(6,2)`)
-- **Tipo:** `NUMERIC(6,2)` · **Origen:** cálculo / ingreso manual / Excel · **Obligatorio:** no (opcional cuando `beta = -1`; requerido por consistencia si `beta ≥ 0`) · **Admite `-1`:** sí
-- **Alcance decimal:** admite decimales en `[0.00, 360.00]` sin advertencia de no entero. En sondajes no orientados (`beta = -1`), se admite `azimuth` vacío o `-1` sin advertencia.
+- **Tipo:** `NUMERIC(6,2)` · **Origen:** cálculo / ingreso manual / Excel · **Obligatorio:** no (opcional en captura y en campañas `2025–2026` donde se calcula posteriormente) · **Admite `-1`:** sí
+- **Alcance decimal y retiro `azimuth.CRU.1/.2`:** admite decimales en `[0.00, 360.00]` sin advertencia de no entero. Al ser un campo opcional que se calcula posteriormente desde `(alfa, beta)`, se retira `azimuth.CRU.1/.2` (*Beta medido sin Azimuth calculado*): `beta ≥ 0` con `azimuth` vacío o `-1` es válido sin advertencia.
 
 ### 12.1. Catálogo de reglas
 
@@ -473,7 +472,6 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 |---|---|---|---|---|---|
 | `azimuth.LIM.1` | UI Azimuth: formato decimal y carga Excel | **Cuando:** edita manualmente y confirma<br>**Entonces:** redondea a `2` decimales, admite vacío, `-1` y hasta `3` enteros (`0.00` a `999.99`), y rechaza negativos `≠ -1` sin aplicar *clamping* a `[0, 360]`.<br>**Cuando:** importa Excel<br>**Entonces:** conserva vacíos, `-1` y decimales originales sin sustituirlos. | UI | — | — |
 | `azimuth.COD.1` / `azimuth.LIM.2` | Azimuth fuera de dominio (0–360 o -1) | **Cuando:** no está vacío<br>**Entonces:** debe ser número en `[0, 360]` o `-1` exacto (admite decimales). | Front / Back | `ALERTA` | `azimuth` |
-| `azimuth.CRU.1` / `azimuth.CRU.2` | Beta medido sin Azimuth calculado | **Dado:** `0 ≤ beta ≤ 360` válido y `azimuth` válido (vacío, `-1` o en rango)<br>**Cuando:** `azimuth` está vacío o vale `-1`<br>**Entonces:** advierte en `azimuth`.<br>*`beta` vacío, `-1` o inválido, o `azimuth` fuera de rango → `INDETERMINADO`.* | Front / Back | `ADVERTENCIA` | `azimuth` |
 | `azimuth.CRU.3` / `azimuth.CRU.4` | Azimuth informado sin Beta (-1) | **Dado:** `beta` en dominio válido (`-1` o `[0, 360]`) y `0 ≤ azimuth ≤ 360` válido<br>**Cuando:** `beta = -1` y `azimuth ≥ 0`<br>**Entonces:** advierte en `azimuth`.<br>*`beta` vacío o inválido, o `azimuth` vacío/`-1`/inválido → `INDETERMINADO`.* | Front / Back | `ADVERTENCIA` | `azimuth` |
 
 *Reglas externas relacionadas:* `tipo_estructura.CRU.1/.2` (`SE` con `azimuth ≥ 0` advierte en `azimuth` en `§8`).
@@ -490,9 +488,9 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 | `TC.azimuth.004` | Redondeo manual a `2` decimales (`210.305 → 210.31`) (solo UI) | `210.305` | Edición manual en `BAz` | Redondea a `210.31` al confirmar | No evaluado (solo UI) | No evaluado (solo UI) | Sí |
 | `TC.azimuth.005` | Superior a `360` (`360.01` o `400`) | `360.01` | `BAz` (Excel) | Conserva `360.01` sin recortar | `azimuth.COD.1` · ALERTA (`CRU.*` = `INDETERMINADO`) | `azimuth.LIM.2` · ALERTA | **No** |
 | `TC.azimuth.006` | Negativo distinto de `-1` (`-0.01`, `-2`) o texto (`"SE"`) | `-0.01` | `BAz` (Excel; igual `"SE"`) | Manual rechaza negativos; Excel conserva literal | `azimuth.COD.1` · ALERTA | `azimuth.LIM.2` · ALERTA | **No** |
-| `TC.azimuth.007` | `beta ≥ 0` con `azimuth` vacío o `-1` dispara `CRU.1/.2` | `(vacío)` | `BAz` (`beta=120`; aplica igual con `azimuth=-1` o `beta=0`) | Queda vacío / `-1` | `azimuth.CRU.1` · ADVERTENCIA | `azimuth.CRU.2` · ADVERTENCIA | Sí |
+| `TC.azimuth.007` | `beta ≥ 0` con `azimuth` vacío o `-1` permitido (campo opcional, regla `CRU.1/.2` retirada) | `(vacío)` | `BAz` (`beta=120`; aplica igual con `azimuth=-1` o `beta=0`) | Queda vacío / `-1` | — | — | Sí |
 | `TC.azimuth.008` | `beta = -1` con `azimuth ≥ 0` dispara `CRU.3/.4` | `210.30` | `BAz`; `beta=-1` (aplica igual con `azimuth=0.00`) | Acepta `210.30` | `azimuth.CRU.3` · ADVERTENCIA | `azimuth.CRU.4` · ADVERTENCIA | Sí |
-| `TC.azimuth.009` | `beta` vacío o inválido suspende `CRU.1/.2` y `CRU.3/.4` (`INDETERMINADO`) | `(vacío)` / `210.30` | `BAz` (Excel); `beta=370` (o `beta=""`) | Conserva valores | — (en `azimuth`; `beta.COD.1` / `OBL.1` externa) | — (en `azimuth`; `beta.LIM.2` / `OBL.2` externa) | **No** |
+| `TC.azimuth.009` | `beta` vacío o inválido suspende `CRU.3/.4` (`INDETERMINADO`) | `210.30` | `BAz` (Excel); `beta=370` (o `beta=""`) | Conserva valores | — (en `azimuth`; `beta.COD.1` / `OBL.1` externa) | — (en `azimuth`; `beta.LIM.2` / `OBL.2` externa) | **No** |
 | `TC.azimuth.010` | `azimuth ≥ 0` con `tipo_estructura=SE` dispara `tipo_estructura.CRU.1/.2` | `210.30` | `BAz`; `tipo_estructura=SE, alfa=-1, beta=-1, dip="", abertura=0.00, espesor=0.00, relleno1=-1` | Acepta `210.30` | `tipo_estructura.CRU.1` · ADVERTENCIA (en `azimuth`)<br>`azimuth.CRU.3` · ADVERTENCIA | Idem | Sí |
 
 ---
@@ -837,9 +835,9 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 | `dureza_pared` | `UWF` | `SWD` | `MWM` | `HWA` | `CWC` | `RS` |
 |---|---|---|---|---|---|---|
 | `R0` | **ALERTA (`dureza_pared`)** | ADVERTENCIA (`weathering`) | ADVERTENCIA (`weathering`) | ADVERTENCIA (`weathering`) | Válido | Válido |
-| `R1` | ADVERTENCIA (`weathering`) | ADVERTENCIA (`weathering`) | ADVERTENCIA (`weathering`) | Válido | Válido | ADVERTENCIA (`weathering`) |
-| `R2` | ADVERTENCIA (`weathering`) | Válido | Válido | Válido | ADVERTENCIA (`weathering`) | **ALERTA (`dureza_pared`)** |
-| `R3` | Válido | Válido | Válido | ADVERTENCIA (`weathering`) | ADVERTENCIA (`weathering`) | **ALERTA (`dureza_pared`)** |
+| `R1` | ADVERTENCIA (`weathering`) | Válido | Válido | Válido | Válido | ADVERTENCIA (`weathering`) |
+| `R2` | Válido | Válido | Válido | Válido | ADVERTENCIA (`weathering`) | **ALERTA (`dureza_pared`)** |
+| `R3` | Válido | Válido | Válido | Válido | ADVERTENCIA (`weathering`) | **ALERTA (`dureza_pared`)** |
 | `R4` | Válido | Válido | Válido | ADVERTENCIA (`weathering`) | ADVERTENCIA (`weathering`) | **ALERTA (`dureza_pared`)** |
 | `R5` | Válido | Válido | ADVERTENCIA (`weathering`) | ADVERTENCIA (`weathering`) | ADVERTENCIA (`weathering`) | **ALERTA (`dureza_pared`)** |
 | `R6` | Válido | ADVERTENCIA (`weathering`) | ADVERTENCIA (`weathering`) | ADVERTENCIA (`weathering`) | ADVERTENCIA (`weathering`) | **ALERTA (`dureza_pared`)** |
@@ -854,7 +852,8 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 | `dureza_pared.COD.2` / `dureza_pared.COD.3` | Dureza sin dato (-1) en roca | **Dado:** `lito1 ∉ {OVD, QT}` válido<br>**Cuando:** `dureza_pared = -1`<br>**Entonces:** advierte en `dureza_pared` (aplica también con `tipo_estructura = SE`).<br>*Faltante o falla en `lito1` → `INDETERMINADO`.* | Front / Back | `ADVERTENCIA` | `dureza_pared` |
 | `dureza_pared.CRU.1` / `dureza_pared.CRU.2` | Contradicción extrema Dureza–Weathering | **Dado:** `dureza_pared ∈ {R0..R6}` y `weathering ∈ {UWF..RS}` válidos<br>**Cuando:** `(dureza_pared = R0 y weathering = UWF)` o `(dureza_pared ∈ {R2..R6} y weathering = RS)`<br>**Entonces:** emite alerta en `dureza_pared`.<br>*Faltante, `-1` o fuera de catálogo en alguno → `INDETERMINADO`.* | Front / Back | `ALERTA` | `dureza_pared` |
 | `dureza_pared.CRU.3` / `dureza_pared.CRU.4` | Desajuste leve Dureza–Weathering | **Dado:** `dureza_pared ∈ {R0..R6}` y `weathering ∈ {UWF..RS}` válidos<br>**Cuando:** el par no es `Válido` en la matriz oficial ni cae en contradicción extrema (`CRU.1/.2`)<br>**Entonces:** advierte en `weathering`.<br>*Faltante, `-1` o fuera de catálogo en alguno → `INDETERMINADO`.* | Front / Back | `ADVERTENCIA` | `weathering` |
-| `dureza_pared.CRU.5` / `dureza_pared.CRU.6` | Dureza supera resistencia de corrida LGG | **Dado:** tramo `(de, a)` coincide exactamente con una corrida LGG del taladro, y tanto `dureza_pared` como `resistencia` de esa corrida LGG están en `{R0..R6}`<br>**Cuando:** rango de `dureza_pared` (`0..6`) `>` rango de `resistencia` LGG<br>**Entonces:** advierte en `dureza_pared` *(sin fallback por profundidad si `(de, a)` no coincide exactamente con LGG)*.<br>*Sin coincidencia exacta `(de, a)` en LGG, o alguna resistencia vacía/`-1`/inválida → `INDETERMINADO`.* | Front / Back | `ADVERTENCIA` | `dureza_pared` |
+| `dureza_pared.CRU.5` / `dureza_pared.CRU.6` | Dureza supera en 2 rangos resistencia LGG | **Dado:** tramo `(de, a)` coincide exactamente con una corrida LGG del taladro, y tanto `dureza_pared` como `resistencia` de esa corrida LGG están en `{R0..R6}`<br>**Cuando:** rango de `dureza_pared` (`0..6`) `-` rango de `resistencia` LGG `= 2` *(tolerancia de `+1` rango entre promedio de corrida y pared puntual)*<br>**Entonces:** advierte en `dureza_pared` *(sin fallback por profundidad si `(de, a)` no coincide exactamente con LGG)*.<br>*Sin coincidencia exacta `(de, a)` en LGG, o alguna resistencia vacía/`-1`/inválida → `INDETERMINADO`.* | Front / Back | `ADVERTENCIA` | `dureza_pared` |
+| `dureza_pared.CRU.7` / `dureza_pared.CRU.8` | Dureza supera en 3+ rangos resistencia LGG | **Dado:** tramo `(de, a)` coincide exactamente con una corrida LGG del taladro, y tanto `dureza_pared` como `resistencia` LGG están en `{R0..R6}`<br>**Cuando:** rango de `dureza_pared` `-` rango de `resistencia` LGG `≥ 3`<br>**Entonces:** emite alerta en `dureza_pared`.<br>*Sin coincidencia exacta `(de, a)` en LGG, o alguna resistencia vacía/`-1`/inválida → `INDETERMINADO`.* | Front / Back | `ALERTA` | `dureza_pared` |
 
 *Reglas externas relacionadas:* `lito1.COD.3/.4` (`OVD/QT` con `{R5, R6}` advierte en `lito1` en `§5`), y `weathering.CRU.1/.2` (`§17`).
 
@@ -870,9 +869,9 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 | `TC.dureza_pared.004` | Normalización de minúsculas y espacios (`" r3 "`) | `" r3 "` | `BDu` (Excel) | Muestra `R3` | — | — | Sí |
 | `TC.dureza_pared.005` | Código fuera de catálogo (`R3+`, `R7`, `3`, `F4`) | `R3+` | `BDu` (Excel; igual `R7`, `3`, `F4`) | Conserva literal | `dureza_pared.COD.1` · ALERTA (`CRU.*` = `INDETERMINADO`) | `dureza_pared.LIM.2` · ALERTA | **No** |
 | `TC.dureza_pared.006` | Contradicción extrema `R0 + UWF` o `R2..R6 + RS` (`CRU.1/.2`) | `R0` | `BDu`; `weathering=UWF` (aplica igual a `R2 + RS`) | Acepta `R0` | `dureza_pared.CRU.1` · ALERTA | `dureza_pared.CRU.2` · ALERTA | **No** |
-| `TC.dureza_pared.007` | Desajuste leve `R1 + SWD` o `R6 + SWD` advierte en `weathering` (`CRU.3/.4`) | `R1` | `BDu` (`resistencia LGG=R3, weathering=SWD`) | Acepta `R1` | `dureza_pared.CRU.3` · ADVERTENCIA (en `weathering`) | `dureza_pared.CRU.4` · ADVERTENCIA (en `weathering`) | Sí |
-| `TC.dureza_pared.008` | `dureza_pared > resistencia LGG` (`R4` vs `R3` en `[0.00, 1.50]`) | `R4` | `BDu` (`resistencia LGG=R3, weathering=SWD`) | Acepta `R4` editable | `dureza_pared.CRU.5` · ADVERTENCIA | `dureza_pared.CRU.6` · ADVERTENCIA | Sí |
-| `TC.dureza_pared.009` | Sin coincidencia exacta `(de, a)` suspende `CRU.5/.6` sin *fallback* (`R6` vs `R3`) | `R6` | `BDu` (Excel); `de=0.00, a=1.40, weathering=UWF` (`resistencia LGG=R3` en `[0.00, 1.50)`) | Conserva valores | `de.CRU.3` · ALERTA (externa; `dureza_pared.CRU.5` = `INDETERMINADO`) | `de.CRU.4` · ALERTA (`CRU.6` = `INDETERMINADO`) | **No** |
+| `TC.dureza_pared.007` | Desajuste leve `R1 + RS` o `R6 + SWD` advierte en `weathering` (`CRU.3/.4`; `R1+SWD/MWM` válidos) | `R6` | `BDu` (`resistencia LGG=R5, weathering=SWD`; igual `R1+RS`, `R4+CWC`) | Acepta `R6` | `dureza_pared.CRU.3` · ADVERTENCIA (en `weathering`) | `dureza_pared.CRU.4` · ADVERTENCIA (en `weathering`) | Sí |
+| `TC.dureza_pared.008` | Holgura `+1` rango (`R4` vs `R3`) válida; `+2` rangos (`R5` vs `R3`) dispara `CRU.5/.6` (`ADVERTENCIA`); `+3` (`R6` vs `R3`) dispara `CRU.7/.8` (`ALERTA`) | `R4` / `R5` / `R6` | `BDu` (`resistencia LGG=R3, weathering=SWD`) | Acepta valor editable | `R4`: `—`<br>`R5`: `dureza_pared.CRU.5` · ADVERTENCIA<br>`R6`: `dureza_pared.CRU.7` · ALERTA | `R4`: `—`<br>`R5`: `dureza_pared.CRU.6` · ADVERTENCIA<br>`R6`: `dureza_pared.CRU.8` · ALERTA | `R4`/`R5`: Sí; `R6`: **No** |
+| `TC.dureza_pared.009` | Sin coincidencia exacta `(de, a)` suspende `CRU.5/.6` y `CRU.7/.8` sin *fallback* (`R6` vs `R3`) | `R6` | `BDu` (Excel); `de=0.00, a=1.40, profundidad=0.80, weathering=UWF` (`resistencia LGG=R3` en `[0.00, 1.50)`) | Conserva valores | `de.CRU.3` · ALERTA (externa; `dureza_pared.CRU.5/.7` = `INDETERMINADO`) | `de.CRU.4` · ALERTA (`CRU.6/.8` = `INDETERMINADO`) | **No** |
 | `TC.dureza_pared.010` | `-1` permitido sin advertencia en `OVD/QT`; advierte en roca (`COD.2/.3`) | `-1` | `BDu` + `COv` (sin alerta) vs `BDu` en `MZB` (con `COD.2/.3`) | Acepta `-1` | En `MZB`: `dureza_pared.COD.2` · ADVERTENCIA | En `MZB`: `dureza_pared.COD.3` · ADVERTENCIA | Sí |
 | `TC.dureza_pared.011` | `R5` o `R6` en `OVD` o `QT` dispara `lito1.COD.3/.4` | `R5` | `BDu` + `COv`; `weathering=SWD, dureza_pared=R5` | Acepta `R5` | `lito1.COD.3` · ADVERTENCIA (externa en `lito1`) | `lito1.COD.4` · ADVERTENCIA (externa en `lito1`) | Sí |
 

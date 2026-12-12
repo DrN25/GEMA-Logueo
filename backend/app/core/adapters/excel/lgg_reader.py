@@ -35,10 +35,11 @@ def read_lgg_sheet(
     """
     h_idx, l_map = find_header_row_and_mapping(ws_lgg, LGG_PATTERNS)
     lgg_claves_detectadas = set(l_map.keys())
-    fallback_lgg = FALLBACK_LGG_MAP_2026 if is_2026 else FALLBACK_LGG_MAP
-    for k, v in fallback_lgg.items():
-        if k not in l_map:
-            l_map[k] = v
+    if len(lgg_claves_detectadas) < 5:
+        fallback_lgg = FALLBACK_LGG_MAP_2026 if is_2026 else FALLBACK_LGG_MAP
+        for k, v in fallback_lgg.items():
+            if k not in l_map:
+                l_map[k] = v
 
     lgg_extra = [k for k in CAMPOS_EXTRA_A_CAPTURAR.get("LGG", []) if k in lgg_claves_detectadas]
 

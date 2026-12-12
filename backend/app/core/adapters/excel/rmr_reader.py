@@ -46,8 +46,18 @@ def resolve_rmr_subratings_from_sheet(ws_rmr, h_idx: int) -> Dict[str, int]:
     sub_map = {}
     if col_rmr76:
         sub_map["rmr76"] = col_rmr76
+        for c in range(col_rmr76 + 1, min(max_c + 1, col_rmr76 + 5)):
+            h = headers.get(c, "")
+            if "calidad" in h and "r76_calidad_roca" not in sub_map:
+                sub_map["r76_calidad_roca"] = c
+            elif "lito" in h and "r76_litologia" not in sub_map:
+                sub_map["r76_litologia"] = c
     if col_rmr89:
         sub_map["rmr89"] = col_rmr89
+        for c in range(col_rmr89 + 1, min(max_c + 1, col_rmr89 + 4)):
+            h = headers.get(c, "")
+            if "calidad" in h and "r89_calidad_roca" not in sub_map:
+                sub_map["r89_calidad_roca"] = c
 
     # Asignación de Condición de Juntas
     if len(juntas_cols) >= 2:
@@ -138,26 +148,30 @@ def read_rmr_sheet(
     resumen_celdas: Optional[Dict[str, Any]] = None,
     collector: Optional[FaltantesCollector] = None,
     custom_map: Optional[Dict[str, int]] = None
-) -> Tuple[int, List[Dict[str, Any]], Dict[str, List[Dict[str, Any]]], Dict[str, int], float, float]:
+) -> Tuple[int, List[Dict[str, Any]], Dict[str, List[Dict[str, Any]]], Dict[str, int], Optional[float], Optional[float]]:
     """
     Escanea la hoja Validación_RMR desde Openpyxl, limpia celdas y genera la lista de registros RMR estructurados.
     Retorna: (total_rmr_filas, all_rmr_runs, rmr_by_taladro, rmr_map, dry_thresh, nf_thresh)
     """
     h_idx, rmr_map = find_header_row_and_mapping(ws_rmr, RMR_PATTERNS)
     if not (("sondaje" in rmr_map or "taladro" in rmr_map) and ("de" in rmr_map or "a" in rmr_map)):
-        return 0, [], {}, {}, 75.0, 80.0
+        return 0, [], {}, {}, None, None
 
+    rmr_claves_detectadas = set(rmr_map.keys())
     # Resolver dinámicamente los sub-ratings de RMR 76 y 89 por ubicación en la fila de cabecera
     dyn_sub_map = resolve_rmr_subratings_from_sheet(ws_rmr, h_idx)
     rmr_map.update(dyn_sub_map)
 
-    for k, v in FALLBACK_RMR_MAP.items():
-        if k not in rmr_map:
-            rmr_map[k] = v
+    if len(rmr_claves_detectadas) < 5:
+        for k, v in FALLBACK_RMR_MAP.items():
+            if k not in rmr_map:
+                rmr_map[k] = v
     if custom_map:
         for k, v in custom_map.items():
             if v is not None and isinstance(v, int) and v >= 0:
                 rmr_map[k] = v + 1
+
+    has_campana_col = bool("campana" in rmr_map)
 
     rmr_extra = list(CAMPOS_EXTRA_A_CAPTURAR.get("Validación RMR", []))
 
@@ -167,38 +181,8 @@ def read_rmr_sheet(
     current_taladro = None
     total_rmr_filas = 0
 
-    dry_thresh = 75.0
-    nf_thresh = 80.0
-    wb_parent = getattr(ws_rmr, "parent", None)
-    if wb_parent:
-        for sname in wb_parent.sheetnames:
-            if "DATOS" in sname.upper() and "LG" in sname.upper():
-                try:
-                    ws_datos = wb_parent[sname]
-                    for r_chk in ws_datos.iter_rows(max_row=15, values_only=True):
-                        for c_i, val_c in enumerate(r_chk):
-                            t_u = str(val_c or "").strip().upper()
-                            if t_u in ("SECO", "SECO:"):
-                                for c_val in r_chk[c_i+1:c_i+5]:
-                                    try:
-                                        f_val = float(c_val)
-                                        if 0 < f_val < 500:
-                                            dry_thresh = f_val
-                                            break
-                                    except (ValueError, TypeError):
-                                        pass
-                            if t_u in ("HÚMEDO", "HUMEDO", "HÚMEDO:", "HUMEDO:"):
-                                for c_val in r_chk[c_i+1:c_i+5]:
-                                    try:
-                                        f_val = float(c_val)
-                                        if 0 < f_val < 500:
-                                            nf_thresh = f_val
-                                            break
-                                    except (ValueError, TypeError):
-                                        pass
-                except Exception:
-                    pass
-                break
+    dry_thresh: Optional[float] = None
+    nf_thresh: Optional[float] = None
 
     for r, row_dict, is_empty in iter_mapped_rows(ws_rmr, h_idx + 1, rmr_map):
 
@@ -238,6 +222,7 @@ def read_rmr_sheet(
         row_dict["_celda_padre"] = celda_padre
         row_dict["_celda_hija"] = celda_hija
         row_dict["_raw_dict"] = raw_snapshot
+        row_dict["_has_campana_col"] = has_campana_col
 
         # Sanitizar campos numéricos
         for k in [

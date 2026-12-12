@@ -764,6 +764,7 @@ export const LOGUEO_POLICY = {
         "chabb"
       ],
       "coverage_codes": [
+        "OVD",
         "QT"
       ],
       "combinations": [
@@ -925,6 +926,20 @@ export const LOGUEO_POLICY = {
           "grupo": "SEDIMENTARIOS",
           "lito1": "QT",
           "lito2": "QT",
+          "lito3": "-",
+          "k": -1
+        },
+        {
+          "grupo": "SEDIMENTARIOS",
+          "lito1": "OVD",
+          "lito2": "OVD",
+          "lito3": "OVD",
+          "k": -1
+        },
+        {
+          "grupo": "SEDIMENTARIOS",
+          "lito1": "OVD",
+          "lito2": "OVD",
           "lito3": "-",
           "k": -1
         },
@@ -2245,14 +2260,14 @@ export const LOGUEO_POLICY = {
       },
       "R1": {
         "UWF": "ADVERTENCIA",
-        "SWD": "ADVERTENCIA",
-        "MWM": "ADVERTENCIA",
+        "SWD": "VALIDO",
+        "MWM": "VALIDO",
         "HWA": "VALIDO",
         "CWC": "VALIDO",
         "RS": "ADVERTENCIA"
       },
       "R2": {
-        "UWF": "ADVERTENCIA",
+        "UWF": "VALIDO",
         "SWD": "VALIDO",
         "MWM": "VALIDO",
         "HWA": "VALIDO",
@@ -2263,7 +2278,7 @@ export const LOGUEO_POLICY = {
         "UWF": "VALIDO",
         "SWD": "VALIDO",
         "MWM": "VALIDO",
-        "HWA": "ADVERTENCIA",
+        "HWA": "VALIDO",
         "CWC": "ADVERTENCIA",
         "RS": "ALERTA"
       },
@@ -2368,7 +2383,7 @@ export const LOGUEO_POLICY = {
     "max_run_length_m": 1.6,
     "water_table_default_m": 97.0,
     "dry_offset_m": 5.0,
-    "excel_fallback_nf_m": 80.0,
+    "excel_fallback_nf_m": 97.0,
     "quality_bands": [
       {
         "min": 81,

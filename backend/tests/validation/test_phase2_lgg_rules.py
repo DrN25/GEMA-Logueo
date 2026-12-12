@@ -120,7 +120,7 @@ def test_canonical_row_is_100_percent_valid_across_operations():
         ("rqd.low_swd", [_valid_row(rqd_m=0.2, lrf_m=0.5, frf=11, small_frag_m=0.7, resistencia="R4", intemperismo="SWD")], "lgg.rqd_m.COD.19", "rqd_m.COD.20", "intemperismo", Severity.ADVERTENCIA, True),
         ("rqd.low_uwf", [_valid_row(rqd_m=0.2, lrf_m=0.5, frf=11, small_frag_m=0.7, resistencia="R5", intemperismo="UWF")], "lgg.rqd_m.COD.21", "rqd_m.COD.22", "intemperismo", Severity.ALERTA, False),
         ("rqd.high_fr", [_valid_row(rqd_m=1.4, lrf_m=0.0, frf=0, frac_nat=14, frac_buz30=14, frac_buz60=0, frac_buz90=0)], "lgg.rqd_m.COD.23", "rqd_m.COD.24", "rqd_m", Severity.ADVERTENCIA, True),
-        ("rqd.low_fr", [_valid_row(rqd_m=0.2, lrf_m=0.5, frf=11, small_frag_m=0.7, frac_nat=2, frac_buz30=2, frac_buz60=0, frac_buz90=0)], "lgg.rqd_m.COD.25", "rqd_m.COD.26", "rqd_m", Severity.ADVERTENCIA, True),
+        ("rqd.low_fr", [_valid_row(rqd_m=0.2, lrf_m=0.0, frf=0, small_frag_m=1.2, frac_nat=2, frac_buz30=2, frac_buz60=0, frac_buz90=0)], "lgg.rqd_m.COD.25", "rqd_m.COD.26", "rqd_m", Severity.ADVERTENCIA, True),
         # §5-7 lrf_m, small_frag_m, frf
         ("lrf.gt_rec", [_valid_row(rec_m=1.0, rqd_m=0.0, lrf_m=1.2, frf=25)], "lgg.rec_m.COD.9", "lrf_m.CRU.1", "lrf_m", Severity.ADVERTENCIA, True),
         ("lrf.gt_perf", [_valid_row(lrf_m=1.6, frf=33)], "lgg.lrf_m.COD.4", "lrf_m.COD.5", "lrf_m", Severity.ALERTA, False),
@@ -235,7 +235,7 @@ def test_lgg_rec_zero_cascade_and_lithology_targets():
 
 
 def test_lithology_project_isolation_coverage_and_indeterminado():
-    # Ferrobamba accepts OVD as coverage; Chalcobamba & Charcas exclude OVD from coverage/catalog.
+    # Ferrobamba, Chalcobamba, and Charcas accept OVD as coverage (k=-1 in Chalcobamba/Charcas).
     ovd_row = _valid_row(
         lito1="OVD", lito2="OVD", lito3="-",
         resistencia="-1", tipo_est1="-1", intemperismo="-1",
@@ -244,8 +244,11 @@ def test_lithology_project_isolation_coverage_and_indeterminado():
         frac_nat=-1, frac_buz30=-1, frac_buz60=-1, frac_buz90=-1,
     )
     assert _eval([ovd_row], proyecto="Ferrobamba").findings == []
+    assert _eval([ovd_row], proyecto="Chalcobamba").findings == []
+    assert _eval([ovd_row], proyecto="Charcas").findings == []
 
-    res_ch = _eval([ovd_row], proyecto="Chalcobamba")
+    # Invalid/non-catalog lithology like LA is still rejected in Chalcobamba/Charcas
+    res_ch = _eval([_valid_row(lito1="LA", lito2="LA", lito3="LA")], proyecto="Chalcobamba")
     assert "lgg.lito1.COD.1" in _codes(res_ch)
 
     # Chalcobamba DI/DI/DIO_1 is valid in Chalcobamba.
@@ -286,8 +289,20 @@ def test_resistance_weathering_matrix_and_rugosity_jrc_table():
     assert "lgg.resistencia.COD.5" in _codes(res_alert)
     assert res_alert.can_save is False
 
-    res_adv = _eval([_valid_row(resistencia="R3", intemperismo="HWA", rqd_m=0.9)])
+    # LRF > 0, FRF > 0, or coverage OVD exempt rqd.low_fr (COD.25/.26)
+    assert "lgg.rqd_m.COD.25" not in _codes(_eval([_valid_row(rqd_m=0.2, lrf_m=0.5, frf=11, small_frag_m=0.7, frac_nat=0, frac_buz30=0, frac_buz60=0, frac_buz90=0)]))
+    assert "lgg.rqd_m.COD.25" not in _codes(_eval([_valid_row(
+        lito1="OVD", lito2="OVD", lito3="OVD", rqd_m=0.1, rec_m=1.5, lrf_m=0.0, frf=0, small_frag_m=1.4,
+        frac_nat=0, frac_buz30=0, frac_buz60=0, frac_buz90=0, resistencia="-1", intemperismo="MWM", tipo_est1="-1",
+    )]))
+
+    res_adv = _eval([_valid_row(resistencia="R4", intemperismo="HWA", rqd_m=0.9)])
     assert "lgg.resistencia.CRU.1" in _codes(res_adv)
+    # R1+SWD, R1+MWM, R2+UWF, R3+HWA are now accepted without warning
+    assert "lgg.resistencia.CRU.1" not in _codes(_eval([_valid_row(resistencia="R1", intemperismo="SWD", rqd_m=0.9)]))
+    assert "lgg.resistencia.CRU.1" not in _codes(_eval([_valid_row(resistencia="R1", intemperismo="MWM", rqd_m=0.9)]))
+    assert "lgg.resistencia.CRU.1" not in _codes(_eval([_valid_row(resistencia="R2", intemperismo="UWF", rqd_m=0.9)]))
+    assert "lgg.resistencia.CRU.1" not in _codes(_eval([_valid_row(resistencia="R3", intemperismo="HWA", rqd_m=0.9)]))
 
     # Verify every rugosity 1..9 valid pair passes and mismatched pair warns
     for rug, allowed in svc.policy.rugosity_jrc10.items():
@@ -395,4 +410,44 @@ def test_excel_adapter_lgg_sheet_integration_and_exporter_grouping(tmp_path):
         assert any("[a.CRU.2] Avance mayor a 1.60 m" == m for m in cat_msgs)
     finally:
         out_wb.close()
+
+
+def test_lgg_standard_30col_frf_original_without_small_frag_col():
+    """Standard 30-col LGG with 'FRF (original)' and without small_frag_m must not shift into LITO1/Resist even if is_2026=True."""
+    from openpyxl import Workbook
+    from app.validator import validate_lgg_sheet_data
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "LGG"
+    ws.append([
+        "ID", "Taladro", "de:", "a:", "Longitud Recuperada (m)", "(RQD)\n∑ Frag's ≥ 10 cm\n(m)",
+        "Longitud Roca Fracturada (m)", "FRF (original)", "N° de Frac. Naturales",
+        "LITO 1", "LITO 2", "LITO 3", "Resist. Máx. Estimada (ISRM)",
+        "Tipo de estruct.", "Tipo de estruct. 2",
+        "N° Frac. Nat. (Buz<30°)", "N° Frac. N (30°<Buz<60°)", "N° Frac. Nat. (Buz>60°)",
+        "Abertura (mm.)", "Rugosidad (ISRM)", "JRC10", "Grado Intemp. (ISRM)",
+        "Tipo de Relleno 1", "Tipo de Relleno 2", "Espesor Relleno (mm)",
+        "Presen. Agua (ISRM)", "Geotécnico", "Comentarios", "Campaña", "Proyecto",
+    ])
+    ws.append([
+        1, "CHGT25-002", 0.0, 0.6, 0.55, 0.0, 0.6, 13, 0,
+        "OVD", "OVD", "OVD", "R1", -1, -1,
+        0, 0, 0, 1.0, -1, 3, "MWM", "ca", -1, 1.0,
+        "CDC", "WK", "", 2025, "Chalcobamba",
+    ])
+    resumen: Dict[str, Any] = {}
+    inc: List[Dict[str, Any]] = []
+    cnt = {"total_ok": 0, "total_vacios": 0, "total_sin_informacion": 0, "total_advertencias": 0, "total_alertas": 0}
+    total, runs, _, _, _ = validate_lgg_sheet_data(ws, True, resumen, inc, cnt)
+    assert total == 1
+    assert runs[0]["frf"] == 13
+    assert runs[0]["small_frag_m"] is None
+    codes = {i.get("rule_code") for i in inc}
+    assert "small_frag_m.LIM.1" not in codes
+    assert "small_frag_m.OBL.2" not in codes
+    assert "frf.LIM.1" not in codes
+    assert "frf.CRU.1" not in codes
+    assert "lito1.COD.2" not in codes
+    assert "rqd_m.COD.26" not in codes
 

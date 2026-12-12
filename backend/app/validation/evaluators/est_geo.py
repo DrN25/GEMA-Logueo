@@ -139,12 +139,21 @@ def eval_lito1_cov_rock_traits(snap: ValidationSnapshot, rule: RuleSpec, policy:
 
 def eval_lito1_diff_lgg(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCatalogs, op: Operation, outcomes) -> EvaluatorResult:
     def check(row: EstPreparedRow, idx: int, ctx: EstContext, pol: PolicyCatalogs, rl: RuleSpec, oper: Operation):
-        if row.matched_lgg is None or not row.matched_lgg.lito_valid or row.lito_combo is None:
+        if (
+            row.matched_lgg is None
+            or ctx.proj_idx is None
+            or not row.lito1.is_valid
+            or row.lito1.value not in ctx.proj_idx.lito1_set
+            or row.matched_lgg.lito1 not in ctx.proj_idx.lito1_set
+            or not row.struct_valid_code
+        ):
             return (), True
-        est_tri = (str(row.lito1.value), str(row.lito2.value), str(row.lito3.value))
-        lgg_tri = (row.matched_lgg.lito1, row.matched_lgg.lito2, row.matched_lgg.lito3)
-        if est_tri != lgg_tri:
-            return [est_finding(rl, oper, row, f"Tríada EST {est_tri} difiere de corrida LGG {lgg_tri}.", valor_actual="/".join(est_tri))], False
+        if row.tipo_estructura.value in {"CON", "VN"}:
+            return (), False
+        est_l1 = str(row.lito1.value)
+        lgg_l1 = row.matched_lgg.lito1
+        if est_l1 != lgg_l1:
+            return [est_finding(rl, oper, row, f"Lito 1 EST ({est_l1}) difiere de corrida LGG ({lgg_l1}).", valor_actual=row.lito1.raw)], False
         return (), False
     return evaluate_est_rows(snap, rule, policy, op, check)
 
@@ -514,18 +523,21 @@ def _make_dur_wth_eval(target_status: str, error_col: str) -> EvaluatorFn:
     return _eval
 
 
-def eval_dur_gt_lgg_res(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCatalogs, op: Operation, outcomes) -> EvaluatorResult:
-    def check(row: EstPreparedRow, idx: int, ctx: EstContext, pol: PolicyCatalogs, rl: RuleSpec, oper: Operation):
-        if row.matched_lgg is None or not row.matched_lgg.res_valid or not row.dureza_valid_code:
-            return (), True
-        d_rank = STRENGTH_RANK.get(str(row.dureza_pared.value))
-        l_rank = STRENGTH_RANK.get(row.matched_lgg.resistencia)
-        if d_rank is None or l_rank is None:
-            return (), True
-        if d_rank > l_rank:
-            return [est_finding(rl, oper, row, f"Dureza de pared ({row.dureza_pared.value}) supera resistencia LGG ({row.matched_lgg.resistencia}).", valor_actual=row.dureza_pared.raw)], False
-        return (), False
-    return evaluate_est_rows(snap, rule, policy, op, check)
+def _make_dur_gt_lgg_res_eval(min_diff: int, max_diff: Optional[int] = None) -> EvaluatorFn:
+    def _eval(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCatalogs, op: Operation, outcomes) -> EvaluatorResult:
+        def check(row: EstPreparedRow, idx: int, ctx: EstContext, pol: PolicyCatalogs, rl: RuleSpec, oper: Operation):
+            if row.matched_lgg is None or not row.matched_lgg.res_valid or not row.dureza_valid_code:
+                return (), True
+            d_rank = STRENGTH_RANK.get(str(row.dureza_pared.value))
+            l_rank = STRENGTH_RANK.get(row.matched_lgg.resistencia)
+            if d_rank is None or l_rank is None:
+                return (), True
+            diff = d_rank - l_rank
+            if diff >= min_diff and (max_diff is None or diff <= max_diff):
+                return [est_finding(rl, oper, row, f"Dureza de pared ({row.dureza_pared.value}) supera en +{diff} rangos a resistencia LGG ({row.matched_lgg.resistencia}).", valor_actual=row.dureza_pared.raw)], False
+            return (), False
+        return evaluate_est_rows(snap, rule, policy, op, check)
+    return _eval
 
 
 # ── §§23-24 geotecnico & comentario ───────────────────────────────────────────
@@ -626,7 +638,8 @@ EST_GEO_EVALUATORS: Dict[str, EvaluatorFn] = {
     "est.dur.m1_rock": _make_m1_rock_eval("dureza_pared", "Dureza de pared", require_non_se=False),
     "est.dur.wth_alerta": _make_dur_wth_eval("ALERTA", "dureza_pared"),
     "est.dur.wth_adv": _make_dur_wth_eval("ADVERTENCIA", "weathering"),
-    "est.dur.gt_lgg_res": eval_dur_gt_lgg_res,
+    "est.dur.gt_lgg_res_2": _make_dur_gt_lgg_res_eval(2, 2),
+    "est.dur.gt_lgg_res_3": _make_dur_gt_lgg_res_eval(3, None),
     "est.agua.obl": _make_text_obl_eval("agua", allow_m1=True),
     "est.agua.cat": _make_cat_or_m1_eval("agua", "agua_valid_code", "agua subterránea"),
     "est.agua.m1_rock": _make_m1_rock_eval("agua", "Presencia de agua", require_non_se=False),

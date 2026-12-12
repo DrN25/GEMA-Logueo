@@ -322,43 +322,48 @@ def test_calculator_and_excel_rmr_integration():
     assert "error" in res_bad_fill
 
     # Excel workbook integration via read_rmr_sheet -> _raw_dict -> SSOT validate_rmr_sheet_data
+    # System SSOT NF = 97.0m (dry < 92.0m, DPH 92-97m, WTM >= 97m), independent of DATOS LG sheet,
+    # plus missing Campana col stays INDETERMINADO and restarted Corrida=1 matches exact (de, a).
     from openpyxl import Workbook
     from app.validator import validate_rmr_sheet_data
 
     wb = Workbook()
-    ws_datos = wb.active
-    ws_datos.title = "DATOS LG"
-    ws_datos.append(["SECO", 75, "HÚMEDO", 80])
-
-    ws_rmr = wb.create_sheet("Validación_RMR")
+    ws_rmr = wb.active
+    ws_rmr.title = "Validación_RMR"
     ws_rmr.append([
         "Sondaje", "Corrida", "Lito 1", "Lito 2", "Lito 3", "Desde", "Hasta", "Long Corrida",
         "Rec m", "Rec %", "RQD m", "RQD %", "LRF m", "FRF", "Frac Nat", "Total Fracturas",
         "FF/1m", "Espaciamiento mm", "Resistencia", "Tipo Estructura", "Abertura mm",
         "Rugosidad", "Relleno", "Clasificación Relleno", "Intemperismo", "JRC10",
-        "Espesor Relleno", "Presencia Agua", "Campaña",
+        "Espesor Relleno", "Presencia Agua",
         "Resistencia", "RQD", "Espaciamiento", "Abertura", "Rugosidad", "Relleno",
         "Intemperismo", "Persistencia", "Condición de Juntas", "Agua", "RMR 76 Total", "Calidad de Roca",
         "Resistencia", "RQD", "Espaciamiento", "Abertura", "Rugosidad", "Relleno",
         "Intemperismo", "Persistencia", "Condición de Juntas", "Agua", "RMR 89 Total", "Calidad de Roca",
     ])
     ws_rmr.append([
-        "DDGT-CBIS26-001", 1, "MZB", "MZB", "MZB_EQ", 74.5, 76.0, 1.5,
+        "DDGT-CBIS26-001", 1, "MZB", "MZB", "MZB_EQ", 91.5, 93.0, 1.5,
         1.5, 100, 0.35, 23, 0.2, 5, 3, "#VALUE!",
         5, 188, "R4", "JN", 2.0,
         4, "qz", 1, "SWD", 7,
-        2.0, "DPH", 2025,
+        2.0, "DPH",
         7, 6, 12, 1, 4, 2, 4, 3, 14, 7, 46, "Regular",
         7, 6, 8, 1, 5, 2, 5, 3, 16, 10, 47, "Regular",
     ])
-    lgg_runs = [_valid_lgg_run(de=74.5, a=76.0, relleno1="qz")]
+    lgg_runs = [
+        _valid_lgg_run(corrida=1, de=0.0, a=1.5, relleno1="ca"),
+        _valid_lgg_run(corrida=1, de=91.5, a=93.0, relleno1="qz"),
+    ]
     resumen: Dict[str, Any] = {}
     inc: List[Dict[str, Any]] = []
     r_cnt = {"total_ok": 0, "total_vacios": 0, "total_sin_informacion": 0, "total_advertencias": 0, "total_alertas": 0}
     total = validate_rmr_sheet_data(ws_rmr, lgg_runs, resumen, inc, r_cnt)
     assert total == 1
     codes = {i.get("rule_code") for i in inc}
-    # Raw #VALUE! survived rmr_reader sanitization, 'qz' != clasif 1 caught, NF=80 (DPH @ 76m) honored!
+    # Raw #VALUE! survived, 'qz' != clasif 1 caught, SSOT NF=97 (DPH @ 93m) honored,
+    # missing Campana column does NOT trigger rmr_herencia.CRU.2, and restarted Corrida=1 matched (91.5, 93.0)
     assert "rmr_herencia.LIM.1" in codes
     assert "clasificacion_relleno.CAL.1" in codes
     assert "presencia_agua.CAL.1" not in codes
+    assert "rmr_herencia.CRU.2" not in codes
+    assert "rmr_herencia.CRU.1" not in codes

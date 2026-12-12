@@ -51,8 +51,9 @@ describe('Phase 2 LGG UI SSOT helpers & Excel normalizations (02_01)', () => {
     const ferroL1 = getProjectLithologyOptions('Ferrobamba').lito1Options;
     const chalcoL1 = getProjectLithologyOptions('Chalcobamba').lito1Options;
     expect(ferroL1).toContain('OVD');
-    expect(chalcoL1).not.toContain('OVD');
+    expect(chalcoL1).toContain('OVD');
     expect(chalcoL1).toContain('QT');
+    expect(resolveLithologyDerived('OVD', 'OVD', '-', 'Chalcobamba').factorK).toBe(-1);
 
     // Selecting QT has single lito2='QT' and ambiguous lito3 (['-', 'QT']), clearing stale child
     const afterQt = applyLggCascadeOnCellChange(

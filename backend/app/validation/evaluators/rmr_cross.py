@@ -403,6 +403,9 @@ def eval_rmr_categorical_heritage(
                 continue
 
             if kind == "year":
+                if row.raw.get("_has_campana_col") is False:
+                    indet = True
+                    continue
                 if lgg.campana_status.value != "VALID" or lgg.campana_year is None:
                     indet = True
                     continue

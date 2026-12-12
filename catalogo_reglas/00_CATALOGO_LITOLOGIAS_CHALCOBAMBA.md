@@ -2,7 +2,7 @@
 
 ## 1. Reglas Generales de Uso
 
-- **Alcance:** Catálogo maestro para el depósito **Chalcobamba** (aplica también a **Charcas**) construido a partir de la tabla oficial de leyenda (**Hoja 1**, con `GSK = 11.15` corregido desde `11.5` y `LMT_Mg` estandarizado a `LMT_MG`), más la excepción `QT` aprobada para LGG. Existen **101 combinaciones válidas**. No incluye `OVD` ni `NR` porque no poseen Factor K en la Hoja 1; por excepción normativa para LGG se habilitan `QT | QT | QT` y `QT | QT | -` en `SEDIMENTARIOS` con `Factor K = -1` (sin Factor K asignado).
+- **Alcance:** Catálogo maestro para el depósito **Chalcobamba** (aplica también a **Charcas**) construido a partir de la tabla oficial de leyenda (**Hoja 1**, con `GSK = 11.15` corregido desde `11.5` y `LMT_Mg` estandarizado a `LMT_MG`), más las excepciones de cobertura `QT` y `OVD` aprobadas para LGG/Estructural. Existen **103 combinaciones válidas**. Ni `QT` ni `OVD` poseen Factor K asignado en la Hoja 1, por lo que se habilitan en `SEDIMENTARIOS` con `Factor K = -1`. (`NR` permanece fuera de catálogo).
 - **Orden estricto (cascada):** Primero se elige **Lito 1**, luego **Lito 2** y finalmente **Lito 3**. Cada elección restringe las opciones válidas del siguiente nivel.
 - **Campos obligatorios y formato exacto:** Los tres campos son obligatorios y se usan en **MAYÚSCULAS** exactas (por ejemplo, `LMT_MG`, `MZQ_1A`). No se aceptan variaciones de escritura (`LMTM`, `LMT-M`, espacios) ni códigos fuera de este catálogo.
 - **Significado de `-`, vacío y `-1`:** El símbolo **`-`** en `Lito 3` significa explícitamente *sin subtipo litológico* (cuando la combinación lo define así). Un campo vacío (`""`) no es válido ni debe interpretarse como `-1` (*sin información*).
@@ -11,7 +11,7 @@
   - `Hoja 1 (HBX / LMT)`, `Hoja 1 (HBX / SHL)`, `Hoja 1 (HBX / varios)`, `Hoja 1 (MBX / varios)`: Expansión fiel de la barra `/` en `Lito 1` para brechas *crackle* e ígneas (los `varios` corresponden a los 5 intrusivos de Chalcobamba: `DI`, `MZM`, `MZH`, `MZB`, `MZQ`).
   - `Hoja 1 (Intrusivo)`: Expansión de `INTRUSIVO | EPG/EGT | varios` a los 5 intrusivos de Chalcobamba con sus propios subtipos `Lito 3`.
   - `Hoja 1 + Ferro`: Combinación `SHL | HFL | -` (`K = 12.63`, `METAMORFICAS`) alineada con `-` como en Ferrobamba para distinguir Hornfels (`12.63`) de `SHL | HFL | SHL_MA` (`14.84`, `SEDIMENTARIOS`).
-  - `Excepción LGG`: Combinación `QT` (cuaternario) habilitada en todos los depósitos dentro de `SEDIMENTARIOS` con `Factor K = -1` (sin Factor K asignado).
+  - `Excepción LGG`: Combinaciones de cobertura `QT` (cuaternario) y `OVD` (overburden) habilitadas en todos los depósitos dentro de `SEDIMENTARIOS` con `Factor K = -1` (sin Factor K asignado).
 
 ---
 
@@ -19,20 +19,20 @@
 
 ### Listas cerradas por columna
 
-- **Lito 1 (12 códigos):** `DI`, `HBX`, `LMT`, `MBX`, `MZB`, `MZH`, `MZM`, `MZQ`, `QT`, `SHL`, `SND`, `TBX`
-- **Lito 2 (20 códigos):** `DI`, `EGT`, `EPG`, `ESK`, `GSK`, `HBX`, `HFL`, `LMT`, `MBC`, `MBL`, `MBX`, `MSK`, `MZB`, `MZH`, `MZM`, `MZQ`, `PSK`, `QT`, `QZT`, `TBX`
-- **Lito 3 (37 códigos):** `-`, `DIO_1`, `DIO_2`, `DIO_P`, `HBX_CG`, `HBX_CI`, `HBX_CM`, `HBX_CP`, `HBX_CS`, `HBX_MG`, `HBX_MI`, `HBX_MM`, `HBX_MP`, `HBX_MS`, `HBX_P`, `HBX_U`, `LMT_C`, `LMT_M`, `LMT_MG`, `LMT_S`, `LMT_U`, `MBX`, `MZB_1`, `MZB_2`, `MZH`, `MZH_J`, `MZH_K`, `MZM_1`, `MZM_2`, `MZQ_1A`, `MZQ_1B`, `MZQ_2`, `MZQ_3A`, `MZQ_3B`, `QT`, `SHL_MA`, `TBX`
+- **Lito 1 (13 códigos):** `DI`, `HBX`, `LMT`, `MBX`, `MZB`, `MZH`, `MZM`, `MZQ`, `OVD`, `QT`, `SHL`, `SND`, `TBX`
+- **Lito 2 (21 códigos):** `DI`, `EGT`, `EPG`, `ESK`, `GSK`, `HBX`, `HFL`, `LMT`, `MBC`, `MBL`, `MBX`, `MSK`, `MZB`, `MZH`, `MZM`, `MZQ`, `OVD`, `PSK`, `QT`, `QZT`, `TBX`
+- **Lito 3 (38 códigos):** `-`, `DIO_1`, `DIO_2`, `DIO_P`, `HBX_CG`, `HBX_CI`, `HBX_CM`, `HBX_CP`, `HBX_CS`, `HBX_MG`, `HBX_MI`, `HBX_MM`, `HBX_MP`, `HBX_MS`, `HBX_P`, `HBX_U`, `LMT_C`, `LMT_M`, `LMT_MG`, `LMT_S`, `LMT_U`, `MBX`, `MZB_1`, `MZB_2`, `MZH`, `MZH_J`, `MZH_K`, `MZM_1`, `MZM_2`, `MZQ_1A`, `MZQ_1B`, `MZQ_2`, `MZQ_3A`, `MZQ_3B`, `OVD`, `QT`, `SHL_MA`, `TBX`
 
 ### Grupos geológicos
 
 | Grupo Geológico | Combinaciones | Rango Factor K |
 | :--- | :---: | :---: |
 | `INTRUSIVOS` | 15 | `7.60 – 12.29` |
-| `SEDIMENTARIOS` | 8 | `14.25 – 16.83` (`QT`: `-1`) |
+| `SEDIMENTARIOS` | 10 | `14.25 – 16.83` (`QT`, `OVD`: `-1`) |
 | `METAMORFICAS` | 20 | `11.15 – 13.34` |
 | `BRECHAS` | 28 | `11.41 – 13.72` |
 | `ENDOSKARN` | 30 | `9.87` |
-| **Total** | **101** | — |
+| **Total** | **103** | — |
 
 ---
 
@@ -90,12 +90,14 @@ Cada `Lito 1` habilita únicamente los `Lito 2` y `Lito 3` listados debajo:
   - `HBX` → `HBX_MM`, `HBX_MG`, `HBX_MP`, `HBX_MI`, `HBX_MS`, `HBX_P`, `HBX_CM`, `HBX_CG`, `HBX_CP`, `HBX_CI`, `HBX_CS`, `HBX_U` (`K = 11.41`) `[BRECHAS]`
 - **`MBX`** *(1 combinación)*
   - `MBX` → `MBX` (`K = 11.41`) `[BRECHAS]`
+- **`OVD`** *(2 combinaciones; excepción sin Factor K)*
+  - `OVD` → `OVD` (`K = -1`), `-` (`K = -1`) `[SEDIMENTARIOS]`
 - **`QT`** *(2 combinaciones; excepción sin Factor K)*
   - `QT` → `QT` (`K = -1`), `-` (`K = -1`) `[SEDIMENTARIOS]`
 
 ---
 
-## 4. Catálogo Maestro de las 101 Combinaciones Válidas y Factor K
+## 4. Catálogo Maestro de las 103 Combinaciones Válidas y Factor K
 
 | # | Grupo | Lito 1 | Lito 2 | Lito 3 | Factor K | Fuente |
 | :---: | :--- | :--- | :--- | :--- | :---: | :--- |
@@ -200,3 +202,5 @@ Cada `Lito 1` habilita únicamente los `Lito 2` y `Lito 3` listados debajo:
 | 99 | ENDOSKARN | `MZQ` | `EGT` | `MZQ_2` | `9.87` | Hoja 1 (Intrusivo) |
 | 100 | ENDOSKARN | `MZQ` | `EGT` | `MZQ_3A` | `9.87` | Hoja 1 (Intrusivo) |
 | 101 | ENDOSKARN | `MZQ` | `EGT` | `MZQ_3B` | `9.87` | Hoja 1 (Intrusivo) |
+| 102 | SEDIMENTARIOS | `OVD` | `OVD` | `OVD` | `-1` | Excepción LGG |
+| 103 | SEDIMENTARIOS | `OVD` | `OVD` | `-` | `-1` | Excepción LGG |

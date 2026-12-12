@@ -51,11 +51,11 @@ class TestPolicyAndUiSchemaParity:
         assert len(fb.lito3_set) == 26
         assert fb.coverage_codes == frozenset({"OVD", "QT"})
 
-        assert len(ch.triples) == 101
-        assert len(ch.lito1_set) == 12
-        assert len(ch.lito2_set) == 20
-        assert len(ch.lito3_set) == 37
-        assert ch.coverage_codes == frozenset({"QT"})
+        assert len(ch.triples) == 103
+        assert len(ch.lito1_set) == 13
+        assert len(ch.lito2_set) == 21
+        assert len(ch.lito3_set) == 38
+        assert ch.coverage_codes == frozenset({"OVD", "QT"})
 
         assert resolve_project_key("Chalcobamba") == "chalcobamba"
         assert resolve_project_key("Charcas") == "chalcobamba"

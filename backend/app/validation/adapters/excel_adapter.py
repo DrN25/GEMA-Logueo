@@ -341,6 +341,7 @@ def normalize_excel_rmr_row(
     out["_celda_padre"] = str(rmr_row.get("_celda_padre") or taladro or "").strip()
     default_hija = f"{taladro}-RMR{corr_lbl}" if taladro else f"RMR{fila_excel}"
     out["_celda_hija"] = str(rmr_row.get("_celda_hija") or default_hija).strip()
+    out["_has_campana_col"] = bool(rmr_row["_has_campana_col"]) if "_has_campana_col" in rmr_row else True
     return out
 
 

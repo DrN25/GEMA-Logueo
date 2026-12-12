@@ -33,10 +33,11 @@ def read_est_sheet(
     """
     h_idx, e_map = find_header_row_and_mapping(ws_est, EST_PATTERNS)
     est_claves_detectadas = set(e_map.keys())
-    fallback_est = FALLBACK_EST_MAP_2026 if is_2026 else FALLBACK_EST_MAP
-    for k, v in fallback_est.items():
-        if k not in e_map:
-            e_map[k] = v
+    if len(est_claves_detectadas) < 5:
+        fallback_est = FALLBACK_EST_MAP_2026 if is_2026 else FALLBACK_EST_MAP
+        for k, v in fallback_est.items():
+            if k not in e_map:
+                e_map[k] = v
 
     est_extra = [k for k in CAMPOS_EXTRA_A_CAPTURAR.get("Estructural", []) if k in est_claves_detectadas]
 

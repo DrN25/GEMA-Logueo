@@ -536,8 +536,13 @@ def eval_rqd_low_fr(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCata
             or row.rec_dec is None or row.rec_dec < MIN_REC_FOR_FRAC
             or not row.perf_dec or (row.rec_dec / row.perf_dec) < PCT_REC_HIGH
             or not row.frac_nat.is_valid or row.frac_nat.value is None or int(row.frac_nat.value) < 0
+            or row.lrf_dec is None or row.lrf_dec < 0
+            or not row.lito1.is_valid
         ):
             return (), True
+        frf_pos = bool(row.frf.is_valid and row.frf.value is not None and int(row.frf.value) > 0)
+        if row.is_coverage or row.lrf_dec > 0 or frf_pos:
+            return (), False
         if row.rqd_pct < PCT_LOW_RQD:
             density = Decimal(int(row.frac_nat.value)) / row.rec_dec
             if density <= FRAC_DENSITY_LOW:
