@@ -61,16 +61,17 @@ export interface Corrida {
 
 export const FORMA_LABELS: Record<number, string> = EST_FORMA_LABELS;
 
-export const getLithologyStyle = (val: string, darkMode: boolean = true) =>
-  getLithologyCellStyle(val, darkMode);
+export const getLithologyStyle = (val: string, darkMode: boolean = true, proyecto?: string) =>
+  getLithologyCellStyle(val, darkMode, { proyecto });
 
-export const getLithologyStyleNullable = (val: string | undefined, darkMode: boolean = true) =>
-  getLithologyCellStyle(val, darkMode, { nullable: true });
+export const getLithologyStyleNullable = (val: string | undefined, darkMode: boolean = true, proyecto?: string) =>
+  getLithologyCellStyle(val, darkMode, { nullable: true, proyecto });
 
 interface GetStructuralColumnsProps {
   darkMode?: boolean;
   activeTaladroName?: string;
   corridas?: Corrida[];
+  proyecto?: string;
   deleteRow?: (index: number) => void;
   insertDiscontinuidadRow?: (index: number) => void;
 }
@@ -86,6 +87,7 @@ export function getStructuralColumns({
   darkMode = true,
   activeTaladroName = '',
   corridas = [],
+  proyecto,
   deleteRow = () => {},
   insertDiscontinuidadRow = () => {},
 }: GetStructuralColumnsProps): GridColumn<{ disc: Discontinuidad; originalIndex: number }>[] {
@@ -204,7 +206,7 @@ export function getStructuralColumns({
             ? findMatchingLggRunByDepth(depthNum, corridas)
             : null;
         const lito1 = (row.disc as any).lito1 ?? row.disc.litologia ?? matchingCorrida?.lito1 ?? '';
-        return getLithologyStyleNullable(lito1, darkMode);
+        return getLithologyStyleNullable(lito1, darkMode, proyecto);
       },
       renderCell: (row) => {
         const depthNum = Number(row.disc.profundidad);
@@ -237,7 +239,7 @@ export function getStructuralColumns({
       width: 'w-24',
       type: 'readonly',
       headerBgClass: GRID_HEADER_TONE.purple,
-      getCellStyle: (row) => getLithologyStyleNullable((row.disc as any).lito2 ?? '', darkMode),
+      getCellStyle: (row) => getLithologyStyleNullable((row.disc as any).lito2 ?? '', darkMode, proyecto),
       getDisplayValue: (row) => (
         <span className="font-bold">{formatEstValueDisplay((row.disc as any).lito2 ?? '')}</span>
       ),
@@ -248,7 +250,7 @@ export function getStructuralColumns({
       width: 'w-24',
       type: 'readonly',
       headerBgClass: GRID_HEADER_TONE.purple,
-      getCellStyle: (row) => getLithologyStyleNullable((row.disc as any).lito3 ?? '', darkMode),
+      getCellStyle: (row) => getLithologyStyleNullable((row.disc as any).lito3 ?? '', darkMode, proyecto),
       getDisplayValue: (row) => (
         <span className="font-bold">{formatEstValueDisplay((row.disc as any).lito3 ?? '')}</span>
       ),

@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { TrendingUp, Search, RotateCcw, Database, Settings, Eye, EyeOff } from 'lucide-react';
 import { LITHOLOGY_CATALOG } from '../../utils/catalogData';
 import RmrGrid from './components/RmrGrid';
 import RmrCharts from './components/RmrCharts';
 import { useRmrState } from './useRmrState';
 import SectionHeader from '../../components/ui/SectionHeader';
+import { LithologyTag } from '../../components/ui/LithologyTag';
 
 function getRockClass(rmrScore: number): string {
   if (rmrScore >= 81) return 'Muy Buena';
@@ -69,6 +70,8 @@ export default function RmrAnalysis({
     setHoveredPointPh,
     handleApplyFilters,
     handleClearFilters,
+    appliedLito,
+    toggleQuickLito,
     filteredCorridas,
     calculatedRows,
     avgRmr89,
@@ -80,6 +83,16 @@ export default function RmrAnalysis({
     corridas,
     waterTableM,
   });
+
+  const rmrLitoCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    (corridas || []).forEach((r) => {
+      const code = (r.lito1 || '').trim().toUpperCase();
+      if (!code || code === '-1' || code === '-') return;
+      counts[code] = (counts[code] || 0) + 1;
+    });
+    return Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  }, [corridas]);
 
   return (
     <div className="h-full w-full flex flex-col select-none min-h-0 min-w-0 overflow-hidden gap-2.5">
@@ -172,6 +185,25 @@ export default function RmrAnalysis({
                   <span>Limpiar</span>
                 </button>
               </div>
+
+              {rmrLitoCounts.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-navy-800/70">
+                  {rmrLitoCounts.slice(0, 8).map(([code, count]) => {
+                    const active = appliedLito.trim().toUpperCase() === code;
+                    const dimmed = Boolean(appliedLito) && !active;
+                    return (
+                      <LithologyTag
+                        key={code}
+                        code={code}
+                        count={count}
+                        active={active}
+                        dimmed={dimmed}
+                        onClick={() => toggleQuickLito(code)}
+                      />
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Tarjetas KPIs alineadas al borde inferior del panel de gráficos */}

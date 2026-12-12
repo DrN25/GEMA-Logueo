@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Layers, Activity } from 'lucide-react';
+import { Layers, Activity, BookOpen } from 'lucide-react';
 import BulkAuditor from './BulkAuditor';
 import PltBulkAuditor from './PltBulkAuditor';
 import AuditYearSelector, { ALL_AUDIT_YEARS } from './components/AuditYearSelector';
+import ReglasCatalogoView from './components/ReglasCatalogoView';
 import SegmentedTabs from '../../components/ui/SegmentedTabs';
 
 interface AuditoriaHubProps {
@@ -10,8 +11,10 @@ interface AuditoriaHubProps {
 }
 
 export default function AuditoriaHub({ apiBase }: AuditoriaHubProps) {
-    const [auditMode, setAuditMode] = useState<'logueo' | 'plt'>(() => {
-        return (localStorage.getItem('gema_logueo_active_audit_mode') as 'logueo' | 'plt') || 'logueo';
+    const [auditMode, setAuditMode] = useState<'logueo' | 'plt' | 'reglas'>(() => {
+        const saved = localStorage.getItem('gema_logueo_active_audit_mode');
+        if (saved === 'logueo' || saved === 'plt' || saved === 'reglas') return saved;
+        return 'logueo';
     });
 
     const [selectedYears, setSelectedYears] = useState<string[]>(() => {
@@ -58,33 +61,46 @@ export default function AuditoriaHub({ apiBase }: AuditoriaHubProps) {
                                 icon: <Activity size={14} />,
                                 badge: 'QA/QC',
                             },
+                            {
+                                id: 'reglas',
+                                label: 'Catálogo de Reglas',
+                                icon: <BookOpen size={14} />,
+                                badge: 'SSOT',
+                            },
                         ]}
                     />
                 </div>
 
-                {/* Selector Global de Años (2020-2026) */}
-                <div className="flex items-center">
-                    <AuditYearSelector
-                        selectedYears={selectedYears}
-                        onYearsChange={setSelectedYears}
-                        compact={true}
-                    />
-                </div>
+                {/* Selector Global de Años (2020-2026) visible en auditorías */}
+                {auditMode !== 'reglas' && (
+                    <div className="flex items-center">
+                        <AuditYearSelector
+                            selectedYears={selectedYears}
+                            onYearsChange={setSelectedYears}
+                            compact={true}
+                        />
+                    </div>
+                )}
             </div>
 
             {/* Contenedor del Revisor Activo */}
-            <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+            <div className={`flex-1 flex flex-col min-w-0 ${auditMode === 'reglas' ? 'overflow-hidden min-h-0' : 'overflow-y-auto'}`}>
                 {auditMode === 'logueo' ? (
                     <BulkAuditor
                         apiBase={apiBase}
                         selectedYears={selectedYears}
                         onSelectedYearsChange={setSelectedYears}
                     />
-                ) : (
+                ) : auditMode === 'plt' ? (
                     <PltBulkAuditor
                         apiBase={apiBase}
                         selectedYears={selectedYears}
                         onSelectedYearsChange={setSelectedYears}
+                    />
+                ) : (
+                    <ReglasCatalogoView
+                        apiBase={apiBase}
+                        onBackToAudit={() => setAuditMode('logueo')}
                     />
                 )}
             </div>

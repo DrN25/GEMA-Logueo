@@ -3,6 +3,8 @@ import ConfigView from './features/config/ConfigView';
 import ImportModulePlaceholder from './features/import-export/ImportModulePlaceholder';
 
 import Sidebar from './components/layout/Sidebar';
+import NoTaladroSelectedView from './components/layout/NoTaladroSelectedView';
+import { getStoredDarkMode, persistTheme } from './utils/theme';
 import Topbar from './components/layout/Topbar';
 import MainDashboard from './features/dashboard/MainDashboard';
 import CollarView from './features/collar/CollarView';
@@ -91,8 +93,8 @@ export default function App() {
     return localStorage.getItem('geolog_active_taladro_name') || null;
   });
 
-  // Theme and UI States
-  const [darkMode, setDarkMode] = useState<boolean>(true);
+  // Theme and UI States (modo claro por defecto, persistido en localStorage)
+  const [darkMode, setDarkMode] = useState<boolean>(() => getStoredDarkMode());
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 1024 : false
   );
@@ -305,16 +307,9 @@ export default function App() {
       }
     : undefined;
 
-  // Initialize Dark Mode Class
+  // Initialize & persist theme class
   useEffect(() => {
-    const root = window.document.documentElement;
-    if (darkMode) {
-      root.classList.add('dark');
-      root.classList.remove('light');
-    } else {
-      root.classList.add('light');
-      root.classList.remove('dark');
-    }
+    persistTheme(darkMode);
   }, [darkMode]);
 
   // Params de filtro compartidos entre el listado paginado y los KPIs (patrón Mapeo)
@@ -1806,8 +1801,26 @@ export default function App() {
         {/* Screen Content Wrapper - Fluido sin paddings excesivos en tablet/móvil */}
         <div className={`flex-1 ${currentView === 'revision' ? 'p-0' : 'p-2.5 sm:p-4 lg:p-5'} relative flex flex-col overflow-hidden min-w-0`}>
 
-          {/* 1. Dashboard Principal (Solo se muestra en 'dashboard' o si no hay taladro activo y no es 'revision') */}
-          {((!activeTaladro && currentView !== 'revision') || currentView === 'dashboard') && (
+          {/* Empty state si el usuario navega a una pestaña sin taladro activo */}
+          {!activeTaladro && currentView !== 'dashboard' && currentView !== 'revision' && (
+            <NoTaladroSelectedView
+              sectionLabel={{
+                collar: 'Collar y Survey',
+                lgg: 'Logueo Geotécnico (LGG)',
+                lgest: 'Logueo Estructural (LG EST)',
+                rmr: 'Validación RMR (76 / 89)',
+                dashboard_rqd: 'Dashboard y Gráficos',
+                reports_pdf: 'Reportes PDF',
+                reports_plt: 'Ensayos PLT',
+                config: 'Configuración',
+                import: 'Importación',
+              }[currentView] || 'esta sección'}
+              onGoToDashboard={() => setCurrentView('dashboard')}
+            />
+          )}
+
+          {/* 1. Dashboard Principal */}
+          {currentView === 'dashboard' && (
             <div className="flex-1 flex flex-col min-h-0 overflow-y-auto">
               <MainDashboard
                 taladros={paginatedTaladros}
@@ -1988,6 +2001,8 @@ export default function App() {
       <CatalogsModal
         isOpen={showCatalogsModal}
         onClose={() => setShowCatalogsModal(false)}
+        darkMode={darkMode}
+        initialProject={activeTaladro?.proyecto}
       />
 
       {/* Formulas Modal Overlay */}

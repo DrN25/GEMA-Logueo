@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { BarChart3, ArrowLeft, Eye, EyeOff } from 'lucide-react';
+import { FullscreenButton, FullscreenModal } from '../../../components/ui/FullscreenModal';
 
 interface ConsolidatedDeviationsProps {
   kpis: any;
@@ -19,6 +21,7 @@ export default function ConsolidatedDeviations({
   isConsolidatedExpanded,
   setIsConsolidatedExpanded,
 }: ConsolidatedDeviationsProps) {
+  const [expandedChart, setExpandedChart] = useState<'incidents' | 'affected' | null>(null);
   if (!kpis || !kpis.consolidado_observaciones) return null;
 
   return (
@@ -139,9 +142,12 @@ export default function ConsolidatedDeviations({
               {/* CHART SIMULADO CON DIVS CSS */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="bg-slate-900/30 border border-navy-850 p-4 rounded-xl space-y-3">
-                  <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest">
-                    Ocurrencias Registradas por Año
-                  </h4>
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest">
+                      Ocurrencias Registradas por Año
+                    </h4>
+                    <FullscreenButton onClick={() => setExpandedChart('incidents')} />
+                  </div>
                   <div className="flex justify-between items-end h-40 border-b border-navy-850 pb-2">
                     {uniqueYears.map(yr => {
                       const val = kpis.consolidado_observaciones[yr]?.[selectedObservation]?.incidents || 0;
@@ -164,9 +170,12 @@ export default function ConsolidatedDeviations({
                 </div>
 
                 <div className="bg-slate-900/30 border border-navy-850 p-4 rounded-xl space-y-3">
-                  <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest">
-                    Taladros Afectados por Año
-                  </h4>
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest">
+                      Taladros Afectados por Año
+                    </h4>
+                    <FullscreenButton onClick={() => setExpandedChart('affected')} />
+                  </div>
                   <div className="flex justify-between items-end h-40 border-b border-navy-850 pb-2">
                     {uniqueYears.map(yr => {
                       const val = kpis.consolidado_observaciones[yr]?.[selectedObservation]?.affected_stations || 0;
@@ -242,6 +251,38 @@ export default function ConsolidatedDeviations({
           )}
         </div>
       )}
+
+      <FullscreenModal
+        isOpen={expandedChart !== null}
+        onClose={() => setExpandedChart(null)}
+        title={
+          expandedChart === 'incidents'
+            ? `Ocurrencias Registradas por Año — ${selectedObservation}`
+            : `Taladros Afectados por Año — ${selectedObservation}`
+        }
+      >
+        <div className="flex justify-around items-end h-[420px] border-b border-navy-800 pb-4 pt-8 px-4 gap-4">
+          {uniqueYears.map(yr => {
+            const metric = expandedChart === 'incidents' ? 'incidents' : 'affected_stations';
+            const val = kpis.consolidado_observaciones[yr]?.[selectedObservation || '']?.[metric] || 0;
+            const maxVal = Math.max(
+              ...uniqueYears.map(y => kpis.consolidado_observaciones[y]?.[selectedObservation || '']?.[metric] || 0),
+              1
+            );
+            const heightPct = val > 0 ? 8 + (val / maxVal) * 85 : 0;
+            return (
+              <div key={`fs-${yr}`} className="flex flex-col items-center flex-1 h-full justify-end">
+                <span className="text-sm font-black text-cyan-400 mb-2">{val}</span>
+                <div
+                  style={{ height: `${heightPct}%` }}
+                  className="w-12 rounded-t border-t-2 bg-cyan-500/25 border-cyan-500 transition-all"
+                />
+                <span className="text-xs font-bold text-slate-300 mt-3">{yr}</span>
+              </div>
+            );
+          })}
+        </div>
+      </FullscreenModal>
     </div>
   );
 }

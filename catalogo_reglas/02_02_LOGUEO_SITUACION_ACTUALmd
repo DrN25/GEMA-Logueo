@@ -1,0 +1,530 @@
+# LGG — Estado actual, decisiones y cambios (7 campos)
+
+**Campos documentados:** `de`, `a`, `rec_m`, `rqd_m`, `lrf_m`, `small_frag_m` y `frf`. · **Fuente:** inventario original y consolidado v6; ajustes aprobados posteriores.
+
+Este documento conserva **la tabla original de reglas y decisiones** y los cambios derivados de ese inventario. Las rutas y líneas de código son **referencias históricas no verificadas en el repositorio actual**. El comportamiento final que debe implementarse se encuentra exclusivamente en `LGG_02_Especificacion_Funcional_7_Campos_v5.md`.
+
+**Capas:** UI (editor), Front (validación y guardado), Back (revisión Excel, **solo informa incidencias**) y BD (estructura histórica). Las menciones históricas de «bloqueo» en Back se conservan literalmente en la tabla original, pero **no significan que Back guarde o bloquee operaciones**.
+
+## 1. `de` — Profundidad Inicial de Corrida (m)
+
+### 1.1. Tabla original — reglas existentes y decisiones
+
+Se conservan **todas las columnas, códigos, fichas, estados, decisiones y comentarios** del inventario recibido. El texto dentro de la tabla reproduce las decisiones documentadas, incluso cuando describe comportamientos que deben cambiarse.
+
+| ID | Nombre | Qué hace | Dónde opera | Cuándo aplica | Severidad actual · Efecto | Relación | Dónde en código | Ficha | Estado en sistema | Decisión | Comentario |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `de.OBL.1` | Campo obligatorio `de:` esta vacio | Campo obligatorio para guardar corrida; 0m es cota válida | Motor QAQC (Frontend) | Siempre (en toda corrida no vacante) | `CRITICA` · Bloquea guardado / Rechaza inserción | - | mandatoryRules.ts:52 | LGG-MAN-001 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | Cambiar severidad objetivo a `VACIO`. Agregar regla **independiente** de primera corrida = 0 (`de.COD.1` Front, `de.COD.2` Back); no fusionar con obligatoriedad. **Vacío y `-1` activan `VACIO` y bloquean** en esta capa; `-1` no es profundidad válida. |
+| `de.OBL.2` | Campo obligatorio `de:` esta vacio | Regla de obligatoriedad en backend | Revisión Excel (Backend) | Siempre (en toda corrida no vacante) | `CRITICA` · Bloquea guardado / Rechaza inserción | - | lgg_rules.py:75 | LGG-MAN-001 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | Cambiar solo severidad objetivo de `CRITICA` a `VACIO` y alinear con Front; se conserva la comprobación de obligatoriedad. **Vacío y `-1` activan `VACIO` y bloquean** en esta capa; `-1` no es profundidad válida. |
+| `de.OBL.3` | - | NOT NULL en BD | Base de Datos (SQL Server) | Siempre (en toda corrida no vacante) | Estructural · rechaza inserción (rollback) | - | models.py:124 | GEN-BD-002 | Activa | [x] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
+| `de.TIP.1` | - | Tipo y tamaño en BD: decimal `NUMERIC(10,2)` | Base de Datos (SQL Server) | Siempre | Estructural · Define tipo de dato y precisión en BD | - | models.py:124 | GEN-BD-002 | Activa | [x] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda | Conservar el tipo SQL `NUMERIC(10,2)`. Agregar restricción distinta de **UI** (`de.COD.3`) de 3 enteros y 2 decimales; la BD no cambia. |
+| `de.LIM.1` | Campo `de:` no puede ser negativo | No negatividad en cotas de profundidad | Revisión Excel (Backend) | Siempre (en todo valor numérico ingresado) | `ALERTA` · Registra anomalía en reporte Excel de auditoría | - | lgg_rules.py:228 | LGG-RNG-001 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | Para diseño objetivo: **vacío y `-1` → obligatoriedad `VACIO`** (bloquean en Front/Back); **cualquier otro negativo → `ALERTA`** (`de.LIM.1` Back, `de.COD.4` Front). UI rechaza todos los negativos con `de.COD.5`, sin clamping. |
+| `de.LIM.2` | - | Clamping reactivo en frontend UI a mínimo 0 | Grilla UI (Capa C / Implícita) | Al escribir o perder foco en celda de la grilla | Silencioso · Clamping / Autocalculado reactivo en UI | - | useLggState.ts:354-360 | LGG-RNG-001 | Activa | [ ] Mantener<br>[ ] Modificar<br>[x] Eliminar<br>[ ] En duda | la ui deberia de impedir escribir numeros negativos, y ya. si pierdes el foco o demas, no debe completarse con 0, simplemente dejar como deberia, vacio o con lo escrito antes de perder el foco. |
+| `de.CRU.1` | No existe continuidad secuencial en la corrida | Continuidad espacial secuencial: de[i] == a[i-1] | Revisión Excel (Backend) | Siempre que existan corridas consecutivas | `ADVERTENCIA` · Muestra alerta visual, permite guardar | Condicion: `a` <br> Error: `de` | lgg_rules.py:99-106 | LGG-ESP-001 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | No debe ser ADVERTENCIA, debe ser ALERTA/CRITICA, tambien debe estar en "Motor QAQC (Frontend - de.COD.6)". Ademas, no debe existir tolerancia, debe ser igualdad exacta. |
+| `de.CRU.2` | Hay solapamiento en la corrida | Solapamiento espacial entre corridas: de[i] < a[i-1] | Revisión Excel (Backend) | Siempre que existan corridas consecutivas | `ADVERTENCIA` · Muestra alerta visual, permite guardar | Condicion: `a` <br> Error: `de` | lgg_rules.py:108-115 | LGG-ESP-002 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | No debe ser ADVERTENCIA, debe ser ALERTA/CRITICA, tambien debe estar en "Motor QAQC (Frontend - de.COD.7)", ademas seria considerar que el solapamiento es cuando 2 intervalos tienen valores en comun, asi que limitar a solo que sea menor al a anterior, no es suficiente, tambien debe verificar que el valor sea mayor al `de:` anterior |
+| `de.CRU.3` | - | Consistencia local de tramo: de < a | Revisión Excel (Backend) | Evaluada y decidida en columna principal asociada | decisión en `a.CRU.1` | - | lgg_rules.py:120-128 | LGG-GEO-001 | Referencia cruzada (decisión centralizada) | [ ] Mantener<br>[ ] Modificar<br>[x] Eliminar<br>[ ] En duda | Eliminarla porque a.CRU.1 ya cumple esta funcion, si la mantenemos, para lo que deberia de mostrarse solo 1 error, se mostrarian varios errores |
+| `de.TRN.1` | - | Autocompletado reactivo con cota 'Hasta' de corrida previa | Grilla UI (Capa C / Implícita) | Al hacer clic en 'Agregar Corrida' / insertar fila | Silencioso · Clamping / Autocalculado reactivo en UI | - | useLggState.ts:240-245 | LGG-TRN-003 | Activa | [x] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
+
+**Decisión posterior al inventario:** las restricciones UI de precisión decimal **redondean al confirmar** (Enter o pérdida de foco) en vez de rechazar entradas con decimales adicionales. Se mantiene intacto el inventario original de la sección 1; la modificación se describe en las tablas siguientes.
+
+### 1.2. Cambios previstos a partir de las decisiones
+
+Las referencias orientan la localización del código existente; **no prescriben qué archivos o funciones debe modificar el desarrollador**.
+
+| ID | Bloque | Referencia del inventario | Cambio de comportamiento previsto |
+|---|---|---|---|
+| `C-DE-01` | OBL | `mandatoryRules.ts:52` | Conservar obligatoriedad `de.OBL.1` y aceptar `0.00` pero **no `-1`** (vacío / `-1` → `VACIO` en Front); cambiar `CRITICA` → `VACIO`. |
+| `C-DE-02` | OBL | `lgg_rules.py:75` | Alinear `de.OBL.2` con `de.OBL.1`, incluyendo vacío / `-1` → incidencia `VACIO` en Back (reporte Excel, sin guardado). |
+| `C-DE-03` | OBL | `qaQcRules.ts`, `lgg_rules.py` | Crear `de.COD.1` / `de.COD.2`: solo fila 1 del taladro debe comenzar en `0.00`; `ALERTA`. |
+| `C-DE-04` | TIP | `lggColumns.tsx`, `BaseEditableGrid.tsx` | Crear `de.COD.3`: permitir decimales adicionales durante la edición; al perder foco o pulsar Enter, redondear a 2 decimales y después comprobar el máximo de 3 enteros. Mantener `NUMERIC(10,2)` en BD. |
+| `C-DE-05` | LIM | `lgg_rules.py:228`, `qaQcRules.ts` | Renombrar/ajustar `de.LIM.1` y replicar como `de.COD.4`; `de < 0` → `ALERTA` (excepto marcador `-1` → `VACIO`). |
+| `C-DE-06` | LIM | `useLggState.ts:354-360` | Eliminar clamping `de.LIM.2`; usar `de.COD.5` para rechazar negativos en UI sin convertirlos a `0`. |
+| `C-DE-07` | CRU.1 | `lgg_rules.py:99-106`, `qaQcRules.ts` | Validar `de[i] == a[i-1]` sin tolerancia, solo si existe `i-1`; `de.CRU.1` / `de.COD.6` → `ALERTA`. |
+| `C-DE-08` | CRU.2 | `lgg_rules.py:108-115`, `qaQcRules.ts` | Reemplazar condición antigua por intersección positiva solo con `i-1`; `de.CRU.2` / `de.COD.7` → `ALERTA`. |
+| `C-DE-09` | CRU.3 | `lgg_rules.py:120-128` | Eliminar emisión `de.CRU.3` duplicada: validez `a > de` corresponde a `a.CRU.1`. |
+| `C-DE-10` | NUEVAS | `qaQcRules.ts`, `lgg_rules.py` | Sustituir las antiguas bandas por una única **`ADVERTENCIA`** cuando `750.00 <= de <= 1000.00` (`de.COD.8/9` Front/Back). Para valores inferiores a `750.00` o superiores a `1000.00` no hay incidencia por profundidad elevada. Retirar la antigua `ALERTA` `de.COD.10/11` (conservar IDs retirados). La limitación UI a 3 enteros y 2 decimales permanece independiente. |
+
+**Sin cambio propuesto:** conservar `de.TRN.1`, autocompletado UI desde `a` anterior, con las condiciones definitivas descritas en la especificación funcional.
+
+### 1.3. Nuevas reglas definidas en el inventario
+
+| Código(s) | Nombre | Qué hace | Cuándo aplica | Relación | Dónde opera | Severidad | Estado / origen |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `de.COD.1` (Front)<br>`de.COD.2` (Back) | Primera corrida no empieza en 0 | Comprueba inicio del taladro en cota cero. | Fila **1** del taladro actual; `de` numérico no negativo y `de != 0.00`. | Condición: posición de fila, `de[i]`<br>Error: `de[i]` | Front / Back | `ALERTA` | Aprobada · Pendiente · C-DE-03 |
+| `de.COD.8` (Front)<br>`de.COD.9` (Back) | Profundidad inicial elevada entre 750 y 1000 m | Advierte una profundidad elevada dentro de la banda revisada; no bloquea guardado. | `750.00 <= de <= 1000.00`. | Condición: `de[i]`<br>Error: `de[i]` | Front / Back | `ADVERTENCIA` | Aprobada · Pendiente · C-DE-10 |
+
+### 1.4. Catálogo de transición del documento original
+
+Esta tabla **también se conserva** para consultar la correspondencia entre códigos históricos, derivados, nuevos y retirados. **No es un segundo catálogo normativo**: para programar, utilizar el catálogo conciso del documento funcional.
+
+| Fuente / bloque | Código | Nombre completo | Capa | Severidad objetivo | Qué hace / Cuándo aplica | Relación | Procedencia / decisión |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| OBL · `de.OBL.1` | `de.OBL.1` | Campo obligatorio `de:` está vacío | Front | `VACIO` | `de` vacío o `-1` (ausencia inválida; bloquea) | Condición: `de[i]`<br>Error: `de[i]` | Existente · Modificar |
+| OBL · `de.OBL.2` | `de.OBL.2` | Campo obligatorio `de:` está vacío | Back | `VACIO` | Vacío o `-1` → `VACIO` en Excel; bloquea | Condición: `de[i]`<br>Error: `de[i]` | Existente · Modificar |
+| OBL · `de.OBL.3` | `de.OBL.3` | `IntervaloDe` es NOT NULL | BD | `—` | Restricción SQL; sin TC en esta hoja | — | Existente · Mantener |
+| OBL · nueva | `de.COD.1` | Primera corrida no empieza en 0 | Front | `ALERTA` | Fila 1 del taladro; `de != 0.00` válido | Condición: posición de fila, `de[i]`<br>Error: `de[i]` | Nueva · C-DE-03 |
+| OBL · nueva | `de.COD.2` | Primera corrida no empieza en 0 | Back | `ALERTA` | Misma regla en Revisión Excel | Condición: posición de fila, `de[i]`<br>Error: `de[i]` | Nueva · C-DE-03 |
+| TIP · `de.TIP.1` | `de.TIP.1` | Tipo SQL NUMERIC(10,2) | BD | `—` | Precisión y almacenamiento en SQL; sin TC | — | Existente · Mantener |
+| TIP · derivada | `de.COD.3` | Campo `de:` limitado a 3 enteros y 2 decimales | UI | `—` | Editor: redondear a 2 decimales al confirmar; límite de 3 enteros (`0.00`–`999.99`) aplicado al resultado | Condición: valor editado<br>Control: `de` | Derivada · C-DE-04 |
+| LIM · `de.LIM.1` | `de.LIM.1` | Campo `de:` no puede ser negativo | Back | `ALERTA` | `de < 0` excepto `-1`: este último se atiende con OBL / `VACIO`, nunca se admite | Condición: `de[i]`<br>Error: `de[i]` | Existente · Modificar |
+| LIM · derivada | `de.COD.4` | Campo `de:` no puede ser negativo | Front | `ALERTA` | Negativo distinto de `-1` → `ALERTA`; `-1` → OBL / `VACIO` | Condición: `de[i]`<br>Error: `de[i]` | Derivada · C-DE-05 |
+| LIM · derivada | `de.COD.5` | Impedir negativos en la edición de `de:` | UI | `—` | Rechaza `de < 0` sin clamping | Condición: valor editado<br>Control: `de` | Derivada · C-DE-06 |
+| LIM · `de.LIM.2` | `de.LIM.2` | Clamping automático a 0 | UI | `—` | Comportamiento anterior que se retira | Condición: valor editado<br>Control: `de` | Existente · Eliminar |
+| CRU.1 · `de.CRU.1` | `de.CRU.1` | No existe continuidad secuencial en la corrida | Back | `ALERTA` | Si `i>1` y `de[i] != a[i-1]`, sin tolerancia | Condición: `a[i-1]`, `de[i]`<br>Error: `de[i]` | Existente · Modificar |
+| CRU.1 · derivada | `de.COD.6` | No existe continuidad secuencial en la corrida | Front | `ALERTA` | Misma comparación exacta con fila anterior | Condición: `a[i-1]`, `de[i]`<br>Error: `de[i]` | Derivada · C-DE-07 |
+| CRU.2 · `de.CRU.2` | `de.CRU.2` | Hay solapamiento real entre corridas | Back | `ALERTA` | Intersección positiva de `[de,a)` actual con `[de,a)` de `i-1` | Condición: `de[i-1]`, `a[i-1]`, `de[i]`, `a[i]`<br>Error: `de[i]` | Existente · Modificar |
+| CRU.2 · derivada | `de.COD.7` | Hay solapamiento real entre corridas | Front | `ALERTA` | Misma comparación solo con `i-1` | Condición: `de[i-1]`, `a[i-1]`, `de[i]`, `a[i]`<br>Error: `de[i]` | Derivada · C-DE-08 |
+| CRU.3 · `de.CRU.3` | `de.CRU.3` | Consistencia local `de < a` | Back | `—` | El error pertenece a `a.CRU.1`; no emitir en `de` | Condición: `de[i]`, `a[i]`<br>Error: `a[i]` | Existente · Eliminar |
+| TRN · `de.TRN.1` | `de.TRN.1` | Autocompletar `de` con `a` anterior | UI | `—` | Al agregar fila `i>1` desde la grilla: `de[i] = a[i-1]` | Condición: `a[i-1]`<br>Destino: `de[i]` | Existente · Mantener |
+| NUEVAS · profundidad | `de.COD.8` | Profundidad inicial elevada entre 750 y 1000 m | Front | `ADVERTENCIA` | `750.00 <= de <= 1000.00` | Condición: `de[i]`<br>Error: `de[i]` | Nueva · Banda modificada · C-DE-10 |
+| NUEVAS · profundidad | `de.COD.9` | Profundidad inicial elevada entre 750 y 1000 m | Back | `ADVERTENCIA` | `750.00 <= de <= 1000.00` | Condición: `de[i]`<br>Error: `de[i]` | Nueva · Banda modificada · C-DE-10 |
+| RESERVA · retirada | `de.COD.10` | Valor `de:` demasiado alto | Front | Retirada | No ejecutar: antigua regla crítica de profundidad `de > 750.00`; sustituida por `de.COD.8/9` | Condición: `de[i]`<br>Error: `de[i]` | Antigua regla · Eliminar · ID histórico no reutilizable |
+| RESERVA · retirada | `de.COD.11` | Valor `de:` demasiado alto | Back | Retirada | No ejecutar: antigua regla crítica de profundidad `de > 750.00`; sustituida por `de.COD.8/9` | Condición: `de[i]`<br>Error: `de[i]` | Antigua regla · Eliminar · ID histórico no reutilizable |
+
+---
+
+## 2. `a` — Profundidad Final de Corrida
+
+### 2.1. Inventario histórico de reglas y decisiones
+
+| ID | Nombre | Qué hace | Dónde opera | Cuándo aplica | Severidad actual · Efecto | Relación | Dónde en código | Ficha | Estado en sistema | Decisión | Comentario |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `a.OBL.1` | Campo obligatorio `a:` está vacío | Exige cota final en corrida activa; `0` no es vacío | Motor QAQC (Frontend) | Corrida activa | `CRITICA` · Bloquea | Condición: `a[i]`<br>Error: `a[i]` | `mandatoryRules.ts:53` | LGG-MAN-001 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | Conservar obligatoriedad y alinear severidad con `VACIO`, como en `de`. **Vacío y `-1` activan `VACIO` y bloquean** en esta capa; `-1` no es profundidad válida. |
+| `a.OBL.2` | Campo obligatorio `a:` está vacío | Valida obligatoriedad en Excel | Revisión Excel (Backend) | Corrida activa | `CRITICA` · Rechaza | Condición: `a[i]`<br>Error: `a[i]` | `lgg_rules.py:75` | LGG-MAN-001 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | Alinear con Front y usar `VACIO`. **Vacío y `-1` activan `VACIO` y bloquean** en esta capa; `-1` no es profundidad válida. |
+| `a.OBL.3` | — | `NOT NULL` en BD | Base de Datos (SQL Server) | Inserción | Estructural · Rechaza `NULL` | — | `models.py:125` | GEN-BD-002 | Activa | [x] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda | Sin TC de BD. |
+| `a.TIP.1` | — | Tipo SQL `NUMERIC(10,2)` | Base de Datos (SQL Server) | Almacenamiento | Estructural · Define precisión SQL | — | `models.py:125` | GEN-BD-002 | Activa | [x] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda | Mantener SQL; la limitación a 3 enteros y 2 decimales se documenta separadamente como `a.COD.1` en UI. |
+| `a.LIM.1` | Campo `a:` no puede ser negativo | Prohíbe cotas finales negativas | Revisión Excel (Backend) | `a` numérico | `ALERTA` · Anomalía en reporte | Condición: `a[i]`<br>Error: `a[i]` | `lgg_rules.py:230` | LGG-RNG-001 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | Para diseño objetivo: **vacío y `-1` → obligatoriedad `VACIO`** (bloquean en Front/Back); **cualquier otro negativo → `ALERTA`** (`a.LIM.1` Back, `a.COD.2` Front). UI rechaza todos los negativos con `a.COD.3`, sin clamping. |
+| `a.LIM.2` | — | Clamping reactivo a mínimo `0` | Grilla UI (Capa C / Implícita) | Al editar o perder foco | Silencioso · Sustituye valor | Condición: valor editado<br>Control: `a` | `useLggState.ts:354-360` | LGG-RNG-001 | Activa | [ ] Mantener<br>[ ] Modificar<br>[x] Eliminar<br>[ ] En duda | Sustituir por rechazo de negativos sin autocorregir a `0`. |
+| `a.CRU.1` | Longitud de corrida perforada debe ser positiva | Exige `a[i] > de[i]` | Revisión Excel (Backend) | Ambas cotas válidas | `CRITICA` · Bloquea | Condición: `de[i]`, `a[i]`<br>Error: `a[i]` | `lgg_rules.py:120-128` | LGG-GEO-001 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | Objetivo `ALERTA`; replicar en Front (`a.COD.4`). Único dueño del error geométrico; no duplicar en `de`. |
+| `a.CRU.2` | Longitud de corrida perforada excede el límite crítico de `1.60 m` | Evalúa `a[i] - de[i] > 1.60` | Revisión Excel (Backend) | Longitud válida y positiva | **Discrepancia no verificada**: inventario etiqueta `ADVERTENCIA`; comentario de implementación describe Front `ADVERTENCIA` / Back `ALERTA`. No afirmar severidad histórica única sin código. | Condición: `de[i]`, `a[i]`<br>Error: `a[i]` | `lgg_rules.py:133-145` | LGG-GEO-002 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | Objetivo `ALERTA` en ambas capas; crear/ajustar `a.COD.5` en Front. Confirmar divergencia histórica antes de implementar. |
+| `a.CRU.3` | Cruce de EOH acumulado contra Collar EOH | Compara `max(a)` con `prof_final_eoh` (tolerancia documentada `±0.05 m`) | Revisión Excel (Backend) / referencia cruzada | Al disponer del EOH del taladro | Según regla central en Collar; sin decisión local definitiva | Condición: `max(a)`, `prof_final_eoh`<br>Error: por determinar (`a` o Collar) | `eoh_rules.py:351` | COL-EOH-001 | Referencia cruzada | [ ] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[x] En duda | Confirmar propiedad del error, tolerancia y alcance. `a.COD.6` queda reservado; no asumir un segundo error en `a`. |
+
+### 2.2. Cambios previstos
+
+Lista de tareas **derivadas de las decisiones** y de las reglas nuevas aprobadas. La verificación del comportamiento actual en el repositorio se realizará durante la implementación.
+
+- [ ] **C-A-01 · OBL · `mandatoryRules.ts:53`** — Mantener `a.OBL.1`, reconocer vacío y `-1` como **ausencias inválidas** (`VACIO`, bloquea); cambiar severidad objetivo a `VACIO`.
+- [ ] **C-A-02 · OBL · `lgg_rules.py:75`** — Alinear `a.OBL.2` con Front y aplicar `VACIO` a vacío y `-1` (ambos bloquean).
+- [ ] **C-A-03 · TIP · `lggColumns.tsx`, `BaseEditableGrid.tsx`** — Implementar `a.COD.1`: UI admite hasta 3 dígitos enteros y 2 decimales; mantener `NUMERIC(10,2)` en BD.
+- [ ] **C-A-04 · LIM · `lgg_rules.py:230`, `qaQcRules.ts`** — Mantener `a.LIM.1`, replicar como `a.COD.2` en Front: `a < 0` → `ALERTA`, salvo `-1` → `VACIO`.
+- [ ] **C-A-05 · LIM · `useLggState.ts:354-360`** — Retirar clamping `a.LIM.2`; implementar `a.COD.3`: bloquear negativos en UI sin sustituirlos por `0`.
+- [ ] **C-A-06 · CRU.1 · `lgg_rules.py:120-128`, `qaQcRules.ts`** — Alinear `a.CRU.1` y `a.COD.4`: `a <= de` → `ALERTA`, con operandos válidos, asociada a la celda `a`.
+- [ ] **C-A-07 · CRU.2 · `lgg_rules.py:133-145`, `qaQcRules.ts`** — Alinear `a.CRU.2` y `a.COD.5`: `perf > 1.60` → `ALERTA`, no `ADVERTENCIA`; `perf = 1.60` es válido para esta regla.
+- [ ] **C-A-08 · NUEVAS · `qaQcRules.ts`, `lgg_rules.py`** — Sustituir las antiguas bandas por una única **`ADVERTENCIA`** cuando `750.00 <= a <= 1000.00` (`a.COD.9/10` Front/Back). Para valores inferiores a `750.00` o superiores a `1000.00` no hay incidencia por profundidad elevada. Retirar la antigua `ALERTA` `a.COD.11/12` (conservar IDs retirados). La limitación UI a 3 enteros y 2 decimales permanece independiente; valores mayores solo son comprobables por Front/Back/Excel si la UI los rechaza.
+- [ ] **C-A-09 · CÓDIGOS · documentación y registros de reglas** — Corregir la referencia cruzada errónea `de.COD.9–12` usada para las bandas de `a`; **no alterar** los códigos `de.COD.*` ya aprobados.
+
+**Aspectos por resolver antes de implementar (no aprobados):**
+
+- [ ] **P-A-01 · CRU.3 / EOH** — Confirmar si se compara `max(a)` de todo el taladro, en qué instante se ejecuta, tolerancia respecto de Collar/Survey, celda propietaria y si debe replicarse en Front. Mantener `a.COD.6` reservado; **no generar aún TC con resultado obligatorio**.
+- [ ] **P-A-02 · longitud corta** — Decidir si se incorpora la propuesta `0 < perf < 0.50` con bandas `perf < 0.10` (`ALERTA`) y `0.10 <= perf < 0.50` (`ADVERTENCIA`). Códigos `a.COD.7/8` reservados; no incorporarlos como reglas ya aprobadas.
+- [ ] **P-A-03 · severidad histórica R102** — Contrastar la discrepancia entre el inventario de `a.CRU.2` y el comentario que describe `ADVERTENCIA` en Front / `ALERTA` en Back. Objetivo aprobado: `ALERTA` en ambos.
+
+### 2.3. Nuevas reglas y códigos propuestos
+
+| Código(s) | Nombre | Qué hace | Cuándo aplica | Relación | Dónde opera | Severidad | Estado / origen |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `a.COD.9` (Front)<br>`a.COD.10` (Back) | Profundidad final elevada entre 750 y 1000 m | Advierte una profundidad elevada dentro de la banda revisada; no bloquea guardado. | `750.00 <= a <= 1000.00`. | Condición: `a[i]`<br>Error: `a[i]` | Front / Back | `ADVERTENCIA` | Aprobada · Pendiente · C-A-08 |
+
+### 2.4. Catálogo de transición
+
+| Fuente / bloque | Código | Nombre completo | Capa | Severidad objetivo | Qué hace / Cuándo aplica | Relación | Procedencia / decisión |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| OBL · original | `a.OBL.1` | Campo obligatorio `a:` está vacío | Front | `VACIO` | Vacío o `-1` (ausencia inválida; bloquea) | Condición: `a[i]`<br>Error: `a[i]` | Existente · Modificar · C-A-01 |
+| OBL · original | `a.OBL.2` | Campo obligatorio `a:` está vacío | Back | `VACIO` | Vacío o `-1` → `VACIO` en Excel; bloquea | Condición: `a[i]`<br>Error: `a[i]` | Existente · Modificar · C-A-02 |
+| OBL · original | `a.OBL.3` | `IntervaloA` es `NOT NULL` | BD | — | Restricción SQL, sin TC | — | Existente · Mantener |
+| TIP · original | `a.TIP.1` | Tipo SQL `NUMERIC(10,2)` | BD | — | Tipo y precisión SQL, sin TC | — | Existente · Mantener |
+| TIP · derivada | `a.COD.1` | Campo `a:` limitado a 3 enteros y 2 decimales | UI | — | Editor: desde `0.00` hasta `999.99`; máximo 2 decimales | Condición: valor editado<br>Control: `a` | Derivada · C-A-03 |
+| LIM · original | `a.LIM.1` | Campo `a:` no puede ser negativo | Back | `ALERTA` | `a < 0` distinto de `-1`; este último activa OBL / `VACIO`, no es válido | Condición: `a[i]`<br>Error: `a[i]` | Existente · Modificar · C-A-04 |
+| LIM · derivada | `a.COD.2` | Campo `a:` no puede ser negativo | Front | `ALERTA` | Negativo distinto de `-1` → `ALERTA`; `-1` → OBL / `VACIO` | Condición: `a[i]`<br>Error: `a[i]` | Derivada · C-A-04 |
+| LIM · derivada | `a.COD.3` | Impedir negativos al editar `a:` | UI | — | Rechaza negativos sin clamping | Condición: valor editado<br>Control: `a` | Derivada · C-A-05 |
+| LIM · retirada | `a.LIM.2` | Clamping automático a `0` | UI | — | Comportamiento anterior que se retira | Condición: valor editado<br>Control: `a` | Existente · Eliminar · C-A-05 |
+| CRU.1 · original | `a.CRU.1` | Longitud de corrida perforada debe ser positiva | Back | `ALERTA` | `a[i] <= de[i]` y operandos válidos | Condición: `de[i]`, `a[i]`<br>Error: `a[i]` | Existente · Modificar · C-A-06 |
+| CRU.1 · derivada | `a.COD.4` | Longitud de corrida perforada debe ser positiva | Front | `ALERTA` | Mismo predicado `a <= de` | Condición: `de[i]`, `a[i]`<br>Error: `a[i]` | Derivada · C-A-06 |
+| CRU.2 · original | `a.CRU.2` | Longitud de corrida perforada excede el límite crítico de `1.60 m` | Back | `ALERTA` | `perf > 1.60` con `perf > 0` | Condición: `de[i]`, `a[i]`<br>Error: `a[i]` | Existente · Modificar · C-A-07 |
+| CRU.2 · derivada | `a.COD.5` | Longitud de corrida perforada excede el límite crítico de `1.60 m` | Front | `ALERTA` | Mismo predicado `perf > 1.60` | Condición: `de[i]`, `a[i]`<br>Error: `a[i]` | Derivada · C-A-07 |
+| CRU.3 · referencia | `a.CRU.3` | Cruce de EOH acumulado contra Collar EOH | Back | Por definir | Potencial comparación de `max(a)` y Collar, tolerancia por confirmar | Condición: `max(a)`, `prof_final_eoh`<br>Error: por definir | Existente · En duda · P-A-01 |
+| CRU.3 · reservada | `a.COD.6` | Cruce de EOH acumulado contra Collar EOH | Front | Por definir | No activar hasta decidir el propietario del error | Condición: `max(a)`, `prof_final_eoh`<br>Error: por definir | Reservada · P-A-01 |
+| NUEVAS · reservada | `a.COD.7` | Longitud de corrida perforada es corta | Front | Por aprobar (dos bandas) | Propuesta `0 < perf < 0.50` | Condición: `de[i]`, `a[i]`<br>Error: `a[i]` | Reservada · P-A-02 |
+| NUEVAS · reservada | `a.COD.8` | Longitud de corrida perforada es corta | Back | Por aprobar (dos bandas) | Misma propuesta de longitud corta | Condición: `de[i]`, `a[i]`<br>Error: `a[i]` | Reservada · P-A-02 |
+| NUEVAS · profundidad | `a.COD.9` | Profundidad final elevada entre 750 y 1000 m | Front | `ADVERTENCIA` | `750.00 <= a <= 1000.00` | Condición: `a[i]`<br>Error: `a[i]` | Nueva · Banda modificada · C-A-08 |
+| NUEVAS · profundidad | `a.COD.10` | Profundidad final elevada entre 750 y 1000 m | Back | `ADVERTENCIA` | `750.00 <= a <= 1000.00` | Condición: `a[i]`<br>Error: `a[i]` | Nueva · Banda modificada · C-A-08 |
+| RESERVA · retirada | `a.COD.11` | Valor `a:` demasiado alto | Front | Retirada | No ejecutar: antigua regla crítica de profundidad `a > 750.00`; sustituida por `a.COD.9/10` | Condición: `a[i]`<br>Error: `a[i]` | Antigua regla · Eliminar · ID histórico no reutilizable |
+| RESERVA · retirada | `a.COD.12` | Valor `a:` demasiado alto | Back | Retirada | No ejecutar: antigua regla crítica de profundidad `a > 750.00`; sustituida por `a.COD.9/10` | Condición: `a[i]`<br>Error: `a[i]` | Antigua regla · Eliminar · ID histórico no reutilizable |
+
+**Fuera del alcance:** validación EOH `a.CRU.3`/`a.COD.6` y longitud corta `a.COD.7/8`; sus códigos permanecen reservados.
+
+---
+
+## 3. `rec_m` — Longitud Recuperada de Testigo
+
+### 3.1. Inventario histórico de reglas y decisiones
+
+| ID | Nombre | Qué hace | Dónde opera | Cuándo aplica | Severidad actual · Efecto | Relación | Dónde en código | Ficha | Estado en sistema | Decisión | Comentario |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `rec_m.OBL.1` | Campo obligatorio `rec_m` está vacío | Exige recuperación; `0.00` es medición | Motor QAQC (Frontend) | Corrida activa | `CRITICA` · Bloquea | Condición: `rec_m`<br>Error: `rec_m` | `mandatoryRules.ts:54` | LGG-MAN-001 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | Conservar predicado, cambiar severidad de `CRITICA` a `VACIO`. |
+| `rec_m.OBL.2` | Campo obligatorio `rec_m` está vacío | Obligatoriedad en Excel | Revisión Excel (Backend) | Corrida activa | `CRITICA` · Bloquea | Condición: `rec_m`<br>Error: `rec_m` | `lgg_rules.py:75` | LGG-MAN-001 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | Mismo predicado que Front; cambiar severidad a `VACIO`. |
+| `rec_m.OBL.3` | — | `LongitudRecuperada` admite `NULL` | Base de Datos (SQL Server) | Almacenamiento | Estructural · Admite NULL | — | `models.py:126` | GEN-BD-002 | Activa | [x] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda | No sustituye la obligatoriedad de aplicación; sin TC BD. |
+| `rec_m.TIP.1` | — | Tipo en BD `NUMERIC(10,2)` | Base de Datos (SQL Server) | Almacenamiento | Estructural · Precisión SQL | — | `models.py:126` | GEN-BD-002 | Activa | [x] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda | Conservar SQL sin modificación; la restricción UI es derivada independiente `rec_m.COD.1`: 1 entero y 2 decimales. |
+| `rec_m.LIM.1` | Campo `rec_m` no puede ser negativo | No negatividad del metraje | Revisión Excel (Backend) | Valor numérico informado | `ALERTA` · Audita | Condición: `rec_m`<br>Error: `rec_m` | `lgg_rules.py:232` | LGG-RNG-001 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | Replicar Front (`rec_m.COD.3`) y UI (`rec_m.COD.2`); `-1` debe tratarse como `VACIO`. |
+| `rec_m.LIM.2` | — | Clamping silencioso a mínimo `-1` | Grilla UI | Al editar / perder foco | UI · Sustituye valor | Condición: valor editado<br>Control: `rec_m` | `useLggState.ts:334–335, 362–368` | LGG-RNG-001 | Activa | [ ] Mantener<br>[ ] Modificar<br>[x] Eliminar<br>[ ] En duda | Eliminar clamping; impedir negativos sin convertir automáticamente a `-1`. |
+| `rec_m.CRU.1` | Longitud recuperada no puede exceder avance perforado | `rec_m <= perf` | Revisión Excel (Backend) | `perf > 0`, operandos válidos | `ADVERTENCIA` · Permite guardar | Condición: `de`, `a`, `rec_m`<br>Error: `rec_m` | `lgg_rules.py:150–158` | LGG-REC-001 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | Elevar a `ALERTA` y replicar en Front (`rec_m.COD.4`). No incorporar tolerancia sin aprobación. |
+| `rec_m.CRU.2` | — | Indicador visual reactivo `alert_sum_control` si `rec_m > perf` | Grilla UI (indicador QAQC) | Al renderizar | UI · Resalta | Condición: `de`, `a`, `rec_m`<br>Error: `rec_m` | `lggColumns.tsx:205–212` | LGG-REC-001 | Activa | [ ] Mantener<br>[ ] Modificar<br>[x] Eliminar<br>[ ] En duda | Retirar como regla independiente: el efecto visual pertenece a `rec_m.COD.4` del Motor QAQC. |
+| `rec_m.TRN.1` | — | Renderiza vacío como `-1`/`-` en estado UI | Grilla UI | Al editar/renderizar | UI · Transformación | Condición: valor interno<br>Control: `rec_m` | `BaseEditableGrid.tsx:348, 377` | LGG-TRN-001 | Activa | [ ] Mantener<br>[ ] Modificar<br>[x] Eliminar<br>[ ] En duda | No sustituir ausencia por metraje `-1`; conservar vacío real y error `VACIO`. |
+
+### 3.2. Cambios previstos
+
+Lista de **acciones de implementación** derivadas de las decisiones anteriores y de los cruces centralizados. Las tareas con referencias `rqd_m.*`, `lrf_m.*` o `small_frag_m.*` **no generan una segunda regla** en su hoja original.
+
+- [ ] **C-REC-01 · OBL** — Mantener `rec_m.OBL.1/2` (`mandatoryRules.ts:54`, `lgg_rules.py:75`), clasificar vacío y `-1` como `VACIO` en Front/Back y aceptar `0.00` como medición.
+- [ ] **C-REC-02 · TIP** — Agregar `rec_m.COD.1` a editor (`lggColumns.tsx`, `BaseEditableGrid.tsx`): máximo **1 entero y 2 decimales**; mantener BD `NUMERIC(10,2)`.
+- [ ] **C-REC-03 · LIM** — Conservar `rec_m.LIM.1` Back y agregar `rec_m.COD.3` Front: para negativos distintos de `-1` emitir `ALERTA`.
+- [ ] **C-REC-04 · UI** — Eliminar clamping `rec_m.LIM.2`; crear `rec_m.COD.2` que rechaza negativos sin alterar el valor previo ni autocompletar.
+- [ ] **C-REC-05 · CRU.1** — Ajustar `rec_m.CRU.1` a `ALERTA` Back y agregar `rec_m.COD.4` Front: `rec_m > perf`, sin tolerancia implícita, cuando `perf` es utilizable (`0<perf<=1.60`).
+- [ ] **C-REC-06 · UI/QAQC** — Retirar `rec_m.CRU.2` como regla separada; el resaltado será consecuencia de la incidencia QAQC `rec_m.COD.4`.
+- [ ] **C-REC-07 · TRN** — Eliminar representación obligatoria vacío → `-1` de `rec_m.TRN.1`; no transformar ausencias en mediciones durante la edición.
+- [ ] **C-REC-08 · Z01** — Crear `rec_m.COD.5/6`: `rec_m=0.00` con `perf>0` → `ADVERTENCIA`, aunque otros campos sean cero.
+- [ ] **C-REC-09 · F02 / referencia externa** — Definición propietaria movida a `rqd_m.CRU.1` Back / `rqd_m.COD.3` Front (`ALERTA`), porque RQD es criterio principal. Conservar en recuperación únicamente las referencias y TC de integración, **sin segundo emisor**.
+- [ ] **C-REC-10 · F04 · referencia** — Conservar `ADVERTENCIA` de `lrf_m.CRU.1` Back y homologar Front con `rec_m.COD.9`; propietario documental `lrf_m`: `rec_m < lrf_m <= perf` por posible lavado incorporado en LRF.
+- [ ] **C-REC-11 · F05** — `rec_m.COD.10/11`: controlar `rqd_m + small_frag_m > rec_m` (`ALERTA`); **exigir ambos sumandos determinados**; si uno es `-1`, F05 → `INDETERMINADO` sin incidencia.
+- [ ] **C-REC-12 · F06** — `small_frag_m.CRU.2` Back / `rec_m.COD.12` Front: `rqd_m + lrf_m + small_frag_m > rec_m` → **`ADVERTENCIA`** si se demuestra con **los tres componentes determinados**; con cualquier `-1` → `INDETERMINADO`. Sin `+0.02`; aplicar prioridades F02/F04/F05/F07.
+- [ ] **C-REC-13 · Z02–Z06** — Implementar cruces por recuperación cero para fracturas, tres buzamientos y resistencia `R3–R6`, todos `ALERTA`, con emisión en su **campo Error**.
+- [ ] **C-REC-14 · Z08–Z11** — Implementar advertencias de abertura positiva, rugosidad `1–9`, JRC `0–20` y espesor positivo; respetar valores cero de cada dominio.
+- [ ] **C-REC-15 · Z13–Z17** — Implementar advertencias Z13 (solo litología final BUENA), Z14 (estructuras específicas), Z16 (rellenos duros **sin `cwf`**) y alerta Z17 (solo `SWD`/`UWF`). Verificar vigencia de los catálogos antes de activar.
+- [ ] **C-REC-16 · COHERENCIA** — Ejecutar Front/Back con iguales predicados y severidades; recalcular ante cambios de cualquier campo `Condición` y mostrar la incidencia en `Error`. Definición RQD–fracturas en `rqd_m`; en esta hoja solo su referencia. Mantener cascadas de eliminación controladas.
+- [ ] **C-REC-17 · EMISIÓN** — Priorizar `VACIO`/valores inválidos; omitir advertencias derivadas de una `ALERTA` física por el mismo exceso y mantener incidencias independientes. Alinear formatos e identificadores de auditoría Excel. Usar exclusivamente estados por regla `VALIDO`, `ERROR`, `INDETERMINADO` y ampliar TC sin reutilizar sus IDs.
+- [ ] **C-REC-18 · F11 · NUEVA** — Crear `rec_m.COD.39` Front y `rec_m.COD.40` Back: si `0 < rec_m <= perf`, `0 < perf <= 1.60` y las tres longitudes determinadas suman menos de recuperación, emitir `ADVERTENCIA` en `rec_m`. No ejecutar con RQD/LRF/fragmentos `-1`, ni con recuperación inválida. **Recalcular todos los TC B1** que antes suponían que suma inferior no generaba error.
+
+**Sin cambios estructurales de BD:** `LongitudRecuperada` continúa nullable; la obligatoriedad se cumple en Front/Back, no se prueba en BD.
+
+### 3.3. Nuevas reglas y códigos propuestos
+
+| ID de análisis · Código(s) | Nombre | Qué hace | Cuándo aplica | Relación | Capas | Severidad | Estado / origen |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `Z01`<br>`rec_m.COD.5` Front<br>`rec_m.COD.6` Back | Longitud recuperada es cero | Señala pérdida total de testigo en la corrida | `rec_m = 0.00` y `perf` utilizable | Condición: `rec_m`, `de`, `a`<br>Error: `rec_m` | Front / Back | `ADVERTENCIA` | Criterio acordado · Pendiente de implementación · Nueva aprobada |
+| `F04` · REFERENCIA `lrf_m`<br>`rec_m.COD.9` Front<br>`lrf_m.CRU.1` Back | LRF excede la longitud recuperada | Advierte posible inclusión de lavado en LRF | `rec_m < lrf_m <= perf` | Condición: `lrf_m`, `rec_m`, `de`, `a`<br>Error: `lrf_m` | Front / Back | `ADVERTENCIA` | Criterio acordado · Pendiente de implementación · Heredada · Modificar y replicar |
+| `F05`<br>`rec_m.COD.10` Front<br>`rec_m.COD.11` Back | Suma de fragmentos recuperados excede la recuperación | Comprueba que RQD y fragmentos menores recuperados caben en `rec_m` | `rqd_m + small_frag_m > rec_m`, todos los operandos determinados | Condición: `rqd_m`, `small_frag_m`, `rec_m`<br>Error: `small_frag_m` | Front / Back | `ALERTA` | Criterio acordado · Pendiente de implementación · Nueva |
+| `F06`<br>`rec_m.COD.12` Front<br>`small_frag_m.CRU.2` Back | Suma de RQD, LRF y fragmentos menores excede la recuperación | Advierte diferencia entre sumatoria total y testigo recuperado por LRF/lavado | `rqd_m + lrf_m + small_frag_m > rec_m`, todos los operandos determinados; aplicar prioridades F02/F04/F05/F07 | Condición: `rqd_m`, `lrf_m`, `small_frag_m`, `rec_m`<br>Error: `small_frag_m` | Front / Back | `ADVERTENCIA` | Criterio acordado · Pendiente de implementación · Heredada · Modificar y replicar |
+| `F11`<br>`rec_m.COD.39` Front<br>`rec_m.COD.40` Back | Suma de longitudes clasificadas inferior a la recuperación | Advierte longitud recuperada no cubierta por las tres categorías separadas | `0 < rec_m <= perf` y `rqd_m + lrf_m + small_frag_m < rec_m`, con tres componentes determinados, no negativos y `0 < perf <= 1.60` | Condición: `rec_m`, `rqd_m`, `lrf_m`, `small_frag_m`, `de`, `a`<br>Error: `rec_m` | Front / Back | `ADVERTENCIA` | Nueva aprobada · C-REC-18 |
+
+### 3.4. Catálogo de transición
+
+| Fuente / bloque | Código | Nombre completo | Capa | Severidad objetivo | Qué hace / Cuándo aplica | Relación | Procedencia / decisión |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| OBL · histórica | `rec_m.OBL.1` | Campo obligatorio `rec_m` está vacío | Front | `VACIO` | Vacío o marcador `-1` en corrida activa | Condición: `rec_m`<br>Error: `rec_m` | Existente · Mantener / severidad normalizada |
+| OBL · histórica | `rec_m.OBL.2` | Campo obligatorio `rec_m` está vacío | Back | `VACIO` | Misma obligatoriedad en Excel | Condición: `rec_m`<br>Error: `rec_m` | Existente · Mantener / severidad normalizada |
+| OBL · estructural | `rec_m.OBL.3` | `LongitudRecuperada` admite `NULL` | BD | — | Nullable en SQL; sin TC | Condición: —<br>Error: — | Existente · Mantener |
+| TIP · histórica | `rec_m.TIP.1` | Tipo SQL `NUMERIC(10,2)` | BD | — | Precisión del dato SQL; sin TC | Condición: —<br>Error: — | Existente · Mantener BD |
+| TIP · derivada | `rec_m.COD.1` | Editor `rec_m`: 1 entero y 2 decimales | UI | — | Acepta `0.00–9.99` con máximo 2 decimales | Condición: valor editado<br>Control: `rec_m` | Derivada · C-REC-02 |
+| LIM · histórica | `rec_m.LIM.1` | Campo `rec_m` no puede ser negativo | Back | `ALERTA` | `rec_m < 0` excepto `-1` (ausencia) | Condición: `rec_m`<br>Error: `rec_m` | Existente · Modificar |
+| LIM · derivada | `rec_m.COD.3` | Campo `rec_m` no puede ser negativo | Front | `ALERTA` | Mismo predicado en Motor QAQC | Condición: `rec_m`<br>Error: `rec_m` | Derivada · C-REC-03 |
+| LIM · derivada | `rec_m.COD.2` | Impedir negativos en el editor `rec_m` | UI | — | Rechaza `rec_m < 0` sin cambiarlo a `-1` | Condición: valor editado<br>Control: `rec_m` | Derivada · C-REC-04 |
+| LIM · retirada | `rec_m.LIM.2` | Clamping silencioso a `-1` | UI | Retirado | No aplicar en diseño objetivo | Condición: valor editado<br>Control: `rec_m` | Existente · Eliminar |
+| CRU.1 · histórica | `rec_m.CRU.1` | Longitud recuperada excede avance perforado | Back | `ALERTA` | `rec_m > perf`, `perf` utilizable | Condición: `rec_m`, `de`, `a`<br>Error: `rec_m` | Existente · Modificar |
+| CRU.1 · derivada | `rec_m.COD.4` | Longitud recuperada excede avance perforado | Front | `ALERTA` | Misma comprobación física | Condición: `rec_m`, `de`, `a`<br>Error: `rec_m` | Derivada · C-REC-05 |
+| CRU.2 · retirada | `rec_m.CRU.2` | Indicador reactivo de exceso de recuperación | UI | Retirado | Se manifiesta por la regla QAQC de CRU.1 | Condición: `rec_m`, `de`, `a`<br>Error: `rec_m` | Existente · Eliminar |
+| TRN · retirada | `rec_m.TRN.1` | Vacío de `rec_m` representado como `-1` | UI | Retirado | No transformar valor vacío a `-1` | Condición: `rec_m`<br>Error: `rec_m` | Existente · Eliminar |
+| NUEVAS · Z01 | `rec_m.COD.5` | Longitud recuperada es cero | Front | `ADVERTENCIA` | `rec_m = 0.00` y `perf` utilizable | Condición: `rec_m`, `de`, `a`<br>Error: `rec_m` | Nueva aprobada |
+| NUEVAS · Z01 | `rec_m.COD.6` | Longitud recuperada es cero | Back | `ADVERTENCIA` | `rec_m = 0.00` y `perf` utilizable | Condición: `rec_m`, `de`, `a`<br>Error: `rec_m` | Nueva aprobada |
+| NUEVAS · F05 | `rec_m.COD.10` | Suma de fragmentos recuperados excede la recuperación | Front | `ALERTA` | `rqd_m + small_frag_m > rec_m`, todos los operandos determinados | Condición: `rqd_m`, `small_frag_m`, `rec_m`<br>Error: `small_frag_m` | Nueva · Código propuesto |
+| NUEVAS · F05 | `rec_m.COD.11` | Suma de fragmentos recuperados excede la recuperación | Back | `ALERTA` | `rqd_m + small_frag_m > rec_m`, todos los operandos determinados | Condición: `rqd_m`, `small_frag_m`, `rec_m`<br>Error: `small_frag_m` | Nueva · Código propuesto |
+| NUEVAS · F06 | `rec_m.COD.12` | Suma de RQD, LRF y fragmentos menores excede la recuperación | Front | `ADVERTENCIA` | `rqd_m + lrf_m + small_frag_m > rec_m`, todos los operandos determinados; aplicar prioridades F02/F04/F05/F07 | Condición: `rqd_m`, `lrf_m`, `small_frag_m`, `rec_m`<br>Error: `small_frag_m` | Heredada · Modificar y replicar · Código propuesto |
+| NUEVAS · F06 | `small_frag_m.CRU.2` | Suma de RQD, LRF y fragmentos menores excede la recuperación | Back | `ADVERTENCIA` | `rqd_m + lrf_m + small_frag_m > rec_m`, todos los operandos determinados; aplicar prioridades F02/F04/F05/F07 | Condición: `rqd_m`, `lrf_m`, `small_frag_m`, `rec_m`<br>Error: `small_frag_m` | Heredada · Modificar y replicar |
+| NUEVAS · F11 | `rec_m.COD.39` | Suma de longitudes clasificadas inferior a la recuperación | Front | `ADVERTENCIA` | `0 < rec_m <= perf <= 1.60` y `rqd_m + lrf_m + small_frag_m < rec_m`, con tres componentes determinados, no negativos y `perf` utilizable | Condición: `rec_m`, `rqd_m`, `lrf_m`, `small_frag_m`, `de`, `a`<br>Error: `rec_m` | Nueva aprobada · C-REC-18 |
+| NUEVAS · F11 | `rec_m.COD.40` | Suma de longitudes clasificadas inferior a la recuperación | Back | `ADVERTENCIA` | `0 < rec_m <= perf <= 1.60` y `rqd_m + lrf_m + small_frag_m < rec_m`, con tres componentes determinados, no negativos y `perf` utilizable | Condición: `rec_m`, `rqd_m`, `lrf_m`, `small_frag_m`, `de`, `a`<br>Error: `rec_m` | Nueva aprobada · C-REC-18 |
+| NUEVAS · Z02 | `rec_m.COD.13` | Fracturas naturales positivas sin recuperación | Front | `ALERTA` | `rec_m = 0` y `frac_nat > 0` | Condición: `rec_m`, `frac_nat`<br>Error: `frac_nat` | Nueva · Código propuesto |
+| NUEVAS · Z02 | `rec_m.COD.14` | Fracturas naturales positivas sin recuperación | Back | `ALERTA` | `rec_m = 0` y `frac_nat > 0` | Condición: `rec_m`, `frac_nat`<br>Error: `frac_nat` | Nueva · Código propuesto |
+| NUEVAS · Z03 | `rec_m.COD.15` | Fracturas con buzamiento menor de 30° sin recuperación | Front | `ALERTA` | `rec_m = 0` y `frac_buz30 > 0` | Condición: `rec_m`, `frac_buz30`<br>Error: `frac_buz30` | Nueva · Código propuesto |
+| NUEVAS · Z03 | `rec_m.COD.16` | Fracturas con buzamiento menor de 30° sin recuperación | Back | `ALERTA` | `rec_m = 0` y `frac_buz30 > 0` | Condición: `rec_m`, `frac_buz30`<br>Error: `frac_buz30` | Nueva · Código propuesto |
+| NUEVAS · Z04 | `rec_m.COD.17` | Fracturas con buzamiento entre 30° y 60° sin recuperación | Front | `ALERTA` | `rec_m = 0` y `frac_buz60 > 0` | Condición: `rec_m`, `frac_buz60`<br>Error: `frac_buz60` | Nueva · Código propuesto |
+| NUEVAS · Z04 | `rec_m.COD.18` | Fracturas con buzamiento entre 30° y 60° sin recuperación | Back | `ALERTA` | `rec_m = 0` y `frac_buz60 > 0` | Condición: `rec_m`, `frac_buz60`<br>Error: `frac_buz60` | Nueva · Código propuesto |
+| NUEVAS · Z05 | `rec_m.COD.19` | Fracturas con buzamiento mayor de 60° sin recuperación | Front | `ALERTA` | `rec_m = 0` y `frac_buz90 > 0` | Condición: `rec_m`, `frac_buz90`<br>Error: `frac_buz90` | Nueva · Código propuesto |
+| NUEVAS · Z05 | `rec_m.COD.20` | Fracturas con buzamiento mayor de 60° sin recuperación | Back | `ALERTA` | `rec_m = 0` y `frac_buz90 > 0` | Condición: `rec_m`, `frac_buz90`<br>Error: `frac_buz90` | Nueva · Código propuesto |
+| NUEVAS · Z06 | `rec_m.COD.21` | Resistencia moderada o alta registrada sin recuperación | Front | `ALERTA` | `rec_m = 0` y `resistencia ∈ {R3,R4,R5,R6}` | Condición: `rec_m`, `resistencia`<br>Error: `resistencia` | Nueva · Política del proyecto · Código propuesto |
+| NUEVAS · Z06 | `rec_m.COD.22` | Resistencia moderada o alta registrada sin recuperación | Back | `ALERTA` | `rec_m = 0` y `resistencia ∈ {R3,R4,R5,R6}` | Condición: `rec_m`, `resistencia`<br>Error: `resistencia` | Nueva · Política del proyecto · Código propuesto |
+| NUEVAS · Z08 | `rec_m.COD.23` | Abertura positiva registrada sin recuperación | Front | `ADVERTENCIA` | `rec_m = 0` y `abertura > 0` | Condición: `rec_m`, `abertura`<br>Error: `abertura` | Nueva · Código propuesto |
+| NUEVAS · Z08 | `rec_m.COD.24` | Abertura positiva registrada sin recuperación | Back | `ADVERTENCIA` | `rec_m = 0` y `abertura > 0` | Condición: `rec_m`, `abertura`<br>Error: `abertura` | Nueva · Código propuesto |
+| NUEVAS · Z09 | `rec_m.COD.25` | Rugosidad ISRM registrada sin recuperación | Front | `ADVERTENCIA` | `rec_m = 0` y `rugosidad ∈ {1,2,3,4,5,6,7,8,9}` | Condición: `rec_m`, `rugosidad`<br>Error: `rugosidad` | Nueva · Código propuesto |
+| NUEVAS · Z09 | `rec_m.COD.26` | Rugosidad ISRM registrada sin recuperación | Back | `ADVERTENCIA` | `rec_m = 0` y `rugosidad ∈ {1,2,3,4,5,6,7,8,9}` | Condición: `rec_m`, `rugosidad`<br>Error: `rugosidad` | Nueva · Código propuesto |
+| NUEVAS · Z10 | `rec_m.COD.27` | JRC10 registrado sin recuperación | Front | `ADVERTENCIA` | `rec_m = 0` y `0 <= jrc10 <= 20` | Condición: `rec_m`, `jrc10`<br>Error: `jrc10` | Nueva · Código propuesto |
+| NUEVAS · Z10 | `rec_m.COD.28` | JRC10 registrado sin recuperación | Back | `ADVERTENCIA` | `rec_m = 0` y `0 <= jrc10 <= 20` | Condición: `rec_m`, `jrc10`<br>Error: `jrc10` | Nueva · Código propuesto |
+| NUEVAS · Z11 | `rec_m.COD.29` | Espesor de relleno positivo sin recuperación | Front | `ADVERTENCIA` | `rec_m = 0` y `espesor > 0` | Condición: `rec_m`, `espesor`<br>Error: `espesor` | Nueva · Código propuesto |
+| NUEVAS · Z11 | `rec_m.COD.30` | Espesor de relleno positivo sin recuperación | Back | `ADVERTENCIA` | `rec_m = 0` y `espesor > 0` | Condición: `rec_m`, `espesor`<br>Error: `espesor` | Nueva · Código propuesto |
+| NUEVAS · Z13 | `rec_m.COD.31` | Recuperación cero con litología final de grupo resistente | Front | `ADVERTENCIA` | `rec_m = 0` y última litología válida (`lito3`, sino `lito2`) pertenece a `LITO_BUENA` | Condición: `rec_m`, `lito1`, `lito2`, `lito3`<br>Error: litología final: `lito3` o `lito2` | Nueva · Z12 descartada · Código propuesto |
+| NUEVAS · Z13 | `rec_m.COD.32` | Recuperación cero con litología final de grupo resistente | Back | `ADVERTENCIA` | `rec_m = 0` y última litología válida (`lito3`, sino `lito2`) pertenece a `LITO_BUENA` | Condición: `rec_m`, `lito1`, `lito2`, `lito3`<br>Error: litología final: `lito3` o `lito2` | Nueva · Z12 descartada · Código propuesto |
+| NUEVAS · Z14 | `rec_m.COD.33` | Estructura específica registrada sin recuperación | Front | `ADVERTENCIA` | `rec_m = 0` y `tipo_est1` o `tipo_est2` ∈ `{F-10, JN, BED, VN, CON, Dq}` | Condición: `rec_m`, `tipo_est1`, `tipo_est2`<br>Error: cada `tipo_est1/2` que coincida | Nueva · SE excluida · Código propuesto |
+| NUEVAS · Z14 | `rec_m.COD.34` | Estructura específica registrada sin recuperación | Back | `ADVERTENCIA` | `rec_m = 0` y `tipo_est1` o `tipo_est2` ∈ `{F-10, JN, BED, VN, CON, Dq}` | Condición: `rec_m`, `tipo_est1`, `tipo_est2`<br>Error: cada `tipo_est1/2` que coincida | Nueva · SE excluida · Código propuesto |
+| NUEVAS · Z16 | `rec_m.COD.35` | Relleno duro registrado sin recuperación | Front | `ADVERTENCIA` | `rec_m = 0` y `relleno1` o `relleno2` ∈ `{FBX, SIO, QZ, SU, OX, ep}` | Condición: `rec_m`, `relleno1`, `relleno2`<br>Error: cada `relleno1/2` que coincida | Nueva · `cwf` excluido · Código propuesto |
+| NUEVAS · Z16 | `rec_m.COD.36` | Relleno duro registrado sin recuperación | Back | `ADVERTENCIA` | `rec_m = 0` y `relleno1` o `relleno2` ∈ `{FBX, SIO, QZ, SU, OX, ep}` | Condición: `rec_m`, `relleno1`, `relleno2`<br>Error: cada `relleno1/2` que coincida | Nueva · `cwf` excluido · Código propuesto |
+| NUEVAS · Z17 | `rec_m.COD.37` | Roca débilmente meteorizada o fresca registrada sin recuperación | Front | `ALERTA` | `rec_m = 0` y `intemperismo ∈ {SWD,UWF}` | Condición: `rec_m`, `intemperismo`<br>Error: `intemperismo` | Nueva · MWM excluida · Código propuesto |
+| NUEVAS · Z17 | `rec_m.COD.38` | Roca débilmente meteorizada o fresca registrada sin recuperación | Back | `ALERTA` | `rec_m = 0` y `intemperismo ∈ {SWD,UWF}` | Condición: `rec_m`, `intemperismo`<br>Error: `intemperismo` | Nueva · MWM excluida · Código propuesto |
+| RESERVA · retirada | `rec_m.COD.7` | Regla genérica de recuperación cero (sin enunciar) | Front | Retirado | No ejecutar; se desagregó en Z02–Z17 | Condición: `rec_m`, varios campos<br>Error: — | Reservado históricamente; no reutilizar |
+| RESERVA · retirada | `rec_m.COD.8` | Regla genérica de recuperación cero (sin enunciar) | Back | Retirado | No ejecutar; se desagregó en Z02–Z17 | Condición: `rec_m`, varios campos<br>Error: — | Reservado históricamente; no reutilizar |
+
+---
+
+## 4. `rqd_m` — Metraje RQD
+
+### 4.1. Inventario histórico de reglas y decisiones
+
+| ID | Nombre | Qué hace | Dónde opera | Cuándo aplica | Severidad actual · Efecto | Relación | Dónde en código | Ficha | Estado en sistema | Decisión | Comentario |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `rqd_m.OBL.1` | Campo obligatorio `rqd_m` está vacío | Valida dato obligatorio; en estado actual `-1` podría tratarse como ausencia | Motor QAQC (Frontend) | Cada corrida activa | `CRITICA` · Bloquea | Condición: `rqd_m`<br>Error: `rqd_m` | mandatoryRules.ts:55 | LGG-MAN-001 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | Cambiar a `VACIO` solo para celda vacía; aceptar **`-1` y `0`** explícitos. |
+| `rqd_m.OBL.2` | Campo obligatorio `rqd_m` está vacío | Valida obligatoriedad al revisar Excel | Revisión Excel (Backend) | Cada corrida activa | `CRITICA` · Bloquea | Condición: `rqd_m`<br>Error: `rqd_m` | lgg_rules.py:75 | LGG-MAN-001 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | Alinear con Front: `-1` permitido; vacío → `VACIO`. |
+| `rqd_m.OBL.3` | — | Nulable en BD | Base de Datos (SQL Server) | Persistencia | Estructural · Admite NULL | — | models.py:127 | GEN-BD-002 | Activa | [x] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda | Sin TC BD; obligatoriedad operativa queda en Front/Back. |
+| `rqd_m.TIP.1` | — | Decimal SQL `NUMERIC(10,2)` | Base de Datos (SQL Server) | Persistencia | Estructural · Precisión SQL | — | models.py:127 | GEN-BD-002 | Activa | [x] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda | No cambiar BD; regla UI derivada `rqd_m.COD.1`, con excepción `-1`. |
+| `rqd_m.LIM.1` | Campo `rqd_m` no puede ser negativo | No negatividad del metraje RQD | Revisión Excel (Backend) | Valor numérico, salvo marcador | `ALERTA` · Audita | Condición: `rqd_m`<br>Error: `rqd_m` | lgg_rules.py:234 | LGG-RNG-001 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | Permitir únicamente `-1` como negativo especial; Front conserva `rqd_m.COD.2`; UI usa nuevo `rqd_m.COD.4`. |
+| `rqd_m.LIM.2` | Clamping silencioso de negativos | Satura valores menores de `-1` al marcador `-1` | Grilla UI | Al editar o perder foco | UI · Reemplaza valor | Condición: valor editado<br>Control: `rqd_m` | useLggState.ts:334–335, 362–368 | LGG-RNG-001 | Activa | [ ] Mantener<br>[ ] Modificar<br>[x] Eliminar<br>[ ] En duda | Eliminar: no sustituir automáticamente entradas por `-1`; rechazar negativos distintos de `-1`. |
+| `rqd_m.CRU.1` | RQD excede la longitud recuperada | Control `rqd_m <= rec_m` | Revisión Excel (Backend) | Comparación en fila con datos válidos | `ADVERTENCIA` · Permitía guardar | Condición: `rqd_m`, `rec_m`<br>Error: `rqd_m` | lgg_rules.py:163–171 | LGG-REC-002 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | Cambiar a `ALERTA`; replicar en Front `rqd_m.COD.3`; **propiedad documental `rqd_m`**, no duplicar en `rec_m`. |
+| `rqd_m.CRU.2` | Incompatibilidad geomecánica en RQD (R141) | Cruce histórico no fiable: documentación mezcla RQD positivo, resistencia, intemperismo y ausencia de fracturas | Revisión Excel (Backend) | Condiciones históricas inconsistentes | `ALERTA` en resumen original; otra ficha registra `ADVERTENCIA` | Condición: `rqd_m`, `resistencia`, `intemperismo`, `frac_nat`<br>Error: `rqd_m` | lgg_rules.py:176–184 | LGG-GEO-004 | Activa según inventario | [ ] Mantener<br>[ ] Modificar<br>[x] Eliminar<br>[ ] En duda | **DECISIÓN: ELIMINAR R141**. No migrar su predicado ni replicarlo en Front. Las ocho bandas aprobadas son reglas **nuevas, independientes**, con códigos distintos. |
+| `rqd_m.TRN.1` | Representación de vacío como `-1` | Editor representa `-` / `-1` y antes transformaba ausencias | Grilla UI | Edición/render | UI · Transformación | Condición: estado de editor<br>Control: `rqd_m` | BaseEditableGrid.tsx:348, 377 | LGG-TRN-001 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | Conservar **`-1` escrito explícitamente** y su presentación, pero dejar vacío real cuando el usuario no ingresó dato; sin autopoblación ni clamping. |
+
+### 4.2. Cambios previstos
+
+- [ ] **C-RQD-01 · OBL · `mandatoryRules.ts:55`, `lgg_rules.py:75`** — `rqd_m.OBL.1/2`: vacío → `VACIO`; `-1`/`0` explícitos válidos, no `VACIO`.
+- [ ] **C-RQD-02 · TIP/UI · `lggColumns.tsx`, `BaseEditableGrid.tsx`** — `rqd_m.COD.1` mantiene máximo 1 entero/2 decimales para no negativos, con excepción literal `-1`; no cambiar BD.
+- [ ] **C-RQD-03 · LIM · `lgg_rules.py:234`, `qaQcRules.ts`, `useLggState.ts`** — `rqd_m.LIM.1` Back y `rqd_m.COD.2` Front: negativos excepto `-1` → `ALERTA`. UI `rqd_m.COD.4` rechaza, sin clamping.
+- [ ] **C-RQD-04 · LIM/TRN · `useLggState.ts:334–335,362–368`, `BaseEditableGrid.tsx:348,377`** — Retirar `rqd_m.LIM.2` y modificar `rqd_m.TRN.1`: vacío no es igual a `-1`; no autocompletar.
+- [ ] **C-RQD-05 · CRU.1 · `lgg_rules.py:163–171`, `qaQcRules.ts`** — `rqd_m.CRU.1` Back + `rqd_m.COD.3` Front: `rqd_m>rec_m` → `ALERTA`, cuando ambos medidos y `perf>0`; error en RQD.
+- [ ] **C-RQD-06 · CRU.2 · `lgg_rules.py:176–184`, auditorías Excel** — **ELIMINAR `rqd_m.CRU.2`/R141**, retirando su emisión y mensajes. Conservar ficha/ID solamente como trazabilidad histórica; no crear réplica Front.
+- [ ] **C-RQD-07 · nueva mínima · Front/Back** — `rqd_m.COD.5/6`: `0<rqd_m<0.10` → `ALERTA` por RQD positivo que no alcanza un solo fragmento ≥10 cm.
+- [ ] **C-RQD-08 · nuevas alto · Front/Back** — Crear una sola `ADVERTENCIA` para `RQD% > 80` con resistencia en `{R0,R1}` (`rqd_m.COD.7/8`), además de los cruces independientes con `CWC` y `RS` (`rqd_m.COD.11–14`). Retirar `rqd_m.COD.9/10` como emisores históricos, sin reutilizar IDs.
+- [ ] **C-RQD-09 · nuevas bajo · Front/Back** — Crear una sola `ADVERTENCIA` para `RQD% < 20` con resistencia en `{R5,R6}` (`rqd_m.COD.15/16`), además de cruces independientes con `SWD` y `UWF` (`rqd_m.COD.19–22`). Retirar `rqd_m.COD.17/18` como emisores históricos. La posible dependencia de recuperación alta continúa pendiente y no altera umbrales aprobados.
+- [ ] **C-RQD-10 · fracturas alto · Front/Back** — Crear `rqd_m.COD.23/24`: `RQD%>80`, `rec_m>=0.50`, `frac_nat/rec_m>=10`, `small_frag_m=lrf_m=0` → `ADVERTENCIA`.
+- [ ] **C-RQD-11 · fracturas bajo · Front/Back** — Crear `rqd_m.COD.25/26`: `RQD%<20`, `rec_m>=0.50`, `rec_pct>=80`, `frac_nat/rec_m<=2` → `ADVERTENCIA`.
+- [ ] **C-RQD-12 · emisión/precisión** — Calcular porcentajes a partir de `perf`; comparar por centímetros enteros, manejar `-1` sin generar `0%`, omitir cruces derivados de metrajes inválidos y recalcular al modificar cualquier condición.
+- [ ] **C-RQD-13 · integración / TC externos** — Actualizar regresión `rec_m` (F02 y sumas F05/F06), `small_frag_m` (F07), `rqd_pct`, `sum_frags`, `rmr76_89`, `frac_nat`, `resistencia`, `intemperismo`. No duplicar propietarios ni códigos.
+
+**Brechas y verificaciones pendientes:** el código original `SumaFragmentos10cm` debe mapearse a `rqd_m` en todos los endpoints; el catálogo Front/Back debe coincidir; comprobar si `frac_nat` representa únicamente fracturas naturales que separan piezas. Los límites `10` y `2` fracturas/m son criterios **operativos aprobados como advertencias**, no leyes físicas. Las rutas mencionadas proceden del inventario histórico.
+
+### 4.3. Nuevas reglas y códigos propuestos
+
+| Código(s) | Nombre | Qué hace | Cuándo aplica | Relación | Dónde opera | Severidad | Estado / origen |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `rqd_m.COD.5` Front<br>`rqd_m.COD.6` Back | Metraje RQD positivo inferior a 10 cm | Impide RQD positivo inferior a un fragmento mínimo de 10 cm. | `0 < rqd_m < 0.10` | Condición: `rqd_m`, `de`, `a`<br>Error: `rqd_m` | Front / Back | `ALERTA` | Aprobada · Diseño pendiente de implementación · C-RQD-07 |
+| `rqd_m.COD.7` Front<br>`rqd_m.COD.8` Back | RQD alto con resistencia R0 o R1 (muy débil) | Contrasta la calidad porcentual del RQD con el catálogo de resistencia. | `RQD% > 80 y resistencia ∈ {R0,R1}` | Condición: `rqd_m`, `de`, `a`, `resistencia`<br>Error: `resistencia` | Front / Back | `ADVERTENCIA` | Aprobada · Diseño pendiente de implementación · C-RQD-08 |
+| `rqd_m.COD.11` Front<br>`rqd_m.COD.12` Back | RQD alto con roca completamente meteorizada (CWC) | Contrasta el RQD porcentual con el grado de intemperismo. | `RQD% > 80 y intemperismo = CWC` | Condición: `rqd_m`, `de`, `a`, `intemperismo`<br>Error: `intemperismo` | Front / Back | `ADVERTENCIA` | Aprobada · Diseño pendiente de implementación · C-RQD-08 |
+| `rqd_m.COD.13` Front<br>`rqd_m.COD.14` Back | RQD alto con suelo residual (RS) | Contrasta el RQD porcentual con el grado de intemperismo. | `RQD% > 80 y intemperismo = RS` | Condición: `rqd_m`, `de`, `a`, `intemperismo`<br>Error: `intemperismo` | Front / Back | `ALERTA` | Aprobada · Diseño pendiente de implementación · C-RQD-08 |
+| `rqd_m.COD.15` Front<br>`rqd_m.COD.16` Back | RQD bajo con resistencia R5 o R6 (muy resistente) | Contrasta la calidad porcentual del RQD con el catálogo de resistencia. | `RQD% < 20 y resistencia ∈ {R5,R6}` | Condición: `rqd_m`, `de`, `a`, `resistencia`<br>Error: `resistencia` | Front / Back | `ADVERTENCIA` | Aprobada · Diseño pendiente de implementación · C-RQD-09 |
+| `rqd_m.COD.19` Front<br>`rqd_m.COD.20` Back | RQD bajo con meteorización débil (SWD) | Contrasta el RQD porcentual con el grado de intemperismo. | `RQD% < 20 y intemperismo = SWD` | Condición: `rqd_m`, `de`, `a`, `intemperismo`<br>Error: `intemperismo` | Front / Back | `ADVERTENCIA` | Aprobada · Diseño pendiente de implementación · C-RQD-09 |
+| `rqd_m.COD.21` Front<br>`rqd_m.COD.22` Back | RQD bajo con roca fresca o inalterada (UWF) | Contrasta el RQD porcentual con el grado de intemperismo. | `RQD% < 20 y intemperismo = UWF` | Condición: `rqd_m`, `de`, `a`, `intemperismo`<br>Error: `intemperismo` | Front / Back | `ALERTA` | Aprobada · Diseño pendiente de implementación · C-RQD-09 |
+| `rqd_m.COD.23` Front<br>`rqd_m.COD.24` Back | RQD elevado con frecuencia excesiva de fracturas naturales | Contrasta RQD elevado con densidad de fracturas, cuando los demás componentes registrados son cero. | `RQD% > 80; rec_m >= 0.50; frac_nat/rec_m >= 10; small_frag_m = 0; lrf_m = 0` | Condición: `rqd_m`, `de`, `a`, `rec_m`, `frac_nat`, `small_frag_m`, `lrf_m`<br>Error: `rqd_m` | Front / Back | `ADVERTENCIA` | Aprobada · Diseño pendiente de implementación · C-RQD-10 |
+| `rqd_m.COD.25` Front<br>`rqd_m.COD.26` Back | RQD bajo con alta recuperación y escasas fracturas naturales | Advierte RQD bajo pese a recuperación alta y pocas fracturas naturales registradas. | `RQD% < 20; rec_m >= 0.50; rec_pct >= 80; frac_nat/rec_m <= 2` | Condición: `rqd_m`, `de`, `a`, `rec_m`, `frac_nat`<br>Error: `rqd_m` | Front / Back | `ADVERTENCIA` | Aprobada · Diseño pendiente de implementación · C-RQD-11 |
+
+### 4.4. Catálogo de transición
+
+| Fuente / bloque | Código | Nombre completo | Capa | Severidad objetivo | Qué hace / Cuándo aplica | Relación | Procedencia / decisión |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| OBL · original | `rqd_m.OBL.1` | Campo obligatorio `rqd_m` está vacío | Front | VACIO | Celda ausente en corrida activa; `-1` y `0` explícitos se aceptan | Condición: `rqd_m`<br>Error: `rqd_m` | Existente · Modificar |
+| OBL · original | `rqd_m.OBL.2` | Campo obligatorio `rqd_m` está vacío | Back | VACIO | Misma obligatoriedad al revisar Excel | Condición: `rqd_m`<br>Error: `rqd_m` | Existente · Modificar |
+| OBL · estructural | `rqd_m.OBL.3` | `SumaFragmentos10cm` admite `NULL` | BD | — | Estructura SQL; sin TC BD | — | Existente · Mantener |
+| TIP · original | `rqd_m.TIP.1` | Tipo SQL `NUMERIC(10,2)` | BD | — | Precisión y almacenamiento en SQL; sin TC BD | — | Existente · Mantener |
+| TIP · derivada | `rqd_m.COD.1` | Editor RQD: un entero y dos decimales o `-1` | UI | — | Admite `0.00–9.99` o el marcador literal `-1`, máximo dos decimales | Condición: valor editado<br>Control: `rqd_m` | Derivada · C-RQD-02 |
+| LIM · original | `rqd_m.LIM.1` | Campo `rqd_m` no puede ser negativo | Back | ALERTA | `rqd_m<0` salvo exactamente `-1` | Condición: `rqd_m`<br>Error: `rqd_m` | Existente · Modificar |
+| LIM · heredada | `rqd_m.COD.2` | Campo `rqd_m` no puede ser negativo | Front | ALERTA | Mismo predicado de no negatividad | Condición: `rqd_m`<br>Error: `rqd_m` | Código histórico · Conservar, ajustar excepción |
+| LIM · derivada | `rqd_m.COD.4` | Editor impide negativos distintos de `-1` | UI | — | Rechaza negativos inválidos sin reemplazo silencioso | Condición: valor editado<br>Control: `rqd_m` | Derivada · C-RQD-03 |
+| LIM · retirada | `rqd_m.LIM.2` | Clamping silencioso al marcador `-1` | UI | Retirado | No se ejecutará; editor conserva el valor previo o vacío | Condición: valor editado<br>Control: `rqd_m` | Existente · Eliminar |
+| CRU.1 · original | `rqd_m.CRU.1` | RQD excede la longitud recuperada | Back | ALERTA | `rqd_m>rec_m` con recuperación y RQD determinados | Condición: `rqd_m`, `rec_m`<br>Error: `rqd_m` | Existente · Modificar |
+| CRU.1 · heredada | `rqd_m.COD.3` | RQD excede la longitud recuperada | Front | ALERTA | Mismo predicado `rqd_m>rec_m` | Condición: `rqd_m`, `rec_m`<br>Error: `rqd_m` | Código histórico · Mantener con severidad alineada |
+| CRU.2 · retirada | `rqd_m.CRU.2` | Incompatibilidad geomecánica R141 | Back | Retirado | No ejecutar condición histórica R141 ni migrarla a nuevas reglas | Condición histórica: RQD, resistencia, intemperismo / fracturas<br>Error: `rqd_m` | **Existente · Eliminar · Decisión aprobada** |
+| TRN · original | `rqd_m.TRN.1` | Representación de ausencia en UI | UI | — | `-1` solo si fue introducido explícitamente; vacío sigue vacío | Condición: editor<br>Control: `rqd_m` | Existente · Modificar |
+| NUEVAS · mínimo positivo | `rqd_m.COD.5` | Metraje RQD positivo inferior a 10 cm | Front | ALERTA | `0 < rqd_m < 0.10`; solo tras validar RQD, avance y demás dependencias | Condición: `rqd_m`, `de`, `a`<br>Error: `rqd_m` | Nueva aprobada · Implementación pendiente |
+| NUEVAS · mínimo positivo | `rqd_m.COD.6` | Metraje RQD positivo inferior a 10 cm | Back | ALERTA | `0 < rqd_m < 0.10`; solo tras validar RQD, avance y demás dependencias | Condición: `rqd_m`, `de`, `a`<br>Error: `rqd_m` | Nueva aprobada · Implementación pendiente |
+| NUEVAS · RQD alto | `rqd_m.COD.7` | RQD alto con resistencia R0 o R1 (muy débil) | Front | ADVERTENCIA | `RQD% > 80` y `resistencia ∈ {R0,R1}`; solo tras validar RQD, avance y dependencias | Condición: `rqd_m`, `de`, `a`, `resistencia`<br>Error: `resistencia` | Nueva · Unificada R0/R1 · C-RQD-08 |
+| NUEVAS · RQD alto | `rqd_m.COD.8` | RQD alto con resistencia R0 o R1 (muy débil) | Back | ADVERTENCIA | `RQD% > 80` y `resistencia ∈ {R0,R1}`; solo tras validar RQD, avance y dependencias | Condición: `rqd_m`, `de`, `a`, `resistencia`<br>Error: `resistencia` | Nueva · Unificada R0/R1 · C-RQD-08 |
+| RESERVA · retirada | `rqd_m.COD.9` | RQD alto con resistencia R0 (extremadamente débil) | Front | Retirada | No ejecutar la antigua condición exclusiva; absorbida por `rqd_m.COD.7/8` | Condición: `rqd_m`, `de`, `a`, `resistencia`<br>Error: `resistencia` | Antigua regla propuesta · Eliminar · ID no reutilizable |
+| RESERVA · retirada | `rqd_m.COD.10` | RQD alto con resistencia R0 (extremadamente débil) | Back | Retirada | No ejecutar la antigua condición exclusiva; absorbida por `rqd_m.COD.7/8` | Condición: `rqd_m`, `de`, `a`, `resistencia`<br>Error: `resistencia` | Antigua regla propuesta · Eliminar · ID no reutilizable |
+| NUEVAS · RQD alto | `rqd_m.COD.11` | RQD alto con roca completamente meteorizada (CWC) | Front | ADVERTENCIA | `RQD% > 80 y intemperismo = CWC`; solo tras validar RQD, avance y demás dependencias | Condición: `rqd_m`, `de`, `a`, `intemperismo`<br>Error: `intemperismo` | Nueva aprobada · Implementación pendiente |
+| NUEVAS · RQD alto | `rqd_m.COD.12` | RQD alto con roca completamente meteorizada (CWC) | Back | ADVERTENCIA | `RQD% > 80 y intemperismo = CWC`; solo tras validar RQD, avance y demás dependencias | Condición: `rqd_m`, `de`, `a`, `intemperismo`<br>Error: `intemperismo` | Nueva aprobada · Implementación pendiente |
+| NUEVAS · RQD alto | `rqd_m.COD.13` | RQD alto con suelo residual (RS) | Front | ALERTA | `RQD% > 80 y intemperismo = RS`; solo tras validar RQD, avance y demás dependencias | Condición: `rqd_m`, `de`, `a`, `intemperismo`<br>Error: `intemperismo` | Nueva aprobada · Implementación pendiente |
+| NUEVAS · RQD alto | `rqd_m.COD.14` | RQD alto con suelo residual (RS) | Back | ALERTA | `RQD% > 80 y intemperismo = RS`; solo tras validar RQD, avance y demás dependencias | Condición: `rqd_m`, `de`, `a`, `intemperismo`<br>Error: `intemperismo` | Nueva aprobada · Implementación pendiente |
+| NUEVAS · RQD bajo | `rqd_m.COD.15` | RQD bajo con resistencia R5 o R6 (muy resistente) | Front | ADVERTENCIA | `RQD% < 20` y `resistencia ∈ {R5,R6}`; solo tras validar RQD, avance y dependencias | Condición: `rqd_m`, `de`, `a`, `resistencia`<br>Error: `resistencia` | Nueva · Unificada R5/R6 · C-RQD-09 |
+| NUEVAS · RQD bajo | `rqd_m.COD.16` | RQD bajo con resistencia R5 o R6 (muy resistente) | Back | ADVERTENCIA | `RQD% < 20` y `resistencia ∈ {R5,R6}`; solo tras validar RQD, avance y dependencias | Condición: `rqd_m`, `de`, `a`, `resistencia`<br>Error: `resistencia` | Nueva · Unificada R5/R6 · C-RQD-09 |
+| RESERVA · retirada | `rqd_m.COD.17` | RQD bajo con resistencia R6 (extremadamente resistente) | Front | Retirada | No ejecutar la antigua condición exclusiva; absorbida por `rqd_m.COD.15/16` | Condición: `rqd_m`, `de`, `a`, `resistencia`<br>Error: `resistencia` | Antigua regla propuesta · Eliminar · ID no reutilizable |
+| RESERVA · retirada | `rqd_m.COD.18` | RQD bajo con resistencia R6 (extremadamente resistente) | Back | Retirada | No ejecutar la antigua condición exclusiva; absorbida por `rqd_m.COD.15/16` | Condición: `rqd_m`, `de`, `a`, `resistencia`<br>Error: `resistencia` | Antigua regla propuesta · Eliminar · ID no reutilizable |
+| NUEVAS · RQD bajo | `rqd_m.COD.19` | RQD bajo con meteorización débil (SWD) | Front | ADVERTENCIA | `RQD% < 20 y intemperismo = SWD`; solo tras validar RQD, avance y demás dependencias | Condición: `rqd_m`, `de`, `a`, `intemperismo`<br>Error: `intemperismo` | Nueva aprobada · Implementación pendiente |
+| NUEVAS · RQD bajo | `rqd_m.COD.20` | RQD bajo con meteorización débil (SWD) | Back | ADVERTENCIA | `RQD% < 20 y intemperismo = SWD`; solo tras validar RQD, avance y demás dependencias | Condición: `rqd_m`, `de`, `a`, `intemperismo`<br>Error: `intemperismo` | Nueva aprobada · Implementación pendiente |
+| NUEVAS · RQD bajo | `rqd_m.COD.21` | RQD bajo con roca fresca o inalterada (UWF) | Front | ALERTA | `RQD% < 20 y intemperismo = UWF`; solo tras validar RQD, avance y demás dependencias | Condición: `rqd_m`, `de`, `a`, `intemperismo`<br>Error: `intemperismo` | Nueva aprobada · Implementación pendiente |
+| NUEVAS · RQD bajo | `rqd_m.COD.22` | RQD bajo con roca fresca o inalterada (UWF) | Back | ALERTA | `RQD% < 20 y intemperismo = UWF`; solo tras validar RQD, avance y demás dependencias | Condición: `rqd_m`, `de`, `a`, `intemperismo`<br>Error: `intemperismo` | Nueva aprobada · Implementación pendiente |
+| NUEVAS · fracturas | `rqd_m.COD.23` | RQD elevado con frecuencia excesiva de fracturas naturales | Front | ADVERTENCIA | `RQD% > 80; rec_m >= 0.50; frac_nat/rec_m >= 10; small_frag_m = 0; lrf_m = 0`; solo tras validar RQD, avance y demás dependencias | Condición: `rqd_m`, `de`, `a`, `rec_m`, `frac_nat`, `small_frag_m`, `lrf_m`<br>Error: `rqd_m` | Nueva aprobada · Implementación pendiente |
+| NUEVAS · fracturas | `rqd_m.COD.24` | RQD elevado con frecuencia excesiva de fracturas naturales | Back | ADVERTENCIA | `RQD% > 80; rec_m >= 0.50; frac_nat/rec_m >= 10; small_frag_m = 0; lrf_m = 0`; solo tras validar RQD, avance y demás dependencias | Condición: `rqd_m`, `de`, `a`, `rec_m`, `frac_nat`, `small_frag_m`, `lrf_m`<br>Error: `rqd_m` | Nueva aprobada · Implementación pendiente |
+| NUEVAS · fracturas | `rqd_m.COD.25` | RQD bajo con alta recuperación y escasas fracturas naturales | Front | ADVERTENCIA | `RQD% < 20; rec_m >= 0.50; rec_pct >= 80; frac_nat/rec_m <= 2`; solo tras validar RQD, avance y demás dependencias | Condición: `rqd_m`, `de`, `a`, `rec_m`, `frac_nat`<br>Error: `rqd_m` | Nueva aprobada · Implementación pendiente |
+| NUEVAS · fracturas | `rqd_m.COD.26` | RQD bajo con alta recuperación y escasas fracturas naturales | Back | ADVERTENCIA | `RQD% < 20; rec_m >= 0.50; rec_pct >= 80; frac_nat/rec_m <= 2`; solo tras validar RQD, avance y demás dependencias | Condición: `rqd_m`, `de`, `a`, `rec_m`, `frac_nat`<br>Error: `rqd_m` | Nueva aprobada · Implementación pendiente |
+
+---
+
+## 5. `lrf_m` — Longitud de Roca Fracturada
+
+### 5.1. Inventario histórico de reglas y decisiones
+
+| ID | Nombre | Qué hace | Dónde opera | Cuándo aplica | Severidad actual · Efecto | Relación | Dónde en código | Ficha | Estado en sistema | Decisión | Comentario |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `lrf_m.OBL.1` | Campo obligatorio `lrf_m` está vacío | Exige LRF; `0` es medición válida | Motor QAQC (Frontend) | Corrida activa | `CRITICA` · Bloquea | Condición: `lrf_m`<br>Error: `lrf_m` | mandatoryRules.ts:56 | LGG-MAN-001 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | Normalizar a `VACIO` solo cuando la celda esté **vacía**; `-1` se acepta como SIN INFORMACIÓN y `0` es medición determinada. |
+| `lrf_m.OBL.2` | Campo obligatorio `lrf_m` está vacío | Obligatoriedad en revisión Excel | Revisión Excel (Backend) | Corrida activa | `CRITICA` · Bloquea | Condición: `lrf_m`<br>Error: `lrf_m` | lgg_rules.py:75 | LGG-MAN-001 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | `VACIO` solo ante celda vacía; `-1` admitido sin incidencia, igual que Front. |
+| `lrf_m.OBL.3` | — | `LongitudRocaFracturada` nullable | Base de Datos (SQL Server) | Persistencia | Estructural · Admite NULL | — | models.py:128 | GEN-BD-002 | Activa | [x] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda | No cambia la obligatoriedad QAQC; BD sin TC. |
+| `lrf_m.TIP.1` | — | SQL `NUMERIC(10,2)` | Base de Datos (SQL Server) | Persistencia | Estructural · Precisión SQL | — | models.py:128 | GEN-BD-002 | Activa | [x] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda | No modificar SQL; nueva regla de formato UI `lrf_m.COD.1`. |
+| `lrf_m.LIM.1` | Campo `lrf_m` no puede ser negativo | Control de signo | Revisión Excel (Backend) | Número informado | `ALERTA` · Registra anomalía | Condición: `lrf_m`<br>Error: `lrf_m` | lgg_rules.py:236 | LGG-RNG-001 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | Excluir marcador `-1` (ahora permitido como SIN INFORMACIÓN) y replicar en Front `lrf_m.COD.3`. |
+| `lrf_m.LIM.2` | Clamping de LRF a mínimo `-1` | Sustituye silenciosamente valores negativos | Grilla UI | Edición / pérdida de foco | Silencioso · Autocorrección | Condición: valor editado<br>Control: `lrf_m` | useLggState.ts:334–335, 362–368 | LGG-RNG-001 | Activa | [ ] Mantener<br>[ ] Modificar<br>[x] Eliminar<br>[ ] En duda | Rechazar negativos mediante `lrf_m.COD.2`; no convertirlos a `-1` ni reescribir el valor. |
+| `lrf_m.CRU.1` | LRF excede la recuperación | Cruce histórico `lrf_m <= rec_m` | Revisión Excel (Backend) | Recuperación y LRF presentes | `ADVERTENCIA` · Permite guardar | Condición: `lrf_m`, `rec_m`, `de`, `a`<br>Error: `lrf_m` | lgg_rules.py:189–197 | LGG-REC-003 | Activa | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | Conservar severidad `ADVERTENCIA`; usar condición exacta `rec_m < lrf_m <= perf` y mantener réplica Front `rec_m.COD.9`. Cambio de propietario documental a `lrf_m`. |
+
+### 5.2. Cambios previstos
+
+- [ ] **C-LRF-01 · OBL Front/Back** — Modificar `lrf_m.OBL.1` (`mandatoryRules.ts:56`) y `lrf_m.OBL.2` (`lgg_rules.py:75`): solo **vacío** → `VACIO`; `-1` permitido como SIN INFORMACIÓN, `0` como medición válida.
+- [ ] **C-LRF-02 · TIP/UI** — Crear `lrf_m.COD.1` para editor con máximo 1 entero y 2 decimales; mantener SQL `NUMERIC(10,2)`.
+- [ ] **C-LRF-03 · LIM Front/Back** — Ajustar `lrf_m.LIM.1` Backend y crear `lrf_m.COD.3` Front: `lrf_m < 0` excepto `-1` → `ALERTA` (el marcador -1 es válido; no OBL).
+- [ ] **C-LRF-04 · UI** — Eliminar clamping `lrf_m.LIM.2` (`useLggState.ts:334–335, 362–368`); crear `lrf_m.COD.2` que rechaza negativos distintos de `-1`, sin reescritura.
+- [ ] **C-LRF-05 · F04** — Reformular `lrf_m.CRU.1` Back y `rec_m.COD.9` Front: `rec_m < lrf_m <= perf` → `ADVERTENCIA`, error en `lrf_m` y propietario documental `lrf_m`.
+- [ ] **C-LRF-06 · F03** — Crear `lrf_m.COD.4` Front / `lrf_m.COD.5` Back: `lrf_m > perf` → `ALERTA`, preferente a F04.
+- [ ] **C-LRF-07 · Priorización** — No emitir F04 cuando F03 active; no repetir F03 como F07 si el mismo exceso ya explica todo; no evaluar con cotas inválidas.
+- [ ] **C-LRF-08 · Integración REC** — Actualizar la referencia F04 en el catálogo `rec_m`; F11 nuevo en `rec_m`, sin registrarlo otra vez como una nueva regla LRF.
+- [ ] **C-LRF-09 · Integración RQD** — Conservar RQD-FR-01 cuando `lrf_m=0`, no activarla para `lrf_m=-1`; no modificar RQD-FR-02 sin nueva decisión.
+- [ ] **C-LRF-10 · FRF** — Propagar FRF=`-1` en UI cuando LRF=`-1`; no calcular FRF a partir de LRF vacío o inválido; verificar fórmula Front/Back al analizar `frf` y evitar que el único FRF por corrida se replique por zonas.
+- [ ] **C-LRF-11 · TC** — Implementar TC sobre vacíos, `-1`, formato, negativos, F03/F04, coincidencia, dependencias externas F06/F07/F11 y cero/completo.
+
+**Por verificar durante implementación (no bloquear el diseño):** correspondencia exacta de códigos/archivos vigentes; fórmula real de FRF y su comportamiento con `lrf_m=0` frente a ausencia. El tratamiento de múltiples zonas queda descartado: solo hay un LRF y un FRF por fila.
+
+### 5.3. Nuevas reglas y códigos propuestos
+
+| ID de análisis · Código(s) | Nombre | Qué hace | Cuándo aplica | Relación | Dónde opera | Severidad | Estado / origen |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **F03**<br>`lrf_m.COD.4` Front<br>`lrf_m.COD.5` Back | LRF excede el avance perforado | Impide longitud LRF mayor que todo el tramo perforado, incluso si incorpora lavado | `perf>0`, LRF determinado válido y `lrf_m > perf` | Condición: `lrf_m`, `de`, `a`<br>Error: `lrf_m` | Front / Back | **`ALERTA`** | Nueva aprobada · Pendiente de implementar |
+
+### 5.4. Catálogo de transición
+
+| Fuente / bloque | Código | Nombre completo | Capa | Severidad objetivo | Qué hace / Cuándo aplica | Relación | Procedencia / decisión |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| OBL · original | `lrf_m.OBL.1` | Campo obligatorio `lrf_m` está vacío | Front | `VACIO` | Solo **vacío real** → `VACIO`; `-1` permitido como SIN INFORMACIÓN; `0` medido | Condición: `lrf_m`<br>Error: `lrf_m` | Existente · Modificar |
+| OBL · original | `lrf_m.OBL.2` | Campo obligatorio `lrf_m` está vacío | Back | `VACIO` | Igual condición que Front | Condición: `lrf_m`<br>Error: `lrf_m` | Existente · Modificar |
+| OBL · estructural | `lrf_m.OBL.3` | `LongitudRocaFracturada` admite `NULL` | BD | — | Tipo estructural; no genera TC de BD | Condición: —<br>Error: — | Existente · Mantener |
+| TIP · estructural | `lrf_m.TIP.1` | Tipo SQL `NUMERIC(10,2)` | BD | — | Mantener precisión SQL | Condición: —<br>Error: — | Existente · Mantener |
+| TIP · derivada | `lrf_m.COD.1` | Editor LRF limitado a 1 entero y 2 decimales (excepción `-1`) | UI | — | Rechaza `10.00`, `1.234`; admite `9.99` **y `-1` como excepción** | Condición: valor editado<br>Control: `lrf_m` | Derivada · Nueva UI |
+| LIM · original | `lrf_m.LIM.1` | Campo `lrf_m` no puede ser negativo | Back | `ALERTA` | Negativo distinto de `-1` → ALERTA; `-1` permitido | Condición: `lrf_m`<br>Error: `lrf_m` | Existente · Modificar |
+| LIM · derivada | `lrf_m.COD.3` | Campo `lrf_m` no puede ser negativo | Front | `ALERTA` | Misma condición que Back | Condición: `lrf_m`<br>Error: `lrf_m` | Derivada · Front |
+| LIM · derivada | `lrf_m.COD.2` | Impedir negativos al editar LRF | UI | — | Rechaza negativos excepto `-1`; no realiza clamping | Condición: valor editado<br>Control: `lrf_m` | Derivada · UI |
+| LIM · retirada | `lrf_m.LIM.2` | Clamping silencioso a `-1` | UI | Retirado | No ejecutar | Condición: valor editado<br>Control: `lrf_m` | Existente · Eliminar |
+| CRU.1 / F04 · original | `lrf_m.CRU.1` | LRF excede la longitud recuperada | Back | `ADVERTENCIA` | `perf>0`, `0<=rec_m<lrf_m<=perf` | Condición: `lrf_m`, `rec_m`, `de`, `a`<br>Error: `lrf_m` | Existente · Modificar; propietario `lrf_m` |
+| CRU.1 / F04 · réplica | `rec_m.COD.9` | LRF excede la longitud recuperada | Front | `ADVERTENCIA` | Mismo predicado que Back; mostrar en LRF | Condición: `lrf_m`, `rec_m`, `de`, `a`<br>Error: `lrf_m` | Código propuesto previamente en `rec_m`, no renumerar |
+| NUEVAS / F03 | `lrf_m.COD.4` | LRF excede el avance perforado | Front | `ALERTA` | `perf>0` y `lrf_m>perf` | Condición: `lrf_m`, `de`, `a`<br>Error: `lrf_m` | Nueva aprobada |
+| NUEVAS / F03 | `lrf_m.COD.5` | LRF excede el avance perforado | Back | `ALERTA` | Mismo predicado que Front | Condición: `lrf_m`, `de`, `a`<br>Error: `lrf_m` | Nueva aprobada |
+
+---
+
+## 6. `small_frag_m` — Fragmentos menores de 10 cm
+
+### 6.1. Inventario histórico de reglas y decisiones
+
+Esta tabla reproduce el inventario original **sin sustituir el comportamiento histórico**. Las decisiones acordadas después aparecen en las tablas siguientes.
+
+| ID | Nombre | Qué hace | Dónde opera | Cuándo aplica | Severidad · Efecto | Relacion | Dónde en código | Ficha | Estado en sistema | Decisión | Comentario |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `small_frag_m.OBL.1` | Campo obligatorio `small_frag_m` esta vacio | Campo opcional en frontend UI | Motor QAQC (Frontend) | Siempre (en toda corrida no vacante) | Opcional · No genera bloqueo ni error si está vacío | - | mandatoryRules.ts:77 | LGG-MAN-001 | Activa | [ ] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
+| `small_frag_m.OBL.2` | Campo obligatorio `small_frag_m` esta vacio | Campo opcional en backend | Revisión Excel (Backend) | Siempre (en toda corrida no vacante) | Opcional · No genera bloqueo ni error si está vacío | - | lgg_rules.py:202 | LGG-MAN-001 | Activa | [ ] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
+| `small_frag_m.OBL.3` | - | Nulable en BD | Base de Datos (SQL Server) | Siempre (en toda corrida no vacante) | A BD · admite NULL | - | models.py:127 | GEN-BD-002 | Activa | [ ] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
+| `small_frag_m.TIP.1` | - | Tipo y tamaño en BD: decimal `NUMERIC(10,2)` | Base de Datos (SQL Server) | Siempre | Estructural · Define tipo de dato y precisión en BD | - | models.py:127 | GEN-BD-002 | Activa | [ ] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
+| `small_frag_m.LIM.1` | Campo `small_frag_m` no puede ser negativo | No negatividad en fragmentos menores | Revisión Excel (Backend) | Siempre (en todo valor numérico ingresado) | `ALERTA` · Registra anomalía en reporte Excel de auditoría | - | lgg_rules.py:238 | LGG-RNG-001 | Activa | [ ] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
+| `small_frag_m.LIM.2` | - | Clamping en frontend UI a mínimo -1 (placeholder S/D) | Grilla UI (Capa C / Implícita) | Al escribir o perder foco en celda de la grilla | Silencioso · Clamping / Autocalculado reactivo en UI | - | useLggState.ts:334-335, 362-368 | LGG-RNG-001 | Activa | [ ] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
+| `small_frag_m.CRU.1` | Suma de fragmentos excede el avance de perforacion | Suma de fragmentos menor o igual al avance (rqd + lrf + small <= perf) | Revisión Excel (Backend) | Siempre | `ADVERTENCIA` · Muestra alerta visual, permite guardar | Condicion: `rqd_m`, `lrf_m`, `perf` <br> Error: `small_frag_m` | lgg_rules.py:204-212 | LGG-REC-004 | Activa | [ ] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
+| `small_frag_m.CRU.2` | Suma de fragmentos excede la recuperacion | Suma de fragmentos menor o igual a recuperación (rqd + lrf + small <= rec_m + 0.02) | Revisión Excel (Backend) | Siempre | `ADVERTENCIA` · Muestra alerta visual, permite guardar | Condicion: `rqd_m`, `lrf_m`, `rec_m` <br> Error: `small_frag_m` | lgg_rules.py:217-224 | LGG-REC-005 | Activa | [ ] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
+| `small_frag_m.CRU.3` | - | Indicador visual reactivo sum_control_check si balance de fragmentos excede | Grilla UI (Capa C / Implícita) | Siempre | C Front · resalta celda en rojo | Condicion: `rqd_m`, `lrf_m`, `rec_m` <br> Error: `small_frag_m` | lggColumns.tsx:296-309 | LGG-REC-005 | Activa | [ ] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
+
+### 6.2. Cambios previstos
+
+**Actualización posterior aprobada:** `small_frag_m` es **obligatorio** en Front y Back. Vacío → `VACIO`; `-1` y `0` se admiten. Esto **reemplaza** cualquier propuesta anterior de conservarlo como opcional.
+
+| Código(s) | Decisión | Comportamiento objetivo |
+|---|---|---|
+| small_frag_m.OBL.1 / .OBL.2 | Modificar | Crear obligatoriedad QAQC: vacío → VACIO; -1 permitido |
+| small_frag_m.OBL.3 / .TIP.1 | Mantener | No modificar esquema SQL |
+| small_frag_m.LIM.1 | Modificar | Exceptuar -1 y replicar la condición de negativos en Front |
+| small_frag_m.LIM.2 | Eliminar | Retirar clamping silencioso a -1 |
+| small_frag_m.CRU.1 | Modificar | F07 con ALERTA y dependencias completas |
+| small_frag_m.CRU.2 | Modificar | F06 sin tolerancia de 0.02; emitir solo como regla propiedad de recuperación |
+| small_frag_m.CRU.3 | Eliminar | UI muestra QAQC, sin evaluador paralelo |
+| small_frag_m.COD.1 | Agregar UI | Redondear a dos decimales al confirmar; 1 entero; -1 como excepción |
+| small_frag_m.COD.5 / .COD.6 | Agregar | Advertencia de fragmentación ≥80% en condiciones definidas |
+
+### 6.3. Nuevas reglas y códigos propuestos
+
+| Código Front / Back | Nombre completo | Condición precisa | Severidad si falla | Relación |
+| :--- | :--- | :--- | :--- | :--- |
+| `small_frag_m.COD.5` / `small_frag_m.COD.6` | Longitud elevada de fragmentos menores sin fracturas naturales | `rec_m>=0.50`; `0<=small_frag_m<=rec_m`; `small_frag_m/rec_m>=0.80`; `frac_nat=0` **determinado**; `lrf_m=0` **determinado**; sin F05/F07 con ERROR ni otro error físico raíz | `ADVERTENCIA` | Condición: `rec_m`, `small_frag_m`, `frac_nat`, `lrf_m`, `perf` válido → error en `small_frag_m` |
+
+**Nueva decisión aprobada adicional:** obligatoriedad Front/Back de fragmentos menores (vacío → `VACIO`).
+
+### 6.4. Catálogo de transición
+
+**Referencia del diseño v6 previo a las correcciones de la especificación funcional:**
+
+| Fuente/bloque | Código | Nombre completo | Capa | Tipo de regla | Cuándo aplica / qué hace | Resultado si incumple | Relación | Procedencia |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| OBL · original | `small_frag_m.OBL.1` | Campo fragmentos menores opcional | Front | No evalúa valor | Vacío o -1 aceptados; sin error de obligatoriedad | `VALIDO` para opcionalidad; cruce que lo necesite `INDETERMINADO` | `small_frag_m` → `small_frag_m` | Existente · Mantener |
+| OBL · original | `small_frag_m.OBL.2` | Campo fragmentos menores opcional | Back | No evalúa valor | Mismo contrato que Front | Sin `VACIO` | `small_frag_m` → `small_frag_m` | Existente · Mantener |
+| OBL · estructural | `small_frag_m.OBL.3` | `LongitudFragmentos` es nullable | BD | Estructural | Solo referencia SQL | No emitir TC BD | — | Existente · Mantener |
+| TIP · estructural | `small_frag_m.TIP.1` | SQL `NUMERIC(10,2)` | BD | Estructural | Solo esquema BD | No emitir TC BD | — | Existente · Mantener |
+| TIP · derivada | `small_frag_m.COD.1` | Editor fragmentos menores: 1 entero y 2 decimales | UI | No evalúa valor | Acepta -1, 0–9.99 hasta 2 decimales | Rechazo UI, sin severidad QAQC | Editor → `small_frag_m` | Nueva derivada |
+| LIM · derivada | `small_frag_m.COD.2` | Impedir negativos inválidos al editar fragmentos menores | UI | No evalúa valor | Negativo distinto de -1 rechazado sin clamping | Rechazo UI | Editor → `small_frag_m` | Derivada; reemplaza LIM.2 |
+| LIM · derivada | `small_frag_m.COD.3` | Campo fragmentos menores no puede ser negativo | Front | Evalúa valor propio | `small_frag_m < 0` salvo -1 | `ERROR → ALERTA` | `small_frag_m` → `small_frag_m` | Derivada de LIM.1 |
+| LIM · original | `small_frag_m.LIM.1` | Campo fragmentos menores no puede ser negativo | Back | Evalúa valor propio | Mismo predicado Front | `ERROR → ALERTA` | `small_frag_m` → `small_frag_m` | Existente · Modificar |
+| CRU.1 · derivada | `small_frag_m.COD.4` | Suma de fragmentos excede el avance de perforación | Front | Evalúa valor | F07: `rqd_m+lrf_m+small_frag_m > perf` con todos determinados válidos | `ERROR → ALERTA` | `rqd_m`, `lrf_m`, `small_frag_m`, `de`, `a` → `small_frag_m` | Derivada de CRU.1 |
+| CRU.1 · original | `small_frag_m.CRU.1` | Suma de fragmentos excede el avance de perforación | Back | Evalúa valor | Mismo predicado Front | `ERROR → ALERTA` | Mismas dependencias → `small_frag_m` | Existente · Modificar |
+| NUEVA · 80% | `small_frag_m.COD.5` | Longitud elevada de fragmentos menores sin fracturas naturales | Front | Evalúa valor | `rec_m>=0.50`, `small_frag_m/rec_m>=.80`, `frac_nat=0`, `lrf_m=0`, `0<=small_frag_m<=rec_m`, sin F05/F07 ERROR ni otro exceso físico raíz | `ERROR → ADVERTENCIA` | `small_frag_m`, `rec_m`, `frac_nat`, `lrf_m` → `small_frag_m` | Nueva aprobada |
+| NUEVA · 80% | `small_frag_m.COD.6` | Longitud elevada de fragmentos menores sin fracturas naturales | Back | Evalúa valor | Mismo predicado Front | `ERROR → ADVERTENCIA` | Mismas dependencias → `small_frag_m` | Nueva aprobada |
+
+**Prevalece la obligatoriedad nueva**. La tabla anterior conserva la versión v6 solo para trazabilidad; no usar sus filas OBL opcionales al implementar.
+
+---
+
+## 7. `frf` — Factor de Roca Fracturada
+
+### 7.1. Inventario histórico de reglas y decisiones
+
+Esta tabla reproduce el inventario original **sin sustituir el comportamiento histórico**. Las decisiones acordadas después aparecen en las tablas siguientes.
+
+| ID | Nombre | Qué hace | Dónde opera | Cuándo aplica | Severidad · Efecto | Relacion | Dónde en código | Ficha | Estado en sistema | Decisión | Comentario |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `frf.CAL.1` | - | Autocalculado reactivo en UI mediante fórmula aproximada | Grilla UI (Capa C / Implícita) | En tiempo real al cambiar valores de entrada | Silencioso · Clamping / Autocalculado reactivo en UI | - | lggColumns.tsx:254-259 | LGG-FRF-001 | Activa | [ ] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
+| `frf.CRU.1` | FRF reportado no coincide con formula geomecanica oficial | Consistencia de FRF con fórmula geomecánica oficial en backend | Revisión Excel (Backend) | Siempre | `ALERTA` · Registra anomalía en reporte Excel de auditoría | Condicion: `lrf_m` <br> Error: `frf` | lgg_rules.py:432-442 | LGG-FRF-001 | Activa | [ ] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
+| `frf.TIP.1` | Factor FRF debe ser un numero entero | Validación de valor entero en FRF reportado | Revisión Excel (Backend) | Siempre en importación de celdas numéricas | `ALERTA` · Registra anomalía en reporte Excel de auditoría | - | lgg_rules.py:423 | LGG-FRF-002 | Activa | [ ] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
+| `frf.LIM.1` | Factor FRF no puede ser negativo | No negatividad en FRF | Revisión Excel (Backend) | Siempre (en todo valor numérico ingresado) | `ALERTA` · Registra anomalía en reporte Excel de auditoría | - | lgg_rules.py:418 | LGG-RNG-003 | Activa | [ ] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
+| `frf.EXC.1` | - | Aislamiento de causa raíz: suprime error si insumos son incompletos o negativos | Revisión Excel (Backend) | Cuando rec_m o frac_nat faltan o son negativos | A Back · lógica de supresión (`R130`) | - | lgg_rules.py:410-415 | LGG-FRF-003 | Activa | [ ] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
+
+### 7.2. Cambios previstos
+
+| Identificador | Comportamiento histórico / fuente | Decisión objetivo | Justificación |
+| :--- | :--- | :--- | :--- |
+| `frf.CAL.1` | Autocálculo UI `round(frac_nat/rec_m)`; `lggColumns.tsx:254-259`; LGG-FRF-001 | **Modificar** | Unificar con fórmula oficial por LRF; propagar `-1` |
+| `frf.CRU.1` | Validación Back del FRF esperado desde LRF; `lgg_rules.py:432-442`; LGG-FRF-001 | **Modificar** | Exactitud, guardas y `INDETERMINADO` con LRF sin información |
+| `frf.TIP.1` | Back exige FRF entero; `lgg_rules.py:423`; LGG-FRF-002 | **Modificar** | Admitir valor numérico especial -1, rechazar no enteros |
+| `frf.LIM.1` | Back rechaza FRF negativo; `lgg_rules.py:418`; LGG-RNG-003 | **Modificar** | `-1` es la excepción válida |
+| `frf.EXC.1` | Guarda histórica Back `R130` ligada a `rec_m/frac_nat`; `lgg_rules.py:410-415`; LGG-FRF-003 | **Retirar como guarda de FRF** | La fórmula oficial usa LRF exclusivamente. Migrar condiciones FRF y conservar intacta cualquier lógica ajena a FRF contenida en R130. |
+
+**Migración:** FRF usa la fórmula basada en `lrf_m` y propaga `-1`. La antigua guarda `frf.EXC.1 / R130` deja de condicionar FRF por `rec_m` o `frac_nat`; cualquier lógica ajena a FRF se conserva.
+
+### 7.3. Nuevas reglas y códigos propuestos
+
+| Código Front / Back | Nombre completo | Predicado | Severidad si ERROR | Dónde se presenta | Motivo |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `frf.COD.1` / `frf.COD.2` | Campo FRF calculado no está informado | Si `lrf_m` es localmente válido (incluye `-1`) y `frf` está **vacío**; o si `lrf_m≥0` válido y `frf=-1` | `VACIO` | `frf` | No admite FRF vacío cuando LRF=-1; tampoco ausencia de resultado con LRF calculable |
+| `frf.COD.7` / `frf.COD.8` | FRF informado sin LRF determinado | `lrf_m=-1` **y** `frf` es entero determinado ≥0 | `ALERTA` | `frf` | Marcador de origen exige FRF=-1; no ejecutar fórmula numérica |
+
+### 7.4. Catálogo de transición
+
+**Referencia del diseño v6 previo a las correcciones de la especificación funcional:**
+
+| Bloque / origen | Código | Nombre completo | Capa | Tipo (valor/no valor) | Cuándo y cómo se evalúa | Resultado cuando falla / efecto | Relación (condición → error) | Procedencia |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| CAL · existente | `frf.CAL.1` | FRF autocalculado desde LRF | UI | Campo calculado | LRF determinado válido: fórmula oficial; LRF=-1: FRF=-1; LRF vacío/inválido: no completar valor físico | UI sin severidad | `lrf_m` → `frf` | Existente · Modificar |
+| UI · nueva | `frf.COD.3` | FRF es de solo lectura | UI | No evalúa valor | Impedir edición manual; solo recalcular al modificar LRF | UI sin severidad | UI de FRF | Nueva derivada |
+| OBL · nueva | `frf.COD.1` | Campo FRF calculado no está informado | Front | No evalúa valor | LRF válido incluso -1 y FRF vacío, o LRF≥0 válido y FRF=-1 | `ERROR → VACIO` · bloquea | `lrf_m`/`frf` → `frf` | Nueva aprobada |
+| OBL · nueva | `frf.COD.2` | Campo FRF calculado no está informado | Back | No evalúa valor | Mismo predicado Front | `ERROR → VACIO` · bloquea | `lrf_m`/`frf` → `frf` | Nueva aprobada |
+| TIP · réplica | `frf.COD.4` | FRF debe ser un número entero | Front | No evalúa valor | FRF determinado numérico ≥0 pero no entero. `-1` se admite | `ERROR → ALERTA` · bloquea | `frf` → `frf` | Derivada de TIP.1 |
+| TIP · original | `frf.TIP.1` | FRF debe ser un número entero | Back | No evalúa valor | Mismo predicado Front | `ERROR → ALERTA` · bloquea | `frf` → `frf` | Histórica · Modificar |
+| LIM · réplica | `frf.COD.5` | FRF no puede ser negativo distinto de -1 | Front | Evalúa valor propio | `frf<0` y `frf != -1` (prioridad sobre entero para un negativo inválido) | `ERROR → ALERTA` · bloquea | `frf` → `frf` | Derivada de LIM.1 |
+| LIM · original | `frf.LIM.1` | FRF no puede ser negativo distinto de -1 | Back | Evalúa valor propio | Mismo predicado Front | `ERROR → ALERTA` · bloquea | `frf` → `frf` | Histórica · Modificar |
+| CRU · réplica | `frf.COD.6` | FRF reportado no coincide con fórmula geomecánica oficial | Front | Evalúa valor | LRF≥0 válido y físicamente verificable, FRF≥0 entero; comparar exactamente con FRF(LRF) | `ERROR → ALERTA` · bloquea | `lrf_m`, `de`,`a`, `frf` → `frf` | Derivada de CRU.1 |
+| CRU · original | `frf.CRU.1` | FRF reportado no coincide con fórmula geomecánica oficial | Back | Evalúa valor | Mismo predicado Front. Dependencia -1, falta o inválida → `INDETERMINADO` | `ERROR → ALERTA` · bloquea | `lrf_m`, `de`,`a`, `frf` → `frf` | Histórica · Modificar |
+| COH · nueva | `frf.COD.7` | FRF informado sin LRF determinado | Front | No evalúa valor | `lrf_m=-1` y FRF entero determinado ≥0 | `ERROR → ALERTA` · bloquea | `lrf_m`, `frf` → `frf` | Nueva aprobada |
+| COH · nueva | `frf.COD.8` | FRF informado sin LRF determinado | Back | No evalúa valor | Misma condición Front | `ERROR → ALERTA` · bloquea | `lrf_m`, `frf` → `frf` | Nueva aprobada |
+| EXC · retirada | `frf.EXC.1` | Antigua guarda R130 de FRF | Back (histórico) | No emite | **No ejecutar como guarda FRF.** Migrar condiciones a `lrf_m` y `frf`; preservar lógica no-FRF en R130. | Sin incidencia | Antiguos `rec_m`, `frac_nat` fuera de FRF | Histórica · Retirar de FRF |
+
+---
+

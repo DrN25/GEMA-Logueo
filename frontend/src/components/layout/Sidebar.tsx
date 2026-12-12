@@ -87,11 +87,11 @@ export default function Sidebar({
             <span className="text-xs font-black text-cyan-400">GP</span>
           </div>
           <div>
-            <h1 className={`text-base font-black tracking-wider bg-gradient-to-r ${darkMode ? 'from-cyan-400 to-blue-500' : 'from-cyan-700 to-blue-700'} bg-clip-text text-transparent`}>
-              LOGUEO 2026
+            <h1 className={`text-base font-black tracking-wider bg-gradient-to-r ${darkMode ? 'from-cyan-400 to-blue-500' : 'from-cyan-700 to-blue-700'} bg-clip-text text-transparent leading-tight`}>
+              Logueo
             </h1>
-            <p className="text-xs text-cyan-400 font-bold uppercase tracking-widest leading-none mt-0.5">
-              Geolog Pro v2.0
+            <p className={`text-xs font-bold uppercase tracking-widest leading-none mt-0.5 ${darkMode ? 'text-cyan-400' : 'text-cyan-700'}`}>
+              Geotécnico
             </p>
           </div>
         </div>
@@ -237,7 +237,7 @@ export default function Sidebar({
 
       {/* Footer */}
       <div className="p-3 border-t border-navy-800 text-xs text-slate-500 text-center font-medium bg-navy-950">
-        LGG-2026 GEMA &copy; 2026
+        Logueo Geotécnico &copy; 2026
       </div>
     </aside>
   );

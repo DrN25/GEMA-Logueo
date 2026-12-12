@@ -1479,409 +1479,409 @@ export const LOGUEO_POLICY = {
   },
   "lithology_styles": {
     "AN": {
-      "name": "Andesita / Lamprófido",
-      "bg": "#78909C",
-      "text": "#FFFFFF"
+      "name": "Andesita",
+      "bg": "#FFBF00",
+      "text": "#000000"
     },
     "BX": {
       "name": "Brecha",
-      "bg": "#FF0D00",
-      "text": "#FFFFFF"
+      "bg": "#F6C270",
+      "text": "#000000"
     },
     "DI": {
       "name": "Diorita",
-      "bg": "#5A8F5A",
-      "text": "#FFFFFF"
+      "bg": "#DA9694",
+      "text": "#000000"
     },
     "DIO_1": {
       "name": "Diorita 1",
-      "bg": "#5A8F5A",
-      "text": "#FFFFFF"
+      "bg": "#DA9694",
+      "text": "#000000"
     },
     "DIO_2": {
       "name": "Diorita 2",
-      "bg": "#4E7D4E",
-      "text": "#FFFFFF"
+      "bg": "#DA9694",
+      "text": "#000000"
     },
     "DIO_P": {
       "name": "Diorita porfírica",
-      "bg": "#6CA06C",
-      "text": "#FFFFFF"
+      "bg": "#DA9694",
+      "text": "#000000"
     },
     "EGT": {
-      "name": "Exoskarn granate",
-      "bg": "#C86432",
+      "name": "Endoskarn de granate",
+      "bg": "#7030A0",
       "text": "#FFFFFF"
     },
     "ENDO": {
-      "name": "Endo skarn",
-      "bg": "#A020F0",
+      "name": "Endoskarn",
+      "bg": "#7030A0",
       "text": "#FFFFFF"
     },
     "EPG": {
-      "name": "Monzonita epidótica",
-      "bg": "#64A050",
+      "name": "Endoskarn epidótico",
+      "bg": "#7030A0",
       "text": "#FFFFFF"
     },
     "ESK": {
-      "name": "Exoskarn",
-      "bg": "#BADD5B",
+      "name": "Skarn de epidota",
+      "bg": "#BBDD55",
       "text": "#000000"
     },
     "GD": {
       "name": "Granodiorita",
-      "bg": "#B4B4B4",
+      "bg": "#C8BFE7",
       "text": "#000000"
     },
     "GSK": {
-      "name": "Garnet skarn",
-      "bg": "#D25028",
-      "text": "#FFFFFF"
+      "name": "Skarn de granate",
+      "bg": "#BBDD55",
+      "text": "#000000"
     },
     "HBX": {
       "name": "Brecha hidrotermal",
-      "bg": "#DC5050",
-      "text": "#FFFFFF"
+      "bg": "#FFDD99",
+      "text": "#000000"
     },
     "HBX_CG": {
       "name": "Brecha crackle caliza granoblástica",
-      "bg": "#E06060",
-      "text": "#FFFFFF"
+      "bg": "#FFDD99",
+      "text": "#000000"
     },
     "HBX_CI": {
       "name": "Brecha crackle intrusiva",
-      "bg": "#DC5050",
-      "text": "#FFFFFF"
+      "bg": "#FFDD99",
+      "text": "#000000"
     },
     "HBX_CM": {
       "name": "Brecha crackle mármol/caliza",
-      "bg": "#E25858",
-      "text": "#FFFFFF"
+      "bg": "#FFDD99",
+      "text": "#000000"
     },
     "HBX_CP": {
       "name": "Brecha crackle caliza parda",
-      "bg": "#D95454",
-      "text": "#FFFFFF"
+      "bg": "#FFDD99",
+      "text": "#000000"
     },
     "HBX_CS": {
       "name": "Brecha crackle lutita/hornfels",
-      "bg": "#CF5858",
-      "text": "#FFFFFF"
+      "bg": "#FFDD99",
+      "text": "#000000"
     },
     "HBX_MG": {
       "name": "Brecha matriz granate",
-      "bg": "#D64545",
-      "text": "#FFFFFF"
+      "bg": "#FFDD99",
+      "text": "#000000"
     },
     "HBX_MI": {
       "name": "Brecha matriz intrusiva",
-      "bg": "#DB4B4B",
-      "text": "#FFFFFF"
+      "bg": "#FFDD99",
+      "text": "#000000"
     },
     "HBX_MM": {
       "name": "Brecha matriz mármol/magnetita",
-      "bg": "#CC4242",
-      "text": "#FFFFFF"
+      "bg": "#FFDD99",
+      "text": "#000000"
     },
     "HBX_MP": {
       "name": "Brecha matriz piroxeno",
-      "bg": "#CE4E4E",
-      "text": "#FFFFFF"
+      "bg": "#FFDD99",
+      "text": "#000000"
     },
     "HBX_MS": {
       "name": "Brecha matriz sulfuros/sílice",
-      "bg": "#C73E3E",
-      "text": "#FFFFFF"
+      "bg": "#FFDD99",
+      "text": "#000000"
     },
     "HBX_P": {
       "name": "Brecha hidrotermal porfírica",
-      "bg": "#DF5656",
-      "text": "#FFFFFF"
+      "bg": "#FFDD99",
+      "text": "#000000"
     },
     "HBX_U": {
       "name": "Brecha hidrotermal indiferenciada",
-      "bg": "#DC5050",
-      "text": "#FFFFFF"
+      "bg": "#FFDD99",
+      "text": "#000000"
     },
     "HFL": {
       "name": "Hornfels",
-      "bg": "#A0A0A0",
-      "text": "#000000"
+      "bg": "#73726E",
+      "text": "#FFFFFF"
     },
     "LAM": {
       "name": "Lamprófido",
-      "bg": "#607D8B",
-      "text": "#FFFFFF"
+      "bg": "#FFBF00",
+      "text": "#000000"
     },
     "LMT": {
       "name": "Caliza",
-      "bg": "#4E708F",
-      "text": "#FFFFFF"
+      "bg": "#BBFFFF",
+      "text": "#000000"
     },
     "LMT_C": {
-      "name": "Caliza Carbonosa",
-      "bg": "#354A5F",
-      "text": "#FFFFFF"
+      "name": "Caliza carbonosa",
+      "bg": "#BBFFFF",
+      "text": "#000000"
     },
     "LMT_M": {
       "name": "Caliza micrítica",
-      "bg": "#4E708F",
-      "text": "#FFFFFF"
+      "bg": "#BBFFFF",
+      "text": "#000000"
     },
     "LMT_MG": {
-      "name": "Caliza Magnésica",
-      "bg": "#8B6914",
-      "text": "#FFFFFF"
+      "name": "Caliza magnésica",
+      "bg": "#BBFFFF",
+      "text": "#000000"
     },
     "LMT_S": {
       "name": "Caliza sucia",
-      "bg": "#D1C29B",
+      "bg": "#BBFFFF",
       "text": "#000000"
     },
     "LMT_S1": {
-      "name": "Caliza Sucia 1",
-      "bg": "#D1C29B",
+      "name": "Caliza sucia 1",
+      "bg": "#BBFFFF",
       "text": "#000000"
     },
     "LMT_S2": {
-      "name": "Caliza Sucia 2",
-      "bg": "#D1C29B",
+      "name": "Caliza sucia 2",
+      "bg": "#BBFFFF",
       "text": "#000000"
     },
     "LMT_S3": {
-      "name": "Caliza Sucia 3",
-      "bg": "#D1C29B",
+      "name": "Caliza sucia 3",
+      "bg": "#BBFFFF",
       "text": "#000000"
     },
     "LMT_S4": {
-      "name": "Caliza Sucia 4",
-      "bg": "#D1C29B",
+      "name": "Caliza sucia 4",
+      "bg": "#BBFFFF",
       "text": "#000000"
     },
     "LMT_U": {
       "name": "Caliza indiferenciada",
-      "bg": "#4E708F",
-      "text": "#FFFFFF"
+      "bg": "#BBFFFF",
+      "text": "#000000"
     },
     "MARA": {
       "name": "Caliza Mara",
-      "bg": "#5C7C99",
-      "text": "#FFFFFF"
+      "bg": "#89CFF0",
+      "text": "#000000"
     },
     "MARA_BX": {
       "name": "Brecha Mara",
-      "bg": "#F25555",
-      "text": "#FFFFFF"
+      "bg": "#F4A460",
+      "text": "#000000"
     },
     "MBC": {
-      "name": "Mármol con calcosita",
-      "bg": "#2EAEA8",
+      "name": "Mármol con calcosilicatos",
+      "bg": "#0070FF",
       "text": "#FFFFFF"
     },
     "MBF": {
       "name": "Monzonita biotítica félsica",
-      "bg": "#FEC85A",
+      "bg": "#FFDD99",
       "text": "#000000"
     },
     "MBF1": {
       "name": "Monzonita biotítica félsica 1",
-      "bg": "#FECE65",
+      "bg": "#FFDD99",
       "text": "#000000"
     },
     "MBF2": {
       "name": "Monzonita biotítica félsica 2",
-      "bg": "#FDC178",
+      "bg": "#FFDD99",
       "text": "#000000"
     },
     "MBF_1": {
       "name": "Monzonita biotítica félsica 1",
-      "bg": "#FECE65",
+      "bg": "#FFDD99",
       "text": "#000000"
     },
     "MBF_2": {
       "name": "Monzonita biotítica félsica 2",
-      "bg": "#FDC178",
+      "bg": "#FFDD99",
       "text": "#000000"
     },
     "MBF_P": {
-      "name": "Monzonita biotítica félsica p",
-      "bg": "#FFA500",
+      "name": "Monzonita biotítica félsica P",
+      "bg": "#FFDD99",
       "text": "#000000"
     },
     "MBL": {
-      "name": "Mármol biotítico",
-      "bg": "#66B2FF",
+      "name": "Mármol",
+      "bg": "#00FFFF",
       "text": "#000000"
     },
     "MBX": {
       "name": "Brecha mármol",
-      "bg": "#F25555",
-      "text": "#FFFFFF"
+      "bg": "#FFDD99",
+      "text": "#000000"
     },
     "MSK": {
-      "name": "Magnetite skarn",
-      "bg": "#782828",
-      "text": "#FFFFFF"
+      "name": "Skarn de magnetita",
+      "bg": "#BBDD55",
+      "text": "#000000"
     },
     "MZB": {
       "name": "Monzonita biotítica",
-      "bg": "#FFC896",
+      "bg": "#FFE6CE",
       "text": "#000000"
     },
     "MZB_1": {
       "name": "Monzonita biotítica 1",
-      "bg": "#FFC896",
+      "bg": "#FFE6CE",
       "text": "#000000"
     },
     "MZB_2": {
       "name": "Monzonita biotítica 2",
-      "bg": "#FFD8B5",
+      "bg": "#FFE6CE",
       "text": "#000000"
     },
     "MZB_EQ": {
       "name": "Monzonita biotítica equigranular",
-      "bg": "#FEE5CE",
+      "bg": "#FFE6CE",
       "text": "#000000"
     },
     "MZB_P": {
       "name": "Monzonita biotítica porfírica",
-      "bg": "#FFD8B5",
+      "bg": "#FFE6CE",
       "text": "#000000"
     },
     "MZD": {
-      "name": "Monzonita Diorítico",
-      "bg": "#3E9C3E",
-      "text": "#FFFFFF"
+      "name": "Monzonita diorítica",
+      "bg": "#FF6699",
+      "text": "#000000"
     },
     "MZH": {
       "name": "Monzonita hornbléndica",
-      "bg": "#FF78B4",
+      "bg": "#FF6699",
       "text": "#000000"
     },
     "MZH_1": {
       "name": "Monzonita hornbléndica 1",
-      "bg": "#FF6294",
-      "text": "#FFFFFF"
+      "bg": "#FF6699",
+      "text": "#000000"
     },
     "MZH_2": {
       "name": "Monzonita hornbléndica 2",
-      "bg": "#FF62F1",
+      "bg": "#FF6699",
       "text": "#000000"
     },
     "MZH_J": {
       "name": "Monzonita hornbléndica J",
-      "bg": "#FF78B4",
+      "bg": "#FF6699",
       "text": "#000000"
     },
     "MZH_K": {
       "name": "Monzonita hornbléndica K",
-      "bg": "#FF6294",
-      "text": "#FFFFFF"
+      "bg": "#FF6699",
+      "text": "#000000"
     },
     "MZM": {
       "name": "Monzonita máfica",
-      "bg": "#FED2F0",
+      "bg": "#FFDDFF",
       "text": "#000000"
     },
     "MZM_1": {
       "name": "Monzonita máfica 1",
-      "bg": "#FED2F0",
+      "bg": "#FFDDFF",
       "text": "#000000"
     },
     "MZM_2": {
       "name": "Monzonita máfica 2",
-      "bg": "#FEDCFC",
+      "bg": "#FFDDFF",
       "text": "#000000"
     },
     "MZM_F": {
       "name": "Monzonita máfica fina",
-      "bg": "#FED2F0",
+      "bg": "#FFDDFF",
       "text": "#000000"
     },
     "MZM_M": {
       "name": "Monzonita máfica masiva",
-      "bg": "#FEDCFC",
+      "bg": "#FFDDFF",
       "text": "#000000"
     },
     "MZQ": {
       "name": "Monzonita cuarzosa",
-      "bg": "#D4C848",
+      "bg": "#FFFFD8",
       "text": "#000000"
     },
     "MZQ_1A": {
       "name": "Monzonita cuarzosa 1A",
-      "bg": "#D4C848",
+      "bg": "#FFFFD8",
       "text": "#000000"
     },
     "MZQ_1B": {
       "name": "Monzonita cuarzosa 1B",
-      "bg": "#CCC042",
+      "bg": "#DDF5D8",
       "text": "#000000"
     },
     "MZQ_2": {
       "name": "Monzonita cuarzosa 2",
-      "bg": "#DCD25A",
+      "bg": "#FFFF00",
       "text": "#000000"
     },
     "MZQ_3A": {
       "name": "Monzonita cuarzosa 3A",
-      "bg": "#C7BB3C",
+      "bg": "#FFBB00",
       "text": "#000000"
     },
     "MZQ_3B": {
       "name": "Monzonita cuarzosa 3B",
-      "bg": "#BEB236",
+      "bg": "#DAFF00",
       "text": "#000000"
     },
     "NR": {
       "name": "No recuperado",
-      "bg": "#DCDCDC",
+      "bg": "#D4D4D8",
       "text": "#000000"
     },
     "OVD": {
-      "name": "Óxidos y venas",
-      "bg": "#B45A00",
+      "name": "Overburden / Cobertura",
+      "bg": "#B97A57",
       "text": "#FFFFFF"
     },
     "PSK": {
-      "name": "Pyroxene skarn",
-      "bg": "#A0B43C",
+      "name": "Skarn de piroxeno",
+      "bg": "#BBDD55",
       "text": "#000000"
     },
     "QT": {
-      "name": "Cuarcita",
-      "bg": "#F5F5F5",
+      "name": "Cuaternario",
+      "bg": "#EFE4B0",
       "text": "#000000"
     },
     "QZT": {
       "name": "Cuarcita (metamórfica)",
-      "bg": "#EAEAEA",
+      "bg": "#FAFBA3",
       "text": "#000000"
     },
     "SHL": {
       "name": "Lutita / Shale",
-      "bg": "#909090",
+      "bg": "#0080FF",
       "text": "#FFFFFF"
     },
     "SHL_MA": {
       "name": "Lutita / Caliza margosa",
-      "bg": "#858585",
+      "bg": "#0080FF",
       "text": "#FFFFFF"
     },
     "SKARN": {
-      "name": "Skarn",
-      "bg": "#BADD5B",
+      "name": "Skarn indiferenciado",
+      "bg": "#BBDD55",
       "text": "#000000"
     },
     "SND": {
-      "name": "Arenisca / Sandstone",
-      "bg": "#E0C880",
+      "name": "Arenisca",
+      "bg": "#F0FAC9",
       "text": "#000000"
     },
     "TBX": {
       "name": "Brecha tectónica",
-      "bg": "#FF6464",
-      "text": "#FFFFFF"
+      "bg": "#FFDD99",
+      "text": "#000000"
     }
   },
   "catalogs": {

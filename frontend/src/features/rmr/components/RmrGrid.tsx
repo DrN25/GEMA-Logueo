@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import BaseEditableGrid, { type GridColumn } from '../../../components/common/BaseEditableGrid';
-import { GRID_HEADER_TONE } from '../../../components/common/grid/gridTheme';
+import { GRID_HEADER_TONE, getLithologyCellStyle } from '../../../components/common/grid/gridTheme';
 import { FormulaTooltipTrigger } from '../../../components/common/FormulaTooltip';
 import { getFillingClass } from '../../../utils/formulaEngine';
 
@@ -161,9 +161,10 @@ export default function RmrGrid({
         width: 'w-20',
         type: 'readonly',
         headerBgClass: GRID_HEADER_TONE.neutral,
+        getCellStyle: (row) => getLithologyCellStyle(row.lito1, darkMode, { nullable: true }),
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_lito_heredada" params={{ corrida: row.corrida, lito1: row.lito1, lito2: row.lito2, lito3: row.lito3 }} position="bottom">
-            <div className="font-bold text-slate-400 text-center py-1.5">{row.lito1}</div>
+            <div className="font-bold text-center py-1.5">{row.lito1}</div>
           </FormulaTooltipTrigger>
         )
       }
@@ -173,17 +174,19 @@ export default function RmrGrid({
       list.push(
         {
           key: 'lito2', label: 'Lito 2', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
+          getCellStyle: (row) => getLithologyCellStyle(row.lito2, darkMode, { nullable: true }),
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_lito_heredada" params={{ corrida: row.corrida, lito1: row.lito1, lito2: row.lito2, lito3: row.lito3 }} position="bottom">
-              <div className="text-center py-1.5">{row.lito2 === "-1" ? "-" : row.lito2}</div>
+              <div className="font-bold text-center py-1.5">{row.lito2 === "-1" ? "-" : row.lito2}</div>
             </FormulaTooltipTrigger>
           )
         },
         {
           key: 'lito3', label: 'Lito 3', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
+          getCellStyle: (row) => getLithologyCellStyle(row.lito3, darkMode, { nullable: true }),
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_lito_heredada" params={{ corrida: row.corrida, lito1: row.lito1, lito2: row.lito2, lito3: row.lito3 }} position="bottom">
-              <div className="text-center py-1.5">{row.lito3 === "-1" ? "-" : row.lito3}</div>
+              <div className="font-bold text-center py-1.5">{row.lito3 === "-1" ? "-" : row.lito3}</div>
             </FormulaTooltipTrigger>
           )
         },
@@ -671,7 +674,7 @@ export default function RmrGrid({
     );
 
     return list;
-  }, [showAllColumns, activeTaladroName, geologo, fecha]);
+  }, [showAllColumns, activeTaladroName, geologo, fecha, darkMode]);
 
   return (
     <BaseEditableGrid<any>

@@ -1,6 +1,12 @@
 import { useState, useMemo } from 'react';
 import { Shield } from 'lucide-react';
-import { LITHOLOGY_CATALOG } from '../../utils/catalogData';
+import { LOGUEO_POLICY } from '../../utils/generated/logueoPolicy.generated';
+import { normalizeLithologyGroup, resolveLithologyStyleEntry } from '../../utils/catalogData';
+import { ensureChartContrast, getChartTheme } from './rqdDashboardHelpers';
+import { useIsDarkMode } from '../../hooks/useIsDarkMode';
+import { FullscreenButton, FullscreenModal } from '../../components/ui/FullscreenModal';
+import FloatingTooltip from '../../components/ui/FloatingTooltip';
+import { LithologyTag } from '../../components/ui/LithologyTag';
 
 interface DashPoint {
     taladro: string;
@@ -34,19 +40,54 @@ interface BoxplotStats {
     color: string;
 }
 
+const CODE_TO_GROUP: Record<string, string> = (() => {
+    const map: Record<string, string> = {
+        DI: 'INTRUSIVOS', DIO_1: 'INTRUSIVOS', DIO_2: 'INTRUSIVOS', DIO_P: 'INTRUSIVOS',
+        MZB: 'INTRUSIVOS', MZB_1: 'INTRUSIVOS', MZB_2: 'INTRUSIVOS', MZB_EQ: 'INTRUSIVOS', MZB_P: 'INTRUSIVOS',
+        MBF: 'INTRUSIVOS', MBF1: 'INTRUSIVOS', MBF2: 'INTRUSIVOS', MBF_1: 'INTRUSIVOS', MBF_2: 'INTRUSIVOS', MBF_P: 'INTRUSIVOS',
+        MZM: 'INTRUSIVOS', MZM_1: 'INTRUSIVOS', MZM_2: 'INTRUSIVOS', MZM_F: 'INTRUSIVOS', MZM_M: 'INTRUSIVOS',
+        MZH: 'INTRUSIVOS', MZH_1: 'INTRUSIVOS', MZH_2: 'INTRUSIVOS', MZH_K: 'INTRUSIVOS', MZH_J: 'INTRUSIVOS',
+        MZD: 'INTRUSIVOS', MZQ: 'INTRUSIVOS', MZQ_1A: 'INTRUSIVOS', MZQ_1B: 'INTRUSIVOS', MZQ_2: 'INTRUSIVOS', MZQ_3A: 'INTRUSIVOS', MZQ_3B: 'INTRUSIVOS',
+        AN: 'INTRUSIVOS', LAM: 'INTRUSIVOS', GD: 'INTRUSIVOS',
+        LMT: 'SEDIMENTARIOS', LMT_C: 'SEDIMENTARIOS', LMT_M: 'SEDIMENTARIOS', LMT_MG: 'SEDIMENTARIOS',
+        LMT_S: 'SEDIMENTARIOS', LMT_S1: 'SEDIMENTARIOS', LMT_S2: 'SEDIMENTARIOS', LMT_S3: 'SEDIMENTARIOS', LMT_S4: 'SEDIMENTARIOS',
+        LMT_U: 'SEDIMENTARIOS', SHL: 'SEDIMENTARIOS', SHL_MA: 'SEDIMENTARIOS', MARA: 'SEDIMENTARIOS', OVD: 'SEDIMENTARIOS', SND: 'SEDIMENTARIOS',
+        GSK: 'METAMORFICAS', PSK: 'METAMORFICAS', MSK: 'METAMORFICAS', ESK: 'METAMORFICAS',
+        MBC: 'METAMORFICAS', MBL: 'METAMORFICAS', HFL: 'METAMORFICAS', QZT: 'METAMORFICAS', QT: 'METAMORFICAS', SKARN: 'METAMORFICAS',
+        TBX: 'BRECHAS', HBX: 'BRECHAS', MBX: 'BRECHAS', BX: 'BRECHAS', MARA_BX: 'BRECHAS',
+        EPG: 'ENDOSKARN', EGT: 'ENDOSKARN', ENDO: 'ENDOSKARN',
+    };
+    Object.values(LOGUEO_POLICY.projects).forEach((proj) => {
+        proj.combinations.forEach((c) => {
+            const grp = normalizeLithologyGroup(c.grupo);
+            if (grp === 'DESCONOCIDO') return;
+            [c.lito3, c.lito2, c.lito1].forEach((code) => {
+                const u = String(code || '').trim().toUpperCase();
+                if (u && u !== '-' && u !== 'VARIOS' && u !== 'NR' && !u.includes('/') && !map[u]) {
+                    map[u] = grp;
+                }
+            });
+        });
+    });
+    return map;
+})();
+
 export function getLithologyClass(code: string): string {
     const upper = code.trim().toUpperCase();
-    if (["MZB", "MBF", "MBF1", "MBF2", "MBF_P", "MZM", "MZM_F", "MZM_M", "MZH", "MZH_1", "MZH_2", "MZD", "MZQ", "AN", "GD"].includes(upper)) return "INTRUSIVOS";
-    if (["LMT", "LMT_C", "LMT_M", "LMT_MG", "LMT_S", "LMT_U", "SHL", "HFL", "SHL_MA", "MARA", "MARA_BX"].includes(upper)) return "SEDIMENTARIOS";
-    if (["GSK", "PSK", "MSK", "ESK", "MBC", "MBL", "QZT", "QT"].includes(upper)) return "METAMORFICAS";
-    if (["TBX", "HBX", "MBX", "BX"].includes(upper)) return "BRECHAS";
-    if (["EPG", "EGT", "ENDO"].includes(upper)) return "ENDOSKARN";
-    return "DESCONOCIDO";
+    if (!upper) return "DESCONOCIDO";
+    if (CODE_TO_GROUP[upper]) return CODE_TO_GROUP[upper];
+    if (upper.startsWith("HBX")) return "BRECHAS";
+    if (upper.startsWith("LMT")) return "SEDIMENTARIOS";
+    if (upper.startsWith("MZ")) return "INTRUSIVOS";
+    return normalizeLithologyGroup(upper);
 }
 
 export default function RqdPorLitologiaTab({ visiblePoints }: { visiblePoints: DashPoint[] }) {
-    const [hoveredLito, setHoveredLito] = useState<string | null>(null);
-    const [hoveredIndex, setHoveredIndex] = useState<number>(-1);
+    const darkMode = useIsDarkMode();
+    const theme = getChartTheme(darkMode);
+    const [hoverState, setHoverState] = useState<{ code: string; x: number; y: number } | null>(null);
+    const [focusedLito, setFocusedLito] = useState<string | null>(null);
+    const [isFullscreen, setIsFullscreen] = useState(false);
 
     // Procesar estadísticas de percentiles y bigotes en base a visiblePoints (data real)
     const boxplotStatsList = useMemo((): BoxplotStats[] => {
@@ -70,7 +111,7 @@ export default function RqdPorLitologiaTab({ visiblePoints }: { visiblePoints: D
 
         return Object.entries(rawGroups).map(([code, values]) => {
             const classLabel = getLithologyClass(code);
-            const color = LITHOLOGY_CATALOG[code]?.bg || '#475569';
+            const color = resolveLithologyStyleEntry(code)?.bg || '#475569';
 
             if (values.length === 0) {
                 return {
@@ -142,61 +183,91 @@ export default function RqdPorLitologiaTab({ visiblePoints }: { visiblePoints: D
 
     // Obtener los datos de la litología sobre la que está el cursor
     const activeHoveredStat = useMemo(() => {
-        if (!hoveredLito) return null;
-        return boxplotStatsList.find(s => s.code === hoveredLito) || null;
-    }, [hoveredLito, boxplotStatsList]);
+        if (!hoverState) return null;
+        return boxplotStatsList.find(s => s.code === hoverState.code) || null;
+    }, [hoverState, boxplotStatsList]);
 
     return (
         <div className="space-y-6 animate-fade-in text-slate-300 bg-[#090f1d] p-6 rounded-xl border border-navy-800/80 shadow-2xl select-none">
 
             {/* Títulos */}
-            <div className="space-y-1">
-                <h2 className="text-md font-bold text-slate-100 tracking-wide uppercase">RQD por Litología 3</h2>
-                <p className="text-xs text-slate-400 font-semibold">Permite comparar dispersión y outliers por litología.</p>
+            <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1">
+                    <h2 className="text-md font-bold text-slate-100 tracking-wide uppercase">RQD por Litología 3</h2>
+                    <p className="text-xs text-slate-400 font-semibold">Permite comparar dispersión y outliers por litología. Haz clic o pasa el cursor sobre cualquier roca para detallar o resaltar.</p>
+                </div>
+                <FullscreenButton onClick={() => setIsFullscreen(true)} />
             </div>
 
-            {/* ── GRÁFICO BOXPLOT COHERENTE Y ALINEADO ── */}
-            <div className="relative w-full h-[360px] border-b border-navy-800 mt-6 flex">
+            {/* Tags rápidos de rocas */}
+            <div className="flex flex-wrap items-center gap-1.5">
+                {focusedLito && (
+                    <button
+                        type="button"
+                        onClick={() => setFocusedLito(null)}
+                        className="px-2 py-0.5 rounded-md text-xs font-bold bg-cyan-500/15 border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/25 cursor-pointer"
+                    >
+                        Todas
+                    </button>
+                )}
+                {boxplotStatsList.filter((s) => s.count > 0).map((s) => (
+                    <LithologyTag
+                        key={`pill-${s.code}`}
+                        code={s.code}
+                        count={s.count}
+                        active={focusedLito === s.code}
+                        dimmed={focusedLito !== null && focusedLito !== s.code}
+                        onClick={() => setFocusedLito((prev) => (prev === s.code ? null : s.code))}
+                    />
+                ))}
+            </div>
+
+            {/* ── GRÁFICO BOXPLOT COHERENTE Y ALINEADO (Solo scroll horizontal si excede ancho) ── */}
+            <div className="relative w-full border-b border-navy-800 mt-4 flex overflow-x-auto overflow-y-hidden scrollbar-thin pb-2" onMouseLeave={() => setHoverState(null)}>
 
                 {/* Y-Axis Labels */}
-                <div className="w-10 flex flex-col justify-between text-xs font-bold text-slate-500 border-r border-navy-850 h-[300px] pr-2 text-right relative">
+                <div className="w-14 shrink-0 flex flex-col justify-between text-xs font-bold text-slate-500 border-r border-navy-850 h-[300px] pr-2 text-right relative sticky left-0 bg-[#090f1d] z-20">
                     <span>100</span>
                     <span>75</span>
                     <span>50</span>
                     <span>25</span>
                     <span>0</span>
                     <div className="absolute right-0 top-0 bottom-0 w-[1px] bg-navy-800" />
-                    <span className="absolute left-[-15px] top-[140px] -rotate-90 text-xs uppercase tracking-wider text-slate-500 font-black">RQD (%)</span>
+                    <span className="absolute left-[-12px] top-[140px] -rotate-90 whitespace-nowrap text-xs uppercase tracking-wider text-slate-500 font-black">RQD (%)</span>
                 </div>
 
                 {/* Boxplot Render Area */}
-                <div className="flex-1 h-[300px] relative flex justify-around pl-4">
+                <div className="flex-1 min-w-max h-[340px] relative flex justify-around gap-4 pl-4 pr-4">
 
                     {/* Guías Horizontales Geomecánicas */}
-                    <div className="absolute inset-0 flex flex-col justify-between pointer-events-none">
+                    <div className="absolute left-4 right-4 top-0 h-[300px] flex flex-col justify-between pointer-events-none">
                         <div className="w-full border-b border-navy-850/60" />
-                        <div className="w-full border-b border-emerald-500/25 border-dashed" style={{ top: '25%' }} />
-                        <div className="w-full border-b border-amber-500/25 border-dashed" style={{ top: '50%' }} />
-                        <div className="w-full border-b border-red-500/25 border-dashed" style={{ top: '75%' }} />
-                        <div className="w-full border-b border-navy-850/60" style={{ top: '100%' }} />
+                        <div className="w-full border-b border-emerald-500/25 border-dashed" />
+                        <div className="w-full border-b border-amber-500/25 border-dashed" />
+                        <div className="w-full border-b border-red-500/25 border-dashed" />
+                        <div className="w-full border-b border-navy-850/60" />
                     </div>
 
                     {/* Cajas Individuales */}
-                    {boxplotStatsList.map((stat, idx) => {
+                    {boxplotStatsList.map((stat) => {
                         const toY = (val: number) => 100 - val;
                         const hasData = stat.count > 0;
+                        const contrastColor = ensureChartContrast(stat.color, darkMode);
+                        const isDimmed = focusedLito !== null && focusedLito !== stat.code;
 
                         return (
                             <div
                                 key={stat.code}
-                                className="flex flex-col items-center justify-end w-20 relative h-full group z-10"
-                                onMouseEnter={() => {
-                                    setHoveredLito(stat.code);
-                                    setHoveredIndex(idx);
+                                onClick={() => hasData && setFocusedLito((prev) => (prev === stat.code ? null : stat.code))}
+                                className={`flex flex-col items-center w-24 relative h-[300px] group z-10 cursor-pointer transition-opacity ${isDimmed ? 'opacity-30' : 'opacity-100'}`}
+                                onMouseEnter={(e) => {
+                                    setHoverState({ code: stat.code, x: e.clientX, y: e.clientY });
+                                }}
+                                onMouseMove={(e) => {
+                                    setHoverState({ code: stat.code, x: e.clientX, y: e.clientY });
                                 }}
                                 onMouseLeave={() => {
-                                    setHoveredLito(null);
-                                    setHoveredIndex(-1);
+                                    setHoverState((prev) => (prev?.code === stat.code ? null : prev));
                                 }}
                             >
                                 {hasData ? (
@@ -223,23 +294,26 @@ export default function RqdPorLitologiaTab({ visiblePoints }: { visiblePoints: D
                                             style={{
                                                 top: `${toY(stat.q3)}%`,
                                                 height: `${Math.max(4, stat.q3 - stat.q1)}%`,
-                                                backgroundColor: `${stat.color}45`,
-                                                borderColor: stat.color
+                                                backgroundColor: darkMode ? `${stat.color}45` : `${contrastColor}30`,
+                                                borderColor: contrastColor
                                             }}
                                         />
 
-                                        {/* Línea de la Mediana (Blanco Puro) */}
-                                        <div className="absolute left-0 right-0 h-[2px] bg-white shadow-md" style={{ top: `${toY(stat.median)}%` }} />
+                                        {/* Línea de la Mediana */}
+                                        <div
+                                            className="absolute left-0 right-0 h-[2px] shadow-md"
+                                            style={{ top: `${toY(stat.median)}%`, backgroundColor: darkMode ? '#ffffff' : '#0f172a' }}
+                                        />
 
                                         {/* Marcación de Outliers */}
                                         {stat.outliers.map((o, oIdx) => (
                                             <div
                                                 key={oIdx}
-                                                className="absolute w-1.5 h-1.5 rounded-full border border-slate-950"
+                                                className={`absolute w-2 h-2 rounded-full border ${darkMode ? 'border-slate-950' : 'border-white'}`}
                                                 style={{
                                                     top: `${toY(o)}%`,
-                                                    left: '17px',
-                                                    backgroundColor: stat.color
+                                                    left: '16px',
+                                                    backgroundColor: contrastColor
                                                 }}
                                             />
                                         ))}
@@ -251,54 +325,53 @@ export default function RqdPorLitologiaTab({ visiblePoints }: { visiblePoints: D
                                 )}
 
                                 {/* Etiquetas de las Categorías en el Eje X */}
-                                <span className="absolute bottom-[-24px] text-xs font-bold text-slate-400 uppercase tracking-wider">{stat.code}</span>
+                                <span className="absolute bottom-[-28px] text-xs font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">{stat.code}</span>
                             </div>
                         );
                     })}
 
-                    {/* ── TOOLTIP FLOTANTE TOTALMENTE SÓLIDO (FUERA DE LAS COLUMNAS) ── */}
-                    {activeHoveredStat && hoveredIndex !== -1 && (
-                        <div
-                            className="absolute bg-navy-950 border-2 border-navy-700 rounded-lg p-3 w-48 text-left text-xs pointer-events-none animate-fade-in space-y-1 shadow-2xl"
-                            style={{
-                                zIndex: 99999,
-                                opacity: 1,
-                                bottom: '30%',
-                                left: `calc(${(hoveredIndex / boxplotStatsList.length) * 100}% + 25px)`
-                            }}
-                        >
-                            <p className="font-black text-slate-100 text-xs tracking-wider uppercase" style={{ color: activeHoveredStat.color }}>{activeHoveredStat.code}</p>
-                            <p className="text-xs text-slate-400 font-bold uppercase tracking-wide border-b border-navy-850 pb-1">{activeHoveredStat.classLabel} - N = {activeHoveredStat.count}</p>
-
-                            <div className="grid grid-cols-2 gap-y-0.5 pt-1 font-mono font-medium text-slate-300">
-                                <span>Máx</span><span className="text-right font-bold text-slate-100">{activeHoveredStat.max}</span>
-                                <span>Q3</span><span className="text-right font-bold text-slate-100">{activeHoveredStat.q3}</span>
-                                <span>Mediana</span><span className="text-right font-bold text-slate-100">{activeHoveredStat.median}</span>
-                                <span className="text-slate-400">Promedio</span><span className="text-right font-bold text-slate-200">{activeHoveredStat.avg}</span>
-                                <span>Q1</span><span className="text-right font-bold text-slate-100">{activeHoveredStat.q1}</span>
-                                <span>Mín</span><span className="text-right font-bold text-slate-100">{activeHoveredStat.min}</span>
-                                <span className="text-slate-400">IQR</span><span className="text-right font-bold text-slate-200">{activeHoveredStat.iqr}</span>
-                                <span className="text-slate-400">Outliers</span><span className="text-right font-bold text-slate-200">{activeHoveredStat.outliers.length}</span>
-                            </div>
-                        </div>
-                    )}
-
                 </div>
             </div>
 
+            <FloatingTooltip
+                visible={Boolean(activeHoveredStat && hoverState)}
+                clientX={hoverState?.x ?? 0}
+                clientY={hoverState?.y ?? 0}
+                maxWidth={260}
+                onAutoHide={() => setHoverState(null)}
+            >
+                {activeHoveredStat && (
+                    <div className="w-[210px] text-left space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 border-b pb-1.5" style={{ borderColor: theme.gridStroke }}>
+                            <LithologyTag code={activeHoveredStat.code} count={activeHoveredStat.count} />
+                        </div>
+                        <p className="text-xs font-bold uppercase tracking-wide" style={{ color: theme.tooltipMuted }}>
+                            {activeHoveredStat.classLabel}
+                        </p>
+                        <div className="grid grid-cols-2 gap-y-0.5 pt-0.5 font-mono font-medium">
+                            <span>Máx</span><span className="text-right font-bold">{activeHoveredStat.max}%</span>
+                            <span>Q3</span><span className="text-right font-bold">{activeHoveredStat.q3}%</span>
+                            <span>Mediana</span><span className="text-right font-black text-cyan-400">{activeHoveredStat.median}%</span>
+                            <span style={{ color: theme.tooltipMuted }}>Promedio</span><span className="text-right font-bold">{activeHoveredStat.avg}%</span>
+                            <span>Q1</span><span className="text-right font-bold">{activeHoveredStat.q1}%</span>
+                            <span>Mín</span><span className="text-right font-bold">{activeHoveredStat.min}%</span>
+                            <span style={{ color: theme.tooltipMuted }}>IQR</span><span className="text-right font-bold">{activeHoveredStat.iqr}%</span>
+                            <span style={{ color: theme.tooltipMuted }}>Outliers</span><span className="text-right font-bold">{activeHoveredStat.outliers.length}</span>
+                        </div>
+                    </div>
+                )}
+            </FloatingTooltip>
+
             {/* Etiqueta del Eje X */}
-            <div className="text-center text-xs font-bold uppercase tracking-widest text-slate-500 mt-2">
+            <div className="text-center text-xs font-bold uppercase tracking-widest text-slate-500 mt-1">
                 Litología
             </div>
 
-            {/* Leyenda de Clases Geológicas */}
-            <div className="flex flex-wrap gap-x-4 gap-y-2 justify-center text-xs font-black uppercase tracking-wider text-slate-500 pt-2">
-                <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#60a5fa]" /> INTRUSIVOS</div>
-                <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#eab308]" /> SEDIMENTARIOS</div>
-                <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#f472b6]" /> BRECHAS</div>
-                <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#4ade80]" /> METAMORFICAS</div>
-                <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#fb7185]" /> ENDOSKARN</div>
-                <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#64748b]" /> DESCONOCIDO</div>
+            {/* Leyenda de Clases Geológicas con Tags 3D */}
+            <div className="flex flex-wrap gap-2 justify-center pt-1">
+                {['INTRUSIVOS', 'SEDIMENTARIOS', 'BRECHAS', 'METAMORFICAS', 'ENDOSKARN', 'DESCONOCIDO'].map((grp) => (
+                    <LithologyTag key={grp} code={grp} />
+                ))}
             </div>
 
             {/* Leyenda de Guías Geomecánicas */}
@@ -306,11 +379,6 @@ export default function RqdPorLitologiaTab({ visiblePoints }: { visiblePoints: D
                 <div className="flex items-center gap-2"><span className="w-5 h-[1.5px] border-b border-red-500 border-dashed" /> RQD 25% (Muy mala calidad)</div>
                 <div className="flex items-center gap-2"><span className="w-5 h-[1.5px] border-b border-amber-500 border-dashed" /> RQD 50% (Regular)</div>
                 <div className="flex items-center gap-2"><span className="w-5 h-[1.5px] border-b border-emerald-500 border-dashed" /> RQD 75% (Buena calidad)</div>
-            </div>
-
-            {/* Nota Explicativa */}
-            <div className="p-3.5 bg-navy-950/40 border border-navy-800/40 rounded-lg text-slate-400 text-xs font-semibold leading-relaxed">
-                Este gráfico permite comparar la dispersión, mediana y valores atípicos del RQD por Litología 3. Los valores -1 fueron tratados como sin información y no fueron graficados.
             </div>
 
             {/* Interpretación Automática */}
@@ -321,23 +389,29 @@ export default function RqdPorLitologiaTab({ visiblePoints }: { visiblePoints: D
                     </h3>
                     <ul className="space-y-2 text-xs font-semibold text-slate-300 leading-normal pl-4 list-disc">
                         {autoInterpretation.maxMedian && (
-                            <li>
-                                Mayor mediana de RQD: <strong className="text-slate-100">{autoInterpretation.maxMedian.code} ({autoInterpretation.maxMedian.median}%)</strong> — {autoInterpretation.maxMedian.classLabel}.
+                            <li className="flex flex-wrap items-center gap-1.5">
+                                <span>Mayor mediana de RQD:</span>
+                                <LithologyTag code={autoInterpretation.maxMedian.code} suffix={`${autoInterpretation.maxMedian.median}%`} />
+                                <span>— {autoInterpretation.maxMedian.classLabel}.</span>
                             </li>
                         )}
                         {autoInterpretation.minMedian && (
-                            <li>
-                                Menor mediana de RQD: <strong className="text-slate-100">{autoInterpretation.minMedian.code} ({autoInterpretation.minMedian.median}%)</strong> — {autoInterpretation.minMedian.classLabel}.
+                            <li className="flex flex-wrap items-center gap-1.5">
+                                <span>Menor mediana de RQD:</span>
+                                <LithologyTag code={autoInterpretation.minMedian.code} suffix={`${autoInterpretation.minMedian.median}%`} />
+                                <span>— {autoInterpretation.minMedian.classLabel}.</span>
                             </li>
                         )}
                         {autoInterpretation.maxIqr && (
-                            <li>
-                                Mayor dispersión (IQR = <strong className="text-slate-100">{autoInterpretation.maxIqr.iqr}%</strong>): <strong className="text-slate-100">{autoInterpretation.maxIqr.code}</strong>.
+                            <li className="flex flex-wrap items-center gap-1.5">
+                                <span>Mayor dispersión (IQR = <strong className="text-slate-100">{autoInterpretation.maxIqr.iqr}%</strong>):</span>
+                                <LithologyTag code={autoInterpretation.maxIqr.code} />
                             </li>
                         )}
                         {autoInterpretation.maxOutliers && autoInterpretation.maxOutliers.outliers.length > 0 && (
-                            <li>
-                                Más outliers: <strong className="text-slate-100">{autoInterpretation.maxOutliers.code}</strong> con <strong className="text-slate-100">{autoInterpretation.maxOutliers.outliers.length} valores atípicos</strong>.
+                            <li className="flex flex-wrap items-center gap-1.5">
+                                <span>Más outliers:</span>
+                                <LithologyTag code={autoInterpretation.maxOutliers.code} count={autoInterpretation.maxOutliers.outliers.length} />
                             </li>
                         )}
                         {autoInterpretation.emptyLitos.length > 0 && (
@@ -349,6 +423,61 @@ export default function RqdPorLitologiaTab({ visiblePoints }: { visiblePoints: D
                 </div>
             )}
 
-        </div>
+        <FullscreenModal
+            isOpen={isFullscreen}
+            onClose={() => setIsFullscreen(false)}
+            title="RQD por Litología 3"
+            subtitle="Permite comparar dispersión y outliers por litología."
+        >
+            <div className="space-y-6 select-none">
+                <div className="relative w-full h-[520px] border-b border-navy-800 flex">
+                    <div className="w-10 flex flex-col justify-between text-xs font-bold text-slate-500 border-r border-navy-850 h-[460px] pr-2 text-right relative">
+                        <span>100</span><span>75</span><span>50</span><span>25</span><span>0</span>
+                        <div className="absolute right-0 top-0 bottom-0 w-[1px] bg-navy-800" />
+                    </div>
+                    <div className="flex-1 h-[460px] relative flex justify-around pl-4">
+                        <div className="absolute inset-0 flex flex-col justify-between pointer-events-none">
+                            <div className="w-full border-b border-navy-850/60" />
+                            <div className="w-full border-b border-emerald-500/25 border-dashed" />
+                            <div className="w-full border-b border-amber-500/25 border-dashed" />
+                            <div className="w-full border-b border-red-500/25 border-dashed" />
+                            <div className="w-full border-b border-navy-850/60" />
+                        </div>
+                        {boxplotStatsList.map((stat) => {
+                            const toY = (val: number) => 100 - val;
+                            const contrastColor = ensureChartContrast(stat.color, darkMode);
+                            return (
+                                <div key={`fs-${stat.code}`} className="flex flex-col items-center justify-end w-24 relative h-full z-10">
+                                    {stat.count > 0 ? (
+                                        <div className="w-12 h-full relative">
+                                            <div className="absolute left-[23px] w-[2px] bg-slate-500" style={{ top: `${toY(stat.whiskMax)}%`, height: `${stat.whiskMax - stat.whiskMin}%` }} />
+                                            <div className="absolute left-3 right-3 h-[2px] bg-slate-500" style={{ top: `${toY(stat.whiskMax)}%` }} />
+                                            <div className="absolute left-3 right-3 h-[2px] bg-slate-500" style={{ top: `${toY(stat.whiskMin)}%` }} />
+                                            <div
+                                                className="absolute left-0 right-0 border-2 rounded-sm"
+                                                style={{
+                                                    top: `${toY(stat.q3)}%`,
+                                                    height: `${Math.max(4, stat.q3 - stat.q1)}%`,
+                                                    backgroundColor: darkMode ? `${stat.color}45` : `${contrastColor}30`,
+                                                    borderColor: contrastColor,
+                                                }}
+                                            />
+                                            <div
+                                                className="absolute left-0 right-0 h-[2px]"
+                                                style={{ top: `${toY(stat.median)}%`, backgroundColor: darkMode ? '#ffffff' : '#0f172a' }}
+                                            />
+                                        </div>
+                                    ) : (
+                                        <span className="text-xs text-slate-500 italic my-auto">S/D</span>
+                                    )}
+                                    <span className="absolute bottom-[-24px] text-xs font-bold text-slate-400 uppercase tracking-wider">{stat.code}</span>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            </div>
+        </FullscreenModal>
+    </div>
     );
 }

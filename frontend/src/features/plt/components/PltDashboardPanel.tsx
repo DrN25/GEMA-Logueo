@@ -1,9 +1,15 @@
+import { useState } from 'react';
 import {
     ChevronUp,
     ChevronDown
 } from 'lucide-react';
 import type { EnsayoPlt } from '../../../App';
 import type { ValidationAlert } from '../../../types/validation';
+import { ensureChartContrast, getChartTheme } from '../../dashboard/rqdDashboardHelpers';
+import { useIsDarkMode } from '../../../hooks/useIsDarkMode';
+import { FullscreenButton, FullscreenModal } from '../../../components/ui/FullscreenModal';
+import FloatingTooltip from '../../../components/ui/FloatingTooltip';
+import { LithologyTag } from '../../../components/ui/LithologyTag';
 
 interface QaqcPltDashboardPanelProps {
     ensayos_plt: EnsayoPlt[];
@@ -41,6 +47,11 @@ export default function QaqcPltDashboardPanel({
     onSwitchTab: _onSwitchTab,
     darkMode: _darkMode = true
 }: QaqcPltDashboardPanelProps) {
+    const darkMode = useIsDarkMode();
+    const theme = getChartTheme(darkMode);
+    const [expandedChart, setExpandedChart] = useState<'taladro' | 'lito' | 'perfil' | 'donut' | null>(null);
+    const [hoveredPoint, setHoveredPoint] = useState<{ pt: any; taladro: string; lito?: string; x: number; y: number } | null>(null);
+    const [hoveredSlice, setHoveredSlice] = useState<{ name: string; value: number; pct: number; color: string; x: number; y: number } | null>(null);
     const safePlts = Array.isArray(ensayos_plt) ? ensayos_plt : [];
     const safeAlerts = Array.isArray(alerts) ? alerts : [];
 
@@ -154,7 +165,8 @@ export default function QaqcPltDashboardPanel({
                 prof: parseFloat(g.from_m as any) || 0,
                 ucs: parseFloat(g.ucs as any) || 0,
                 isrm: g.isrm_indice_r || 'R0',
-                muestra: g.nro_muestra || 'S/D'
+                muestra: g.nro_muestra || 'S/D',
+                lito: g.litologia_1 || ''
             }))
             .sort((a, b) => a.prof - b.prof)
     }));
@@ -247,9 +259,12 @@ export default function QaqcPltDashboardPanel({
 
                 {/* Gráfico A: UCS Promedio por Taladro (Nativo) */}
                 <div className="bg-card border border-navy-800/40 rounded-xl p-5 bg-navy-900/10 shadow-lg flex flex-col justify-between">
-                    <div>
-                        <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">UCS Promedio (MPa) por Taladro</h3>
-                        <p className="text-xs text-slate-500 mt-0.5">Comparativa de resistencia a la compresión media registrada por sondaje</p>
+                    <div className="flex items-start justify-between gap-2">
+                        <div>
+                            <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">UCS Promedio (MPa) por Taladro</h3>
+                            <p className="text-xs text-slate-500 mt-0.5">Comparativa de resistencia a la compresión media registrada por sondaje</p>
+                        </div>
+                        <FullscreenButton onClick={() => setExpandedChart('taladro')} />
                     </div>
                     {taladroData.length === 0 ? (
                         <div className="h-56 flex items-center justify-center text-xs text-slate-500 italic">No hay datos geomecánicos calculados.</div>
@@ -266,7 +281,7 @@ export default function QaqcPltDashboardPanel({
                                         </div>
                                         <div className="w-full h-3 rounded-md bg-navy-950/80 overflow-hidden flex border border-navy-800/40">
                                             <div
-                                                style={{ width: `${pct}%`, backgroundColor: CHART_COLORS[idx % CHART_COLORS.length] }}
+                                                style={{ width: `${pct}%`, backgroundColor: ensureChartContrast(CHART_COLORS[idx % CHART_COLORS.length], darkMode) }}
                                                 className="h-full rounded-r transition-all"
                                                 title={`UCS Promedio: ${item.promedio} MPa`}
                                             />
@@ -280,9 +295,12 @@ export default function QaqcPltDashboardPanel({
 
                 {/* Gráfico B: Is(50) por Litología (Nativo) */}
                 <div className="bg-card border border-navy-800/40 rounded-xl p-5 bg-navy-900/10 shadow-lg flex flex-col justify-between">
-                    <div>
-                        <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Is(50) Corregido (MPa) por Litología</h3>
-                        <p className="text-xs text-slate-500 mt-0.5">Resistencia puntual promedio ajustada a diámetro estándar de 50mm</p>
+                    <div className="flex items-start justify-between gap-2">
+                        <div>
+                            <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Is(50) Corregido (MPa) por Litología</h3>
+                            <p className="text-xs text-slate-500 mt-0.5">Resistencia puntual promedio ajustada a diámetro estándar de 50mm</p>
+                        </div>
+                        <FullscreenButton onClick={() => setExpandedChart('lito')} />
                     </div>
                     {litoStats.length === 0 ? (
                         <div className="h-56 flex items-center justify-center text-xs text-slate-500 italic">No hay datos geomecánicos calculados.</div>
@@ -293,8 +311,8 @@ export default function QaqcPltDashboardPanel({
                                 const pct = (item.promedioIs50 / maxVal) * 100;
                                 return (
                                     <div key={item.litologia} className="space-y-1">
-                                        <div className="flex justify-between items-center text-xs">
-                                            <span className="font-bold text-slate-300">{item.litologia}</span>
+                                        <div className="flex justify-between items-center text-xs gap-2">
+                                            <LithologyTag code={item.litologia} count={item.count} />
                                             <span className="font-bold font-mono text-emerald-400">{item.promedioIs50.toFixed(4)} MPa</span>
                                         </div>
                                         <div className="w-full h-3 rounded-md bg-navy-950/80 overflow-hidden flex border border-navy-800/40">
@@ -318,52 +336,63 @@ export default function QaqcPltDashboardPanel({
 
                 {/* Gráfico C: Perfil de Resistencia UCS vs Profundidad (SVG Coordinado Nativo) */}
                 <div className="lg:col-span-2 bg-card border border-navy-800/40 rounded-xl p-5 bg-navy-900/10 shadow-lg">
-                    <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider mb-3">Perfil de UCS (MPa) vs Profundidad (m)</h3>
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                        <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Perfil de UCS (MPa) vs Profundidad (m)</h3>
+                        <FullscreenButton onClick={() => setExpandedChart('perfil')} />
+                    </div>
                     {ensayosValidos.length === 0 ? (
                         <div className="h-60 flex items-center justify-center text-xs text-slate-500 italic">No hay datos geomecánicos calculados.</div>
                     ) : (
                         <div className="relative w-full h-60">
-                            <svg className="w-full h-full" viewBox="0 0 500 240">
+                            <svg className="w-full h-full" viewBox="0 0 500 245">
                                 {/* Cuadrícula de fondo */}
-                                <line x1="40" y1="20" x2="480" y2="20" stroke="rgba(49, 59, 73, 0.4)" strokeWidth="1" />
-                                <line x1="40" y1="70" x2="480" y2="70" stroke="rgba(49, 59, 73, 0.4)" strokeWidth="1" />
-                                <line x1="40" y1="120" x2="480" y2="120" stroke="rgba(49, 59, 73, 0.4)" strokeWidth="1" />
-                                <line x1="40" y1="170" x2="480" y2="170" stroke="rgba(49, 59, 73, 0.4)" strokeWidth="1" />
-                                <line x1="40" y1="210" x2="480" y2="210" stroke="rgba(49, 59, 73, 0.8)" strokeWidth="1.5" />
-                                <line x1="40" y1="20" x2="40" y2="210" stroke="rgba(49, 59, 73, 0.8)" strokeWidth="1.5" />
+                                <line x1="45" y1="20" x2="480" y2="20" stroke={theme.gridStroke} strokeWidth="1" />
+                                <line x1="45" y1="70" x2="480" y2="70" stroke={theme.gridStroke} strokeWidth="1" />
+                                <line x1="45" y1="120" x2="480" y2="120" stroke={theme.gridStroke} strokeWidth="1" />
+                                <line x1="45" y1="170" x2="480" y2="170" stroke={theme.gridStroke} strokeWidth="1" />
+                                <line x1="45" y1="205" x2="480" y2="205" stroke={theme.axisStroke} strokeWidth="1.5" />
+                                <line x1="45" y1="20" x2="45" y2="205" stroke={theme.axisStroke} strokeWidth="1.5" />
 
                                 {/* Marcadores e indicadores de los ejes */}
-                                <text x="40" y="222" fill="#64748b" fontSize="8" textAnchor="middle">0</text>
-                                <text x="150" y="222" fill="#64748b" fontSize="8" textAnchor="middle">{(maxDepthAxis * 0.25).toFixed(0)}m</text>
-                                <text x="260" y="222" fill="#64748b" fontSize="8" textAnchor="middle">{(maxDepthAxis * 0.5).toFixed(0)}m</text>
-                                <text x="370" y="222" fill="#64748b" fontSize="8" textAnchor="middle">{(maxDepthAxis * 0.75).toFixed(0)}m</text>
-                                <text x="480" y="222" fill="#64748b" fontSize="8" textAnchor="middle">{maxDepthAxis.toFixed(0)}m</text>
+                                <text x="45" y="220" fill={theme.tickFill} fontSize="10" textAnchor="middle">0</text>
+                                <text x="154" y="220" fill={theme.tickFill} fontSize="10" textAnchor="middle">{(maxDepthAxis * 0.25).toFixed(0)}m</text>
+                                <text x="262" y="220" fill={theme.tickFill} fontSize="10" textAnchor="middle">{(maxDepthAxis * 0.5).toFixed(0)}m</text>
+                                <text x="371" y="220" fill={theme.tickFill} fontSize="10" textAnchor="middle">{(maxDepthAxis * 0.75).toFixed(0)}m</text>
+                                <text x="480" y="220" fill={theme.tickFill} fontSize="10" textAnchor="middle">{maxDepthAxis.toFixed(0)}m</text>
 
-                                <text x="34" y="213" fill="#64748b" fontSize="8" textAnchor="end">0</text>
-                                <text x="34" y="173" fill="#64748b" fontSize="8" textAnchor="end">{(maxUcsAxis * 0.25).toFixed(0)}</text>
-                                <text x="34" y="123" fill="#64748b" fontSize="8" textAnchor="end">{(maxUcsAxis * 0.5).toFixed(0)}</text>
-                                <text x="34" y="73" fill="#64748b" fontSize="8" textAnchor="end">{(maxUcsAxis * 0.75).toFixed(0)}</text>
-                                <text x="34" y="23" fill="#64748b" fontSize="8" textAnchor="end">{maxUcsAxis.toFixed(0)}</text>
+                                <text x="39" y="208" fill={theme.tickFill} fontSize="10" textAnchor="end">0</text>
+                                <text x="39" y="173" fill={theme.tickFill} fontSize="10" textAnchor="end">{(maxUcsAxis * 0.25).toFixed(0)}</text>
+                                <text x="39" y="123" fill={theme.tickFill} fontSize="10" textAnchor="end">{(maxUcsAxis * 0.5).toFixed(0)}</text>
+                                <text x="39" y="73" fill={theme.tickFill} fontSize="10" textAnchor="end">{(maxUcsAxis * 0.75).toFixed(0)}</text>
+                                <text x="39" y="24" fill={theme.tickFill} fontSize="10" textAnchor="end">{maxUcsAxis.toFixed(0)}</text>
 
                                 {/* Etiquetas de ejes */}
-                                <text x="260" y="236" fill="#94a3b8" fontSize="9" fontWeight="bold" textAnchor="middle">Profundidad (m)</text>
-                                <text x="14" y="115" fill="#94a3b8" fontSize="9" fontWeight="bold" textAnchor="middle" transform="rotate(-90 14 115)">UCS (MPa)</text>
+                                <text x="262" y="238" fill={theme.labelFill} fontSize="11" fontWeight="bold" textAnchor="middle">Profundidad (m)</text>
+                                <text x="14" y="112" fill={theme.labelFill} fontSize="11" fontWeight="bold" textAnchor="middle" transform="rotate(-90 14 112)">UCS (MPa)</text>
 
                                 {/* Pintar los puntos (Scatter) de las muestras válidas */}
                                 {scatterSeries.map((series) =>
                                     series.data.map((pt, pIdx) => {
-                                        const cx = 40 + (pt.prof / maxDepthAxis) * 440;
-                                        const cy = 210 - (pt.ucs / maxUcsAxis) * 190;
+                                        const cx = 45 + (pt.prof / maxDepthAxis) * 435;
+                                        const cy = 205 - (pt.ucs / maxUcsAxis) * 185;
+                                        const ptColor = ensureChartContrast(series.color, darkMode);
                                         return (
-                                            <g key={`${series.taladro}-${pIdx}`} className="group/point">
+                                            <g
+                                                key={`${series.taladro}-${pIdx}`}
+                                                className="group/point"
+                                                onMouseEnter={(e) => setHoveredPoint({ pt, taladro: series.taladro || '', lito: pt.lito || '', x: e.clientX, y: e.clientY })}
+                                                onMouseMove={(e) => setHoveredPoint({ pt, taladro: series.taladro || '', lito: pt.lito || '', x: e.clientX, y: e.clientY })}
+                                                onMouseLeave={() => setHoveredPoint(null)}
+                                            >
                                                 <circle
                                                     cx={cx}
                                                     cy={cy}
-                                                    r="4.5"
-                                                    fill={series.color}
-                                                    className="transition-all duration-150 hover:r-6 hover:stroke-slate-100 hover:stroke-2 cursor-pointer"
+                                                    r="5"
+                                                    fill={ptColor}
+                                                    stroke={theme.pointOutline}
+                                                    strokeWidth="0.9"
+                                                    className="transition-all duration-150 hover:r-7 cursor-pointer"
                                                 />
-                                                <title>{`Muestra: ${pt.muestra}\nTaladro: ${series.taladro}\nProfundidad: ${pt.prof.toFixed(2)}m\nUCS: ${pt.ucs.toFixed(1)} MPa (${pt.isrm})`}</title>
                                             </g>
                                         );
                                     })
@@ -385,7 +414,10 @@ export default function QaqcPltDashboardPanel({
 
                 {/* Gráfico D: Distribución de Tarta ISRM (Donut Chart SVG Nativo Integrado) */}
                 <div className="bg-card border border-navy-800/40 rounded-xl p-5 bg-navy-900/10 shadow-lg flex flex-col justify-between">
-                    <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Proporción de Clases Geomecánicas</h3>
+                    <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Proporción de Clases Geomecánicas</h3>
+                        <FullscreenButton onClick={() => setExpandedChart('donut')} />
+                    </div>
                     {pieData.length === 0 ? (
                         <div className="h-56 flex items-center justify-center text-xs text-slate-500 italic">No hay datos geomecánicos calculados.</div>
                     ) : (
@@ -400,7 +432,13 @@ export default function QaqcPltDashboardPanel({
                                         accumulatedPercent += percent;
 
                                         return (
-                                            <g key={entry.name} className="group/slice">
+                                            <g
+                                                key={entry.name}
+                                                className="group/slice"
+                                                onMouseEnter={(e) => setHoveredSlice({ name: entry.name, value: entry.value, pct: percent * 100, color: entry.color, x: e.clientX, y: e.clientY })}
+                                                onMouseMove={(e) => setHoveredSlice({ name: entry.name, value: entry.value, pct: percent * 100, color: entry.color, x: e.clientX, y: e.clientY })}
+                                                onMouseLeave={() => setHoveredSlice(null)}
+                                            >
                                                 <circle
                                                     cx="60"
                                                     cy="60"
@@ -413,15 +451,14 @@ export default function QaqcPltDashboardPanel({
                                                     transform="rotate(-90 60 60)"
                                                     className="transition-all duration-200 hover:stroke-[12] cursor-pointer"
                                                 />
-                                                <title>{`Clase: ${entry.name}\nn: ${entry.value} (${(percent * 100).toFixed(1)}%)`}</title>
                                             </g>
                                         );
                                     })}
                                     {/* Central Hole Labels */}
-                                    <text x="60" y="58" textAnchor="middle" fill="#f8fafc" fontSize="12" fontWeight="bold" className="font-sans">
+                                    <text x="60" y="58" textAnchor="middle" fill={theme.tooltipText} fontSize="14" fontWeight="bold" className="font-sans">
                                         {validCount}
                                     </text>
-                                    <text x="60" y="70" textAnchor="middle" fill="#64748b" fontSize="6" fontWeight="bold" className="font-sans uppercase tracking-wider">
+                                    <text x="60" y="71" textAnchor="middle" fill={theme.tooltipMuted} fontSize="8" fontWeight="bold" className="font-sans uppercase tracking-wider">
                                         Válidos
                                     </text>
                                 </svg>
@@ -479,7 +516,7 @@ export default function QaqcPltDashboardPanel({
                             <tbody>
                                 {litoStats.map((item) => (
                                     <tr key={item.litologia} className="border-b border-navy-900 hover:bg-navy-900/20 text-slate-200">
-                                        <td className="py-2 px-3 font-bold text-cyan-400">{item.litologia}</td>
+                                        <td className="py-2 px-3 font-bold"><LithologyTag code={item.litologia} /></td>
                                         <td className="py-2 px-3 text-center font-semibold text-slate-400">{item.count}</td>
                                         <td className="py-2 px-3 text-right font-mono">{item.promedioIs50.toFixed(4)}</td>
                                         <td className="py-2 px-3 text-right font-bold font-mono text-emerald-400">{item.promedioUCS.toFixed(2)}</td>
@@ -625,6 +662,198 @@ export default function QaqcPltDashboardPanel({
 
             </div>
 
+            <FullscreenModal
+                isOpen={expandedChart !== null}
+                onClose={() => setExpandedChart(null)}
+                title={
+                    expandedChart === 'taladro'
+                        ? 'UCS Promedio (MPa) por Taladro'
+                        : expandedChart === 'lito'
+                        ? 'Is(50) Corregido (MPa) por Litología'
+                        : expandedChart === 'perfil'
+                        ? 'Perfil de UCS (MPa) vs Profundidad (m)'
+                        : 'Proporción de Clases Geomecánicas'
+                }
+            >
+                {expandedChart === 'taladro' && (
+                    <div className="space-y-4">
+                        {taladroData.map((item, idx) => {
+                            const maxVal = Math.max(...taladroData.map(t => t.promedio), 1);
+                            const pct = (item.promedio / maxVal) * 100;
+                            return (
+                                <div key={`fs-${item.taladro}`} className="space-y-1.5">
+                                    <div className="flex justify-between items-center text-sm">
+                                        <span className="font-bold text-slate-200">{item.taladro}</span>
+                                        <span className="font-bold font-mono text-cyan-400">{item.promedio.toFixed(2)} MPa</span>
+                                    </div>
+                                    <div className="w-full h-4 rounded-md bg-navy-900 overflow-hidden flex border border-navy-800/40">
+                                        <div
+                                            style={{ width: `${pct}%`, backgroundColor: ensureChartContrast(CHART_COLORS[idx % CHART_COLORS.length], darkMode) }}
+                                            className="h-full rounded-r"
+                                        />
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+                {expandedChart === 'lito' && (
+                    <div className="space-y-4">
+                        {litoStats.map((item) => {
+                            const maxVal = Math.max(...litoStats.map(t => t.promedioIs50), 0.1);
+                            const pct = (item.promedioIs50 / maxVal) * 100;
+                            return (
+                                <div key={`fs-${item.litologia}`} className="space-y-1.5">
+                                    <div className="flex justify-between items-center text-sm">
+                                        <span className="font-bold text-slate-200">{item.litologia}</span>
+                                        <span className="font-bold font-mono text-emerald-400">{item.promedioIs50.toFixed(4)} MPa</span>
+                                    </div>
+                                    <div className="w-full h-4 rounded-md bg-navy-900 overflow-hidden flex border border-navy-800/40">
+                                        <div style={{ width: `${pct}%` }} className="h-full bg-teal-500 rounded-r" />
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+                {expandedChart === 'perfil' && (
+                    <div className="w-full h-[500px]">
+                        <svg className="w-full h-full" viewBox="0 0 500 245">
+                            <line x1="45" y1="20" x2="480" y2="20" stroke={theme.gridStroke} strokeWidth="1" />
+                            <line x1="45" y1="70" x2="480" y2="70" stroke={theme.gridStroke} strokeWidth="1" />
+                            <line x1="45" y1="120" x2="480" y2="120" stroke={theme.gridStroke} strokeWidth="1" />
+                            <line x1="45" y1="170" x2="480" y2="170" stroke={theme.gridStroke} strokeWidth="1" />
+                            <line x1="45" y1="205" x2="480" y2="205" stroke={theme.axisStroke} strokeWidth="1.5" />
+                            <line x1="45" y1="20" x2="45" y2="205" stroke={theme.axisStroke} strokeWidth="1.5" />
+                            <text x="45" y="220" fill={theme.tickFill} fontSize="10" textAnchor="middle">0</text>
+                            <text x="154" y="220" fill={theme.tickFill} fontSize="10" textAnchor="middle">{(maxDepthAxis * 0.25).toFixed(0)}m</text>
+                            <text x="262" y="220" fill={theme.tickFill} fontSize="10" textAnchor="middle">{(maxDepthAxis * 0.5).toFixed(0)}m</text>
+                            <text x="371" y="220" fill={theme.tickFill} fontSize="10" textAnchor="middle">{(maxDepthAxis * 0.75).toFixed(0)}m</text>
+                            <text x="480" y="220" fill={theme.tickFill} fontSize="10" textAnchor="middle">{maxDepthAxis.toFixed(0)}m</text>
+                            <text x="39" y="208" fill={theme.tickFill} fontSize="10" textAnchor="end">0</text>
+                            <text x="39" y="173" fill={theme.tickFill} fontSize="10" textAnchor="end">{(maxUcsAxis * 0.25).toFixed(0)}</text>
+                            <text x="39" y="123" fill={theme.tickFill} fontSize="10" textAnchor="end">{(maxUcsAxis * 0.5).toFixed(0)}</text>
+                            <text x="39" y="73" fill={theme.tickFill} fontSize="10" textAnchor="end">{(maxUcsAxis * 0.75).toFixed(0)}</text>
+                            <text x="39" y="24" fill={theme.tickFill} fontSize="10" textAnchor="end">{maxUcsAxis.toFixed(0)}</text>
+                            <text x="262" y="238" fill={theme.labelFill} fontSize="11" fontWeight="bold" textAnchor="middle">Profundidad (m)</text>
+                            <text x="14" y="112" fill={theme.labelFill} fontSize="11" fontWeight="bold" textAnchor="middle" transform="rotate(-90 14 112)">UCS (MPa)</text>
+                            {scatterSeries.map((series) =>
+                                series.data.map((pt, pIdx) => {
+                                    const cx = 45 + (pt.prof / maxDepthAxis) * 435;
+                                    const cy = 205 - (pt.ucs / maxUcsAxis) * 185;
+                                    const ptColor = ensureChartContrast(series.color, darkMode);
+                                    return (
+                                        <g key={`fs-${series.taladro}-${pIdx}`}>
+                                            <circle cx={cx} cy={cy} r="5" fill={ptColor} stroke={theme.pointOutline} strokeWidth="0.9" />
+                                            <title>{`Muestra: ${pt.muestra}\nTaladro: ${series.taladro}\nProfundidad: ${pt.prof.toFixed(2)}m\nUCS: ${pt.ucs.toFixed(1)} MPa (${pt.isrm})`}</title>
+                                        </g>
+                                    );
+                                })
+                            )}
+                        </svg>
+                    </div>
+                )}
+                {expandedChart === 'donut' && (
+                    <div className="flex flex-col md:flex-row items-center justify-center gap-10 py-6">
+                        <div className="relative w-64 h-64 shrink-0">
+                            <svg className="w-full h-full" viewBox="0 0 120 120">
+                                {(() => {
+                                    let acc = 0;
+                                    return pieData.map((entry) => {
+                                        const percent = validCount > 0 ? entry.value / validCount : 0;
+                                        const strokeLength = percent * DONUT_C;
+                                        const strokeDashoffset = -acc * DONUT_C;
+                                        acc += percent;
+                                        return (
+                                            <circle
+                                                key={`fs-pie-${entry.name}`}
+                                                cx="60"
+                                                cy="60"
+                                                r={DONUT_R}
+                                                fill="transparent"
+                                                stroke={entry.color}
+                                                strokeWidth="12"
+                                                strokeDasharray={`${strokeLength} ${DONUT_C}`}
+                                                strokeDashoffset={strokeDashoffset}
+                                                transform="rotate(-90 60 60)"
+                                            />
+                                        );
+                                    });
+                                })()}
+                                <text x="60" y="58" textAnchor="middle" fill={theme.tooltipText} fontSize="14" fontWeight="bold">
+                                    {validCount}
+                                </text>
+                                <text x="60" y="71" textAnchor="middle" fill={theme.tooltipMuted} fontSize="8" fontWeight="bold" className="uppercase">
+                                    Válidos
+                                </text>
+                            </svg>
+                        </div>
+                        <div className="flex-1 max-w-md w-full space-y-3">
+                            {pieData.map((entry) => {
+                                const pct = (entry.value / validCount) * 100;
+                                return (
+                                    <div key={`fs-leg-${entry.name}`} className="space-y-1">
+                                        <div className="flex justify-between items-center text-sm">
+                                            <div className="flex items-center gap-2">
+                                                <span className="w-3 h-3 rounded-full" style={{ backgroundColor: entry.color }} />
+                                                <span className="font-bold text-slate-200">{entry.name}</span>
+                                            </div>
+                                            <span className="font-bold text-slate-400">{entry.value} ({pct.toFixed(0)}%)</span>
+                                        </div>
+                                        <div className="w-full h-2 rounded-full bg-navy-900 overflow-hidden">
+                                            <div style={{ width: `${pct}%`, backgroundColor: entry.color }} className="h-full rounded-r" />
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                )}
+            </FullscreenModal>
+
+            <FloatingTooltip
+                visible={Boolean(hoveredPoint)}
+                clientX={hoveredPoint?.x ?? 0}
+                clientY={hoveredPoint?.y ?? 0}
+                maxWidth={280}
+                onAutoHide={() => setHoveredPoint(null)}
+            >
+                {hoveredPoint && (
+                    <div className="space-y-1 text-left">
+                        <p className="font-black text-cyan-400">Muestra {hoveredPoint.pt.muestra}</p>
+                        <p className="text-xs font-bold">{hoveredPoint.taladro}</p>
+                        {hoveredPoint.lito && <LithologyTag code={hoveredPoint.lito} />}
+                        <div className="grid grid-cols-2 gap-x-3 pt-1 font-mono text-xs">
+                            <span style={{ color: theme.tooltipMuted }}>Prof.:</span>
+                            <span className="text-right font-bold">{hoveredPoint.pt.prof.toFixed(2)} m</span>
+                            <span style={{ color: theme.tooltipMuted }}>UCS:</span>
+                            <span className="text-right font-black text-emerald-400">{hoveredPoint.pt.ucs.toFixed(1)} MPa</span>
+                            <span style={{ color: theme.tooltipMuted }}>Clase ISRM:</span>
+                            <span className="text-right font-bold">{hoveredPoint.pt.isrm}</span>
+                        </div>
+                    </div>
+                )}
+            </FloatingTooltip>
+
+            <FloatingTooltip
+                visible={Boolean(hoveredSlice)}
+                clientX={hoveredSlice?.x ?? 0}
+                clientY={hoveredSlice?.y ?? 0}
+                maxWidth={220}
+                onAutoHide={() => setHoveredSlice(null)}
+            >
+                {hoveredSlice && (
+                    <div className="space-y-1 text-left">
+                        <div className="flex items-center gap-2 font-black">
+                            <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: hoveredSlice.color }} />
+                            <span>Clase {hoveredSlice.name}</span>
+                        </div>
+                        <p className="font-mono text-xs">
+                            <strong>{hoveredSlice.value}</strong> ensayos ({hoveredSlice.pct.toFixed(1)}%)
+                        </p>
+                    </div>
+                )}
+            </FloatingTooltip>
         </div>
     );
 }

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   AlertOctagon,
   AlertTriangle,
@@ -10,6 +11,13 @@ import {
   Tag
 } from 'lucide-react';
 import type { ValidationAlert } from '../../../types/validation';
+import {
+  QaqcAlertFilterBar,
+} from '../../../components/common/QaqcAlertFilterBar';
+import {
+  normalizeSeverityKey,
+  type QaqcSeverityFilter,
+} from '../../../utils/qaqcHelpers';
 import type { Discontinuidad } from '../structuralColumns';
 
 interface StructuralQaqcPanelProps {
@@ -32,6 +40,7 @@ export default function StructuralQaqcPanel({
   onSwitchTab,
   darkMode: _darkMode = true
 }: StructuralQaqcPanelProps) {
+  const [severityFilter, setSeverityFilter] = useState<QaqcSeverityFilter>('ALL');
   try {
     const safeDiscs = Array.isArray(discontinuidades) ? discontinuidades : [];
     const safeAlerts = Array.isArray(alerts) ? alerts : [];
@@ -195,35 +204,50 @@ export default function StructuralQaqcPanel({
               )}
             </div>
             <div className="mt-4">
-              <div className="flex gap-3">
-                <div>
-                  <span className={`text-lg font-black ${criticalCount > 0 ? 'text-red-400' : 'text-slate-500'}`}>{criticalCount}</span>
-                  <span className="text-xs text-slate-500 font-bold block uppercase tracking-wide">Críticos</span>
-                </div>
-                <div>
-                  <span className={`text-lg font-black ${warningCount > 0 ? 'text-amber-400' : 'text-slate-500'}`}>{warningCount}</span>
-                  <span className="text-xs text-slate-500 font-bold block uppercase tracking-wide">Avisos</span>
-                </div>
-                <div>
-                  <span className={`text-lg font-black ${vacioCount > 0 ? 'text-slate-400' : 'text-slate-500'}`}>{vacioCount}</span>
-                  <span className="text-xs text-slate-500 font-bold block uppercase tracking-wide">Vacíos</span>
-                </div>
+              <div className="flex gap-2">
+                {(
+                  [
+                    { key: 'CRITICA' as const, count: criticalCount, label: 'Críticos', cls: criticalCount > 0 ? 'text-red-400' : 'text-slate-500' },
+                    { key: 'ADVERTENCIA' as const, count: warningCount, label: 'Avisos', cls: warningCount > 0 ? 'text-amber-400' : 'text-slate-500' },
+                    { key: 'VACIO' as const, count: vacioCount, label: 'Vacíos', cls: vacioCount > 0 ? 'text-violet-400' : 'text-slate-500' },
+                  ]
+                ).map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => {
+                      setSeverityFilter((prev) => (prev === item.key ? 'ALL' : item.key));
+                      document.getElementById('struct-qaqc-audit-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    title={`Filtrar ${item.label.toLowerCase()} en el listado`}
+                    className={`px-2 py-1 rounded-lg border text-left transition-all cursor-pointer ${
+                      severityFilter === item.key
+                        ? 'bg-cyan-500/15 border-cyan-500/50'
+                        : 'border-transparent hover:bg-navy-900/60 hover:border-navy-800'
+                    }`}
+                  >
+                    <span className={`text-lg font-black ${item.cls}`}>{item.count}</span>
+                    <span className="text-xs text-slate-500 font-bold block uppercase tracking-wide">{item.label}</span>
+                  </button>
+                ))}
               </div>
             </div>
           </div>
         </div>
 
         {/* Quality Audit Layout */}
-        <div className="grid grid-cols-1 gap-6">
+        <div id="struct-qaqc-audit-list" className="grid grid-cols-1 gap-6">
           <div className="glass-panel p-6 rounded-2xl border border-navy-800/40 bg-navy-950/20 shadow-xl space-y-4">
-            <div className="flex justify-between items-center border-b border-navy-800/40 pb-3">
+            <div className="flex flex-wrap justify-between items-center gap-3 border-b border-navy-800/40 pb-3">
               <div>
                 <h3 className="text-sm font-bold text-slate-100 uppercase tracking-wider">Reporte de Revisión QA/QC (Discontinuidades)</h3>
                 <p className="text-xs text-slate-400">Verificaciones de consistencia espacial y física aplicadas a cada junta</p>
               </div>
-              <span className="px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-navy-900 border border-navy-800 text-slate-400">
-                {structuralAlerts.length} {structuralAlerts.length === 1 ? 'Alerta' : 'Alertas'}
-              </span>
+              <QaqcAlertFilterBar
+                alerts={structuralAlerts}
+                value={severityFilter}
+                onChange={setSeverityFilter}
+              />
             </div>
 
             {structuralAlerts.length === 0 ? (
@@ -236,7 +260,9 @@ export default function StructuralQaqcPanel({
               </div>
             ) : (
               <div className="space-y-2.5 max-h-[480px] overflow-y-auto pr-1 scrollbar-thin">
-                {structuralAlerts.map((alert, index) => {
+                {structuralAlerts
+                  .filter((a) => severityFilter === 'ALL' || normalizeSeverityKey(a?.type) === severityFilter)
+                  .map((alert, index) => {
                   const isCritical = alert.type === 'CRITICA' || alert.type === 'CRITICAL' || alert.type === 'ALERTA';
                   const targetFieldId = alert.fieldId ?? alert.field ?? '';
                   const context = getAlertContext(targetFieldId);

@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 from app.validation.contracts import Operation, TaladroValidationResult, ValidationSnapshot
 from app.validation.engine import EvaluatorFn, RuleEvaluationEngine
@@ -14,6 +15,17 @@ from app.validation.registry import ValidationRegistry
 
 
 VALIDATION_DIR = Path(__file__).resolve().parent
+RULES_METADATA_PATH = VALIDATION_DIR / "specs" / "rules_catalog_metadata.json"
+
+
+@lru_cache(maxsize=1)
+def _load_rules_metadata() -> Dict[str, Any]:
+    if not RULES_METADATA_PATH.exists():
+        return {"ssot_metadata": {}, "extra_catalog_rules": []}
+    try:
+        return json.loads(RULES_METADATA_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return {"ssot_metadata": {}, "extra_catalog_rules": []}
 
 
 @lru_cache(maxsize=1)
@@ -68,11 +80,41 @@ class ValidationService:
         )
 
     def list_rules_catalog(self) -> Dict[str, Any]:
+        meta_bundle = _load_rules_metadata()
+        ssot_meta: Dict[str, Any] = meta_bundle.get("ssot_metadata", {})
+        extra_rules: List[Dict[str, Any]] = meta_bundle.get("extra_catalog_rules", [])
+
+        enriched_rules: List[Dict[str, Any]] = []
+        for item in self.registry.to_catalog_list():
+            meta = ssot_meta.get(item["code"], {})
+            merged = {
+                **item,
+                "description": meta.get("description") or f"Regla SSOT ({item['module']}): {item['name']}.",
+                "columns": meta.get("columns") or ([item["field"]] if item.get("field") else []),
+                "source_doc": meta.get("source_doc", ""),
+                "layer": meta.get("layer") or " / ".join(item.get("scope") or []),
+                "technical_formula": meta.get("technical_formula", ""),
+                "is_ssot": True,
+            }
+            enriched_rules.append(merged)
+
+        for extra in extra_rules:
+            enriched_rules.append({
+                **extra,
+                "layer": " / ".join(extra.get("scope") or ["Back"]),
+                "consumer_severities": {},
+                "dependencies": [],
+                "parameters": {},
+                "technical_formula": extra.get("technical_formula", ""),
+                "is_ssot": False,
+            })
+
         return {
             "ruleset_version": self.ruleset_version,
             "policy_version": self.policy.version,
-            "count": len(self.registry),
-            "rules": self.registry.to_catalog_list(),
+            "ssot_count": len(self.registry),
+            "count": len(enriched_rules),
+            "rules": enriched_rules,
         }
 
 

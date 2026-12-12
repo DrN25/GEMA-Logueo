@@ -1,9 +1,12 @@
 import { useState, useMemo } from 'react';
-import { createPortal } from 'react-dom';
-import { Database, Compass, ChevronDown, ChevronUp, Building2, BarChart2, Layers, BookOpen } from 'lucide-react';
+import { Database, Compass, Building2, BarChart2, Layers } from 'lucide-react';
 import SegmentedTabs from '../../components/ui/SegmentedTabs';
-import { LITHOLOGY_COLORS } from './rqdDashboardHelpers';
+import { LITHOLOGY_COLORS, ensureChartContrast, getChartTheme } from './rqdDashboardHelpers';
 import { getLithologyClass } from './RqdPorLitologiaTab';
+import { useIsDarkMode } from '../../hooks/useIsDarkMode';
+import { FullscreenButton, FullscreenModal } from '../../components/ui/FullscreenModal';
+import FloatingTooltip from '../../components/ui/FloatingTooltip';
+import { LithologyTag } from '../../components/ui/LithologyTag';
 
 interface DashPoint {
   taladro: string;
@@ -37,16 +40,16 @@ interface GroupStats {
 }
 
 export default function RqdPorNivelTab({ visiblePoints }: { visiblePoints: DashPoint[] }) {
+  const darkMode = useIsDarkMode();
+  const theme = getChartTheme(darkMode);
   const [groupMode, setGroupMode] = useState<'nivel' | 'sector'>('nivel');
   const [binSize, setBinSize] = useState<number>(50); // 10, 20, 50, 100
   const [searchTerm, setSearchTerm] = useState<string>('');
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   
   // Hover states for floating tooltip
   const [hoveredGroup, setHoveredGroup] = useState<GroupStats | null>(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
-
-  // Guide panel collapse state
-  const [showGuide, setShowGuide] = useState<boolean>(true);
 
   // Grouping and calculations
   const groupedStatsList = useMemo((): GroupStats[] => {
@@ -214,25 +217,20 @@ export default function RqdPorNivelTab({ visiblePoints }: { visiblePoints: DashP
             onChange={(e) => setSearchTerm(e.target.value)}
             className="bg-navy-900 border border-navy-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none placeholder-slate-500 w-44 font-semibold"
           />
+          <FullscreenButton onClick={() => setIsFullscreen(true)} />
         </div>
       </div>
 
-      {/* ── ÁREA PRINCIPAL DEL GRÁFICO (SCROLL HORIZONTAL) ── */}
-      <div className="relative w-full border border-navy-900/60 rounded-xl bg-navy-950/20 p-5 overflow-x-auto scrollbar-thin">
+      {/* ── ÁREA PRINCIPAL DEL GRÁFICO (SOLO SCROLL HORIZONTAL) ── */}
+      <div className="relative w-full border border-navy-900/60 rounded-xl bg-navy-950/20 p-5 overflow-x-auto overflow-y-hidden scrollbar-thin" onMouseLeave={() => setHoveredGroup(null)}>
         {groupMode === 'sector' ? (
-          <div className="h-[380px] flex flex-col items-center justify-center text-center max-w-md mx-auto space-y-4">
-            <div className="p-4 bg-amber-500/10 text-amber-400 rounded-full border border-amber-500/20 animate-pulse">
-              <Compass size={32} />
+          <div className="h-[380px] flex flex-col items-center justify-center text-center max-w-md mx-auto gap-3">
+            <div className="p-3 bg-amber-500/10 text-amber-400 rounded-full border border-amber-500/20">
+              <Compass size={24} />
             </div>
-            <div className="space-y-1">
-              <h3 className="text-slate-200 text-sm font-black uppercase tracking-wider">Vista por Sector Geotécnico</h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Esta funcionalidad requiere la carga previa del modelo de bloques estructural o base de datos de dominios geotécnicos. Actualmente no hay sectores definidos en el collar o base de datos local.
-              </p>
-            </div>
-            <div className="text-xs text-amber-500/70 font-mono font-bold bg-amber-500/5 px-2.5 py-1 rounded border border-amber-500/10">
-              SCAFFOLD: VERSIÓN 2.1 (A SER IMPLEMENTADO)
-            </div>
+            <p className="text-xs font-semibold text-slate-400">
+              Sin sectores geotécnicos definidos en el collar.
+            </p>
           </div>
         ) : filteredStatsList.length === 0 ? (
           <div className="h-[380px] flex flex-col items-center justify-center text-slate-500 italic text-xs gap-2">
@@ -294,7 +292,7 @@ export default function RqdPorNivelTab({ visiblePoints }: { visiblePoints: DashP
                                   <polygon
                                     points={`20,${y - 2} 22,${y} 20,${y + 2} 18,${y}`}
                                     fill="url(#violinGradTab)"
-                                    stroke={group.dominantColor}
+                                    stroke={ensureChartContrast(group.dominantColor, darkMode)}
                                     strokeWidth="0.8"
                                     className="transition-all duration-300 group-hover:fill-opacity-40 fill-opacity-20"
                                   />
@@ -331,7 +329,7 @@ export default function RqdPorNivelTab({ visiblePoints }: { visiblePoints: DashP
                                 <polygon
                                   points={pathString}
                                   fill="url(#violinGradTab)"
-                                  stroke={group.dominantColor}
+                                  stroke={ensureChartContrast(group.dominantColor, darkMode)}
                                   strokeWidth="0.8"
                                   className="transition-all duration-300 group-hover:fill-opacity-40 fill-opacity-20"
                                 />
@@ -362,18 +360,20 @@ export default function RqdPorNivelTab({ visiblePoints }: { visiblePoints: DashP
                             style={{
                               top: `${toY(group.q3)}%`,
                               height: `${Math.max(4, group.q3 - group.q1)}%`,
-                              backgroundColor: '#090f1d',
-                              borderColor: '#64748b',
+                              backgroundColor: theme.bgCard,
+                              borderColor: theme.axisStroke,
                               borderWidth: '1.5px',
                               zIndex: 12
                             }}
                           />
 
-                          {/* Punto Blanco de la Mediana */}
+                          {/* Punto de la Mediana */}
                           <div
-                            className="absolute left-[29px] w-2.5 h-2.5 rounded-full bg-white border border-slate-950 z-20 shadow-md"
+                            className="absolute left-[29px] w-2.5 h-2.5 rounded-full border z-20 shadow-md"
                             style={{
-                              top: `calc(${toY(group.median)}% - 5px)`
+                              top: `calc(${toY(group.median)}% - 5px)`,
+                              backgroundColor: darkMode ? '#ffffff' : '#0f172a',
+                              borderColor: darkMode ? '#0f172a' : '#ffffff',
                             }}
                             title={`Mediana: ${group.median}%`}
                           />
@@ -398,150 +398,126 @@ export default function RqdPorNivelTab({ visiblePoints }: { visiblePoints: DashP
         )}
       </div>
 
-      {/* ── PORTAL PARA TOOLTIP DETALLADO ── */}
-      {hoveredGroup && createPortal(
-        <div
-          className="fixed bg-[#090f1d] border border-navy-700 p-4 rounded-xl shadow-2xl text-slate-200 pointer-events-none z-50 w-64 animate-fade-in"
-          style={{
-            top: mousePos.y - 120,
-            left: mousePos.x + 20,
-            transform: 'translateY(-50%)'
-          }}
-        >
-          {/* Header */}
-          <div className="border-b border-navy-850 pb-2 mb-2">
-            <p className="text-xs font-black text-cyan-400 uppercase tracking-widest">{hoveredGroup.name}</p>
-            <div className="flex gap-2 text-xs text-slate-400 font-bold mt-0.5 items-center">
-              <span className="inline-flex items-center gap-1">
-                <BarChart2 size={12} className="text-cyan-400" />
-                <span>{hoveredGroup.count} Corridas</span>
-              </span>
-              <span>•</span>
-              <span className="inline-flex items-center gap-1">
-                <Layers size={12} className="text-emerald-400" />
-                <span>{hoveredGroup.taladrosCount} Taladros</span>
-              </span>
+      {/* ── PORTAL PARA TOOLTIP DETALLADO (Sin recorte por bordes ni scroll) ── */}
+      <FloatingTooltip
+        visible={Boolean(hoveredGroup)}
+        clientX={mousePos.x}
+        clientY={mousePos.y}
+        maxWidth={290}
+        onAutoHide={() => setHoveredGroup(null)}
+      >
+        {hoveredGroup && (
+          <div className="w-[240px] text-left space-y-2">
+            <div className="border-b pb-2" style={{ borderColor: theme.gridStroke }}>
+              <p className="text-xs font-black text-cyan-400 uppercase tracking-widest">{hoveredGroup.name}</p>
+              <div className="flex gap-2 text-xs text-slate-400 font-bold mt-0.5 items-center">
+                <span className="inline-flex items-center gap-1">
+                  <BarChart2 size={12} className="text-cyan-400" />
+                  <span>{hoveredGroup.count} Corridas</span>
+                </span>
+                <span>·</span>
+                <span className="inline-flex items-center gap-1">
+                  <Layers size={12} className="text-emerald-400" />
+                  <span>{hoveredGroup.taladrosCount} Taladros</span>
+                </span>
+              </div>
             </div>
-          </div>
 
-          {/* Estadísticas */}
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs font-semibold">
-            <div className="flex justify-between">
-              <span className="text-slate-400">Máx:</span>
-              <span className="text-slate-200 font-bold">{hoveredGroup.max}%</span>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs font-semibold">
+              <div className="flex justify-between">
+                <span style={{ color: theme.tooltipMuted }}>Máx:</span>
+                <span className="font-bold">{hoveredGroup.max}%</span>
+              </div>
+              <div className="flex justify-between">
+                <span style={{ color: theme.tooltipMuted }}>Q3:</span>
+                <span className="font-bold">{hoveredGroup.q3}%</span>
+              </div>
+              <div className="flex justify-between col-span-2 py-0.5 my-0.5 border-y px-1 rounded" style={{ borderColor: theme.gridStroke }}>
+                <span className="text-cyan-400 font-extrabold">Mediana:</span>
+                <span className="font-black text-xs">{hoveredGroup.median}%</span>
+              </div>
+              <div className="flex justify-between">
+                <span style={{ color: theme.tooltipMuted }}>Q1:</span>
+                <span className="font-bold">{hoveredGroup.q1}%</span>
+              </div>
+              <div className="flex justify-between">
+                <span style={{ color: theme.tooltipMuted }}>Mín:</span>
+                <span className="font-bold">{hoveredGroup.min}%</span>
+              </div>
+              <div className="flex justify-between col-span-2 pt-1 border-t text-xs font-bold" style={{ borderColor: theme.gridStroke }}>
+                <span style={{ color: theme.tooltipMuted }}>Promedio:</span>
+                <span className="text-cyan-400 font-extrabold">{hoveredGroup.avg}%</span>
+              </div>
             </div>
-            <div className="flex justify-between">
-              <span className="text-slate-400">Q3:</span>
-              <span className="text-slate-200 font-bold">{hoveredGroup.q3}%</span>
-            </div>
-            <div className="flex justify-between col-span-2 py-0.5 my-0.5 border-y border-navy-900/60 bg-navy-950/40 px-1 rounded">
-              <span className="text-cyan-400 font-extrabold">Mediana:</span>
-              <span className="text-slate-100 font-black text-xs">{hoveredGroup.median}%</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-400">Q1:</span>
-              <span className="text-slate-200 font-bold">{hoveredGroup.q1}%</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-400">Mín:</span>
-              <span className="text-slate-200 font-bold">{hoveredGroup.min}%</span>
-            </div>
-            <div className="flex justify-between col-span-2 pt-1 border-t border-navy-900/40 text-xs text-slate-400 font-bold">
-              <span>Promedio:</span>
-              <span className="text-cyan-300 font-extrabold">{hoveredGroup.avg}%</span>
-            </div>
-          </div>
 
-          {/* Desglose Litológico */}
-          <div className="mt-3 border-t border-navy-850 pt-2">
-            <p className="text-xs font-black text-slate-400 uppercase tracking-wider mb-1.5">Distribución de Litología</p>
-            <div className="space-y-1 max-h-24 overflow-y-auto scrollbar-thin">
-              {Object.entries(hoveredGroup.litoCounts).map(([litoClass, count]) => {
-                const col = LITHOLOGY_COLORS[litoClass]?.solid || LITHOLOGY_COLORS.DESCONOCIDO.solid;
-                const label = LITHOLOGY_COLORS[litoClass]?.label || litoClass;
-                return (
-                  <div key={litoClass} className="flex justify-between items-center text-xs font-bold">
-                    <span className="flex items-center gap-1.5" style={{ color: col }}>
-                      <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: col }} />
-                      {label}
-                    </span>
-                    <span className="text-slate-200 font-mono">{count} ({Math.round((count / hoveredGroup.count) * 100)}%)</span>
+            <div className="border-t pt-2" style={{ borderColor: theme.gridStroke }}>
+              <p className="text-xs font-black text-slate-400 uppercase tracking-wider mb-1.5">Distribución de Litología</p>
+              <div className="space-y-1 max-h-28 overflow-y-auto scrollbar-thin">
+                {Object.entries(hoveredGroup.litoCounts).map(([litoClass, count]) => (
+                  <div key={litoClass} className="flex justify-between items-center text-xs font-bold gap-2">
+                    <LithologyTag code={litoClass} />
+                    <span className="font-mono">{count} ({Math.round((count / hoveredGroup.count) * 100)}%)</span>
                   </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
-
-      {/* ── EXPLICACIÓN CONCEPTUAL GEOMECÁNICA DETALLADA ── */}
-      <section className="glass-panel rounded-xl border border-navy-800 p-5 bg-navy-950/40">
-        <button 
-          onClick={() => setShowGuide(!showGuide)}
-          className="flex items-center justify-between w-full text-slate-200 font-bold text-xs uppercase tracking-wider focus:outline-none"
-        >
-          <div className="flex items-center gap-2">
-            <BookOpen size={16} className="text-cyan-400" />
-            <span>Guía de Interpretación Geotécnica del Gráfico</span>
-          </div>
-          {showGuide ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-        </button>
-
-        {showGuide && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-4 text-xs leading-relaxed text-slate-400 border-t border-navy-900/60 pt-4 animate-fade-in">
-            {/* Tarjeta 1 */}
-            <div className="space-y-2 bg-navy-950/30 p-3.5 rounded-lg border border-navy-900/50">
-              <h4 className="font-extrabold text-cyan-400 uppercase tracking-widest text-xs">1. Muestras y Sondajes (n)</h4>
-              <p>
-                La variable <span className="font-bold text-slate-200">n = X Corr • Y Tal</span> indica el volumen de información física:
-              </p>
-              <ul className="list-disc pl-4 space-y-1">
-                <li><span className="font-bold text-slate-300">Corr (Corridas)</span>: Cantidad total de tramos de perforación geotécnica mapeados en ese nivel/sector.</li>
-                <li><span className="font-bold text-slate-300">Tal (Taladros)</span>: Cantidad de pozos de perforación que interceptan esa cota o sector.</li>
-              </ul>
-              <p className="italic text-xs text-slate-500">
-                Nota: No se puede graficar por metro exacto de cota ya que cada tramo de corrida tiene un RQD único; se agrupan en bancos para calcular densidades estadísticas.
-              </p>
-            </div>
-
-            {/* Tarjeta 2 */}
-            <div className="space-y-2 bg-navy-950/30 p-3.5 rounded-lg border border-navy-900/50">
-              <h4 className="font-extrabold text-cyan-400 uppercase tracking-widest text-xs">2. Box Plot (Línea y Caja Central)</h4>
-              <ul className="list-disc pl-4 space-y-1">
-                <li>
-                  <span className="font-bold text-slate-300">Punto Blanco Central</span>: Representa la <span className="font-bold text-slate-100 text-xs">Mediana (Percentil 50)</span>. Es el valor de RQD exacto que parte a la mitad los registros (50% arriba, 50% abajo), resistiendo distorsiones por valores atípicos.
-                </li>
-                <li>
-                  <span className="font-bold text-slate-300">Caja de Caja Gris</span>: Define el Rango Intercuartil (<span className="font-bold text-slate-200">Q1 a Q3</span>), que contiene el 50% de las corridas centrales. Cajas más grandes indican mayor dispersión o variabilidad estructural.
-                </li>
-                <li>
-                  <span className="font-bold text-slate-300">Líneas Externas</span>: Son los bigotes que marcan los límites máximo y mínimo de calidad de roca en ese nivel/sector.
-                </li>
-              </ul>
-            </div>
-
-            {/* Tarjeta 3 */}
-            <div className="space-y-2 bg-navy-950/30 p-3.5 rounded-lg border border-navy-900/50">
-              <h4 className="font-extrabold text-cyan-400 uppercase tracking-widest text-xs">3. Violin Plot (Sombra de Densidad)</h4>
-              <p>
-                La silueta lateral azul representa la <span className="font-bold text-slate-200">densidad de probabilidad</span> del RQD:
-              </p>
-              <ul className="list-disc pl-4 space-y-1">
-                <li>
-                  <span className="font-bold text-slate-300">Zonas Anchas</span>: Mayor acumulación de datos. Un abultamiento superior (RQD &gt; 80%) ratifica roca altamente competente.
-                </li>
-                <li>
-                  <span className="font-bold text-slate-300">Zonas Angostas</span>: Valores poco frecuentes.
-                </li>
-                <li>
-                  <span className="font-bold text-slate-300">Formas Bimodaes (Reloj de arena)</span>: Indican zonas de transición estructural crítica donde coexisten macizos sanos con zonas altamente trituradas o de cizalle, requiriendo fortificación reforzada.
-                </li>
-              </ul>
+                ))}
+              </div>
             </div>
           </div>
         )}
-      </section>
+      </FloatingTooltip>
+
+      <FullscreenModal
+        isOpen={isFullscreen}
+        onClose={() => setIsFullscreen(false)}
+        title="Análisis RQD por Nivel / Sector"
+        subtitle="Diagramas de Caja-Violín para control de calidad de roca por cota o sector."
+      >
+        <div className="w-full overflow-x-auto scrollbar-thin p-2">
+          {filteredStatsList.length === 0 ? (
+            <div className="h-[420px] flex items-center justify-center text-sm text-slate-400">
+              Sin datos correspondientes a los filtros de selección.
+            </div>
+          ) : (
+            <div className="flex items-start h-[460px] min-w-max select-none pr-4">
+              <div className="w-12 flex flex-col justify-between text-xs font-extrabold text-slate-500 border-r border-navy-850 h-[380px] pr-3 text-right">
+                <span>100%</span><span>80%</span><span>60%</span><span>40%</span><span>20%</span><span>0%</span>
+              </div>
+              <div className="flex-1 flex items-start pl-4 relative h-[380px]">
+                {filteredStatsList.map(group => {
+                  const toY = (val: number) => 100 - val;
+                  return (
+                    <div key={`fs-lvl-${group.key}`} className="flex flex-col items-center w-28 mx-2">
+                      <div className="w-16 h-[380px] relative">
+                        <div className="absolute left-[31px] w-[2px] bg-slate-400/70" style={{ top: `${toY(group.max)}%`, height: `${group.max - group.min}%` }} />
+                        <div
+                          className="absolute left-[22px] w-5 border-2 rounded-sm"
+                          style={{
+                            top: `${toY(group.q3)}%`,
+                            height: `${Math.max(4, group.q3 - group.q1)}%`,
+                            backgroundColor: theme.bgCard,
+                            borderColor: ensureChartContrast(group.dominantColor, darkMode),
+                          }}
+                        />
+                        <div
+                          className="absolute left-[28px] w-2.5 h-2.5 rounded-full border"
+                          style={{
+                            top: `calc(${toY(group.median)}% - 5px)`,
+                            backgroundColor: darkMode ? '#ffffff' : '#0f172a',
+                            borderColor: darkMode ? '#0f172a' : '#ffffff',
+                          }}
+                        />
+                      </div>
+                      <span className="mt-3 text-xs font-black text-slate-200 uppercase">
+                        {groupMode === 'nivel' ? `N${group.key}` : group.key}
+                      </span>
+                      <span className="text-xs text-slate-400 font-bold">Med: {group.median}%</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </FullscreenModal>
     </div>
   );
 }

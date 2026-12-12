@@ -24,11 +24,11 @@ import {
   SSOT_TIPO_EST2_OPTIONS,
 } from './lggUiHelpers';
 
-export const getLithologyStyle = (val: string, darkMode: boolean) =>
-  getLithologyCellStyle(val, darkMode);
+export const getLithologyStyle = (val: string, darkMode: boolean, proyecto?: string) =>
+  getLithologyCellStyle(val, darkMode, { proyecto });
 
-export const getLithologyStyleNullable = (val: string | undefined, darkMode: boolean) =>
-  getLithologyCellStyle(val, darkMode, { nullable: true });
+export const getLithologyStyleNullable = (val: string | undefined, darkMode: boolean, proyecto?: string) =>
+  getLithologyCellStyle(val, darkMode, { nullable: true, proyecto });
 
 export const getResistenciaStyle = (val: string, darkMode: boolean) => {
   const code = normalizeStrength(val);
@@ -320,7 +320,7 @@ export function getLggColumns({
       type: 'select',
       headerBgClass: defaultHeader,
       getOptions: () => getProjectLithologyOptions(proyecto).lito1Options,
-      getCellStyle: (row) => getLithologyStyleNullable(row.lito1, isDark),
+      getCellStyle: (row) => getLithologyStyleNullable(row.lito1, isDark, proyecto),
       getDisplayValue: (row) => {
         const disp = formatCodeDisplay(row.lito1);
         return (
@@ -337,7 +337,7 @@ export function getLggColumns({
       type: 'select',
       headerBgClass: defaultHeader,
       getOptions: (row) => getProjectLithologyOptions(proyecto, row.lito1).lito2Options,
-      getCellStyle: (row) => getLithologyStyleNullable(row.lito2, isDark),
+      getCellStyle: (row) => getLithologyStyleNullable(row.lito2, isDark, proyecto),
       getDisplayValue: (row) => {
         const disp = formatCodeDisplay(row.lito2);
         return (
@@ -354,7 +354,7 @@ export function getLggColumns({
       type: 'select',
       headerBgClass: defaultHeader,
       getOptions: (row) => getProjectLithologyOptions(proyecto, row.lito1, row.lito2).lito3Options,
-      getCellStyle: (row) => getLithologyStyleNullable(row.lito3, isDark),
+      getCellStyle: (row) => getLithologyStyleNullable(row.lito3, isDark, proyecto),
       getDisplayValue: (row) => {
         const disp = formatCodeDisplay(row.lito3);
         return (
@@ -370,9 +370,13 @@ export function getLggColumns({
       width: 'w-28',
       type: 'readonly',
       headerBgClass: purpleGroupHeader,
+      getCellStyle: (row) => {
+        const derived = resolveLithologyDerived(row.lito1, row.lito2, row.lito3, proyecto);
+        return getLithologyStyleNullable(derived.grupo, isDark, proyecto);
+      },
       renderCell: (row) => {
         const derived = resolveLithologyDerived(row.lito1, row.lito2, row.lito3, proyecto);
-        return <div className="text-center font-semibold text-slate-300 py-1.5 text-xs truncate">{derived.grupo}</div>;
+        return <div className="text-center font-bold py-1.5 text-xs truncate">{derived.grupo}</div>;
       }
     },
     {

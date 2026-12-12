@@ -10,8 +10,8 @@ import {
 } from '../../utils/catalogData';
 
 // --- ESTILOS DE CELDA PERSONALIZADOS ---
-export const getLithologyStyle = (val: string, darkMode: boolean) =>
-  getLithologyCellStyle(val, darkMode, { treatDashAsEmpty: true });
+export const getLithologyStyle = (val: string, darkMode: boolean, proyecto?: string) =>
+  getLithologyCellStyle(val, darkMode, { treatDashAsEmpty: true, proyecto });
 
 export const getCellSectionClass = (colKey: string): string => {
   if (['is_mpa', 'fact_corr', 'is_50_mpa', 'factor_k', 'ucs', 'isrm_indice_r'].includes(colKey)) {
@@ -231,7 +231,7 @@ export function getPltColumns({
       options: LITO1_OPTIONS,
       headerBgClass: GRID_HEADER_TONE.purple,
       cellClassName: getCellSectionClass('litologia_1'),
-      getCellStyle: (row) => getLithologyStyle(row.litologia_1 || '', isDark),
+      getCellStyle: (row) => getLithologyStyle(row.litologia_1 || '', isDark, collar?.proyecto),
       getDisplayValue: (row) => <span className="font-bold">{row.litologia_1 || '-'}</span>,
     },
     {
@@ -242,7 +242,7 @@ export function getPltColumns({
       options: LITO2_OPTIONS,
       headerBgClass: GRID_HEADER_TONE.purple,
       cellClassName: getCellSectionClass('litologia_2'),
-      getCellStyle: (row) => getLithologyStyle(row.litologia_2 || '', isDark),
+      getCellStyle: (row) => getLithologyStyle(row.litologia_2 || '', isDark, collar?.proyecto),
       getDisplayValue: (row) => (
         <span className="font-bold">
           {row.litologia_2 === undefined || row.litologia_2 === null || row.litologia_2 === '-1' || row.litologia_2 === '' ? '-' : String(row.litologia_2)}
@@ -257,7 +257,7 @@ export function getPltColumns({
       options: LITO3_OPTIONS,
       headerBgClass: GRID_HEADER_TONE.purple,
       cellClassName: getCellSectionClass('litologia_3'),
-      getCellStyle: (row) => getLithologyStyle(row.litologia_3 || '', isDark),
+      getCellStyle: (row) => getLithologyStyle(row.litologia_3 || '', isDark, collar?.proyecto),
       getDisplayValue: (row) => (
         <span className="font-bold">
           {row.litologia_3 === undefined || row.litologia_3 === null || row.litologia_3 === '-1' || row.litologia_3 === '' ? '-' : String(row.litologia_3)}
@@ -270,10 +270,10 @@ export function getPltColumns({
       width: 'w-32',
       type: 'readonly',
       headerBgClass: GRID_HEADER_TONE.purple,
-      cellClassName: getCellSectionClass('tipo_litologico'),
+      getCellStyle: (row) => getLithologyStyle(row.tipo_litologico || '', isDark, collar?.proyecto),
       renderCell: (row) => (
         <FormulaTooltipTrigger formulaId="plt_tipo_litologico" params={{ lito1: row.litologia_1, lito2: row.litologia_2, lito3: row.litologia_3, val: row.tipo_litologico }} position="bottom">
-          <div className="text-center font-bold py-1.5">{row.tipo_litologico}</div>
+          <div className="text-center font-bold py-1.5">{row.tipo_litologico || '-'}</div>
         </FormulaTooltipTrigger>
       )
     },

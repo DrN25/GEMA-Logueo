@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
     AlertOctagon,
     AlertTriangle,
@@ -14,6 +15,13 @@ import {
 } from 'lucide-react';
 import type { EnsayoPlt } from '../../../App';
 import type { ValidationAlert } from '../../../types/validation';
+import {
+    QaqcAlertFilterBar,
+} from '../../../components/common/QaqcAlertFilterBar';
+import {
+    normalizeSeverityKey,
+    type QaqcSeverityFilter,
+} from '../../../utils/qaqcHelpers';
 
 interface PltQaqcPanelProps {
     ensayos_plt: EnsayoPlt[];
@@ -35,6 +43,7 @@ export default function PltQaqcPanel({
     onSwitchTab,
     darkMode: _darkMode = true
 }: PltQaqcPanelProps) {
+    const [severityFilter, setSeverityFilter] = useState<QaqcSeverityFilter>('ALL');
     try {
         const safePlts = Array.isArray(ensayos_plt) ? ensayos_plt : [];
         const safeAlerts = Array.isArray(alerts) ? alerts : [];
@@ -202,9 +211,25 @@ export default function PltQaqcPanel({
                                 <span className="text-xs text-slate-400 font-semibold">alertas</span>
                             </div>
                             <div className="text-xs text-slate-500 flex gap-1.5 mt-1.5 flex-wrap">
-                                <span className="bg-red-500/10 text-red-400 px-1.5 py-0.5 rounded border border-red-500/20">{criticalCount} Err</span>
-                                <span className="bg-amber-500/10 text-amber-400 px-1.5 py-0.5 rounded border border-amber-500/20">{warningCount} Adv</span>
-                                <span className="bg-slate-500/10 text-slate-400 px-1.5 py-0.5 rounded border border-slate-500/20">{vacioCount} Vac</span>
+                                {[
+                                    { key: 'CRITICA' as const, label: `${criticalCount} Err`, cls: 'bg-red-500/10 text-red-400 border-red-500/20' },
+                                    { key: 'ADVERTENCIA' as const, label: `${warningCount} Adv`, cls: 'bg-amber-500/10 text-amber-400 border-amber-500/20' },
+                                    { key: 'VACIO' as const, label: `${vacioCount} Vac`, cls: 'bg-violet-500/10 text-violet-400 border-violet-500/20' },
+                                ].map((pill) => (
+                                    <button
+                                        key={pill.key}
+                                        type="button"
+                                        onClick={() => {
+                                            setSeverityFilter((prev) => (prev === pill.key ? 'ALL' : pill.key));
+                                            document.getElementById('plt-qaqc-audit-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                        }}
+                                        className={`px-2 py-0.5 rounded border font-bold cursor-pointer transition-all ${pill.cls} ${
+                                            severityFilter === pill.key ? 'ring-2 ring-cyan-400' : 'hover:brightness-110'
+                                        }`}
+                                    >
+                                        {pill.label}
+                                    </button>
+                                ))}
                             </div>
                         </div>
                     </div>
@@ -318,14 +343,21 @@ export default function PltQaqcPanel({
                 </div>
 
                 {/* Listado Interactivo de Revisión (PLT) */}
-                <div className="glass-panel p-5 rounded-xl border border-navy-800/40 bg-navy-900/10 space-y-4 shadow-xl">
-                    <div>
-                        <h3 className="text-sm font-bold text-slate-100 uppercase tracking-wide">
-                            Listado de Revisión de Inconsistencias (QA/QC PLT)
-                        </h3>
-                        <p className="text-xs text-slate-400 mt-0.5">
-                            Detección de tramos huérfanos, discrepancias litológicas y UCS, o dimensiones de probetas inadecuadas
-                        </p>
+                <div id="plt-qaqc-audit-list" className="glass-panel p-5 rounded-xl border border-navy-800/40 bg-navy-900/10 space-y-4 shadow-xl">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 className="text-sm font-bold text-slate-100 uppercase tracking-wide">
+                                Listado de Revisión de Inconsistencias (QA/QC PLT)
+                            </h3>
+                            <p className="text-xs text-slate-400 mt-0.5">
+                                Detección de tramos huérfanos, discrepancias litológicas y UCS, o dimensiones de probetas inadecuadas
+                            </p>
+                        </div>
+                        <QaqcAlertFilterBar
+                            alerts={pltAlerts}
+                            value={severityFilter}
+                            onChange={setSeverityFilter}
+                        />
                     </div>
 
                     <div className="space-y-2.5">
@@ -339,6 +371,7 @@ export default function PltQaqcPanel({
                             </div>
                         ) : (
                             [...pltAlerts]
+                                .filter((a) => severityFilter === 'ALL' || normalizeSeverityKey(a?.type) === severityFilter)
                                 .sort((a, b) => ((a?.type === 'CRITICA' || a?.type === 'CRITICAL') ? -1 : 1) - ((b?.type === 'CRITICA' || b?.type === 'CRITICAL') ? -1 : 1))
                                 .map((alert, idx) => {
                                     if (!alert) return null;

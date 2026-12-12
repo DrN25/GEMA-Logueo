@@ -1,4 +1,4 @@
-import { Menu, Save, ArrowLeft, BookOpen, RotateCcw, Check } from 'lucide-react';
+import { Menu, Save, ArrowLeft, BookOpen, RotateCcw } from 'lucide-react';
 
 interface TopbarProps {
   sidebarCollapsed: boolean;
@@ -39,10 +39,10 @@ export default function Topbar({
         <button
           type="button"
           onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-          className="p-2 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 hover:text-cyan-300 border border-cyan-500/30 transition-all shadow-sm active:scale-95 flex items-center justify-center shrink-0"
+          className="p-2 rounded-lg bg-navy-900 hover:bg-navy-850 border border-navy-800 text-slate-400 hover:text-slate-100 transition-all shadow-md active:scale-95 flex items-center justify-center shrink-0"
           title={sidebarCollapsed ? 'Mostrar menú lateral' : 'Ocultar menú lateral'}
         >
-          <Menu size={16} className="text-cyan-400" />
+          <Menu size={16} />
         </button>
 
         {currentView !== 'dashboard' && (
@@ -52,30 +52,18 @@ export default function Topbar({
               setActiveTaladro(null);
               setCurrentView('dashboard');
             }}
-            className="flex items-center gap-1.5 bg-navy-900 hover:bg-navy-850 text-slate-200 hover:text-slate-50 border border-navy-800 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm active:scale-95 whitespace-nowrap shrink-0"
+            className="flex items-center gap-1.5 bg-navy-900 hover:bg-navy-850 text-slate-300 hover:text-slate-100 border border-navy-800 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm active:scale-95 whitespace-nowrap shrink-0"
           >
             <ArrowLeft size={14} />
-            <span className="hidden sm:inline">Volver al </span>
-            <span>Inicio</span>
+            <span className="hidden sm:inline">Volver al Panel</span>
           </button>
         )}
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
-        {/* Catálogos Geomecánicos */}
-        <button
-          type="button"
-          onClick={onOpenCatalogs}
-          className="flex items-center gap-1.5 bg-navy-900 hover:bg-navy-800 text-cyan-400 hover:text-cyan-300 border border-cyan-500/25 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm active:scale-95 hover:shadow-[0_0_10px_rgba(34,211,238,0.15)] whitespace-nowrap"
-          title="Ver Catálogos de Referencia Geomecánica"
-        >
-          <BookOpen size={14} />
-          <span className="hidden sm:inline">Catálogos</span>
-        </button>
-
-        {/* Indicador Simplificado de Estado de Servidor / BD */}
+      <div className="flex items-center gap-2 md:gap-4 shrink-0">
+        {/* Indicador Simplificado de Estado de Servidor / BD (igual a Mapeo) */}
         <div
-          className="flex items-center gap-2 pr-2 sm:pr-3 border-r border-navy-800 whitespace-nowrap"
+          className="hidden md:flex items-center gap-2 pr-3 border-r border-navy-800 whitespace-nowrap shrink-0"
           title={syncMessage}
         >
           <span
@@ -83,33 +71,43 @@ export default function Topbar({
               syncStatus === 'saving'
                 ? 'bg-blue-500 animate-pulse'
                 : syncStatus === 'offline'
-                  ? 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]'
+                  ? 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.6)]'
                   : 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]'
             }`}
           />
-          <span className="text-xs text-slate-400 font-semibold hidden md:inline">
+          <span className="text-xs text-slate-400 font-semibold hidden lg:inline">
             {syncStatus === 'saving'
               ? 'Guardando datos...'
               : syncStatus === 'offline'
-                ? 'Sin conexión'
-                : 'Conectado con la BD'}
+                ? 'SQL Server Desconectado'
+                : 'SQL Server Conectado'}
           </span>
         </div>
 
-        {/* Acciones principales de guardado y descarte */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        {/* Acciones Generales Topbar (consistentes con Mapeo) */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenCatalogs}
+            className="flex items-center gap-1.5 bg-sky-500/10 border border-sky-500/40 hover:bg-sky-500/20 hover:border-sky-400 text-sky-700 dark:text-sky-400 px-3 md:px-4 py-2 rounded-lg text-xs font-bold transition-all shadow-[0_0_12px_rgba(14,165,233,0.12)] active:scale-95 shrink-0 whitespace-nowrap"
+            title="Ver Catálogos Geomecánicos de Referencia"
+          >
+            <BookOpen size={14} className="text-sky-700 dark:text-sky-400 shrink-0" />
+            <span className="hidden md:inline">Catálogo de Logueo</span>
+          </button>
+
           {hasAnyUnsaved && onDiscardClick && (
             <button
               type="button"
               onClick={onDiscardClick}
-              className="flex items-center gap-1 bg-navy-900 hover:bg-red-500/15 text-red-400 hover:text-red-300 border border-red-500/30 hover:border-red-500/50 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm active:scale-95 whitespace-nowrap"
+              className="flex items-center gap-1.5 px-3 md:px-3.5 py-2 rounded-lg text-xs font-bold transition-all shadow-md active:scale-95 border bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-400 border-rose-500/40 shadow-[0_0_12px_rgba(244,63,94,0.15)] shrink-0 whitespace-nowrap"
               title="Descartar cambios no guardados y revertir a la base de datos"
             >
-              <RotateCcw size={13} />
-              <span className="hidden sm:inline">
+              <RotateCcw size={14} />
+              <span className="hidden md:inline">
                 {!isCurrentUnsaved && hasWorkspaceUnsaved
-                  ? `Descartar (${unsavedCount})`
-                  : 'Descartar'}
+                  ? `Descartar Cambios (${unsavedCount})`
+                  : 'Descartar Cambios'}
               </span>
             </button>
           )}
@@ -118,37 +116,28 @@ export default function Topbar({
             type="button"
             onClick={handleSaveActive}
             disabled={isSaveDisabled}
-            className={`flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold transition-all border whitespace-nowrap ${
+            className={`flex items-center gap-1.5 px-3 md:px-4 py-2 rounded-lg text-xs font-bold transition-all shadow-md active:scale-95 border relative shrink-0 whitespace-nowrap ${
               hasAnyUnsaved && !isSaveDisabled
-                ? 'bg-amber-400 hover:bg-amber-500 text-[#0f172a] border-amber-500 shadow-[0_0_15px_rgba(245,158,11,0.25)] active:scale-95 cursor-pointer font-black'
+                ? 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-400 border-amber-500/40 shadow-[0_0_15px_rgba(245,158,11,0.15)] animate-pulse cursor-pointer'
                 : syncStatus === 'saving'
-                  ? 'bg-blue-600 text-white border-blue-500/30 cursor-wait opacity-90'
-                  : 'bg-navy-900 text-slate-400 border-navy-800 cursor-not-allowed'
+                  ? 'bg-blue-600/15 border-blue-500/40 text-blue-700 dark:text-blue-300 cursor-wait opacity-90'
+                  : 'bg-navy-900 border-navy-800 text-slate-400 cursor-not-allowed opacity-75'
             }`}
             title={
               !hasAnyUnsaved
-                ? 'Todos los datos están guardados correctamente en la base de datos'
+                ? 'Todos los datos están guardados correctamente en SQL Server'
                 : syncStatus === 'saving'
                   ? 'Guardando datos...'
-                  : 'Guardar todos los cambios pendientes en la base de datos'
+                  : 'Guardar todos los cambios en SQL Server'
             }
           >
-            {syncStatus === 'saving' ? (
-              <Save size={14} className="animate-spin shrink-0" />
-            ) : hasAnyUnsaved ? (
-              <Save size={14} className="shrink-0" />
-            ) : (
-              <Check size={14} className="text-emerald-400 shrink-0" />
+            <Save size={14} className={syncStatus === 'saving' ? 'animate-spin shrink-0' : 'shrink-0'} />
+            <span>{syncStatus === 'saving' ? 'Guardando...' : 'GUARDAR CAMBIOS'}</span>
+            {hasAnyUnsaved && syncStatus !== 'saving' && (
+              <span className="ml-1 bg-amber-500 text-slate-950 font-black text-xs px-1.5 py-0.5 rounded-full leading-none">
+                {unsavedCount > 0 ? unsavedCount : '!'}
+              </span>
             )}
-            <span>
-              {syncStatus === 'saving'
-                ? 'Guardando...'
-                : isCurrentUnsaved
-                  ? 'GUARDAR'
-                  : hasWorkspaceUnsaved
-                    ? `GUARDAR (${unsavedCount})`
-                    : 'Todo guardado'}
-            </span>
           </button>
         </div>
       </div>

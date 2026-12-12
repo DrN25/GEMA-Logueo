@@ -16,7 +16,8 @@ import {
   ChevronDown,
   Activity,
   Globe,
-  RotateCcw
+  RotateCcw,
+  ArrowUpDown
 } from 'lucide-react';
 
 import type { PendingTaladroSummary } from '../../utils/taladroRegistry';
@@ -101,6 +102,29 @@ export default function Dashboard({
 }: DashboardProps & { availableCampanas?: string[] }) {
   const [showModal, setShowModal] = useState(false);
   const [localSearch, setLocalSearch] = useState(searchTerm);
+  const [sortCol, setSortCol] = useState<'name' | 'fecha_registro' | 'proyecto' | 'perf_total' | 'corridas_count' | null>(null);
+  const [sortAsc, setSortAsc] = useState(true);
+
+  const toggleSort = (col: 'name' | 'fecha_registro' | 'proyecto' | 'perf_total' | 'corridas_count') => {
+    if (sortCol === col) setSortAsc((p) => !p);
+    else {
+      setSortCol(col);
+      setSortAsc(col === 'name' || col === 'proyecto');
+    }
+  };
+
+  const sortedTaladros = !sortCol
+    ? taladros
+    : [...taladros].sort((a, b) => {
+        const av = a[sortCol] ?? '';
+        const bv = b[sortCol] ?? '';
+        if (typeof av === 'number' && typeof bv === 'number') {
+          return sortAsc ? av - bv : bv - av;
+        }
+        return sortAsc
+          ? String(av).localeCompare(String(bv))
+          : String(bv).localeCompare(String(av));
+      });
 
   // Sincronizar búsqueda local cuando el prop externo cambia
   useEffect(() => {
@@ -316,17 +340,34 @@ export default function Dashboard({
           <Activity size={20} className="text-cyan-400/40 shrink-0 ml-1" />
         </div>
 
-        {/* Last Geologist */}
-        <div className="glass-panel p-4 rounded-xl border border-navy-800 bg-navy-950/20 flex items-center justify-between shadow-lg">
+        {/* Last Geologist (Interactivo: clic para filtrar por su nombre) */}
+        <button
+          type="button"
+          onClick={() => {
+            const geo = (kpis?.geologo_mas_reciente || '').trim();
+            if (!geo) return;
+            const nextGeo = advancedFilters.geologo === geo ? '' : geo;
+            setAdvGeologoInput(nextGeo);
+            onAdvancedFiltersChange({ ...advancedFilters, geologo: nextGeo });
+          }}
+          title="Clic para filtrar taladros de este geólogo"
+          className={`glass-panel p-4 rounded-xl border bg-navy-950/20 flex items-center justify-between shadow-lg text-left transition-all cursor-pointer hover:border-cyan-500/50 active:scale-[0.98] ${
+            advancedFilters.geologo && advancedFilters.geologo === kpis?.geologo_mas_reciente
+              ? 'border-cyan-500 ring-1 ring-cyan-500/40'
+              : 'border-navy-800'
+          }`}
+        >
           <div className="space-y-1 min-w-0">
             <span className="text-xs font-black text-slate-500 uppercase tracking-widest block">Último Geólogo</span>
             <span className="text-base font-black text-slate-200 block truncate" title={kpis?.geologo_mas_reciente || 'RD/RB'}>
               {kpis?.geologo_mas_reciente || 'RD/RB'}
             </span>
-            <span className="text-xs font-bold text-slate-400 block leading-none truncate">Responsable reciente</span>
+            <span className="text-xs font-bold text-cyan-400 block leading-none truncate">
+              {advancedFilters.geologo && advancedFilters.geologo === kpis?.geologo_mas_reciente ? 'Filtro activo (clic para quitar)' : 'Clic para filtrar sus taladros'}
+            </span>
           </div>
           <User size={20} className="text-cyan-500/40 shrink-0 ml-1" />
-        </div>
+        </button>
       </div>
 
       {/* Search Bar with Explicit Buttons + Table Grid */}
@@ -440,14 +481,39 @@ export default function Dashboard({
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="text-xs text-slate-500 font-black uppercase tracking-wider border-b border-navy-800/80 bg-navy-900/40 h-9">
-                <th className="py-2.5 px-4">Taladro / Sondaje</th>
-                <th className="py-2.5 px-4">Fecha</th>
-                <th className="py-2.5 px-4">Proyecto</th>
-                <th className="py-2.5 px-4 text-center">Metraje Logueado (m)</th>
+                <th className="py-2.5 px-4">
+                  <button type="button" onClick={() => toggleSort('name')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
+                    <span>Taladro / Sondaje</span>
+                    <ArrowUpDown size={11} className={sortCol === 'name' ? 'text-cyan-400' : 'opacity-60'} />
+                  </button>
+                </th>
+                <th className="py-2.5 px-4">
+                  <button type="button" onClick={() => toggleSort('fecha_registro')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
+                    <span>Fecha</span>
+                    <ArrowUpDown size={11} className={sortCol === 'fecha_registro' ? 'text-cyan-400' : 'opacity-60'} />
+                  </button>
+                </th>
+                <th className="py-2.5 px-4">
+                  <button type="button" onClick={() => toggleSort('proyecto')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
+                    <span>Proyecto</span>
+                    <ArrowUpDown size={11} className={sortCol === 'proyecto' ? 'text-cyan-400' : 'opacity-60'} />
+                  </button>
+                </th>
+                <th className="py-2.5 px-4 text-center">
+                  <button type="button" onClick={() => toggleSort('perf_total')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
+                    <span>Metraje Logueado (m)</span>
+                    <ArrowUpDown size={11} className={sortCol === 'perf_total' ? 'text-cyan-400' : 'opacity-60'} />
+                  </button>
+                </th>
                 <th className="py-2.5 px-4">Geólogo</th>
                 <th className="py-2.5 px-4 text-center">Diámetro</th>
                 <th className="py-2.5 px-4 text-center">Inclinación</th>
-                <th className="py-2.5 px-4 text-center">Corridas</th>
+                <th className="py-2.5 px-4 text-center">
+                  <button type="button" onClick={() => toggleSort('corridas_count')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
+                    <span>Corridas</span>
+                    <ArrowUpDown size={11} className={sortCol === 'corridas_count' ? 'text-cyan-400' : 'opacity-60'} />
+                  </button>
+                </th>
                 <th className="py-2.5 px-4 text-center">Acciones</th>
               </tr>
             </thead>
@@ -522,7 +588,7 @@ export default function Dashboard({
               ))}
 
               {/* Taladros Registrados en BD */}
-              {!loading && taladros.map(t => {
+              {!loading && sortedTaladros.map(t => {
                 const isPending = pendingTaladroNames.some(p => p.trim().toUpperCase() === t.name.trim().toUpperCase());
                 return (
                   <tr
@@ -545,15 +611,42 @@ export default function Dashboard({
                       </div>
                     </td>
                     <td className="py-2.5 px-4 text-slate-400 text-xs">{t.fecha_registro}</td>
-                    <td className="py-2.5 px-4 text-slate-400">{t.proyecto || 'Proyecto A'}</td>
+                    <td className="py-2.5 px-4" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const proj = t.proyecto || '';
+                          const next = advancedFilters.proyecto === proj ? '' : proj;
+                          setAdvProyectoInput(next);
+                          onAdvancedFiltersChange({ ...advancedFilters, proyecto: next });
+                        }}
+                        title="Clic para filtrar por este proyecto"
+                        className="px-2 py-0.5 rounded-md text-xs font-semibold bg-navy-900/70 border border-navy-800 text-slate-300 hover:border-cyan-500/50 hover:text-cyan-400 transition-colors cursor-pointer"
+                      >
+                        {t.proyecto || 'Proyecto A'}
+                      </button>
+                    </td>
                     <td className="py-2.5 px-4 text-center text-slate-300 font-bold">
                       {(t.perf_total || 0).toFixed(1)} m
                     </td>
-                    <td className="py-2.5 px-4 text-slate-400">
-                      <div className="flex items-center gap-1.5">
-                        <User size={12} className="text-slate-500" />
-                        <span>{t.geologo}</span>
-                      </div>
+                    <td className="py-2.5 px-4" onClick={(e) => e.stopPropagation()}>
+                      {t.geologo ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = advancedFilters.geologo === t.geologo ? '' : t.geologo;
+                            setAdvGeologoInput(next);
+                            onAdvancedFiltersChange({ ...advancedFilters, geologo: next });
+                          }}
+                          title="Clic para filtrar por este geólogo"
+                          className="inline-flex items-center gap-1.5 text-slate-300 hover:text-cyan-400 transition-colors cursor-pointer"
+                        >
+                          <User size={12} className="text-slate-500" />
+                          <span>{t.geologo}</span>
+                        </button>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
                     </td>
                     <td className="py-2.5 px-4 text-center text-slate-300 font-semibold">{t.diametro}</td>
                     <td className="py-2.5 px-4 text-center text-slate-400">{t.inclinacion}&deg;</td>

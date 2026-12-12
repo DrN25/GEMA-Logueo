@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ComposedChart,
   Line,
@@ -10,6 +10,7 @@ import {
   Legend,
   Tooltip as ChartTooltip
 } from 'recharts';
+import { FullscreenButton, FullscreenModal } from '../../components/ui/FullscreenModal';
 
 interface WaterReading {
   id: string;
@@ -44,6 +45,7 @@ export default function WaterControlReport({
   cliente,
   onClienteChange
 }: WaterControlReportProps) {
+  const [isChartFullscreen, setIsChartFullscreen] = useState(false);
 
   // Process data points for Recharts Water Level graph (Only rows with numeric inputs)
   const chartData = useMemo(() => {
@@ -225,7 +227,11 @@ export default function WaterControlReport({
 
       {/* Recharts Inverted Chart (0 top, 300 bottom) */}
       <div className="print-avoid-break space-y-1.5 pt-4 border-t border-zinc-200">
-        <h3 className="text-xs font-bold text-zinc-800 uppercase tracking-wider text-center">CONTROL DE NIVEL DE AGUA</h3>
+        <div className="flex items-center justify-between gap-2">
+          <div className="w-8" />
+          <h3 className="text-xs font-bold text-zinc-800 uppercase tracking-wider text-center">CONTROL DE NIVEL DE AGUA</h3>
+          <FullscreenButton onClick={() => setIsChartFullscreen(true)} className="no-print" />
+        </div>
         <div className="chart-container-print h-64 w-full bg-zinc-50 rounded-xl p-2 border border-zinc-200">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart
@@ -284,8 +290,36 @@ export default function WaterControlReport({
             </ComposedChart>
           </ResponsiveContainer>
         </div>
-        <p className="text-[11px] font-normal text-center text-zinc-900 mt-1 uppercase">FECHA (días)</p>
+        <p className="text-xs font-normal text-center text-zinc-900 mt-1 uppercase">FECHA (días)</p>
       </div>
+
+      <FullscreenModal
+        isOpen={isChartFullscreen}
+        onClose={() => setIsChartFullscreen(false)}
+        title={`Control de Nivel de Agua — ${activeTaladro.name}`}
+      >
+        <div className="h-[500px] w-full bg-zinc-50 rounded-xl p-4 border border-zinc-200">
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={chartData} margin={{ top: 15, right: 30, left: 20, bottom: 30 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#cbd5e1" />
+              <XAxis dataKey="fechaLabel" tick={{ fontSize: 11, fill: '#000000' }} angle={-60} textAnchor="end" height={70} />
+              <YAxis
+                domain={[0, 300]}
+                reversed={true}
+                ticks={[0, 20, 40, 60, 80, 100, 120, 140, 160, 180, 200, 220, 240, 260, 280, 300]}
+                tickFormatter={(val) => val.toFixed(2)}
+                tick={{ fontSize: 11, fill: '#000000' }}
+              >
+                <Label value="PROFUNDIDAD (m)" angle={-90} position="insideLeft" style={{ textAnchor: 'middle', fill: '#000000', fontSize: 12 }} />
+              </YAxis>
+              <ChartTooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#000000', color: '#000000', fontSize: '12px' }} />
+              <Legend verticalAlign="bottom" height={36} wrapperStyle={{ fontSize: '12px', color: '#000000' }} iconType="rect" />
+              <Line name="NIVEL DE AGUA (m)" type="monotone" dataKey="nivelAgua" stroke="#2563eb" strokeWidth={2.5} dot={{ r: 4, fill: '#2563eb' }} />
+              <Line name="PROFUNDIDAD (m)" type="monotone" dataKey="profundidad" stroke="#c2410c" strokeWidth={2.5} dot={{ r: 4, fill: '#c2410c' }} />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+      </FullscreenModal>
     </div>
   );
 }

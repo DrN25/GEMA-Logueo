@@ -1,18 +1,47 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ComposedChart, Scatter, Line, XAxis, YAxis, CartesianGrid, ZAxis,
   ResponsiveContainer, Tooltip, Legend, BarChart, Bar, LabelList, Cell, Label
 } from 'recharts';
 import {
-  type DashPoint, getLitoColor,
-  downsampleScatterData, getHeatmapBg
+  type DashPoint,
+  getLitoChartColor,
+  getChartTheme,
+  ensureChartContrast,
+  downsampleScatterData,
+  getHeatmapBg
 } from './rqdDashboardHelpers';
+import { useIsDarkMode } from '../../hooks/useIsDarkMode';
+import { FullscreenButton, FullscreenModal } from '../../components/ui/FullscreenModal';
+import FloatingTooltip from '../../components/ui/FloatingTooltip';
+import { LithologyTag } from '../../components/ui/LithologyTag';
 
 interface RqdSixChartsTabProps {
   visiblePoints: DashPoint[];
 }
 
 export default function RqdSixChartsTab({ visiblePoints }: RqdSixChartsTabProps) {
+  const darkMode = useIsDarkMode();
+  const theme = getChartTheme(darkMode);
+  const [expandedChart, setExpandedChart] = useState<1 | 2 | 3 | 4 | 5 | 6 | null>(null);
+  const [hoveredBox, setHoveredBox] = useState<{ group: any; x: number; y: number } | null>(null);
+  const [hoveredViolin, setHoveredViolin] = useState<{ group: any; x: number; y: number } | null>(null);
+  const [hoveredHeat, setHoveredHeat] = useState<{ tal: string; bench: number; val: number | undefined; x: number; y: number } | null>(null);
+  const [highlightedLito, setHighlightedLito] = useState<string | null>(null);
+
+  const tooltipStyles = {
+    contentStyle: {
+      backgroundColor: theme.tooltipBg,
+      borderColor: theme.tooltipBorder,
+      color: theme.tooltipText,
+      borderRadius: '8px',
+      fontSize: '12px',
+      boxShadow: '0 8px 24px rgba(15, 23, 42, 0.2)',
+    },
+    itemStyle: { color: theme.tooltipText, fontWeight: 600 },
+    labelStyle: { color: theme.tooltipText, fontWeight: 700 },
+  };
+
   // [Gráfico 1] Boxplot de RQD por Litología 3
   const lito3BoxPlotData = useMemo(() => {
     const groups: Record<string, number[]> = {};
@@ -45,10 +74,10 @@ export default function RqdSixChartsTab({ visiblePoints }: RqdSixChartsTabProps)
         median,
         count: n,
         outliers,
-        color: getLitoColor(lito)
+        color: getLitoChartColor(lito, darkMode)
       };
     }).sort((a, b) => b.count - a.count);
-  }, [visiblePoints]);
+  }, [visiblePoints, darkMode]);
 
   // [Gráfico 2] Violin Plot Vertical de RQD por Nivel
   const levelViolinData = useMemo(() => {
@@ -251,92 +280,102 @@ export default function RqdSixChartsTab({ visiblePoints }: RqdSixChartsTabProps)
     })).sort((a, b) => b.total - a.total).slice(0, 10);
   }, [visiblePoints]);
 
-  return (
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-stretch animate-fade-in">
-      {/* [Gráfico 1] RQD por Litología 3 */}
-      <div className="glass-panel rounded-xl border border-navy-800 p-5 bg-[#090f1d]/90 flex flex-col justify-between h-full min-h-[450px]">
-        <div className="mb-2 shrink-0">
-          <div className="flex items-center gap-1.5">
-            <span className="w-5 h-5 rounded bg-blue-500/10 text-blue-400 flex items-center justify-center text-xs font-black">1</span>
-            <h3 className="text-sm font-black text-slate-200 uppercase tracking-wide">RQD por Litología 3</h3>
-          </div>
-          <p className="text-xs text-slate-400 mt-1 font-semibold">Comparativa de dispersión y valores atípicos (outliers) mediante Boxplot.</p>
-        </div>
-
-        <div className="flex-1 w-full overflow-auto scrollbar-thin mt-2 border border-navy-900/60 rounded-lg p-2 bg-navy-950/40">
-          <div className="min-w-[600px] h-[320px] flex items-stretch">
-            <div className="w-8 flex flex-col justify-between text-xs font-bold text-slate-500 border-r border-navy-900/60 pr-1 select-none py-2">
-              <span>100</span><span>80</span><span>60</span><span>40</span><span>20</span><span>0</span>
-            </div>
-            <div className="flex-1 flex justify-around items-end pl-4 relative h-full">
-              <div className="absolute inset-0 flex flex-col justify-between pointer-events-none py-2">
-                {[1, 2, 3, 4, 5].map(v => <div key={v} className="w-full border-b border-navy-900/40" />)}
+  const renderChartBody = (chartId: 1 | 2 | 3 | 4 | 5 | 6, isExpanded = false) => {
+    const chartH = isExpanded ? 500 : 320;
+    if (chartId === 1) {
+      return (
+        <div className="flex-1 flex flex-col justify-between gap-2 min-h-0">
+          <div
+            className="flex-1 w-full overflow-x-auto overflow-y-hidden scrollbar-thin mt-2 border border-navy-900/60 rounded-lg p-2 bg-navy-950/40"
+            onMouseLeave={() => setHoveredBox(null)}
+          >
+            <div className="min-w-max flex items-stretch" style={{ height: chartH }}>
+              <div className="w-8 shrink-0 flex flex-col justify-between text-xs font-bold text-slate-500 border-r border-navy-900/60 pr-1 select-none py-2 sticky left-0 bg-[#090f1d] z-20">
+                <span>100</span><span>80</span><span>60</span><span>40</span><span>20</span><span>0</span>
               </div>
-              {lito3BoxPlotData.length === 0 ? (
-                <div className="text-xs text-slate-500 italic m-auto">Datos insuficientes</div>
-              ) : (
-                lito3BoxPlotData.map(group => {
-                  const toY = (val: number) => 100 - val;
-                  const q1 = group.box[0];
-                  const q3 = group.box[1];
-                  return (
-                    <div key={group.name} className="flex flex-col items-center justify-end w-16 z-10 group relative h-full pt-6">
-                      <div className="w-8 h-full relative">
-                        <div className="absolute left-[15px] w-[2px] bg-slate-500" style={{ top: `${toY(group.whiskerMax)}%`, bottom: `${100 - toY(group.whiskerMin)}%` }} />
-                        <div className="absolute left-2 right-2 h-[2px] bg-slate-500" style={{ top: `${toY(group.whiskerMax)}%` }} />
-                        <div className="absolute left-2 right-2 h-[2px] bg-slate-500" style={{ top: `${toY(group.whiskerMin)}%` }} />
-                        <div
-                          className="absolute left-0 right-0 border rounded-sm"
-                          style={{
-                            top: `${toY(group.median)}%`,
-                            transform: `translateY(-${(q3 - q1) / 2}%)`,
-                            height: `${q3 - q1}%`,
-                            backgroundColor: `${group.color}30`,
-                            borderColor: group.color,
-                            borderWidth: '2px'
-                          }}
-                        />
-                        <div className="absolute left-0 right-0 h-[3px] bg-white shadow-sm" style={{ top: `${toY(group.median)}%` }} />
-                        {group.outliers.map((o, idx) => (
-                          <div key={idx} className="absolute w-2 h-2 rounded-full bg-red-500 border border-slate-900 left-[12px]" style={{ top: `${toY(o)}%` }} />
-                        ))}
+              <div className="flex-1 flex justify-around items-end gap-4 pl-4 pr-4 relative h-full">
+                <div className="absolute inset-0 flex flex-col justify-between pointer-events-none py-2">
+                  {[1, 2, 3, 4, 5].map(v => <div key={v} className="w-full border-b border-navy-900/40" />)}
+                </div>
+                {lito3BoxPlotData.length === 0 ? (
+                  <div className="text-xs text-slate-500 italic m-auto">Datos insuficientes</div>
+                ) : (
+                  lito3BoxPlotData.map(group => {
+                    const toY = (val: number) => 100 - val;
+                    const q1 = group.box[0];
+                    const q3 = group.box[1];
+                    const isDimmed = highlightedLito !== null && highlightedLito !== group.name;
+                    return (
+                      <div
+                        key={group.name}
+                        onClick={() => setHighlightedLito((prev) => (prev === group.name ? null : group.name))}
+                        onMouseEnter={(e) => setHoveredBox({ group, x: e.clientX, y: e.clientY })}
+                        onMouseMove={(e) => setHoveredBox({ group, x: e.clientX, y: e.clientY })}
+                        onMouseLeave={() => setHoveredBox((prev) => (prev?.group.name === group.name ? null : prev))}
+                        className={`flex flex-col items-center justify-end w-20 z-10 relative h-full pt-4 cursor-pointer transition-opacity ${isDimmed ? 'opacity-30' : 'opacity-100'}`}
+                      >
+                        <div className="w-8 h-full relative">
+                          <div className="absolute left-[15px] w-[2px] bg-slate-500" style={{ top: `${toY(group.whiskerMax)}%`, bottom: `${100 - toY(group.whiskerMin)}%` }} />
+                          <div className="absolute left-2 right-2 h-[2px] bg-slate-500" style={{ top: `${toY(group.whiskerMax)}%` }} />
+                          <div className="absolute left-2 right-2 h-[2px] bg-slate-500" style={{ top: `${toY(group.whiskerMin)}%` }} />
+                          <div
+                            className="absolute left-0 right-0 border rounded-sm hover:brightness-110 transition-all"
+                            style={{
+                              top: `${toY(group.median)}%`,
+                              transform: `translateY(-${(q3 - q1) / 2}%)`,
+                              height: `${Math.max(3, q3 - q1)}%`,
+                              backgroundColor: darkMode ? `${group.color}38` : `${group.color}2e`,
+                              borderColor: group.color,
+                              borderWidth: '2px'
+                            }}
+                          />
+                          <div
+                            className="absolute left-0 right-0 h-[3px] shadow-sm"
+                            style={{ top: `${toY(group.median)}%`, backgroundColor: darkMode ? '#ffffff' : '#0f172a' }}
+                          />
+                          {group.outliers.map((o, idx) => (
+                            <div key={idx} className={`absolute w-2 h-2 rounded-full bg-red-500 border left-[12px] ${darkMode ? 'border-slate-900' : 'border-white'}`} style={{ top: `${toY(o)}%` }} />
+                          ))}
+                        </div>
+                        <span className="text-xs font-black text-slate-300 tracking-wider truncate max-w-full uppercase mt-2">{group.name}</span>
+                        <span className="text-xs text-slate-500 font-bold leading-none mt-1">n={group.count}</span>
                       </div>
-                      <span className="text-xs font-black text-slate-300 tracking-wider truncate max-w-full uppercase mt-3">{group.name}</span>
-                      <span className="text-xs text-slate-500 font-bold leading-none mt-1">n={group.count}</span>
-
-                      <div className="absolute bottom-full mb-1 hidden group-hover:block bg-[#090f1d] border border-navy-700 p-3 rounded-lg text-xs text-slate-200 z-50 w-32 text-left shadow-2xl pointer-events-none">
-                        <p className="font-extrabold text-cyan-400 mb-1">Roca: {group.name}</p>
-                        <p>Máx: {group.whiskerMax}%</p>
-                        <p>Q3: {q3}%</p>
-                        <p className="font-bold text-slate-100 text-xs my-0.5">Med: {group.median}%</p>
-                        <p>Q1: {q1}%</p>
-                        <p>Mín: {group.whiskerMin}%</p>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
+                    );
+                  })
+                )}
+              </div>
             </div>
           </div>
+          {lito3BoxPlotData.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              {lito3BoxPlotData.slice(0, 8).map((g) => (
+                <LithologyTag
+                  key={`six1-${g.name}`}
+                  code={g.name}
+                  count={g.count}
+                  active={highlightedLito === g.name}
+                  dimmed={highlightedLito !== null && highlightedLito !== g.name}
+                  onClick={() => setHighlightedLito((prev) => (prev === g.name ? null : g.name))}
+                />
+              ))}
+            </div>
+          )}
         </div>
-      </div>
+      );
+    }
 
-      {/* [Gráfico 2] RQD por Nivel (Violin Plot) */}
-      <div className="glass-panel rounded-xl border border-navy-800 p-5 bg-[#090f1d]/90 flex flex-col justify-between h-full min-h-[450px]">
-        <div className="mb-2 shrink-0">
-          <div className="flex items-center gap-1.5">
-            <span className="w-5 h-5 rounded bg-blue-500/10 text-blue-400 flex items-center justify-center text-xs font-black">2</span>
-            <h3 className="text-sm font-black text-slate-200 uppercase tracking-wide">RQD por Nivel</h3>
-          </div>
-          <p className="text-xs text-slate-400 mt-1 font-semibold">Variación vertical y densidad geomecánica mapeada en profundidad (Bancos de 50m).</p>
-        </div>
-
-        <div className="flex-1 w-full overflow-auto scrollbar-thin mt-2 border border-navy-900/60 rounded-lg p-2 bg-navy-950/40">
-          <div className="min-w-[600px] h-[320px] flex items-stretch">
-            <div className="w-8 flex flex-col justify-between text-xs font-bold text-slate-500 border-r border-navy-900/60 pr-1 select-none py-2">
+    if (chartId === 2) {
+      const violinStroke = ensureChartContrast('#06b6d4', darkMode);
+      return (
+        <div
+          className="flex-1 w-full overflow-x-auto overflow-y-hidden scrollbar-thin mt-2 border border-navy-900/60 rounded-lg p-2 bg-navy-950/40"
+          onMouseLeave={() => setHoveredViolin(null)}
+        >
+          <div className="min-w-max flex items-stretch" style={{ height: chartH }}>
+            <div className="w-8 shrink-0 flex flex-col justify-between text-xs font-bold text-slate-500 border-r border-navy-900/60 pr-1 select-none py-2 sticky left-0 bg-[#090f1d] z-20">
               <span>100</span><span>80</span><span>60</span><span>40</span><span>20</span><span>0</span>
             </div>
-            <div className="flex-1 flex justify-around items-end pl-4 relative h-full">
+            <div className="flex-1 flex justify-around items-end gap-3 pl-4 pr-4 relative h-full">
               <div className="absolute inset-0 flex flex-col justify-between pointer-events-none py-2">
                 {[1, 2, 3, 4, 5].map(v => <div key={v} className="w-full border-b border-navy-900/40" />)}
               </div>
@@ -349,7 +388,13 @@ export default function RqdSixChartsTab({ visiblePoints }: RqdSixChartsTabProps)
                   const q3 = group.q3;
 
                   return (
-                    <div key={group.bench} className="flex flex-col items-center justify-end w-16 z-10 group relative h-full pt-6">
+                    <div
+                      key={group.bench}
+                      onMouseEnter={(e) => setHoveredViolin({ group, x: e.clientX, y: e.clientY })}
+                      onMouseMove={(e) => setHoveredViolin({ group, x: e.clientX, y: e.clientY })}
+                      onMouseLeave={() => setHoveredViolin((prev) => (prev?.group.bench === group.bench ? null : prev))}
+                      className="flex flex-col items-center justify-end w-20 z-10 relative h-full pt-4 cursor-pointer hover:bg-navy-900/15 rounded-md transition-colors"
+                    >
                       <div className="w-10 h-full relative flex items-center justify-center">
                         <svg className="absolute inset-0 w-full h-full" viewBox="0 0 40 100" preserveAspectRatio="none">
                           {(() => {
@@ -363,32 +408,30 @@ export default function RqdSixChartsTab({ visiblePoints }: RqdSixChartsTabProps)
                             });
                             const pathString = [...ptsUpper, ...ptsLower].join(' ');
                             return (
-                              <polygon points={pathString} fill="url(#violinGrad)" stroke="#06b6d4" strokeWidth="0.8" />
+                              <polygon points={pathString} fill="url(#violinGrad)" stroke={violinStroke} strokeWidth="0.9" />
                             );
                           })()}
                           <defs>
                             <linearGradient id="violinGrad" x1="0" y1="0" x2="1" y2="0">
-                              <stop offset="0%" stopColor="#0891b2" stopOpacity="0.1" />
-                              <stop offset="50%" stopColor="#22d3ee" stopOpacity="0.5" />
-                              <stop offset="100%" stopColor="#0891b2" stopOpacity="0.1" />
+                              <stop offset="0%" stopColor={violinStroke} stopOpacity="0.12" />
+                              <stop offset="50%" stopColor={violinStroke} stopOpacity="0.45" />
+                              <stop offset="100%" stopColor={violinStroke} stopOpacity="0.12" />
                             </linearGradient>
                           </defs>
                         </svg>
-                        <div className="absolute w-1 bg-slate-900 border border-slate-100/50 rounded-full" style={{ top: `${toY(q3)}%`, bottom: `${100 - toY(q1)}%` }} />
-                        <div className="absolute w-2.5 h-2.5 rounded-full bg-white border border-slate-950 z-20 shadow-md" style={{ top: `calc(${toY(group.median)}% - 5px)` }} />
+                        <div className="absolute w-1 bg-slate-600 rounded-full" style={{ top: `${toY(q3)}%`, bottom: `${100 - toY(q1)}%` }} />
+                        <div
+                          className="absolute w-2.5 h-2.5 rounded-full border z-20 shadow-md"
+                          style={{
+                            top: `calc(${toY(group.median)}% - 5px)`,
+                            backgroundColor: darkMode ? '#ffffff' : '#0f172a',
+                            borderColor: darkMode ? '#0f172a' : '#ffffff',
+                          }}
+                        />
                       </div>
 
-                      <span className="text-xs font-black text-slate-300 tracking-wider mt-3 uppercase">{group.name.replace('Nivel ', 'N')}</span>
+                      <span className="text-xs font-black text-slate-300 tracking-wider mt-2 uppercase">{group.name.replace('Nivel ', 'N')}</span>
                       <span className="text-xs text-slate-500 font-bold leading-none mt-1">n={group.count}</span>
-
-                      <div className="absolute bottom-full mb-1 hidden group-hover:block bg-[#090f1d] border border-navy-700 p-3 rounded-lg text-xs text-slate-200 z-50 w-32 text-left shadow-2xl pointer-events-none">
-                        <p className="font-extrabold text-cyan-400 mb-1">Cota: {group.bench}m</p>
-                        <p>Máx RQD: {group.max}%</p>
-                        <p>Q3: {q3}%</p>
-                        <p className="font-bold text-slate-100 text-xs my-0.5">Mediana: {group.median}%</p>
-                        <p>Q1: {q1}%</p>
-                        <p>Mín RQD: {group.min}%</p>
-                      </div>
                     </div>
                   );
                 })
@@ -396,56 +439,88 @@ export default function RqdSixChartsTab({ visiblePoints }: RqdSixChartsTabProps)
             </div>
           </div>
         </div>
-      </div>
+      );
+    }
 
-      {/* [Gráfico 3] RMR vs RQD */}
-      <div className="glass-panel rounded-xl border border-navy-800 p-5 bg-[#090f1d]/90 flex flex-col justify-between h-full min-h-[450px]">
-        <div className="mb-2 shrink-0">
-          <div className="flex items-center gap-1.5">
-            <span className="w-5 h-5 rounded bg-blue-500/10 text-blue-400 flex items-center justify-center text-xs font-black">3</span>
-            <h3 className="text-sm font-black text-slate-200 uppercase tracking-wide">RMR vs RQD</h3>
-          </div>
-          <p className="text-xs text-slate-400 mt-1 font-semibold">Diagrama de correlación directa con colores segmentados por Litología y línea de tendencia matemática.</p>
-        </div>
-
-        <div className="flex-1 w-full overflow-auto scrollbar-thin mt-2 border border-navy-900/60 rounded-lg p-2 bg-navy-950/40">
-          <div style={{ minWidth: 600, height: 320 }}>
+    if (chartId === 3) {
+      return (
+        <div className="flex-1 w-full overflow-x-auto overflow-y-hidden scrollbar-thin mt-2 border border-navy-900/60 rounded-lg p-2 bg-navy-950/40">
+          <div style={{ minWidth: 520, height: chartH }}>
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart margin={{ top: 15, right: 15, bottom: 0, left: -15 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b/40" />
-                <XAxis type="number" dataKey="x" domain={[0, 100]} tick={{ fill: '#64748b', fontSize: 12 }}>
-                  <Label value="RQD (%)" offset={-5} position="insideBottom" fill="#64748b" fontSize={12} fontWeight="bold" />
+              <ComposedChart margin={{ top: 16, right: 20, bottom: 32, left: 16 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={theme.gridStroke} />
+                <XAxis type="number" dataKey="x" domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fill: theme.tickFill, fontSize: 12 }} stroke={theme.axisStroke}>
+                  <Label value="RQD (%)" offset={14} position="bottom" fill={theme.labelFill} fontSize={12} fontWeight="bold" />
                 </XAxis>
-                <YAxis type="number" dataKey="y" domain={[0, 120]} ticks={[0, 20, 40, 60, 80, 100, 120]} tick={{ fill: '#64748b', fontSize: 12 }}>
-                  <Label value="RMR'89" angle={-90} position="insideLeft" offset={15} fill="#64748b" fontSize={12} fontWeight="bold" />
+                <YAxis type="number" dataKey="y" domain={[0, 120]} ticks={[0, 20, 40, 60, 80, 100, 120]} tick={{ fill: theme.tickFill, fontSize: 12 }} stroke={theme.axisStroke}>
+                  <Label value="RMR'89" angle={-90} position="insideLeft" style={{ textAnchor: 'middle', fill: theme.labelFill, fontSize: 12, fontWeight: 'bold' }} dx={-2} />
                 </YAxis>
-                <ZAxis type="number" range={[30, 30]} />
-                <Tooltip contentStyle={{ background: '#090f1d', borderColor: '#1e293b', fontSize: 12 }} />
+                <ZAxis type="number" range={[42, 42]} />
+                <Tooltip
+                  content={({ active, payload }) => {
+                    if (!active || !payload || !payload.length) return null;
+                    const pt = payload[0]?.payload;
+                    if (!pt || pt.taladro === undefined) return null;
+                    const rock = (pt.lito3 && pt.lito3 !== '-1' && pt.lito3 !== '-' ? pt.lito3 : pt.lito1) || 'S/D';
+                    return (
+                      <div
+                        className="rounded-xl border p-3 text-xs shadow-2xl space-y-1.5"
+                        style={{ backgroundColor: theme.tooltipBg, borderColor: theme.tooltipBorder, color: theme.tooltipText }}
+                      >
+                        <div className="flex items-center justify-between gap-2 border-b pb-1.5" style={{ borderColor: theme.gridStroke }}>
+                          <span className="font-black text-cyan-400">{pt.taladro}</span>
+                          <span className="font-bold text-slate-400">Corrida {pt.corrida}</span>
+                        </div>
+                        <div className="flex flex-wrap gap-1 items-center">
+                          {pt.lito1 && pt.lito1 !== 'S/D' && <LithologyTag code={pt.lito1} />}
+                          {pt.lito3 && pt.lito3 !== 'S/D' && pt.lito3 !== pt.lito1 && <LithologyTag code={pt.lito3} />}
+                          {(!pt.lito1 && !pt.lito3) && <LithologyTag code={rock} />}
+                        </div>
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 pt-0.5 font-mono">
+                          <span style={{ color: theme.tooltipMuted }}>RQD Medido:</span>
+                          <span className="font-black text-right">{pt.rqd_pct}%</span>
+                          <span style={{ color: theme.tooltipMuted }}>RMR'89:</span>
+                          <span className="font-black text-right text-cyan-400">{pt.rmr89}</span>
+                          <span style={{ color: theme.tooltipMuted }}>Profundidad:</span>
+                          <span className="font-bold text-right">{pt.prof_m} m</span>
+                        </div>
+                      </div>
+                    );
+                  }}
+                />
 
                 <Scatter name="Datos" data={scatterRmrRqd}>
-                  {scatterRmrRqd.map((entry, idx) => (
-                    <Cell key={`cell-${idx}`} fill={getLitoColor(entry.lito1)} />
-                  ))}
+                  {scatterRmrRqd.map((entry, idx) => {
+                    const code = (entry.lito3 && entry.lito3 !== '-1' && entry.lito3 !== '-' ? entry.lito3 : entry.lito1 || '').trim().toUpperCase();
+                    const isDimmed = highlightedLito !== null && code !== highlightedLito && (entry.lito1 || '').trim().toUpperCase() !== highlightedLito;
+                    return (
+                      <Cell
+                        key={`cell-${idx}`}
+                        fill={getLitoChartColor(entry.lito1 || code, darkMode)}
+                        stroke={theme.pointOutline}
+                        strokeWidth={darkMode ? 0.6 : 0.9}
+                        fillOpacity={isDimmed ? 0.15 : 0.92}
+                        style={{ cursor: 'pointer' }}
+                        onClick={() => code && setHighlightedLito((prev) => (prev === code ? null : code))}
+                      />
+                    );
+                  })}
                 </Scatter>
-                <Line name="Tendencia" data={trendlineRmrRqd} dataKey="y" stroke="#94a3b8" strokeWidth={2} strokeDasharray="5 5" dot={false} activeDot={false} />
+                <Line name="Tendencia" data={trendlineRmrRqd} dataKey="y" stroke={theme.trendStroke} strokeWidth={2} strokeDasharray="5 5" dot={false} activeDot={false} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
         </div>
-      </div>
+      );
+    }
 
-      {/* [Gráfico 4] Heatmap Espacial Taladro - Nivel */}
-      <div className="glass-panel rounded-xl border border-navy-800 p-5 bg-[#090f1d]/90 flex flex-col justify-between h-full min-h-[450px]">
-        <div className="mb-2 shrink-0">
-          <div className="flex items-center gap-1.5">
-            <span className="w-5 h-5 rounded bg-blue-500/10 text-blue-400 flex items-center justify-center text-xs font-black">4</span>
-            <h3 className="text-sm font-black text-slate-200 uppercase tracking-wide">Heatmap Taladro - Nivel</h3>
-          </div>
-          <p className="text-xs text-slate-400 mt-1 font-semibold">Identificación de zonas críticas espaciales al cruzar pozos vs cota (25m).</p>
-        </div>
-
-        <div className="flex-1 w-full overflow-auto scrollbar-thin mt-2 border border-navy-900/60 rounded-lg p-2 bg-navy-950/40">
-          <div className="min-w-max h-full flex flex-col min-h-[300px]">
+    if (chartId === 4) {
+      return (
+        <div
+          className="flex-1 w-full overflow-x-auto overflow-y-hidden scrollbar-thin mt-2 border border-navy-900/60 rounded-lg p-2 bg-navy-950/40"
+          onMouseLeave={() => setHoveredHeat(null)}
+        >
+          <div className="min-w-max flex flex-col" style={{ minHeight: isExpanded ? 460 : 300 }}>
             {heatmapMatrix.benches.length === 0 ? (
               <div className="text-xs text-slate-500 italic m-auto">Sin datos espaciales</div>
             ) : (
@@ -467,8 +542,10 @@ export default function RqdSixChartsTab({ visiblePoints }: RqdSixChartsTabProps)
                         return (
                           <td
                             key={`${tal}-${bench}`}
-                            className={`p-2 text-center font-bold text-xs border border-[#090f1d] rounded-sm transition-all ${val !== undefined ? getHeatmapBg(val) : 'bg-navy-950/20 text-slate-700'}`}
-                            title={`Taladro: ${tal}\nBanco: ${bench}m\nRQD: ${val !== undefined ? `${val}%` : 'S/D'}`}
+                            onMouseEnter={(e) => setHoveredHeat({ tal, bench, val, x: e.clientX, y: e.clientY })}
+                            onMouseMove={(e) => setHoveredHeat({ tal, bench, val, x: e.clientX, y: e.clientY })}
+                            onMouseLeave={() => setHoveredHeat(null)}
+                            className={`p-2 text-center font-bold text-xs border border-navy-900 rounded-sm transition-all cursor-pointer hover:ring-2 hover:ring-cyan-400 ${val !== undefined ? getHeatmapBg(val) : 'bg-navy-950/20 text-slate-500'}`}
                           >
                             {val !== undefined ? val : '—'}
                           </td>
@@ -481,78 +558,240 @@ export default function RqdSixChartsTab({ visiblePoints }: RqdSixChartsTabProps)
             )}
           </div>
         </div>
+      );
+    }
 
-        <div className="flex items-center justify-between mt-4 shrink-0">
-          <span className="text-xs text-slate-400 uppercase font-black tracking-widest">Escala RQD Promedio (%)</span>
-          <div className="flex gap-1 h-3 items-stretch w-40">
-            {['bg-[#4c1d95]', 'bg-[#b91c1c]', 'bg-[#ea580c]', 'bg-[#eab308]', 'bg-[#22c55e]', 'bg-[#16a34a]'].map((bg, idx) => (
-              <div key={idx} className={`flex-1 ${bg} rounded-sm`} title={[`<25%`, `25-40%`, `40-50%`, `50-65%`, `65-80%`, `>80%`][idx]} />
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* [Gráfico 5] Distribución de RQD */}
-      <div className="glass-panel rounded-xl border border-navy-800 p-5 bg-[#090f1d]/90 flex flex-col justify-between h-full min-h-[450px]">
-        <div className="mb-2 shrink-0">
-          <div className="flex items-center gap-1.5">
-            <span className="w-5 h-5 rounded bg-blue-500/10 text-blue-400 flex items-center justify-center text-xs font-black">5</span>
-            <h3 className="text-sm font-black text-slate-200 uppercase tracking-wide">Distribución del RQD</h3>
-          </div>
-          <p className="text-xs text-slate-400 mt-1 font-semibold">Revisión de frecuencias absolutas y sesgos en el mapeo mediante histograma y curva de densidad.</p>
-        </div>
-
-        <div className="flex-1 w-full overflow-auto scrollbar-thin mt-2 border border-navy-900/60 rounded-lg p-2 bg-navy-950/40">
-          <div style={{ minWidth: 600, height: 320 }}>
+    if (chartId === 5) {
+      return (
+        <div className="flex-1 w-full overflow-x-auto overflow-y-hidden scrollbar-thin mt-2 border border-navy-900/60 rounded-lg p-2 bg-navy-950/40">
+          <div style={{ minWidth: 520, height: chartH }}>
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={rqdDistributionData} margin={{ top: 20, right: 15, bottom: 0, left: -15 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b/40" vertical={false} />
-                <XAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 12 }} interval={0} />
-                <YAxis tick={{ fill: '#64748b', fontSize: 12 }} />
-                <Tooltip contentStyle={{ background: '#090f1d', borderColor: '#1e293b', fontSize: 12 }} />
+              <ComposedChart data={rqdDistributionData} margin={{ top: 22, right: 16, bottom: 16, left: 6 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={theme.gridStroke} vertical={false} />
+                <XAxis dataKey="name" tick={{ fill: theme.tickFill, fontSize: 12 }} stroke={theme.axisStroke} interval={0} />
+                <YAxis tick={{ fill: theme.tickFill, fontSize: 12 }} stroke={theme.axisStroke} />
+                <Tooltip
+                  {...tooltipStyles}
+                  formatter={(value: any, name: any) => {
+                    if (name === 'Frecuencia' && visiblePoints.length > 0) {
+                      const pct = ((Number(value) / visiblePoints.length) * 100).toFixed(1);
+                      return [`${value} corridas (${pct}%)`, name];
+                    }
+                    return [value, name];
+                  }}
+                />
 
-                <Bar dataKey="cantidad" fill="#1e3a8a" radius={[4, 4, 0, 0]} name="Frecuencia">
-                  <LabelList dataKey="cantidad" position="top" fill="#94a3b8" fontSize={12} fontWeight="bold" />
+                <Bar dataKey="cantidad" fill={darkMode ? '#2563eb' : '#1d4ed8'} radius={[4, 4, 0, 0]} name="Frecuencia">
+                  <LabelList dataKey="cantidad" position="top" fill={theme.labelFill} fontSize={12} fontWeight="bold" />
                 </Bar>
-                <Line type="monotone" dataKey="densidad" stroke="#38bdf8" strokeWidth={2.5} dot={false} activeDot={false} name="Densidad Promedio" />
+                <Line type="monotone" dataKey="densidad" stroke={darkMode ? '#38bdf8' : '#0284c7'} strokeWidth={2.5} dot={false} activeDot={false} name="Densidad Promedio" />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
         </div>
-      </div>
+      );
+    }
 
-      {/* [Gráfico 6] Categorías RMR por Litología 3 */}
-      <div className="glass-panel rounded-xl border border-navy-800 p-5 bg-[#090f1d]/90 flex flex-col justify-between h-full min-h-[450px]">
-        <div className="mb-2 shrink-0">
-          <div className="flex items-center gap-1.5">
-            <span className="w-5 h-5 rounded bg-blue-500/10 text-blue-400 flex items-center justify-center text-xs font-black">6</span>
-            <h3 className="text-sm font-black text-slate-200 uppercase tracking-wide">Categorías RMR por Litología 3</h3>
-          </div>
-          <p className="text-xs text-slate-400 mt-1 font-semibold">Segmentación en cantidades absolutas de la calidad de macizo rocoso por unidad lito-estratigráfica (Lito 3).</p>
-        </div>
-
-        <div className="flex-1 w-full overflow-auto scrollbar-thin mt-2 border border-navy-900/60 rounded-lg p-2 bg-navy-950/40">
-          <div style={{ minWidth: 600, height: 320 }}>
+    return (
+      <div className="flex-1 flex flex-col justify-between gap-2 min-h-0">
+        <div className="flex-1 w-full overflow-x-auto overflow-y-hidden scrollbar-thin mt-2 border border-navy-900/60 rounded-lg p-2 bg-navy-950/40">
+          <div style={{ minWidth: 520, height: chartH }}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={rmrLitoStackedData} margin={{ top: 20, right: 15, bottom: 0, left: -15 }} maxBarSize={70}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b/40" vertical={false} />
-                <XAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 12 }} />
-                <YAxis tick={{ fill: '#64748b', fontSize: 12 }} />
-                <Tooltip contentStyle={{ background: '#090f1d', borderColor: '#1e293b', fontSize: 12 }} />
-                <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: 12, fontWeight: 'bold' }} />
+              <BarChart data={rmrLitoStackedData} margin={{ top: 22, right: 16, bottom: 16, left: 6 }} maxBarSize={70}>
+                <CartesianGrid strokeDasharray="3 3" stroke={theme.gridStroke} vertical={false} />
+                <XAxis dataKey="name" tick={{ fill: theme.tickFill, fontSize: 12 }} stroke={theme.axisStroke} />
+                <YAxis tick={{ fill: theme.tickFill, fontSize: 12 }} stroke={theme.axisStroke} />
+                <Tooltip
+                  content={({ active, payload, label }) => {
+                    if (!active || !payload || !payload.length) return null;
+                    const row = payload[0]?.payload;
+                    return (
+                      <div
+                        className="rounded-xl border p-3 text-xs shadow-2xl space-y-1.5 min-w-[200px]"
+                        style={{ backgroundColor: theme.tooltipBg, borderColor: theme.tooltipBorder, color: theme.tooltipText }}
+                      >
+                        <div className="flex items-center justify-between gap-2 border-b pb-1.5" style={{ borderColor: theme.gridStroke }}>
+                          <LithologyTag code={String(label || '')} count={row?.total} />
+                        </div>
+                        <div className="space-y-1">
+                          {payload.map((entry: any) => (
+                            <div key={entry.dataKey} className="flex items-center justify-between gap-3">
+                              <span className="flex items-center gap-1.5 font-semibold">
+                                <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: entry.color }} />
+                                {entry.name}
+                              </span>
+                              <span className="font-mono font-bold">{entry.value}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  }}
+                />
+                <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: 12, fontWeight: 'bold', color: theme.labelFill }} />
 
                 <Bar dataKey="Muy buena" stackId="a" fill="#10b981" />
-                <Bar dataKey="Buena" stackId="a" fill="#3b82f6" />
-                <Bar dataKey="Regular" stackId="a" fill="#eab308" />
-                <Bar dataKey="Mala" stackId="a" fill="#f97316" />
-                <Bar dataKey="Muy mala" stackId="a" fill="#ef4444">
-                  <LabelList dataKey="total" position="top" fill="#cbd5e1" fontSize={12} fontWeight="bold" />
+                <Bar dataKey="Buena" stackId="a" fill="#2563eb" />
+                <Bar dataKey="Regular" stackId="a" fill="#ca8a04" />
+                <Bar dataKey="Mala" stackId="a" fill="#ea580c" />
+                <Bar dataKey="Muy mala" stackId="a" fill="#dc2626">
+                  <LabelList dataKey="total" position="top" fill={theme.labelFill} fontSize={12} fontWeight="bold" />
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
+        {rmrLitoStackedData.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            {rmrLitoStackedData.map((r) => (
+              <LithologyTag
+                key={`six6-${r.name}`}
+                code={r.name}
+                count={r.total}
+                active={highlightedLito === r.name}
+                dimmed={highlightedLito !== null && highlightedLito !== r.name}
+                onClick={() => setHighlightedLito((prev) => (prev === r.name ? null : r.name))}
+              />
+            ))}
+          </div>
+        )}
       </div>
+    );
+  };
+
+  const chartMeta: Record<1 | 2 | 3 | 4 | 5 | 6, { title: string; subtitle: string }> = {
+    1: {
+      title: 'RQD por Litología 3',
+      subtitle: 'Dispersión y valores atípicos mediante boxplot.',
+    },
+    2: {
+      title: 'RQD por Nivel',
+      subtitle: 'Variación vertical en profundidad (bancos de 50m).',
+    },
+    3: {
+      title: 'RMR vs RQD',
+      subtitle: 'Correlación por litología y línea de tendencia.',
+    },
+    4: {
+      title: 'Heatmap Taladro - Nivel',
+      subtitle: 'Cruce de taladros por cota (25m).',
+    },
+    5: {
+      title: 'Distribución del RQD',
+      subtitle: 'Histograma de frecuencias y curva de densidad.',
+    },
+    6: {
+      title: 'Categorías RMR por Litología 3',
+      subtitle: 'Conteo de calidad de macizo rocoso por Lito 3.',
+    },
+  };
+
+  return (
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-stretch animate-fade-in">
+      {([1, 2, 3, 4, 5, 6] as const).map((id) => (
+        <div key={id} className="glass-panel rounded-xl border border-navy-800 p-5 bg-[#090f1d]/90 flex flex-col justify-between h-full min-h-[450px]">
+          <div className="mb-2 shrink-0 flex items-start justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-1.5">
+                <span className="w-5 h-5 rounded bg-blue-500/10 text-blue-400 flex items-center justify-center text-xs font-black">{id}</span>
+                <h3 className="text-sm font-black text-slate-200 uppercase tracking-wide">{chartMeta[id].title}</h3>
+              </div>
+              <p className="text-xs text-slate-400 mt-1 font-semibold">{chartMeta[id].subtitle}</p>
+            </div>
+            <FullscreenButton onClick={() => setExpandedChart(id)} />
+          </div>
+
+          {renderChartBody(id, false)}
+
+          {id === 4 && (
+            <div className="flex items-center justify-between mt-4 shrink-0">
+              <span className="text-xs text-slate-400 uppercase font-black tracking-widest">Escala RQD Promedio (%)</span>
+              <div className="flex gap-1 h-3 items-stretch w-40">
+                {['bg-[#4c1d95]', 'bg-[#b91c1c]', 'bg-[#ea580c]', 'bg-[#facc15]', 'bg-[#4ade80]', 'bg-[#15803d]'].map((bg, idx) => (
+                  <div key={idx} className={`flex-1 ${bg} rounded-sm`} title={[`<25%`, `25-40%`, `40-50%`, `50-65%`, `65-80%`, `>80%`][idx]} />
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+
+      <FullscreenModal
+        isOpen={expandedChart !== null}
+        onClose={() => setExpandedChart(null)}
+        title={expandedChart ? chartMeta[expandedChart].title : ''}
+        subtitle={expandedChart ? chartMeta[expandedChart].subtitle : ''}
+      >
+        {expandedChart ? renderChartBody(expandedChart, true) : null}
+      </FullscreenModal>
+
+      <FloatingTooltip
+        visible={Boolean(hoveredBox)}
+        clientX={hoveredBox?.x ?? 0}
+        clientY={hoveredBox?.y ?? 0}
+        maxWidth={250}
+        onAutoHide={() => setHoveredBox(null)}
+      >
+        {hoveredBox && (
+          <div className="w-[195px] text-left space-y-1.5">
+            <div className="border-b pb-1.5" style={{ borderColor: theme.gridStroke }}>
+              <LithologyTag code={hoveredBox.group.name} count={hoveredBox.group.count} />
+            </div>
+            <div className="grid grid-cols-2 gap-y-0.5 font-mono">
+              <span style={{ color: theme.tooltipMuted }}>Máx:</span><span className="text-right font-bold">{hoveredBox.group.whiskerMax}%</span>
+              <span style={{ color: theme.tooltipMuted }}>Q3:</span><span className="text-right font-bold">{hoveredBox.group.box[1]}%</span>
+              <span className="text-cyan-400 font-bold">Mediana:</span><span className="text-right font-black text-cyan-400">{hoveredBox.group.median}%</span>
+              <span style={{ color: theme.tooltipMuted }}>Q1:</span><span className="text-right font-bold">{hoveredBox.group.box[0]}%</span>
+              <span style={{ color: theme.tooltipMuted }}>Mín:</span><span className="text-right font-bold">{hoveredBox.group.whiskerMin}%</span>
+              <span style={{ color: theme.tooltipMuted }}>Outliers:</span><span className="text-right font-bold">{hoveredBox.group.outliers.length}</span>
+            </div>
+          </div>
+        )}
+      </FloatingTooltip>
+
+      <FloatingTooltip
+        visible={Boolean(hoveredViolin)}
+        clientX={hoveredViolin?.x ?? 0}
+        clientY={hoveredViolin?.y ?? 0}
+        maxWidth={240}
+        onAutoHide={() => setHoveredViolin(null)}
+      >
+        {hoveredViolin && (
+          <div className="w-[195px] text-left space-y-1.5">
+            <p className="font-black text-cyan-400 border-b pb-1" style={{ borderColor: theme.gridStroke }}>
+              Cota {hoveredViolin.group.bench} m ({hoveredViolin.group.count} corr.)
+            </p>
+            <div className="grid grid-cols-2 gap-y-0.5 font-mono">
+              <span style={{ color: theme.tooltipMuted }}>Máx RQD:</span><span className="text-right font-bold">{hoveredViolin.group.max}%</span>
+              <span style={{ color: theme.tooltipMuted }}>Q3:</span><span className="text-right font-bold">{hoveredViolin.group.q3}%</span>
+              <span className="text-cyan-400 font-bold">Mediana:</span><span className="text-right font-black text-cyan-400">{hoveredViolin.group.median}%</span>
+              <span style={{ color: theme.tooltipMuted }}>Q1:</span><span className="text-right font-bold">{hoveredViolin.group.q1}%</span>
+              <span style={{ color: theme.tooltipMuted }}>Mín RQD:</span><span className="text-right font-bold">{hoveredViolin.group.min}%</span>
+            </div>
+          </div>
+        )}
+      </FloatingTooltip>
+
+      <FloatingTooltip
+        visible={Boolean(hoveredHeat)}
+        clientX={hoveredHeat?.x ?? 0}
+        clientY={hoveredHeat?.y ?? 0}
+        maxWidth={240}
+        onAutoHide={() => setHoveredHeat(null)}
+      >
+        {hoveredHeat && (
+          <div className="space-y-1 text-left">
+            <p className="font-black text-cyan-400">{hoveredHeat.tal}</p>
+            <p style={{ color: theme.tooltipMuted }}>Banco: <strong style={{ color: theme.tooltipText }}>{hoveredHeat.bench} m</strong></p>
+            <p style={{ color: theme.tooltipMuted }}>
+              RQD Promedio:{' '}
+              <strong className="font-mono" style={{ color: theme.tooltipText }}>
+                {hoveredHeat.val !== undefined ? `${hoveredHeat.val}%` : 'Sin datos'}
+              </strong>
+            </p>
+          </div>
+        )}
+      </FloatingTooltip>
     </div>
   );
 }

@@ -8,6 +8,7 @@ import {
   MapPin,
   Tag,
   ArrowLeftRight,
+  RotateCcw,
 } from 'lucide-react';
 import type { QaQcAlert } from '../../types/validation';
 
@@ -27,6 +28,8 @@ const normalizeAlertGroup = (rawType: string): GroupKey => {
 
 export default function ValidationPanel({ alerts, onFocusField }: ValidationPanelProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [severityFilter, setSeverityFilter] = useState<'ALL' | GroupKey>('ALL');
+  const [moduleFilter, setModuleFilter] = useState<string>('ALL');
   const [position, setPosition] = useState<'left' | 'right'>(() => {
     return (localStorage.getItem('geotech_qaqc_panel_pos') as 'left' | 'right') || 'right';
   });
@@ -163,6 +166,18 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
   const vacioCount = vacioAlerts.length;
   const totalCount = alerts.length;
 
+  const moduleCounts = alerts.reduce<Record<string, number>>((acc, a) => {
+    const tab = getAlertContext(a.fieldId).tab;
+    acc[tab] = (acc[tab] || 0) + 1;
+    return acc;
+  }, {});
+  const availableModules = ['Collar', 'Survey', 'LGG', 'LG EST', 'PLT'].filter((m) => (moduleCounts[m] || 0) > 0);
+  const activeModuleFilter = moduleFilter !== 'ALL' && !moduleCounts[moduleFilter] ? 'ALL' : moduleFilter;
+  const hasActiveFilter = severityFilter !== 'ALL' || activeModuleFilter !== 'ALL';
+
+  const matchesModule = (a: QaQcAlert) =>
+    activeModuleFilter === 'ALL' || getAlertContext(a.fieldId).tab === activeModuleFilter;
+
   // Prioridad del botón flotante (patrón Mapeo): CRITICA > VACIO > ADVERTENCIA > OK
   const status =
     criticalCount > 0 ? 'critical'
@@ -249,7 +264,7 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
   }[] = [
     {
       key: 'CRITICA',
-      items: criticalAlerts,
+      items: severityFilter === 'ALL' || severityFilter === 'CRITICA' ? criticalAlerts.filter(matchesModule) : [],
       title: 'Alertas Críticas',
       label: 'Crítico',
       icon: <AlertOctagon size={14} className="text-red-400 shrink-0 mt-0.5" />,
@@ -258,7 +273,7 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
     },
     {
       key: 'ADVERTENCIA',
-      items: warningAlerts,
+      items: severityFilter === 'ALL' || severityFilter === 'ADVERTENCIA' ? warningAlerts.filter(matchesModule) : [],
       title: 'Advertencias',
       label: 'Aviso',
       icon: <AlertTriangle size={14} className="text-amber-400 shrink-0 mt-0.5" />,
@@ -267,7 +282,7 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
     },
     {
       key: 'VACIO',
-      items: vacioAlerts,
+      items: severityFilter === 'ALL' || severityFilter === 'VACIO' ? vacioAlerts.filter(matchesModule) : [],
       title: 'Campos Vacíos',
       label: 'Vacío',
       icon: <CircleSlash size={14} className="text-violet-400 shrink-0 mt-0.5" />,
@@ -275,6 +290,7 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
       badgeCls: 'bg-violet-500/20 border-violet-500/40 text-violet-300',
     },
   ];
+  const filteredTotalCount = groups.reduce((acc, g) => acc + g.items.length, 0);
 
   return (
     <div
@@ -283,55 +299,142 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
       } z-40 w-[22rem] max-w-[calc(100vw-2rem)] glass-panel rounded-xl border border-navy-800 shadow-2xl p-4 flex flex-col max-h-[440px] overflow-hidden select-none backdrop-blur animate-fade-in-up`}
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 pb-3 border-b border-navy-800">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider truncate">
+      <div className="flex flex-col gap-2 pb-2.5 border-b border-navy-800">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
             Validaciones QA/QC
           </span>
-        </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <div className="flex gap-1 flex-wrap justify-end">
-            {criticalCount > 0 && (
-              <span className="bg-red-500/20 border border-red-500/40 text-red-400 text-xs font-bold px-1.5 py-0.5 rounded-md">
-                {criticalCount} CRÍT
-              </span>
-            )}
-            {warningCount > 0 && (
-              <span className="bg-amber-500/20 border border-amber-500/40 text-amber-400 text-xs font-bold px-1.5 py-0.5 rounded-md">
-                {warningCount} ADV
-              </span>
-            )}
-            {vacioCount > 0 && (
-              <span className="bg-violet-500/20 border border-violet-500/40 text-violet-400 text-xs font-bold px-1.5 py-0.5 rounded-md">
-                {vacioCount} VACÍO
-              </span>
-            )}
-            {totalCount === 0 && (
-              <span className="bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 text-xs font-bold px-1.5 py-0.5 rounded-md">
-                CONSISTENTE
-              </span>
-            )}
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={togglePosition}
+              className="p-1 rounded-md text-cyan-400 hover:bg-cyan-500/10 transition-colors"
+              title="Mover panel al lado opuesto"
+            >
+              <ArrowLeftRight size={13} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsOpen(false)}
+              className="p-1 rounded-md text-slate-500 hover:text-slate-200 hover:bg-navy-800/80 transition-colors"
+              title="Minimizar panel"
+            >
+              <Minimize2 size={14} />
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={togglePosition}
-            className="p-1 rounded-md text-cyan-400 hover:bg-cyan-500/10 transition-colors"
-            title="Mover panel al lado opuesto"
-          >
-            <ArrowLeftRight size={13} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIsOpen(false)}
-            className="p-1 rounded-md text-slate-500 hover:text-slate-200 hover:bg-navy-800/80 transition-colors"
-            title="Minimizar panel"
-          >
-            <Minimize2 size={14} />
-          </button>
+        </div>
+        <div className="flex gap-1.5 flex-wrap items-center">
+          {criticalCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setSeverityFilter((prev) => (prev === 'CRITICA' ? 'ALL' : 'CRITICA'))}
+              aria-pressed={severityFilter === 'CRITICA'}
+              title="Filtrar solo alertas críticas"
+              className={`bg-red-500/20 border border-red-500/40 text-red-400 text-xs font-bold px-2 py-0.5 rounded-md cursor-pointer transition-all ${
+                severityFilter === 'CRITICA'
+                  ? 'ring-2 ring-red-400 scale-[1.03]'
+                  : severityFilter !== 'ALL'
+                  ? 'opacity-50 hover:opacity-100'
+                  : 'hover:bg-red-500/30'
+              }`}
+            >
+              {criticalCount} CRÍT
+            </button>
+          )}
+          {warningCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setSeverityFilter((prev) => (prev === 'ADVERTENCIA' ? 'ALL' : 'ADVERTENCIA'))}
+              aria-pressed={severityFilter === 'ADVERTENCIA'}
+              title="Filtrar solo advertencias"
+              className={`bg-amber-500/20 border border-amber-500/40 text-amber-400 text-xs font-bold px-2 py-0.5 rounded-md cursor-pointer transition-all ${
+                severityFilter === 'ADVERTENCIA'
+                  ? 'ring-2 ring-amber-400 scale-[1.03]'
+                  : severityFilter !== 'ALL'
+                  ? 'opacity-50 hover:opacity-100'
+                  : 'hover:bg-amber-500/30'
+              }`}
+            >
+              {warningCount} ADV
+            </button>
+          )}
+          {vacioCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setSeverityFilter((prev) => (prev === 'VACIO' ? 'ALL' : 'VACIO'))}
+              aria-pressed={severityFilter === 'VACIO'}
+              title="Filtrar solo campos vacíos"
+              className={`bg-violet-500/20 border border-violet-500/40 text-violet-400 text-xs font-bold px-2 py-0.5 rounded-md cursor-pointer transition-all ${
+                severityFilter === 'VACIO'
+                  ? 'ring-2 ring-violet-400 scale-[1.03]'
+                  : severityFilter !== 'ALL'
+                  ? 'opacity-50 hover:opacity-100'
+                  : 'hover:bg-violet-500/30'
+              }`}
+            >
+              {vacioCount} VACÍO
+            </button>
+          )}
+          {totalCount === 0 && (
+            <span className="bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 text-xs font-bold px-2 py-0.5 rounded-md">
+              CONSISTENTE
+            </span>
+          )}
         </div>
       </div>
+
+      {/* Filtros por Módulo / Severidad */}
+      {totalCount > 0 && (
+        <div className="flex items-center gap-1 flex-wrap pt-2.5 pb-1 border-b border-navy-800/70">
+          <button
+            type="button"
+            onClick={() => {
+              setModuleFilter('ALL');
+              setSeverityFilter('ALL');
+            }}
+            className={`px-2 py-0.5 rounded-md text-xs font-bold border transition-colors cursor-pointer ${
+              !hasActiveFilter
+                ? 'bg-cyan-500/20 border-cyan-500/50 text-cyan-400'
+                : 'bg-navy-900 border-navy-800 text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Todos ({totalCount})
+          </button>
+          {availableModules.map((mod) => {
+            const active = activeModuleFilter === mod;
+            return (
+              <button
+                key={mod}
+                type="button"
+                onClick={() => setModuleFilter(active ? 'ALL' : mod)}
+                aria-pressed={active}
+                className={`px-2 py-0.5 rounded-md text-xs font-bold border transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-cyan-500/20 border-cyan-500/50 text-cyan-400 ring-1 ring-cyan-400/60'
+                    : 'bg-navy-900 border-navy-800 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {mod} ({moduleCounts[mod]})
+              </button>
+            );
+          })}
+          {hasActiveFilter && (
+            <button
+              type="button"
+              onClick={() => {
+                setSeverityFilter('ALL');
+                setModuleFilter('ALL');
+              }}
+              className="ml-auto inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-xs font-semibold text-slate-400 hover:text-slate-200 cursor-pointer"
+              title="Restablecer filtros"
+            >
+              <RotateCcw size={11} />
+              Limpiar
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Alert List agrupada por tipo (patrón Mapeo con tarjetas siempre coloreadas) */}
       <div className="flex-1 overflow-y-auto mt-3 space-y-3 pr-1">
@@ -342,6 +445,21 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
             <p className="text-xs mt-0.5 text-slate-400">
               El logueo cumple con la consistencia geométrica y física.
             </p>
+          </div>
+        ) : filteredTotalCount === 0 ? (
+          <div className="flex flex-col items-center justify-center py-8 text-center text-slate-500 space-y-2">
+            <p className="text-sm font-semibold text-slate-200">Sin alertas para el filtro actual</p>
+            <button
+              type="button"
+              onClick={() => {
+                setSeverityFilter('ALL');
+                setModuleFilter('ALL');
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-cyan-400 text-xs font-bold hover:bg-cyan-500/25 cursor-pointer"
+            >
+              <RotateCcw size={12} />
+              Mostrar todas ({totalCount})
+            </button>
           </div>
         ) : (
           groups.map((group) => {

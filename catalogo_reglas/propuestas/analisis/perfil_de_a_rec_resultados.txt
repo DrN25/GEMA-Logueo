@@ -1,0 +1,139 @@
+=== PERFIL ESTADÍSTICO Y OPERACIONAL: DE, A, REC ===
+Total registros analizados: 25959
+Taladros únicos: 196
+
+--- 1. VACÍOS, CEROS Y VALORES CENTINELA (-1, strings) ---
+
+Campo 'de':
+  Nulos/Vacíos: 0 (0.000%)
+  Centinela -1: 0 (0.000%)
+  Otros negativos (<0 y != -1): 0 (0.000%)
+  Ceros exactos (0.0): 195 (0.751%)
+  Strings no numéricos: 0
+
+Campo 'a':
+  Nulos/Vacíos: 0 (0.000%)
+  Centinela -1: 0 (0.000%)
+  Otros negativos (<0 y != -1): 0 (0.000%)
+  Ceros exactos (0.0): 0 (0.000%)
+  Strings no numéricos: 0
+
+Campo 'rec':
+  Nulos/Vacíos: 0 (0.000%)
+  Centinela -1: 1 (0.004%)
+  Otros negativos (<0 y != -1): 0 (0.000%)
+  Ceros exactos (0.0): 37 (0.143%)
+  Strings no numéricos: 0
+
+--- 2. DISTRIBUCIÓN ESTADÍSTICA DE VALORES VÁLIDOS (>= 0) ---
+
+Campo 'de' (N válidos=25959):
+  Mín: 0.0
+  p1:  0.60
+  p5:  5.45
+  p25: 44.60
+  p50 (Mediana): 114.65
+  p75: 193.90
+  p95: 295.45
+  p99: 341.20
+  Máx: 419.25
+  Media ± Desv: 126.78 ± 92.90
+
+Campo 'a' (N válidos=25959):
+  Mín: 0.2
+  p1:  1.40
+  p5:  6.40
+  p25: 45.90
+  p50 (Mediana): 115.95
+  p75: 195.30
+  p95: 296.85
+  p99: 342.67
+  Máx: 420.55
+  Media ± Desv: 128.08 ± 92.97
+
+Campo 'rec' (N válidos=25958):
+  Mín: 0.0
+  p1:  0.20
+  p5:  0.40
+  p25: 1.15
+  p50 (Mediana): 1.50
+  p75: 1.50
+  p95: 1.60
+  p99: 1.60
+  Máx: 1.95
+  Media ± Desv: 1.28 ± 0.38
+
+--- 3. ANÁLISIS DE AVANCE PERFORADO (perf = a - de) ---
+Total registros con De y A válidos: 25959
+  perf <= 0 (a <= de): 0
+  perf == 0: 0
+  perf < 0: 0
+  perf < 0.10m (maniobras microscópicas): 7
+  perf entre 0.10m y 0.50m: 1206
+  perf entre 0.50m y 1.60m (estándar barril corto / normal): 24730
+  perf entre 1.60m y 3.05m (barril largo 3m / 10ft): 12
+  perf entre 3.05m y 3.20m (posible sobre-perforación barril 3m): 2
+  perf > 3.20m (atípicos / posibles errores de digitación): 2
+  perf > 6.00m (físicamente casi imposible en diamantina): 2
+
+Detalle de casos con perf > 3.20m (primeros 20):
+  Fila 1591: Taladro=FEGT20-008, De=0.0, A=7.0, Perf=7.0, Rec=-1, Campaña=2020
+  Fila 15719: Taladro=FEGT22-011, De=58.25, A=70.65, Perf=12.4, Rec=0, Campaña=2022
+
+--- 4. RELACIÓN RECUPERACIÓN VS AVANCE PERFORADO (rec vs perf) ---
+Total registros con De, A y Rec válidos: 25958
+  rec == 0 (recuperación nula): 37 (0.14%)
+  rec == perf (recuperación exactamente 100%): 24461 (94.23%)
+  rec < perf (recuperación parcial): 1494 (5.76%)
+  rec > perf (recuperación > 100%): 3 (0.01%)
+    - rec > perf + 0.00m y <= perf + 0.02m (tolerancia redondeo/desglose): 3
+    - rec > perf + 0.02m y <= perf + 0.05m (posible esponjamiento leve): 0
+    - rec > perf + 0.05m y <= perf + 0.15m (esponjamiento alto / testigo arrastrado): 0
+    - rec > perf + 0.15m (anomalía severa / error de medición): 0
+    - rec_pct > 110%: 0
+    - rec_pct > 120%: 0
+    - rec_pct > 150%: 0
+
+Detalle de casos con rec_pct > 120% (primeros 20):
+
+--- 5. CONTINUIDAD ENTRE CORRIDAS CONSECUTIVAS POR TALADRO ---
+Total taladros analizados: 196
+  Taladros que NO empiezan en 0.00m: 1 (0.51%)
+    - Taladro FEGT21-019: Inicia en 40.1m (Fila 7851)
+
+Transiciones consecutivas evaluadas: 25763
+  Continuidad exacta (|curr_de - prev_a| < 0.005m): 25757 (99.98%)
+  Brechas / Gaps (curr_de > prev_a): 6 (0.02%)
+  Solapamientos (curr_de < prev_a): 0 (0.00%)
+
+Distribución de brechas (gaps):
+  gap <= 0.05m (pequeño desajuste métrico): 0
+  0.05m < gap <= 1.00m (tramo corto no logueado): 3
+  gap > 1.00m (salto severo de metraje): 3
+  Máx gap: 3.95m
+    - Fila 1388 (FEGT20-007): De=35.3 vs Prev_A=31.35 (Gap=3.95m)
+    - Fila 1409 (FEGT20-007): De=67.05 vs Prev_A=65.15 (Gap=1.9m)
+    - Fila 1730 (FEGT20-008): De=183.95 vs Prev_A=182.45 (Gap=1.5m)
+    - Fila 863 (FEGT20-004): De=340.05 vs Prev_A=339.1 (Gap=0.95m)
+    - Fila 1531 (FEGT20-007): De=229.4 vs Prev_A=228.5 (Gap=0.9m)
+    - Fila 519 (FEGT20-003): De=117.4 vs Prev_A=117.1 (Gap=0.3m)
+
+--- 6. ANÁLISIS DE DECIMALES / PRECISIÓN ---
+Campo 'de': valores con > 2 decimales: 5
+Campo 'a': valores con > 2 decimales: 5
+Campo 'rec': valores con > 2 decimales: 229
+
+--- 7. CRUCE EMPÍRICO DE RECUPERACIÓN CON FRAGMENTOS Y LITOLOGÍA ---
+Filas con rec == 0 pero rqd > 0: 0
+Filas con rec == 0 pero lrf > 0: 21
+Filas con rec > 0 pero lito1 vacía o '-1': 0
+
+Litologías cuando rec == 0 (top 10):
+  LMT: 18
+  OVD: 7
+  QT: 3
+  MZM: 3
+  TBX: 3
+  MZD: 1
+  NR: 1
+  MBF2: 1

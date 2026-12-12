@@ -1306,7 +1306,7 @@ export default function ExcelImportModal({
                   onClick={() => setShowWarningOverlay(false)}
                   className="flex-1 bg-navy-950 hover:bg-navy-900 border border-navy-800 hover:border-navy-750 text-slate-300 py-2.5 rounded-lg text-xs font-bold transition-all active:scale-95"
                 >
-                  Cancelar e Ir a Mapeo
+                  Volver a Columnas
                 </button>
                 <button
                   onClick={() => {
@@ -1382,7 +1382,7 @@ export default function ExcelImportModal({
                   onClick={() => setShowConfirmOverlay(false)}
                   className="flex-1 bg-navy-950 hover:bg-navy-900 border border-navy-800 text-slate-300 py-2.5 rounded-lg text-xs font-bold transition-all active:scale-95"
                 >
-                  Cancelar / Revisar Mapeo
+                  Volver a Columnas
                 </button>
                 <button
                   onClick={executeFinalImport}

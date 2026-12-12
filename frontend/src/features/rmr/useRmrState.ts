@@ -154,6 +154,14 @@ export function useRmrState({
     setAppliedMaxDepth('');
   }, []);
 
+  const toggleQuickLito = useCallback((lito: string) => {
+    setAppliedLito((prev) => {
+      const next = prev.trim().toUpperCase() === lito.trim().toUpperCase() ? '' : lito;
+      setFilterLito(next);
+      return next;
+    });
+  }, []);
+
   // Filtrado de corridas reactivo
   const filteredCorridas = useMemo(() => {
     const safeCorridas = Array.isArray(corridas) ? corridas : [];
@@ -247,6 +255,8 @@ export function useRmrState({
     setHoveredPointPh,
     handleApplyFilters,
     handleClearFilters,
+    appliedLito,
+    toggleQuickLito,
     filteredCorridas,
     calculatedRows,
     avgRmr89,

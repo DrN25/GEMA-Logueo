@@ -1,4 +1,4 @@
-import { LITHOLOGY_CATALOG } from '../../../utils/catalogData';
+import { resolveLithologyStyleEntry } from '../../../utils/catalogData';
 
 /**
  * Unified, 100% opaque table header & cell accent tokens shared across LGG, Estructural, PLT, and RMR.
@@ -48,7 +48,7 @@ function contrastRatio(rgbA: [number, number, number], rgbB: [number, number, nu
 export function getLithologyCellStyle(
   val: string | undefined,
   darkMode: boolean,
-  options?: { nullable?: boolean; treatDashAsEmpty?: boolean }
+  options?: { nullable?: boolean; treatDashAsEmpty?: boolean; proyecto?: string }
 ): { backgroundColor: string; color: string } {
   const trimmed = (val || '').trim();
   const isEmpty = !trimmed || trimmed === '-1' || (options?.treatDashAsEmpty && trimmed === '-');
@@ -60,7 +60,7 @@ export function getLithologyCellStyle(
     }
   }
 
-  const item = LITHOLOGY_CATALOG[trimmed.toUpperCase()];
+  const item = resolveLithologyStyleEntry(trimmed, options?.proyecto);
   if (!item) {
     return darkMode
       ? { backgroundColor: 'rgba(168, 85, 247, 0.05)', color: '#cbd5e1' }

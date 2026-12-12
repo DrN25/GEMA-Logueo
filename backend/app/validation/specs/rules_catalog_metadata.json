@@ -1,0 +1,5267 @@
+{
+  "ssot_metadata": {
+    "lgg.de.OBL.1": {
+      "description": "Entonces: no debe estar vacío ni valer -1 (0.00 es válido).",
+      "columns": [
+        "de"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.de.COD.4": {
+      "description": "Cuando: de < 0 y de ≠ -1\nEntonces: emite alerta en de.",
+      "columns": [
+        "de"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.de.COD.1": {
+      "description": "Dado: fila 1 del taladro con de válido\nCuando: de ≠ 0.00\nEntonces: emite alerta en de.",
+      "columns": [
+        "de"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.de.COD.6": {
+      "description": "Dado: fila 2 o posterior del mismo taladro, con de[i] y a[i-1] válidos\nCuando: de[i] ≠ a[i-1]\nEntonces: emite alerta en de[i] sin tolerancia.\nSi falta o falla de[i] o a[i-1] → INDETERMINADO.",
+      "columns": [
+        "de",
+        "i"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.de.COD.7": {
+      "description": "Dado: fila anterior y actual del mismo taladro con cotas válidas\nCuando: max(de[i-1], de[i]) < min(a[i-1], a[i]) (extremos iguales no solapan)\nEntonces: emite alerta en de[i].\nSi falta o falla alguna cota → INDETERMINADO.",
+      "columns": [
+        "de",
+        "i"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.de.COD.8": {
+      "description": "Cuando: de ≥ 750.00 válido\nEntonces: advierte en de.",
+      "columns": [
+        "de"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.a.OBL.1": {
+      "description": "Entonces: no debe estar vacío ni valer -1 (0.00 es válido).",
+      "columns": [
+        "a"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.a.COD.2": {
+      "description": "Cuando: a < 0 y a ≠ -1\nEntonces: emite alerta en a.",
+      "columns": [
+        "a"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.a.COD.4": {
+      "description": "Dado: de y a válidos\nCuando: a ≤ de\nEntonces: emite alerta en a.",
+      "columns": [
+        "a"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.a.COD.5": {
+      "description": "Dado: de y a válidos con a > de\nCuando: a - de > 1.60\nEntonces: emite alerta en a.",
+      "columns": [
+        "a"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.a.COD.9": {
+      "description": "Cuando: a ≥ 750.00 válido\nEntonces: advierte en a.",
+      "columns": [
+        "a"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rec_m.OBL.1": {
+      "description": "Entonces: no debe estar vacío ni valer -1 (0.00 es válido).",
+      "columns": [
+        "rec_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rec_m.COD.3": {
+      "description": "Cuando: rec_m < 0 y rec_m ≠ -1\nEntonces: emite alerta en rec_m.",
+      "columns": [
+        "rec_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rec_m.COD.4": {
+      "description": "Dado: 0 < a - de ≤ 1.60 y rec_m ≥ 0\nCuando: rec_m > a - de\nEntonces: emite alerta en rec_m.",
+      "columns": [
+        "rec_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rec_m.COD.5": {
+      "description": "Dado: 0 < a - de ≤ 1.60\nCuando: rec_m = 0.00\nEntonces: advierte en rec_m.",
+      "columns": [
+        "rec_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rec_m.COD.10": {
+      "description": "Dado: 0 < a - de ≤ 1.60, 0 ≤ rec_m ≤ a - de, rqd_m ≥ 0, small_frag_m ≥ 0 y sin falla previa F02 ni small_frag_m.COD.7/.8\nCuando: rqd_m + small_frag_m > rec_m\nEntonces: emite alerta en small_frag_m.",
+      "columns": [
+        "rec_m",
+        "small_frag_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rec_m.COD.12": {
+      "description": "Dado: 0 < a - de ≤ 1.60, 0 ≤ rec_m ≤ a - de, 3 sumandos ≥ 0 y sin ERROR previo en F02, F03, F04, F05, F07 ni small_frag_m.COD.7/.8\nCuando: rqd_m + lrf_m + small_frag_m > rec_m\nEntonces: advierte en small_frag_m.",
+      "columns": [
+        "rec_m",
+        "small_frag_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rec_m.COD.39": {
+      "description": "Dado: 0 < a - de ≤ 1.60, 0 < rec_m ≤ a - de y 3 sumandos ≥ 0\nCuando: rqd_m + lrf_m + small_frag_m < rec_m\nEntonces: advierte en rec_m.",
+      "columns": [
+        "rec_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rec_m.COD.13": {
+      "description": "Dado: 0 < a - de ≤ 1.60 y rec_m = 0\nCuando: frac_nat > 0\nEntonces: emite alerta en frac_nat.",
+      "columns": [
+        "rec_m",
+        "frac_nat"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rec_m.COD.15": {
+      "description": "Dado: 0 < a - de ≤ 1.60 y rec_m = 0\nCuando: frac_buz30 > 0\nEntonces: emite alerta en frac_buz30.",
+      "columns": [
+        "rec_m",
+        "frac_buz30"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rec_m.COD.17": {
+      "description": "Dado: 0 < a - de ≤ 1.60 y rec_m = 0\nCuando: frac_buz60 > 0\nEntonces: emite alerta en frac_buz60.",
+      "columns": [
+        "rec_m",
+        "frac_buz60"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rec_m.COD.19": {
+      "description": "Dado: 0 < a - de ≤ 1.60 y rec_m = 0\nCuando: frac_buz90 > 0\nEntonces: emite alerta en frac_buz90.",
+      "columns": [
+        "rec_m",
+        "frac_buz90"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rec_m.COD.21": {
+      "description": "Dado: 0 < a - de ≤ 1.60 y rec_m = 0\nCuando: resistencia ∈ {R3, R4, R5, R6}\nEntonces: emite alerta en resistencia.",
+      "columns": [
+        "rec_m",
+        "resistencia"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rec_m.COD.23": {
+      "description": "Dado: 0 < a - de ≤ 1.60 y rec_m = 0\nCuando: abertura > 0\nEntonces: advierte en abertura.",
+      "columns": [
+        "rec_m",
+        "abertura"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rec_m.COD.25": {
+      "description": "Dado: 0 < a - de ≤ 1.60 y rec_m = 0\nCuando: rugosidad ∈ {1, 2, 3, 4, 5, 6, 7, 8, 9}\nEntonces: advierte en rugosidad.",
+      "columns": [
+        "rec_m",
+        "rugosidad"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rec_m.COD.27": {
+      "description": "Dado: 0 < a - de ≤ 1.60 y rec_m = 0\nCuando: 0 ≤ jrc10 ≤ 20\nEntonces: advierte en jrc10.",
+      "columns": [
+        "rec_m",
+        "jrc10"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rec_m.COD.29": {
+      "description": "Dado: 0 < a - de ≤ 1.60 y rec_m = 0\nCuando: espesor > 0\nEntonces: advierte en espesor.",
+      "columns": [
+        "rec_m",
+        "espesor"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rec_m.COD.31": {
+      "description": "Dado: 0 < a - de ≤ 1.60, rec_m = 0 y (lito1, lito2, lito3) válido para el proyecto\nCuando: es roca competente (INTRUSIVOS, ENDOSKARN, GSK, PSK, MSK, ESK, HFL o QZT; excluye OVD, QT, calizas LMT, mármoles MBL/MBC y brechas)\nEntonces: advierte en la columna determinante (lito2 en skarn/metamórfica; lito3 o lito1 en intrusivos).\nSi falta proyecto o combinación inválida → INDETERMINADO.",
+      "columns": [
+        "rec_m",
+        "lito2",
+        "lito3",
+        "lito1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rec_m.COD.33": {
+      "description": "Dado: 0 < a - de ≤ 1.60 y rec_m = 0\nCuando: tipo_est1 o tipo_est2 ∈ {F-10, JN, BED, VN, CON, DQ}\nEntonces: advierte en cada celda coincidente (tipo_est1/tipo_est2).",
+      "columns": [
+        "rec_m",
+        "tipo_est1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rec_m.COD.35": {
+      "description": "Dado: 0 < a - de ≤ 1.60 y rec_m = 0\nCuando: relleno1 o relleno2 ∈ {FBX, SIO, QZ, SU, OX, ep}\nEntonces: advierte en cada celda coincidente (relleno1/relleno2).",
+      "columns": [
+        "rec_m",
+        "relleno1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rec_m.COD.37": {
+      "description": "Dado: 0 < a - de ≤ 1.60 y rec_m = 0\nCuando: intemperismo ∈ {SWD, UWF}\nEntonces: emite alerta en intemperismo.",
+      "columns": [
+        "rec_m",
+        "intemperismo"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rqd_m.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1 y 0.00.",
+      "columns": [
+        "rqd_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rqd_m.COD.2": {
+      "description": "Cuando: rqd_m < 0 y rqd_m ≠ -1\nEntonces: emite alerta en rqd_m.",
+      "columns": [
+        "rqd_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rqd_m.COD.5": {
+      "description": "Cuando: 0 < rqd_m < 0.10\nEntonces: emite alerta en rqd_m (0 y -1 son válidos).",
+      "columns": [
+        "rqd_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rqd_m.COD.3": {
+      "description": "Dado: 0 < a - de ≤ 1.60, 0 ≤ rec_m ≤ a - de y rqd_m ≥ 0\nCuando: rqd_m > rec_m\nEntonces: emite alerta en rqd_m.",
+      "columns": [
+        "rqd_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rqd_m.COD.7": {
+      "description": "Dado: rqd_m físico válido con RQD% > 80\nCuando: resistencia ∈ {R0, R1}\nEntonces: advierte en resistencia.",
+      "columns": [
+        "rqd_m",
+        "resistencia"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rqd_m.COD.11": {
+      "description": "Dado: rqd_m físico válido con RQD% > 80\nCuando: intemperismo = CWC\nEntonces: advierte en intemperismo.",
+      "columns": [
+        "rqd_m",
+        "intemperismo"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rqd_m.COD.13": {
+      "description": "Dado: rqd_m físico válido con RQD% > 80\nCuando: intemperismo = RS\nEntonces: emite alerta en intemperismo.",
+      "columns": [
+        "rqd_m",
+        "intemperismo"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rqd_m.COD.15": {
+      "description": "Dado: rqd_m físico válido, rec_m > 0 y RQD% < 20\nCuando: resistencia ∈ {R5, R6}\nEntonces: advierte en resistencia.",
+      "columns": [
+        "rqd_m",
+        "resistencia"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rqd_m.COD.19": {
+      "description": "Dado: rqd_m físico válido, rec_m > 0 y RQD% < 20\nCuando: intemperismo = SWD\nEntonces: advierte en intemperismo.",
+      "columns": [
+        "rqd_m",
+        "intemperismo"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rqd_m.COD.21": {
+      "description": "Dado: rqd_m físico válido, rec_m > 0 y RQD% < 20\nCuando: intemperismo = UWF\nEntonces: emite alerta en intemperismo.",
+      "columns": [
+        "rqd_m",
+        "intemperismo"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rqd_m.COD.23": {
+      "description": "Dado: rqd_m físico válido con RQD% > 80, rec_m ≥ 0.50, lrf_m = 0, small_frag_m = 0 y frac_nat ≥ 0\nCuando: frac_nat / rec_m ≥ 10\nEntonces: advierte en rqd_m.",
+      "columns": [
+        "rqd_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rqd_m.COD.25": {
+      "description": "Dado: rqd_m físico válido con RQD% < 20, rec_m ≥ 0.50, rec_m / (a - de) ≥ 0.80 y frac_nat ≥ 0\nCuando: frac_nat / rec_m ≤ 2\nEntonces: advierte en rqd_m.",
+      "columns": [
+        "rqd_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.lrf_m.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1 y 0.00.",
+      "columns": [
+        "lrf_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.lrf_m.COD.3": {
+      "description": "Cuando: lrf_m < 0 y lrf_m ≠ -1\nEntonces: emite alerta en lrf_m.",
+      "columns": [
+        "lrf_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.lrf_m.COD.4": {
+      "description": "Dado: 0 < a - de ≤ 1.60 y lrf_m ≥ 0\nCuando: lrf_m > a - de\nEntonces: emite alerta en lrf_m.",
+      "columns": [
+        "lrf_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rec_m.COD.9": {
+      "description": "Dado: 0 < a - de ≤ 1.60, rec_m ≥ 0 y lrf_m ≤ a - de\nCuando: lrf_m > rec_m\nEntonces: advierte en lrf_m.",
+      "columns": [
+        "rec_m",
+        "lrf_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.small_frag_m.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1 y 0.00.",
+      "columns": [
+        "small_frag_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.small_frag_m.COD.3": {
+      "description": "Cuando: small_frag_m < 0 y small_frag_m ≠ -1\nEntonces: emite alerta en small_frag_m.",
+      "columns": [
+        "small_frag_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.small_frag_m.COD.7": {
+      "description": "Dado: 0 < a - de ≤ 1.60 y small_frag_m ≥ 0\nCuando: 0 ≤ rec_m ≤ a - de es válido y small_frag_m > rec_m, o bien rec_m falta/es inválida y small_frag_m > a - de\nEntonces: emite alerta en small_frag_m.",
+      "columns": [
+        "small_frag_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.small_frag_m.COD.4": {
+      "description": "Dado: 0 < a - de ≤ 1.60, 3 sumandos ≥ 0 y sin falla previa F02, F03, F05 ni small_frag_m.COD.7/.8\nCuando: rqd_m + lrf_m + small_frag_m > a - de\nEntonces: emite alerta en small_frag_m.",
+      "columns": [
+        "small_frag_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.small_frag_m.COD.5": {
+      "description": "Dado: 0 < a - de ≤ 1.60, rec_m ≥ 0.50, 0 ≤ small_frag_m ≤ rec_m, lrf_m = 0, frac_nat = 0 y sin excesos F05, F07 ni COD.7/.8\nCuando: small_frag_m / rec_m ≥ 0.80\nEntonces: advierte en small_frag_m.",
+      "columns": [
+        "small_frag_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.frf.COD.5": {
+      "description": "Cuando: frf < 0 y frf ≠ -1\nEntonces: emite alerta en frf (prevalece sobre decimal si ambos fallan).",
+      "columns": [
+        "frf"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.frf.COD.4": {
+      "description": "Cuando: frf ≥ 0 tiene parte decimal (11.50 no vale; 11.00 sí)\nEntonces: emite alerta en frf.",
+      "columns": [
+        "frf"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.frf.COD.1": {
+      "description": "Dado: lrf_m válido (incluido -1)\nCuando: frf está vacío, o lrf_m ≥ 0 y frf = -1\nEntonces: reporta VACIO en frf.",
+      "columns": [
+        "frf"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.frf.COD.7": {
+      "description": "Dado: lrf_m = -1 válido\nCuando: frf es entero ≥ 0\nEntonces: emite alerta en frf sin error de fórmula.",
+      "columns": [
+        "frf"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.frf.COD.6": {
+      "description": "Dado: 0 < a - de ≤ 1.60, 0 ≤ lrf_m ≤ a - de y frf entero ≥ 0\nCuando: lrf_m = 0 con frf ≠ 0, o lrf_m > 0 con frf ≠ floor(LRF_cm / 5) + 1\nEntonces: emite alerta en frf.",
+      "columns": [
+        "frf"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.frac_nat.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1 y 0.",
+      "columns": [
+        "frac_nat",
+        "VACIO"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "frac_nat"
+    },
+    "lgg.frac_nat.COD.2": {
+      "description": "Cuando: frac_nat < 0 y frac_nat ≠ -1\nEntonces: emite alerta en frac_nat (prevalece sobre decimal si ambos fallan).",
+      "columns": [
+        "frac_nat",
+        "ALERTA"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "frac_nat"
+    },
+    "lgg.frac_nat.COD.1": {
+      "description": "Cuando: no está vacío y no es entero (-1 exacto es válido)\nEntonces: emite alerta en frac_nat.",
+      "columns": [
+        "frac_nat",
+        "ALERTA"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "frac_nat"
+    },
+    "lgg.frac_nat.COD.9": {
+      "description": "Cuando: frac_nat es entero válido con 50 < frac_nat ≤ 99\nEntonces: advierte en frac_nat.",
+      "columns": [
+        "frac_nat",
+        "ADVERTENCIA"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "frac_nat"
+    },
+    "lgg.frac_nat.COD.11": {
+      "description": "Cuando: frac_nat es entero válido > 99\nEntonces: emite alerta en frac_nat.",
+      "columns": [
+        "frac_nat",
+        "ALERTA"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "frac_nat"
+    },
+    "lgg.frac_nat.COD.5": {
+      "description": "Dado: 4 conteos determinados (≥ 0 o -1)\nCuando: mezcla -1 con valores ≥ 0\nEntonces: emite una alerta en frac_nat (vacíos o inválidos van aparte).",
+      "columns": [
+        "frac_nat",
+        "ALERTA"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "frac_nat + los tres buzamientos"
+    },
+    "lgg.frac_nat.COD.4": {
+      "description": "Dado: frac_nat, frac_buz30, frac_buz60 y frac_buz90 enteros ≥ 0\nCuando: frac_buz30 + frac_buz60 + frac_buz90 ≠ frac_nat\nEntonces: emite una alerta en frac_nat (la UI resalta sin duplicar).\nFaltante, inválido o -1 → INDETERMINADO.",
+      "columns": [
+        "frac_nat",
+        "ALERTA"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "frac_nat + los tres buzamientos"
+    },
+    "lgg.frac_buz30.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1 y 0.",
+      "columns": [
+        "frac_buz30"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.frac_buz30.COD.3": {
+      "description": "Cuando: frac_buz30 < 0 y frac_buz30 ≠ -1\nEntonces: emite alerta en frac_buz30 (prevalece sobre decimal si ambos fallan).",
+      "columns": [
+        "frac_buz30"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.frac_buz30.COD.2": {
+      "description": "Cuando: no está vacío y no es entero (-1 exacto es válido)\nEntonces: emite alerta en frac_buz30.",
+      "columns": [
+        "frac_buz30"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.frac_buz30.COD.4": {
+      "description": "Cuando: frac_buz30 es entero válido con 50 < frac_buz30 ≤ 99\nEntonces: advierte en frac_buz30.",
+      "columns": [
+        "frac_buz30"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.frac_buz30.COD.6": {
+      "description": "Cuando: frac_buz30 es entero válido > 99\nEntonces: emite alerta en frac_buz30.",
+      "columns": [
+        "frac_buz30"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.frac_buz60.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1 y 0.",
+      "columns": [
+        "frac_buz60"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.frac_buz60.COD.3": {
+      "description": "Cuando: frac_buz60 < 0 y frac_buz60 ≠ -1\nEntonces: emite alerta en frac_buz60 (prevalece sobre decimal si ambos fallan).",
+      "columns": [
+        "frac_buz60"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.frac_buz60.COD.2": {
+      "description": "Cuando: no está vacío y no es entero (-1 exacto es válido)\nEntonces: emite alerta en frac_buz60.",
+      "columns": [
+        "frac_buz60"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.frac_buz60.COD.4": {
+      "description": "Cuando: frac_buz60 es entero válido con 50 < frac_buz60 ≤ 99\nEntonces: advierte en frac_buz60.",
+      "columns": [
+        "frac_buz60"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.frac_buz60.COD.6": {
+      "description": "Cuando: frac_buz60 es entero válido > 99\nEntonces: emite alerta en frac_buz60.",
+      "columns": [
+        "frac_buz60"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.frac_buz90.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1 y 0.",
+      "columns": [
+        "frac_buz90"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.frac_buz90.COD.3": {
+      "description": "Cuando: frac_buz90 < 0 y frac_buz90 ≠ -1\nEntonces: emite alerta en frac_buz90 (prevalece sobre decimal si ambos fallan).",
+      "columns": [
+        "frac_buz90"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.frac_buz90.COD.2": {
+      "description": "Cuando: no está vacío y no es entero (-1 exacto es válido)\nEntonces: emite alerta en frac_buz90.",
+      "columns": [
+        "frac_buz90"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.frac_buz90.COD.4": {
+      "description": "Cuando: frac_buz90 es entero válido con 50 < frac_buz90 ≤ 99\nEntonces: advierte en frac_buz90.",
+      "columns": [
+        "frac_buz90"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.frac_buz90.COD.6": {
+      "description": "Cuando: frac_buz90 es entero válido > 99\nEntonces: emite alerta en frac_buz90.",
+      "columns": [
+        "frac_buz90"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.lito1.OBL.1": {
+      "description": "Entonces: no debe estar vacío ni valer -1.",
+      "columns": [
+        "lito1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.lito1.COD.1": {
+      "description": "Dado: proyecto reconocido\nCuando: lito1 no está vacío ni vale -1\nEntonces: debe existir en Lito 1 del catálogo del proyecto.",
+      "columns": [
+        "lito1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.lito1.COD.3": {
+      "description": "Dado: corridas del taladro ordenadas por de ascendente y lito1 ∈ {OVD, QT} válido\nCuando: existe una corrida previa con roca firme (lito1 ∉ {OVD, QT} válido)\nEntonces: advierte en lito1.\nSi de no es válido → INDETERMINADO.",
+      "columns": [
+        "lito1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.lito1.COD.5": {
+      "description": "Dado: lito1 ∈ {OVD, QT} válido\nCuando: intemperismo = UWF, resistencia ∈ {R5, R6}, tipo_est1 ∈ {VN, BED, SZ} o tipo_est2 ∈ {VN, BED, SZ}\nEntonces: advierte en lito1 (vacíos o -1 no disparan).",
+      "columns": [
+        "lito1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.lito2.OBL.1": {
+      "description": "Entonces: no debe estar vacío ni valer -1.",
+      "columns": [
+        "lito2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.lito2.COD.1": {
+      "description": "Dado: proyecto reconocido\nCuando: lito2 no está vacío ni vale -1\nEntonces: debe existir en Lito 2 del catálogo del proyecto.",
+      "columns": [
+        "lito2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.lito2.COD.3": {
+      "description": "Dado: proyecto, lito1 y lito2 válidos\nCuando: no existe fila con (lito1, lito2) en el catálogo\nEntonces: emite alerta en lito2.\nFaltante o falla en alguna dependencia → INDETERMINADO.",
+      "columns": [
+        "lito2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.lito3.OBL.1": {
+      "description": "Entonces: no debe estar vacío ni valer -1 (\"-\" es válido si está en catálogo).",
+      "columns": [
+        "lito3"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.lito3.COD.1": {
+      "description": "Dado: proyecto reconocido\nCuando: lito3 no está vacío ni vale -1\nEntonces: debe existir en Lito 3 del catálogo del proyecto.",
+      "columns": [
+        "lito3"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.lito3.COD.3": {
+      "description": "Dado: proyecto, (lito1, lito2) combinando y lito3 válidos\nCuando: no existe (lito1, lito2, lito3) en el catálogo\nEntonces: emite alerta en lito3.\nFaltante o falla en alguna dependencia → INDETERMINADO.",
+      "columns": [
+        "lito3"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.lito3.COD.5": {
+      "description": "Dado: (lito1, lito2, lito3) válida cuyo Grupo Geológico sea INTRUSIVOS\nCuando: tipo_est1 = BED o tipo_est2 = BED\nEntonces: advierte en cada campo coincidente (tipo_est1 / tipo_est2).\nCombinación inválida → INDETERMINADO.",
+      "columns": [
+        "lito3",
+        "tipo_est1",
+        "tipo_est2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.resistencia.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "resistencia"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.resistencia.COD.1": {
+      "description": "Cuando: no está vacío\nEntonces: debe pertenecer a {R0, R1, R2, R3, R4, R5, R6, -1}.",
+      "columns": [
+        "resistencia"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.resistencia.COD.3": {
+      "description": "Dado: rec_m > 0 y lito1 ∉ {OVD, QT} válidos\nCuando: resistencia = -1\nEntonces: advierte en resistencia.\nFaltante o falla en rec_m o lito1 → INDETERMINADO.",
+      "columns": [
+        "resistencia"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.resistencia.COD.5": {
+      "description": "Dado: resistencia ∈ {R0..R6} e intemperismo ∈ {UWF, SWD, MWM, HWA, CWC, RS} válidos\nCuando: caen en ALERTA de la tabla de §15 (R0 + UWF o R2–R6 + RS)\nEntonces: emite alerta en resistencia.\nVacío, -1 o inválido en alguno → INDETERMINADO.",
+      "columns": [
+        "resistencia"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.resistencia.CRU.1": {
+      "description": "Dado: resistencia ∈ {R0..R6} e intemperismo ∈ {UWF, SWD, MWM, HWA, CWC, RS} válidos\nCuando: caen en ADVERTENCIA de la tabla de §15 (fuera de Válido y ≠ ALERTA)\nEntonces: advierte en intemperismo.\nVacío, -1 o inválido en alguno → INDETERMINADO.",
+      "columns": [
+        "resistencia",
+        "intemperismo"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.tipo_est1.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "tipo_est1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.tipo_est1.COD.1": {
+      "description": "Cuando: no está vacío\nEntonces: debe pertenecer a {JN, RF, F-10, F+10, SZ, BED, VN, CON, SE, DQ, -1}.",
+      "columns": [
+        "tipo_est1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.tipo_est1.COD.3": {
+      "description": "Dado: 0 < rec_m ≤ a - de ≤ 1.60 y lito1 ∉ {OVD, QT} válidos\nCuando: tipo_est1 = -1 y ningún conteo {frac_nat, frac_buz30, frac_buz60, frac_buz90} es > 0\nEntonces: advierte en tipo_est1.\nFaltante o falla en de, a, rec_m o lito1 → INDETERMINADO.",
+      "columns": [
+        "tipo_est1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.tipo_est1.COD.5": {
+      "description": "Dado: algún conteo en {frac_nat, frac_buz30, frac_buz60, frac_buz90} entero válido > 0\nCuando: tipo_est1 = -1\nEntonces: emite alerta en tipo_est1.",
+      "columns": [
+        "tipo_est1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.tipo_est1.COD.6": {
+      "description": "Dado: algún conteo en {frac_nat, frac_buz30, frac_buz60, frac_buz90} entero válido > 0\nCuando: tipo_est1 = SE\nEntonces: emite alerta en tipo_est1.",
+      "columns": [
+        "tipo_est1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.tipo_est1.COD.7": {
+      "description": "Dado: 0 < rec_m ≤ a - de ≤ 1.60 válidos y tipo_est1 = SE\nCuando: frac_nat = -1\nEntonces: advierte en frac_nat sin convertir -1 a 0.\nFaltante o falla en de, a o rec_m → INDETERMINADO.",
+      "columns": [
+        "tipo_est1",
+        "frac_nat"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.tipo_est1.COD.9": {
+      "description": "Dado: 0 < a - de ≤ 1.60 y rec_m = 0 válidos\nCuando: tipo_est1 = SE\nEntonces: advierte en tipo_est1.\nFaltante o falla en de, a o rec_m → INDETERMINADO.",
+      "columns": [
+        "tipo_est1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.tipo_est1.COD.10": {
+      "description": "Dado: 0 < lrf_m ≤ a - de ≤ 1.60 válido\nCuando: tipo_est1 = SE\nEntonces: advierte en lrf_m.\nFaltante o falla en de, a o lrf_m → INDETERMINADO.",
+      "columns": [
+        "tipo_est1",
+        "lrf_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.tipo_est1.COD.11": {
+      "description": "Dado: tipo_est1 = SE y abertura numérica válida\nCuando: abertura > 0\nEntonces: advierte en abertura.\nSi abertura no es numérica o es negativa ≠ -1 → INDETERMINADO.",
+      "columns": [
+        "tipo_est1",
+        "abertura"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.tipo_est1.COD.12": {
+      "description": "Dado: tipo_est1 = SE y espesor numérico válido\nCuando: espesor > 0\nEntonces: advierte en espesor.\nSi espesor no es numérica o es negativa ≠ -1 → INDETERMINADO.",
+      "columns": [
+        "tipo_est1",
+        "espesor"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.tipo_est1.COD.13": {
+      "description": "Dado: 0 < rec_m ≤ a - de ≤ 1.60 y lrf_m = 0 válidos\nCuando: tipo_est1 = F+10 o tipo_est2 = F+10\nEntonces: advierte en lrf_m.\nFaltante o falla en de, a, rec_m o lrf_m → INDETERMINADO.",
+      "columns": [
+        "tipo_est1",
+        "lrf_m"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.tipo_est1.COD.14": {
+      "description": "Dado: 0 < rec_m ≤ a - de ≤ 1.60, lrf_m = 0 y frac_nat = 0 válidos\nCuando: tipo_est1 = RF\nEntonces: advierte en tipo_est1.\nFaltante, -1 o falla en de, a, rec_m, lrf_m o frac_nat → INDETERMINADO.",
+      "columns": [
+        "tipo_est1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.tipo_est2.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "tipo_est2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.tipo_est2.COD.1": {
+      "description": "Cuando: no está vacío\nEntonces: debe pertenecer a {JN, RF, F-10, F+10, SZ, BED, VN, CON, SE, DQ, -1}.",
+      "columns": [
+        "tipo_est2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.tipo_est2.COD.3": {
+      "description": "Cuando: tipo_est2 = SE\nEntonces: emite alerta en tipo_est2 (evalúa antes que cruces con tipo_est1).",
+      "columns": [
+        "tipo_est2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.tipo_est2.COD.5": {
+      "description": "Dado: tipo_est1 = -1 válido\nCuando: tipo_est2 ∈ {JN, RF, F-10, F+10, SZ, BED, VN, CON, DQ}\nEntonces: emite alerta en tipo_est2.\nSi tipo_est1 falta o es inválido → INDETERMINADO.",
+      "columns": [
+        "tipo_est2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.tipo_est2.COD.6": {
+      "description": "Dado: tipo_est1 = SE válido\nCuando: tipo_est2 ∈ {JN, RF, F-10, F+10, SZ, BED, VN, CON, DQ}\nEntonces: emite alerta en tipo_est2.\nSi tipo_est1 falta o es inválido → INDETERMINADO.",
+      "columns": [
+        "tipo_est2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.tipo_est2.COD.7": {
+      "description": "Dado: tipo_est1 y tipo_est2 ambos en {JN, RF, F-10, F+10, SZ, BED, VN, CON, DQ}\nCuando: tipo_est1 = tipo_est2\nEntonces: emite alerta en tipo_est2 ((-1, -1) es válido).",
+      "columns": [
+        "tipo_est2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.tipo_est2.COD.8": {
+      "description": "Dado: 0 < rec_m ≤ a - de ≤ 1.60, lrf_m = 0 y frac_nat = 0 válidos\nCuando: tipo_est2 = RF\nEntonces: advierte en tipo_est2.\nFaltante, -1 o falla en de, a, rec_m, lrf_m o frac_nat → INDETERMINADO.",
+      "columns": [
+        "tipo_est2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.intemperismo.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "intemperismo"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.intemperismo.COD.1": {
+      "description": "Cuando: no está vacío\nEntonces: debe pertenecer a {UWF, SWD, MWM, HWA, CWC, RS, -1}.",
+      "columns": [
+        "intemperismo"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.intemperismo.COD.3": {
+      "description": "Dado: rec_m > 0 y lito1 ∉ {OVD, QT} válidos\nCuando: intemperismo = -1\nEntonces: advierte en intemperismo.\nFaltante o falla en rec_m o lito1 → INDETERMINADO.",
+      "columns": [
+        "intemperismo"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.intemperismo.COD.5": {
+      "description": "Dado: 0 < rec_m ≤ a - de ≤ 1.60, 0.10 ≤ rqd_m ≤ rec_m, RQD% ≤ 80 y lito1 ∉ {OVD, QT} válidos\nCuando: intemperismo = RS\nEntonces: advierte en intemperismo.\nFaltante o falla en de, a, rec_m, rqd_m o lito1 → INDETERMINADO.",
+      "columns": [
+        "intemperismo"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.intemperismo.COD.6": {
+      "description": "Dado: 0 < rec_m ≤ a - de ≤ 1.60 válido y tipo_est1 = SE\nCuando: intemperismo ∈ {CWC, RS}\nEntonces: advierte en intemperismo.\nFaltante o falla en de, a, rec_m o tipo_est1 → INDETERMINADO.",
+      "columns": [
+        "intemperismo"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.relleno1.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "relleno1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.relleno1.COD.1": {
+      "description": "Cuando: no está vacío\nEntonces: debe pertenecer a {ca, sand, ch, cl, gy, RXF, FBX, GOU, PAT, SIO, QZ, SU, OX, ep, cwf, -1}.",
+      "columns": [
+        "relleno1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.relleno1.COD.3": {
+      "description": "Dado: rec_m > 0, lito1 ∉ {OVD, QT} y tipo_est1 ≠ SE válidos\nCuando: relleno1 = -1\nEntonces: advierte en relleno1.\nFaltante o falla en rec_m, lito1 o tipo_est1 → INDETERMINADO.",
+      "columns": [
+        "relleno1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.relleno1.COD.5": {
+      "description": "Dado: intemperismo ∈ {CWC, RS} válido\nCuando: relleno1 = cwf\nEntonces: advierte en relleno1.\nFaltante, -1 o falla en intemperismo → INDETERMINADO.",
+      "columns": [
+        "relleno1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.relleno1.COD.6": {
+      "description": "Dado: tipo_est1 = SE válido\nCuando: relleno1 ∈ {ca, sand, ch, cl, gy, RXF, FBX, GOU, PAT, SIO, QZ, SU, OX, ep}\nEntonces: advierte en relleno1.\nFaltante o falla en tipo_est1 → INDETERMINADO.",
+      "columns": [
+        "relleno1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.relleno1.COD.7": {
+      "description": "Dado: espesor > 0 numérico válido\nCuando: relleno1 ∈ {cwf, -1}\nEntonces: advierte en relleno1.\nFaltante, -1 o negativo inválido en espesor → INDETERMINADO.",
+      "columns": [
+        "relleno1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.relleno2.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "relleno2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.relleno2.COD.1": {
+      "description": "Cuando: no está vacío\nEntonces: debe pertenecer a {ca, sand, ch, cl, gy, RXF, FBX, GOU, PAT, SIO, QZ, SU, OX, ep, cwf, -1}.",
+      "columns": [
+        "relleno2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.relleno2.COD.3": {
+      "description": "Cuando: relleno2 = cwf\nEntonces: emite alerta en relleno2 (evalúa antes que cruces con relleno1).",
+      "columns": [
+        "relleno2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.relleno2.COD.5": {
+      "description": "Dado: relleno1 = -1 válido\nCuando: relleno2 ∈ {ca, sand, ch, cl, gy, RXF, FBX, GOU, PAT, SIO, QZ, SU, OX, ep}\nEntonces: emite alerta en relleno2.\nSi relleno1 falta o es inválido → INDETERMINADO.",
+      "columns": [
+        "relleno2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.relleno2.COD.6": {
+      "description": "Dado: relleno1 = cwf válido\nCuando: relleno2 ∈ {ca, sand, ch, cl, gy, RXF, FBX, GOU, PAT, SIO, QZ, SU, OX, ep}\nEntonces: emite alerta en relleno2.\nSi relleno1 falta o es inválido → INDETERMINADO.",
+      "columns": [
+        "relleno2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.relleno2.COD.7": {
+      "description": "Dado: relleno1 y relleno2 ambos en {ca, sand, ch, cl, gy, RXF, FBX, GOU, PAT, SIO, QZ, SU, OX, ep}\nCuando: coinciden tras normalizar grafía\nEntonces: emite alerta en relleno2 ((-1, -1) es válido).",
+      "columns": [
+        "relleno2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.abertura.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "abertura"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.abertura.COD.3": {
+      "description": "Cuando: no está vacío\nEntonces: debe ser número ≥ 0 o -1 exacto.",
+      "columns": [
+        "abertura"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.abertura.COD.4": {
+      "description": "Dado: rec_m > 0, lito1 ∉ {OVD, QT} y tipo_est1 ≠ SE válidos\nCuando: abertura = -1\nEntonces: advierte en abertura.\nFaltante o falla en rec_m, lito1 o tipo_est1 → INDETERMINADO.",
+      "columns": [
+        "abertura"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.abertura.COD.6": {
+      "description": "Dado: 0 < a - de ≤ 1.60 y abertura ≥ 0 válidos\nCuando: abertura > (a - de) × 1000\nEntonces: advierte en abertura.\nFaltante, -1 o falla en de, a o abertura → INDETERMINADO.",
+      "columns": [
+        "abertura"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.abertura.COD.7": {
+      "description": "Dado: abertura y espesor > 0 válidos\nCuando: abertura = 0\nEntonces: advierte en abertura.\nFaltante, -1 o falla en abertura o espesor → INDETERMINADO.",
+      "columns": [
+        "abertura"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.abertura.COD.8": {
+      "description": "Dado: rec_m > 0, tipo_est1 ≠ SE y relleno1 mineral válidos (∈ {ca, sand, ch, cl, gy, RXF, FBX, GOU, PAT, SIO, QZ, SU, OX, ep})\nCuando: abertura = 0\nEntonces: advierte en abertura.\nFaltante, -1 o falla en algún campo requerido → INDETERMINADO.",
+      "columns": [
+        "abertura"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.espesor.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "espesor"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.espesor.COD.3": {
+      "description": "Cuando: no está vacío\nEntonces: debe ser número ≥ 0 o -1 exacto.",
+      "columns": [
+        "espesor"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.espesor.COD.4": {
+      "description": "Dado: rec_m > 0, lito1 ∉ {OVD, QT} y tipo_est1 ≠ SE válidos\nCuando: espesor = -1\nEntonces: advierte en espesor.\nFaltante o falla en rec_m, lito1 o tipo_est1 → INDETERMINADO.",
+      "columns": [
+        "espesor"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.espesor.COD.6": {
+      "description": "Dado: abertura ≥ 0, espesor ≥ 0 y tipo_est1, tipo_est2 válidos con ninguno en {RF, F-10, F+10, SZ, BED, VN}\nCuando: espesor > abertura\nEntonces: emite alerta en espesor.\nFaltante, -1 o falla en algún campo requerido → INDETERMINADO.",
+      "columns": [
+        "espesor"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.espesor.COD.7": {
+      "description": "Dado: 0 < a - de ≤ 1.60 y espesor ≥ 0 válidos\nCuando: espesor > (a - de) × 1000\nEntonces: advierte en espesor.\nFaltante, -1 o falla en de, a o espesor → INDETERMINADO.",
+      "columns": [
+        "espesor"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.espesor.COD.8": {
+      "description": "Dado: rec_m > 0, tipo_est1 ≠ SE y relleno1 mineral válidos (∈ {ca, sand, ch, cl, gy, RXF, FBX, GOU, PAT, SIO, QZ, SU, OX, ep})\nCuando: espesor = 0\nEntonces: advierte en espesor.\nFaltante, -1 o falla en algún campo requerido → INDETERMINADO.",
+      "columns": [
+        "espesor"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.espesor.COD.9": {
+      "description": "Dado: abertura y espesor válidos\nCuando: uno vale -1 y el otro es ≥ 0\nEntonces: advierte en el campo con -1.\nFaltante o falla en alguno → INDETERMINADO.",
+      "columns": [
+        "abertura",
+        "espesor"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rugosidad.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "rugosidad"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rugosidad.COD.2": {
+      "description": "Cuando: no está vacío\nEntonces: debe ser entero en {1, 2, 3, 4, 5, 6, 7, 8, 9} o -1 (acepta 4.0; rechaza 0, decimales no enteros, > 9, negativos ≠ -1 y texto).",
+      "columns": [
+        "rugosidad"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.rugosidad.COD.3": {
+      "description": "Dado: rec_m > 0, lito1 ∉ {OVD, QT} y tipo_est1 ≠ SE válidos\nCuando: rugosidad = -1\nEntonces: advierte en rugosidad.\nFaltante o falla en rec_m, lito1 o tipo_est1 → INDETERMINADO.",
+      "columns": [
+        "rugosidad"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.jrc10.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "jrc10"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.jrc10.COD.3": {
+      "description": "Cuando: no está vacío\nEntonces: debe ser número entre 0 y 20, o -1 exacto.",
+      "columns": [
+        "jrc10"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.jrc10.COD.4": {
+      "description": "Dado: rec_m > 0, lito1 ∉ {OVD, QT} y tipo_est1 ≠ SE válidos\nCuando: jrc10 = -1\nEntonces: advierte en jrc10.\nFaltante o falla en rec_m, lito1 o tipo_est1 → INDETERMINADO.",
+      "columns": [
+        "jrc10"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.jrc10.COD.6": {
+      "description": "Dado: rugosidad ∈ {1..9} y 0 ≤ jrc10 ≤ 20 válidos\nCuando: jrc10 no coincide con la tabla Rug./JRC para esa rugosidad\nEntonces: advierte en jrc10.\nFaltante, -1 o falla en alguno → INDETERMINADO.",
+      "columns": [
+        "jrc10"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.jrc10.COD.7": {
+      "description": "Dado: rugosidad y jrc10 válidos (-1 o ≥ 0)\nCuando: uno vale -1 y el otro es ≥ 0 (1..9 o 0..20)\nEntonces: advierte en el campo con -1.\nFaltante o falla en alguno → INDETERMINADO.",
+      "columns": [
+        "rugosidad",
+        "jrc10",
+        "campo"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.agua_obs.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "agua_obs"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.agua_obs.COD.1": {
+      "description": "Cuando: no está vacío\nEntonces: debe pertenecer a {CDC, DPH, WTM, DGE, FGF, -1}.",
+      "columns": [
+        "agua_obs"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.agua_obs.COD.3": {
+      "description": "Dado: rec_m > 0 y lito1 ∉ {OVD, QT} válidos (incluso con tipo_est1 = SE)\nCuando: agua_obs = -1\nEntonces: advierte en agua_obs.\nFaltante o falla en rec_m o lito1 → INDETERMINADO.",
+      "columns": [
+        "agua_obs"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.turno.LIM.1": {
+      "description": "Dado: Excel con columna Turno\nCuando: no está vacío\nEntonces: debe pertenecer a {D, N, TD, TN} tras recortar espacios y pasar a mayúsculas (-1 y otro texto no valen).",
+      "columns": [
+        "turno"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Back"
+    },
+    "lgg.comentarios.COD.2": {
+      "description": "Cuando: no está vacío y vale -1\nEntonces: advierte en comentarios.",
+      "columns": [
+        "comentarios"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.geologo.OBL.1": {
+      "description": "Entonces: no debe estar vacío ni valer -1.",
+      "columns": [
+        "geologo"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.geologo.LIM.1": {
+      "description": "Cuando: no está vacío ni vale -1 tras recortar espacios\nEntonces: no debe ser solo números ni superar 25 caracteres.",
+      "columns": [
+        "geologo"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.campana.OBL.1": {
+      "description": "Entonces: no debe estar vacío ni valer -1.",
+      "columns": [
+        "campana"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.campana.LIM.1": {
+      "description": "Cuando: no está vacío ni vale -1 tras recortar espacios\nEntonces: debe ser año entero de 4 dígitos entre 2000 y 2035 (admite \"Campaña YYYY\"; negativos, cero, decimales y texto no valen).",
+      "columns": [
+        "campana"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.campana.CRU.1": {
+      "description": "Dado: corridas válidas del mismo taladro\nCuando: registran más de una campaña distinta\nEntonces: advierte en campana.\nFaltante, inválido o -1 → INDETERMINADO.",
+      "columns": [
+        "campana"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.taladro.OBL.1": {
+      "description": "Entonces: no debe estar vacío ni valer -1.",
+      "columns": [
+        "taladro"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.taladro.CRU.1": {
+      "description": "Dado: taladro no vacío ni -1\nCuando: no existe ninguna corrida declarada en LGG para ese taladro\nEntonces: emite alerta en taladro.\nFaltante o -1 en taladro → INDETERMINADO.",
+      "columns": [
+        "taladro"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.de.OBL.1": {
+      "description": "Entonces: no debe estar vacío ni valer -1 (0.00 es válido).",
+      "columns": [
+        "de"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.de.COD.1": {
+      "description": "Cuando: no está vacío ni vale -1\nEntonces: debe ser número ≥ 0.",
+      "columns": [
+        "de"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.de.CRU.1": {
+      "description": "Dado: fila anterior y actual del mismo taladro con cotas válidas\nCuando: max(de[i-1], de[i]) < min(a[i-1], a[i]) (extremos iguales no solapan)\nEntonces: emite alerta en de[i].\nSi falta o falla alguna cota → INDETERMINADO.",
+      "columns": [
+        "de",
+        "i"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.de.CRU.3": {
+      "description": "Dado: taladro con corridas LGG y 0 ≤ de < a válidos sin coincidencia exacta en LGG\nCuando: [de, a] solapa con 1 sola corrida LGG y queda dentro de ella (L_de ≤ de y a ≤ L_a, con (de, a) ≠ (L_de, L_a))\nEntonces: emite alerta en de.\nFaltante o falla en taladro, de o a → INDETERMINADO.",
+      "columns": [
+        "de"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.de.CRU.5": {
+      "description": "Dado: taladro con corridas LGG y 0 ≤ de < a válidos sin coincidencia exacta en LGG\nCuando: [de, a] solapa con 1 sola corrida LGG pero sobresale de algún extremo (de < L_de o a > L_a)\nEntonces: emite alerta en de.\nFaltante o falla en taladro, de o a → INDETERMINADO.",
+      "columns": [
+        "de"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.de.CRU.7": {
+      "description": "Dado: taladro con corridas LGG y 0 ≤ de < a válidos\nCuando: [de, a] no solapa con ninguna corrida declarada en LGG del taladro\nEntonces: emite alerta en de.\nFaltante o falla en taladro, de o a → INDETERMINADO.",
+      "columns": [
+        "de"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.a.OBL.1": {
+      "description": "Entonces: no debe estar vacío ni valer -1 (0.00 es válido).",
+      "columns": [
+        "a"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.a.COD.1": {
+      "description": "Cuando: no está vacío ni vale -1\nEntonces: debe ser número ≥ 0.",
+      "columns": [
+        "a"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.a.CRU.1": {
+      "description": "Dado: de y a válidos con a > de\nCuando: a - de > 1.60\nEntonces: emite alerta en a.",
+      "columns": [
+        "a"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.profundidad.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1 (0.00 es válido).",
+      "columns": [
+        "profundidad"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.profundidad.COD.2": {
+      "description": "Cuando: no está vacío ni vale -1\nEntonces: debe ser número ≥ 0.",
+      "columns": [
+        "profundidad"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.profundidad.COD.3": {
+      "description": "Dado: lito1 en catálogo del proyecto y tipo_estructura válido (no vacío, incluido -1)\nCuando: profundidad = -1, tipo_estructura ≠ SE y lito1 ∉ {OVD, QT}\nEntonces: emite alerta en profundidad (-1 solo se admite en tramos SE o cobertura OVD/QT).\nVacío o fuera de catálogo en lito1 o tipo_estructura → INDETERMINADO.",
+      "columns": [
+        "profundidad"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.profundidad.CRU.1": {
+      "description": "Dado: 0 ≤ de < a y profundidad ≥ 0 válidos\nCuando: profundidad < de o profundidad > a (profundidad = de y profundidad = a son válidos)\nEntonces: emite alerta en profundidad.\nFaltante, -1 o falla en de, a o profundidad → INDETERMINADO.",
+      "columns": [
+        "profundidad"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.profundidad.CRU.3": {
+      "description": "Dado: taladro con corridas LGG (max_a_LGG > 0) y profundidad ≥ 0 válido\nCuando: profundidad > max_a_LGG\nEntonces: emite alerta en profundidad.\nFaltante, -1 o falla en taladro o profundidad → INDETERMINADO.",
+      "columns": [
+        "profundidad"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.profundidad.CRU.5": {
+      "description": "Dado: taladro con corridas LGG y 0 ≤ profundidad ≤ max_a_LGG válido\nCuando: ninguna corrida LGG cumple L_de ≤ profundidad ≤ L_a (hueco entre corridas)\nEntonces: emite alerta en profundidad.\nFaltante, -1 o falla en taladro o profundidad → INDETERMINADO.",
+      "columns": [
+        "profundidad"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.profundidad.CRU.7": {
+      "description": "Dado: fila posterior del mismo taladro con profundidad ≥ 0, tipo_estructura ∉ {-1} y ángulos alfa, beta válidos\nCuando: coincide (taladro, profundidad a 2 dec., tipo_estructura, alfa a 1 dec., beta a 1 dec.) con otra fila anterior\nEntonces: advierte en profundidad de la fila duplicada.\nFaltante, -1 o falla en algún campo clave → INDETERMINADO.",
+      "columns": [
+        "profundidad"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.lito1.OBL.1": {
+      "description": "Entonces: no debe estar vacío ni valer -1.",
+      "columns": [
+        "lito1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.lito1.COD.1": {
+      "description": "Dado: proyecto reconocido\nCuando: lito1 no está vacío ni vale -1\nEntonces: debe existir en Lito 1 del catálogo del proyecto.",
+      "columns": [
+        "lito1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.lito1.COD.3": {
+      "description": "Dado: corridas del taladro ordenadas por de ascendente y lito1 ∈ {OVD, QT} válido\nCuando: existe una corrida previa con roca firme (lito1 ∉ {OVD, QT} válido)\nEntonces: advierte en lito1.\nSi de no es válido → INDETERMINADO.",
+      "columns": [
+        "lito1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.lito1.CRU.1": {
+      "description": "Dado: tramo (de, a) coincide exactamente con una corrida LGG del taladro, y ambas tríadas (lito1, lito2, lito3) de Estructural y LGG son válidas\nCuando: (lito1, lito2, lito3) en Estructural ≠ (lito1, lito2, lito3) de esa corrida LGG\nEntonces: advierte en lito1.\nSin coincidencia exacta (de, a) en LGG, o tríada faltante/inválida → INDETERMINADO.",
+      "columns": [
+        "lito1"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.lito2.OBL.1": {
+      "description": "Entonces: no debe estar vacío ni valer -1.",
+      "columns": [
+        "lito2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.lito2.COD.1": {
+      "description": "Dado: proyecto reconocido\nCuando: lito2 no está vacío ni vale -1\nEntonces: debe existir en Lito 2 del catálogo del proyecto.",
+      "columns": [
+        "lito2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.lito2.COD.3": {
+      "description": "Dado: proyecto, lito1 y lito2 válidos\nCuando: no existe fila con (lito1, lito2) en el catálogo\nEntonces: emite alerta en lito2.\nFaltante o falla en alguna dependencia → INDETERMINADO.",
+      "columns": [
+        "lito2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.lito3.OBL.1": {
+      "description": "Entonces: no debe estar vacío ni valer -1 (\"-\" es válido si está en catálogo).",
+      "columns": [
+        "lito3"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.lito3.COD.1": {
+      "description": "Dado: proyecto reconocido\nCuando: lito3 no está vacío ni vale -1\nEntonces: debe existir en Lito 3 del catálogo del proyecto.",
+      "columns": [
+        "lito3"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.lito3.COD.3": {
+      "description": "Dado: proyecto, (lito1, lito2) combinando y lito3 válidos\nCuando: no existe (lito1, lito2, lito3) en el catálogo\nEntonces: emite alerta en lito3.\nFaltante o falla en alguna dependencia → INDETERMINADO.",
+      "columns": [
+        "lito3"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.lito3.COD.5": {
+      "description": "Dado: (lito1, lito2, lito3) válida cuyo Grupo Geológico sea INTRUSIVOS\nCuando: tipo_est1 = BED o tipo_est2 = BED\nEntonces: advierte en cada campo coincidente (tipo_est1 / tipo_est2).\nCombinación inválida → INDETERMINADO.",
+      "columns": [
+        "lito3",
+        "tipo_est1",
+        "tipo_est2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.tipo_estructura.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "tipo_estructura"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.tipo_estructura.COD.1": {
+      "description": "Cuando: no está vacío\nEntonces: debe pertenecer a {JN, RF, F-10, F+10, SZ, BED, VN, CON, SE, DQ, -1}.",
+      "columns": [
+        "tipo_estructura"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.tipo_estructura.COD.3": {
+      "description": "Dado: lito1 ∉ {OVD, QT} válido\nCuando: tipo_estructura = -1\nEntonces: advierte en tipo_estructura.\nFaltante o falla en lito1 → INDETERMINADO.",
+      "columns": [
+        "tipo_estructura"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.tipo_estructura.CRU.1": {
+      "description": "Dado: tipo_estructura = SE\nCuando: algún campo en {alfa, beta, dip, azimuth} es numérico válido ≥ 0\nEntonces: advierte en cada ángulo afectado (alfa / beta / dip / azimuth).\nFaltante o falla en tipo_estructura → INDETERMINADO; ángulo faltante o inválido → INDETERMINADO en ese campo (-1 es válido).",
+      "columns": [
+        "tipo_estructura",
+        "alfa",
+        "beta",
+        "dip",
+        "azimuth"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.alfa.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "alfa"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.alfa.COD.1": {
+      "description": "Cuando: no está vacío\nEntonces: debe ser número en [0, 90] o -1 exacto.",
+      "columns": [
+        "alfa"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.alfa.COD.2": {
+      "description": "Dado: 0 ≤ alfa ≤ 90 válido\nCuando: alfa tiene parte decimal distinta de .00\nEntonces: advierte en alfa.\nVacío, -1 o fuera de [0, 90] → INDETERMINADO.",
+      "columns": [
+        "alfa"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.alfa.COD.3": {
+      "description": "Dado: lito1 ∉ {OVD, QT} y tipo_estructura ∈ {JN, F-10, F+10, SZ, BED, VN, CON, DQ} válidos\nCuando: alfa = -1\nEntonces: advierte en alfa (RF, SE, -1, OVD y QT no disparan esta regla).\nFaltante o falla en lito1 o tipo_estructura, o tipo_estructura = -1 → INDETERMINADO.",
+      "columns": [
+        "alfa"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.beta.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "beta"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.beta.COD.1": {
+      "description": "Cuando: no está vacío\nEntonces: debe ser número en [0, 360] o -1 exacto.",
+      "columns": [
+        "beta"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.beta.COD.2": {
+      "description": "Dado: 0 ≤ beta ≤ 360 válido\nCuando: beta tiene parte decimal distinta de .00\nEntonces: advierte en beta.\nVacío, -1 o fuera de [0, 360] → INDETERMINADO.",
+      "columns": [
+        "beta"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.beta.CRU.1": {
+      "description": "Dado: alfa y beta en dominio válido (-1 o ≥ 0)\nCuando: beta ≥ 0 y alfa = -1\nEntonces: advierte en beta.\nFaltante o fuera de rango en alfa o beta → INDETERMINADO.",
+      "columns": [
+        "beta"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.dip.COD.1": {
+      "description": "Cuando: no está vacío\nEntonces: debe ser número en [0, 90] o -1 exacto (admite decimales).",
+      "columns": [
+        "dip"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.dip.CRU.1": {
+      "description": "Dado: 0 ≤ alfa ≤ 90 válido y dip válido (vacío, -1 o en rango)\nCuando: dip está vacío o vale -1\nEntonces: advierte en dip.\nalfa vacío, -1 o inválido, o dip fuera de rango → INDETERMINADO.",
+      "columns": [
+        "dip"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.dip.CRU.3": {
+      "description": "Dado: alfa en dominio válido (-1 o [0, 90]) y 0 ≤ dip ≤ 90 válido\nCuando: alfa = -1 y dip ≥ 0\nEntonces: advierte en dip.\nalfa vacío o inválido, o dip vacío/-1/inválido → INDETERMINADO.",
+      "columns": [
+        "dip"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.azimuth.COD.1": {
+      "description": "Cuando: no está vacío\nEntonces: debe ser número en [0, 360] o -1 exacto (admite decimales).",
+      "columns": [
+        "azimuth"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.azimuth.CRU.1": {
+      "description": "Dado: 0 ≤ beta ≤ 360 válido y azimuth válido (vacío, -1 o en rango)\nCuando: azimuth está vacío o vale -1\nEntonces: advierte en azimuth.\nbeta vacío, -1 o inválido, o azimuth fuera de rango → INDETERMINADO.",
+      "columns": [
+        "azimuth"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.azimuth.CRU.3": {
+      "description": "Dado: beta en dominio válido (-1 o [0, 360]) y 0 ≤ azimuth ≤ 360 válido\nCuando: beta = -1 y azimuth ≥ 0\nEntonces: advierte en azimuth.\nbeta vacío o inválido, o azimuth vacío/-1/inválido → INDETERMINADO.",
+      "columns": [
+        "azimuth"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.forma.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "forma"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.forma.COD.1": {
+      "description": "Cuando: no está vacío\nEntonces: debe ser entero en {1, 2, 3, 4, 5, 6} o -1 exacto.",
+      "columns": [
+        "forma"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.forma.COD.2": {
+      "description": "Dado: lito1 ∉ {OVD, QT} y tipo_estructura ≠ SE válidos\nCuando: forma = -1\nEntonces: advierte en forma.\nFaltante o falla en lito1 o tipo_estructura → INDETERMINADO.",
+      "columns": [
+        "forma"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.forma.COD.4": {
+      "description": "Dado: rugosidad ∈ {1..9} y forma ∈ {1..6} válidos\nCuando: forma no pertenece al conjunto permitido por la tabla Rugosidad × Forma para esa rugosidad\nEntonces: advierte en forma. (Nota: corregir STRUCT_FORMA_JRC10 en qaQcRules.ts, que actualmente invierte esta tabla sobre forma × jrc10).\nFaltante, -1 o fuera de catálogo en alguno → INDETERMINADO.",
+      "columns": [
+        "forma"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.forma.COD.5": {
+      "description": "Dado: forma (-1 o 1..6) y rugosidad (-1 o 1..9) en dominio válido\nCuando: uno vale -1 y el otro es positivo\nEntonces: advierte en el campo con -1.\nFaltante o fuera de catálogo en alguno → INDETERMINADO.",
+      "columns": [
+        "forma",
+        "rugosidad",
+        "campo"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.rugosidad.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "rugosidad"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.rugosidad.COD.1": {
+      "description": "Cuando: no está vacío\nEntonces: debe ser entero en {1, 2, 3, 4, 5, 6, 7, 8, 9} o -1 exacto.",
+      "columns": [
+        "rugosidad"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.rugosidad.COD.2": {
+      "description": "Dado: rec_m > 0, lito1 ∉ {OVD, QT} y tipo_est1 ≠ SE válidos\nCuando: rugosidad = -1\nEntonces: advierte en rugosidad.\nFaltante o falla en rec_m, lito1 o tipo_est1 → INDETERMINADO.",
+      "columns": [
+        "rugosidad"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.jrc10.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "jrc10"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.jrc10.COD.1": {
+      "description": "Cuando: no está vacío\nEntonces: debe ser número en [0, 20] o -1 exacto.",
+      "columns": [
+        "jrc10"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.jrc10.COD.2": {
+      "description": "Cuando: no está vacío\nEntonces: debe ser número entre 0 y 20, o -1 exacto.",
+      "columns": [
+        "jrc10"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.jrc10.COD.4": {
+      "description": "Dado: rugosidad ∈ {1..9} y 0 ≤ jrc10 ≤ 20 válidos\nCuando: jrc10 no coincide con la tabla Rug./JRC para esa rugosidad\nEntonces: advierte en jrc10.\nFaltante, -1 o falla en alguno → INDETERMINADO.",
+      "columns": [
+        "jrc10"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.jrc10.COD.5": {
+      "description": "Dado: rugosidad y jrc10 válidos (-1 o ≥ 0)\nCuando: uno vale -1 y el otro es ≥ 0 (1..9 o 0..20)\nEntonces: advierte en el campo con -1.\nFaltante o falla en alguno → INDETERMINADO.",
+      "columns": [
+        "rugosidad",
+        "jrc10",
+        "campo"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.abertura.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "abertura"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.abertura.COD.1": {
+      "description": "Cuando: no está vacío ni vale -1\nEntonces: debe ser número ≥ 0.",
+      "columns": [
+        "abertura"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.abertura.COD.2": {
+      "description": "Cuando: no está vacío\nEntonces: debe ser número ≥ 0 o -1 exacto.",
+      "columns": [
+        "abertura"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.abertura.CRU.1": {
+      "description": "Dado: abertura y espesor > 0 válidos\nCuando: abertura = 0\nEntonces: advierte en abertura.\nFaltante, -1 o falla en abertura o espesor → INDETERMINADO.",
+      "columns": [
+        "abertura"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.abertura.CRU.3": {
+      "description": "Dado: tipo_estructura = SE y abertura ≥ 0 válidos\nCuando: abertura > 0\nEntonces: advierte en abertura.\nFaltante, -1 o falla en alguno → INDETERMINADO.",
+      "columns": [
+        "abertura"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.abertura.CRU.5": {
+      "description": "Dado: abertura = 0 y espesor > 0 válidos\nCuando: coexisten en la misma fila\nEntonces: advierte en abertura.\nFaltante, -1 o negativo inválido en alguno → INDETERMINADO.",
+      "columns": [
+        "abertura"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.abertura.CRU.7": {
+      "description": "Dado: abertura = 0, tipo_estructura ≠ SE y relleno1 ∈ {ca, sand, ch, cl, gy, RXF, FBX, GOU, PAT, SIO, QZ, SU, OX, ep} válidos\nCuando: existe un relleno mineral (excluidos cwf y -1)\nEntonces: advierte en abertura.\nFaltante, -1 o falla en alguno → INDETERMINADO.",
+      "columns": [
+        "abertura"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.weathering.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "weathering"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.weathering.COD.1": {
+      "description": "Cuando: no está vacío\nEntonces: debe pertenecer a {UWF, SWD, MWM, HWA, CWC, RS, -1}.",
+      "columns": [
+        "weathering"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.weathering.COD.2": {
+      "description": "Dado: lito1 ∉ {OVD, QT} válido\nCuando: weathering = -1\nEntonces: advierte en weathering (aplica también con tipo_estructura = SE).\nFaltante o falla en lito1 → INDETERMINADO.",
+      "columns": [
+        "weathering"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.weathering.CRU.1": {
+      "description": "Dado: tipo_estructura = SE y weathering ∈ {UWF, SWD, MWM, HWA, CWC, RS} válidos\nCuando: weathering ∈ {CWC, RS}\nEntonces: advierte en weathering.\nFaltante, -1 o inválido en alguno → INDETERMINADO.",
+      "columns": [
+        "weathering"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.espesor.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "espesor"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.espesor.COD.1": {
+      "description": "Cuando: no está vacío ni vale -1\nEntonces: debe ser número ≥ 0.",
+      "columns": [
+        "espesor"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.espesor.COD.2": {
+      "description": "Cuando: no está vacío\nEntonces: debe ser número ≥ 0 o -1 exacto.",
+      "columns": [
+        "espesor"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.espesor.CRU.1": {
+      "description": "Dado: 0 < a - de ≤ 1.60 y espesor ≥ 0 válidos\nCuando: espesor > (a - de) × 1000\nEntonces: advierte en espesor.\nFaltante, -1 o falla en de, a o espesor → INDETERMINADO.",
+      "columns": [
+        "espesor"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.espesor.CRU.3": {
+      "description": "Dado: abertura y espesor válidos\nCuando: uno vale -1 y el otro es ≥ 0\nEntonces: advierte en el campo con -1.\nFaltante o falla en alguno → INDETERMINADO.",
+      "columns": [
+        "abertura",
+        "espesor"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.espesor.CRU.5": {
+      "description": "Dado: espesor = 0, tipo_estructura ≠ SE y relleno1 ∈ {ca, sand, ch, cl, gy, RXF, FBX, GOU, PAT, SIO, QZ, SU, OX, ep} válidos\nCuando: existe relleno mineral (excluidos cwf y -1)\nEntonces: advierte en espesor.\nFaltante, -1 o falla en alguno → INDETERMINADO.",
+      "columns": [
+        "espesor"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.espesor.CRU.7": {
+      "description": "Dado: abertura (-1 o ≥ 0) y espesor (-1 o ≥ 0) en dominio válido\nCuando: uno vale -1 y el otro es ≥ 0\nEntonces: advierte en el campo con -1.\nFaltante o negativo inválido en alguno → INDETERMINADO.",
+      "columns": [
+        "abertura",
+        "espesor",
+        "campo"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.espesor.CRU.9": {
+      "description": "Dado: 0 ≤ de < a y espesor ≥ 0 válidos\nCuando: espesor > (a - de)  1000\nEntonces: advierte en espesor.\nFaltante, -1 o inválido en de, a o espesor → INDETERMINADO.*",
+      "columns": [
+        "espesor"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.relleno1.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "relleno1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.relleno1.COD.1": {
+      "description": "Cuando: no está vacío\nEntonces: debe pertenecer a {ca, sand, ch, cl, gy, RXF, FBX, GOU, PAT, SIO, QZ, SU, OX, ep, cwf, -1}.",
+      "columns": [
+        "relleno1"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.relleno1.COD.2": {
+      "description": "Dado: rec_m > 0, lito1 ∉ {OVD, QT} y tipo_est1 ≠ SE válidos\nCuando: relleno1 = -1\nEntonces: advierte en relleno1.\nFaltante o falla en rec_m, lito1 o tipo_est1 → INDETERMINADO.",
+      "columns": [
+        "relleno1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.relleno1.CRU.1": {
+      "description": "Dado: tipo_est1 = SE válido\nCuando: relleno1 ∈ {ca, sand, ch, cl, gy, RXF, FBX, GOU, PAT, SIO, QZ, SU, OX, ep}\nEntonces: advierte en relleno1.\nFaltante o falla en tipo_est1 → INDETERMINADO.",
+      "columns": [
+        "relleno1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.relleno1.CRU.3": {
+      "description": "Dado: tipo_estructura = SE válido\nCuando: relleno1 ∈ {ca, sand, ch, cl, gy, RXF, FBX, GOU, PAT, SIO, QZ, SU, OX, ep}\nEntonces: advierte en relleno1.\nFaltante o falla en tipo_estructura → INDETERMINADO.",
+      "columns": [
+        "relleno1"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.relleno1.CRU.5": {
+      "description": "Dado: espesor > 0 numérico válido\nCuando: relleno1 ∈ {cwf, -1}\nEntonces: advierte en relleno1.\nFaltante, -1 o negativo inválido en espesor → INDETERMINADO.",
+      "columns": [
+        "relleno1"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.relleno2.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "relleno2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.relleno2.COD.1": {
+      "description": "Cuando: no está vacío\nEntonces: debe pertenecer a {ca, sand, ch, cl, gy, RXF, FBX, GOU, PAT, SIO, QZ, SU, OX, ep, cwf, -1}.",
+      "columns": [
+        "relleno2"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.relleno2.COD.2": {
+      "description": "Cuando: relleno2 = cwf\nEntonces: emite alerta en relleno2 (evalúa antes que cruces con relleno1).",
+      "columns": [
+        "relleno2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.relleno2.CRU.1": {
+      "description": "Dado: relleno1 = cwf válido\nCuando: relleno2 ∈ {ca, sand, ch, cl, gy, RXF, FBX, GOU, PAT, SIO, QZ, SU, OX, ep}\nEntonces: emite alerta en relleno2.\nSi relleno1 falta o es inválido → INDETERMINADO.",
+      "columns": [
+        "relleno2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.relleno2.CRU.3": {
+      "description": "Dado: relleno1 y relleno2 minerales válidos (≠ -1, ≠ cwf)\nCuando: relleno2 = relleno1 (normalizado)\nEntonces: emite alerta en relleno2.\nFaltante, -1, cwf o inválido en alguno → INDETERMINADO.",
+      "columns": [
+        "relleno2"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.dureza_pared.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "dureza_pared"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.dureza_pared.COD.1": {
+      "description": "Cuando: no está vacío\nEntonces: debe pertenecer a {R0, R1, R2, R3, R4, R5, R6, -1}.",
+      "columns": [
+        "dureza_pared"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.dureza_pared.COD.2": {
+      "description": "Dado: lito1 ∉ {OVD, QT} válido\nCuando: dureza_pared = -1\nEntonces: advierte en dureza_pared (aplica también con tipo_estructura = SE).\nFaltante o falla en lito1 → INDETERMINADO.",
+      "columns": [
+        "dureza_pared"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.dureza_pared.CRU.1": {
+      "description": "Dado: dureza_pared ∈ {R0..R6} y weathering ∈ {UWF..RS} válidos\nCuando: (dureza_pared = R0 y weathering = UWF) o (dureza_pared ∈ {R2..R6} y weathering = RS)\nEntonces: emite alerta en dureza_pared.\nFaltante, -1 o fuera de catálogo en alguno → INDETERMINADO.",
+      "columns": [
+        "dureza_pared"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.dureza_pared.CRU.3": {
+      "description": "Dado: dureza_pared ∈ {R0..R6} y weathering ∈ {UWF..RS} válidos\nCuando: el par no es Válido en la matriz oficial ni cae en contradicción extrema (CRU.1/.2)\nEntonces: advierte en weathering.\nFaltante, -1 o fuera de catálogo en alguno → INDETERMINADO.",
+      "columns": [
+        "dureza_pared",
+        "weathering"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.dureza_pared.CRU.5": {
+      "description": "Dado: tramo (de, a) coincide exactamente con una corrida LGG del taladro, y tanto dureza_pared como resistencia de esa corrida LGG están en {R0..R6}\nCuando: rango de dureza_pared (0..6) > rango de resistencia LGG\nEntonces: advierte en dureza_pared (sin fallback por profundidad si (de, a) no coincide exactamente con LGG).\nSin coincidencia exacta (de, a) en LGG, o alguna resistencia vacía/-1/inválida → INDETERMINADO.",
+      "columns": [
+        "dureza_pared"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.agua.OBL.1": {
+      "description": "Entonces: no debe estar vacío; acepta -1.",
+      "columns": [
+        "agua"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.agua.COD.1": {
+      "description": "Cuando: no está vacío\nEntonces: debe pertenecer a {CDC, DPH, WTM, DGE, FGF, -1}.",
+      "columns": [
+        "agua"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.agua.COD.2": {
+      "description": "Dado: lito1 ∉ {OVD, QT} válido\nCuando: agua = -1\nEntonces: advierte en agua (aplica también con tipo_estructura = SE).\nFaltante o falla en lito1 → INDETERMINADO.",
+      "columns": [
+        "agua"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.geotecnico.OBL.1": {
+      "description": "Entonces: no debe estar vacío ni valer -1.",
+      "columns": [
+        "geotecnico"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.geotecnico.COD.1": {
+      "description": "Cuando: no está vacío ni vale -1 y tiene longitud normalizada > 25\nEntonces: emite alerta en geotecnico.",
+      "columns": [
+        "geotecnico"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.geotecnico.COD.2": {
+      "description": "Cuando: no está vacío ni vale -1 y consta solo de dígitos (o número con signo/decimal)\nEntonces: emite alerta en geotecnico.",
+      "columns": [
+        "geotecnico"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.comentario.COD.1": {
+      "description": "Cuando: comentario = \"-1\" (o \"-1.0\")\nEntonces: advierte en comentario (la ausencia de observaciones debe registrarse vacía, no como -1).",
+      "columns": [
+        "comentario"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "est.campana.OBL.1": {
+      "description": "Entonces: no debe estar vacío ni valer -1.",
+      "columns": [
+        "campana"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.campana.COD.1": {
+      "description": "Cuando: no está vacío ni vale -1 tras recortar espacios\nEntonces: debe ser año entero de 4 dígitos entre 2000 y 2035 (admite \"Campaña YYYY\"; negativos, cero, decimales y texto no valen).",
+      "columns": [
+        "campana"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.campana.CRU.1": {
+      "description": "Dado: corridas válidas del mismo taladro\nCuando: registran más de una campaña distinta\nEntonces: advierte en campana.\nFaltante, inválido o -1 → INDETERMINADO.",
+      "columns": [
+        "campana"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.campana.CRU.3": {
+      "description": "Dado: tramo (de, a) coincide exactamente con una corrida LGG del taladro, y ambas campañas (EST y LGG) son enteros en [2000, 2035]\nCuando: campana_EST ≠ campana_LGG\nEntonces: advierte en campana (sin fallback por profundidad si (de, a) no coincide exactamente con LGG).\nSin coincidencia exacta (de, a) en LGG, o alguna campaña vacía/-1/inválida → INDETERMINADO.",
+      "columns": [
+        "campana"
+      ],
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "layer": "Front / Back"
+    },
+    "rmr.rmr_taladro.CRU.1": {
+      "description": "Dado: lote Back con hojas LGG y RMR cargadas\nCuando: un sondaje tiene filas en RMR pero no existe (o tiene avance 0) en LGG\nEntonces: emite alerta R307 en sondaje.\nSin hoja LGG o RMR en el lote → INDETERMINADO.",
+      "columns": [
+        "rmr_taladro",
+        "sondaje"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "Back"
+    },
+    "rmr.rmr_taladro.CRU.2": {
+      "description": "Dado: sondaje presente en LGG y RMR\nCuando: total_corridas(RMR) ≠ total_corridas(LGG)\nEntonces: emite alerta R401 sobre el taladro.\nFaltante de alguna de las dos hojas para ese taladro → INDETERMINADO.",
+      "columns": [
+        "rmr_taladro",
+        "corrida",
+        "taladro"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "Back"
+    },
+    "rmr.rmr_corrida.OBL.1": {
+      "description": "Cuando: falta sondaje, corrida, de o a, o alguno vale -1\nEntonces: emite incidencia VACIO en el campo faltante (0.00 en de es válido).",
+      "columns": [
+        "rmr_corrida",
+        "sondaje",
+        "corrida",
+        "de",
+        "a"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "Back"
+    },
+    "rmr.rmr_corrida.CRU.1": {
+      "description": "Dado: sondaje con corridas válidas en LGG y clave (corrida, de, a) válida en RMR\nCuando: la fila RMR no coincide con ninguna corrida de LGG\nEntonces: emite alerta R401 en corrida.\nFaltante de clave en RMR o LGG ausente → INDETERMINADO.",
+      "columns": [
+        "rmr_corrida",
+        "corrida"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "Back"
+    },
+    "rmr.rmr_corrida.CRU.2": {
+      "description": "Dado: fila RMR enlazada por corrida con una corrida LGG, y (de, a) numéricos válidos en ambas\nCuando: `",
+      "columns": [
+        "rmr_corrida",
+        "a_RMR",
+        "a_LGG"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "de_RMR - de_LGG"
+    },
+    "rmr.rmr_corrida.CRU.3": {
+      "description": "Dado: dos o más filas RMR del mismo sondaje con clave válida\nCuando: repiten corrida o el tramo (de, a) a 2 decimales\nEntonces: emite alerta en corrida de las filas duplicadas (propuesta de cierre sobre rmr_rules.py) .\nClave vacía o inválida → INDETERMINADO.",
+      "columns": [
+        "rmr_corrida",
+        "corrida"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "Back"
+    },
+    "rmr.rmr_herencia.LIM.1": {
+      "description": "Cuando: una celda de la fila RMR contiene #VALUE!, #REF!, #N/A, #DIV/0!, ERROR, Error, CHECK, Revisar o booleano FALSE (de CALIDAD DE ROCA en RMR = 0)\nEntonces: emite alerta en la columna afectada.",
+      "columns": [
+        "rmr_herencia",
+        "columna",
+        "error"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "Back"
+    },
+    "rmr.rmr_herencia.CRU.1": {
+      "description": "Dado: fila RMR enlazada a LGG, y campo numérico c ∈ {rec_m, rqd_m, lrf_m, frf, frac_nat, abertura_mm, jrc10, espesor_relleno} válido en LGG\nCuando: en LGG vale ≥ 0 (o -1 en abertura_mm) y el valor en RMR está vacío o difiere (`",
+      "columns": [
+        "rmr_herencia",
+        "Back"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "RMR - LGG"
+    },
+    "rmr.rmr_herencia.CRU.2": {
+      "description": "Dado: fila RMR enlazada a LGG y campo c ∈ {lito1, lito2, lito3, resistencia, tipo_estructura, rugosidad, relleno, intemperismo, campana} válido en LGG\nCuando: normalizando espacios externos y mayúsculas (y enteros para campana/rugosidad), RMR ≠ LGG (o queda vacío cuando LGG ≠ -1; o tiene código cuando LGG = -1)\nEntonces: emite alerta en esa columna.\nSin par en LGG o campo LGG vacío → INDETERMINADO.",
+      "columns": [
+        "rmr_herencia",
+        "campo",
+        "discordante"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "Back"
+    },
+    "rmr.long_corrida.LIM.1": {
+      "description": "Dado: long_corrida numérico (o a - de en UI)\nCuando: long_corrida ≤ 0 o long_corrida > 1.60\nEntonces: en Back emite alerta R425; en UI marca la fila en ERR / ERROR (rmr_fila.UI.2).\nde o a vacío/inválido → INDETERMINADO.",
+      "columns": [
+        "long_corrida"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "UI / Back"
+    },
+    "rmr.long_corrida.CAL.1": {
+      "description": "Dado: 0 ≤ de < a válidos\nEntonces: long_corrida = round_half_up(a - de, 2). En Back, si `",
+      "columns": [
+        "long_corrida",
+        "UI",
+        "Back"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "long_corrida - (a - de)"
+    },
+    "rmr.rec_pct.LIM.1": {
+      "description": "Dado: rec_m ≥ 0 y long_corrida > 0 válidos\nCuando: rec_m > long_corrida (o rec_pct > 100)\nEntonces: en Back emite alerta (igual que \"ERROR\" en Excel); en UI suspende cálculo (ERR / ERROR, \"Inconsistencia física\").\nFaltante o inválido en alguno → INDETERMINADO.",
+      "columns": [
+        "rec_pct"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "UI / Back"
+    },
+    "rmr.rec_pct.CAL.1": {
+      "description": "Dado: rec_m ≥ 0 y 0 < long_corrida con rec_m ≤ long_corrida\nEntonces: rec_pct = round_half_up((rec_m / long_corrida) * 100, 0). En Back, si `",
+      "columns": [
+        "rec_pct",
+        "UI",
+        "Back"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "rec_pct - esperado"
+    },
+    "rmr.rqd_pct.LIM.1": {
+      "description": "Dado: rqd_m ≥ 0, rec_m ≥ 0 y long_corrida > 0 válidos\nCuando: rqd_m > rec_m o rqd_m > long_corrida (o rqd_pct > 100)\nEntonces: en Back emite alerta; en UI suspende cálculo (ERR / ERROR, \"Inconsistencia física\").\nrqd_m vacío/-1 o falla en dependencias → INDETERMINADO.",
+      "columns": [
+        "rqd_pct"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "UI / Back"
+    },
+    "rmr.rqd_pct.CAL.1": {
+      "description": "Dado: 0 ≤ rqd_m ≤ rec_m y long_corrida > 0\nEntonces: rqd_pct = round_half_up((rqd_m / long_corrida) * 100, 0). En Back, si `",
+      "columns": [
+        "rqd_pct",
+        "UI",
+        "Back"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "rqd_pct - esperado"
+    },
+    "rmr.total_frac.LIM.1": {
+      "description": "Dado: total_frac numérico y frf ≥ 0, frac_nat ≥ 0 válidos\nCuando: total_frac < 0\nEntonces: emite alerta R130 en total_frac.\nDependencia raíz negativa, vacía o -1 → INDETERMINADO.",
+      "columns": [
+        "total_frac"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "Back"
+    },
+    "rmr.total_frac.CAL.1": {
+      "description": "Dado: frf ≥ 0 y frac_nat ≥ 0 válidos\nEntonces: total_frac = round_half_up(frf + frac_nat, 0). En Back, si `",
+      "columns": [
+        "total_frac",
+        "UI",
+        "Back"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "total_frac - esperado"
+    },
+    "rmr.ff_1m.LIM.1": {
+      "description": "Dado: ff_1m numérico, long_corrida > 0 y total_frac ≥ 0 válidos\nCuando: ff_1m < 0\nEntonces: emite alerta R130 en ff_1m.\nDependencia negativa, vacía o -1 → INDETERMINADO.",
+      "columns": [
+        "ff_1m"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "Back"
+    },
+    "rmr.ff_1m.CAL.1": {
+      "description": "Dado: total_frac ≥ 0 y long_corrida > 0 válidos\nEntonces: ff_1m = round_half_up(total_frac / long_corrida, 0) (cuando total_frac = 0, resulta 0). En Back, si `",
+      "columns": [
+        "ff_1m",
+        "UI",
+        "Back"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "ff_1m - esperado"
+    },
+    "rmr.espaciamiento_mm.LIM.1": {
+      "description": "Dado: espaciamiento_mm numérico, long_corrida > 0 y total_frac ≥ 0 válidos\nCuando: espaciamiento_mm < 0\nEntonces: emite alerta R130 en espaciamiento_mm.\nDependencia negativa, vacía o -1 → INDETERMINADO.",
+      "columns": [
+        "espaciamiento_mm"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "Back"
+    },
+    "rmr.espaciamiento_mm.CAL.1": {
+      "description": "Dado: total_frac ≥ 0 y long_corrida > 0 válidos\nEntonces: si total_frac > 0, espaciamiento_mm = round_half_up((long_corrida / total_frac)  1000, 0); si total_frac = 0, espaciamiento_mm = round_half_up(long_corrida  1000, 0). En Back, si `",
+      "columns": [
+        "espaciamiento_mm",
+        "UI",
+        "Back"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "espaciamiento_mm - esperado"
+    },
+    "rmr.clasificacion_relleno.CAL.1": {
+      "description": "Dado: relleno en catálogo oficial (≠ -1, normalizado sin distinguir mayúsculas/minúsculas)\nEntonces: asigna {1, 2, 3} según tabla oficial. En Back, si clasificacion_relleno ≠ clase_esperada, emite alerta R421. (Corregir RmrGrid.tsx:20-24, hoy sensible a mayúsculas).\nrelleno vacío, -1 o fuera de catálogo → INDETERMINADO.",
+      "columns": [
+        "clasificacion_relleno"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "UI / Back"
+    },
+    "rmr.presencia_agua.COD.1": {
+      "description": "Cuando: presencia_agua no está vacío ni vale -1\nEntonces: debe pertenecer a {CDC, DPH, WTM, DGE, FGF} (R114).",
+      "columns": [
+        "presencia_agua"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "Back"
+    },
+    "rmr.presencia_agua.CAL.1": {
+      "description": "Dado: a ≥ 0 y umbral NF configurado para el proyecto/libro (dry = NF - 5)\nEntonces: asigna CDC si a < NF - 5, DPH si NF - 5 ≤ a < NF, y WTM si a ≥ NF. En Back, si presencia_agua (∉ {-1, \"\"}) difiere del código teórico, emite alerta R310 (debe leer dry_threshold/nf_threshold del libro, no hardcodear 92/97).\na vacío/inválido o sin NF aplicable → INDETERMINADO.",
+      "columns": [
+        "presencia_agua"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "UI / Back"
+    },
+    "rmr.r_resistencia.CAL.1": {
+      "description": "Dado: resistencia ∈ {R0..R6} válido\nEntonces: r76_resistencia = r89_resistencia según tabla R0..R6. En Back, si difiere (o es distinto cuando resistencia está informada), emite alerta.\nresistencia vacía, -1 o inválida → INDETERMINADO.",
+      "columns": [
+        "r_resistencia",
+        "r76_resistencia",
+        "r89_resistencia"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "UI / Back"
+    },
+    "rmr.r_rqd.CAL.1": {
+      "description": "Dado: 0 ≤ rqd_pct ≤ 100 válido\nEntonces: r76_rqd = r89_rqd por polinómica cúbica redondeada a entero. En Back, si rqd_pct < 0 o > 100 o el puntaje registrado difiere del calculado, emite alerta.\nrqd_pct vacío o inválido → INDETERMINADO.",
+      "columns": [
+        "r_rqd",
+        "r76_rqd",
+        "r89_rqd"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "UI / Back"
+    },
+    "rmr.r76_espaciamiento.CAL.1": {
+      "description": "Dado: espaciamiento_mm ≥ 0 válido\nEntonces: aplica fórmula logarítmica con topes 5 (≤ 50 mm) y 30 (≥ 3000 mm). En Back, si difiere, emite alerta.\nespaciamiento_mm vacío o < 0 → INDETERMINADO.",
+      "columns": [
+        "r76_espaciamiento"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "UI / Back"
+    },
+    "rmr.r89_espaciamiento.CAL.1": {
+      "description": "Dado: 0 ≤ espaciamiento_mm ≤ 2000 válido\nEntonces: aplica curva cuadrática (< 850 mm) o lineal (850–2000 mm); si > 2000 mm, en UI capa en 20 y en Back / Excel reporta error (> 2000 mm). En Back, si difiere del calculado, emite alerta.\nespaciamiento_mm vacío o < 0 → INDETERMINADO.",
+      "columns": [
+        "r89_espaciamiento"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "UI / Back"
+    },
+    "rmr.r_abertura.CAL.1": {
+      "description": "Dado: abertura_mm ≥ 0 válido\nEntonces: calcula r76_abertura y r89_abertura por tramos (0, <0.1, 0.1–1, 1–5, >5). En Back, si difiere, emite alerta.\nabertura_mm vacío, -1 o < 0 → INDETERMINADO.",
+      "columns": [
+        "r_abertura",
+        "r76_abertura",
+        "r89_abertura"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "UI / Back"
+    },
+    "rmr.r_rugosidad.CAL.1": {
+      "description": "Dado: rugosidad ∈ {1..9} válido (y abertura_mm ≠ -1 en UI)\nEntonces: asigna puntaje '76 y '89 según tabla oficial. En Back, si difiere, emite alerta.\nrugosidad vacío, -1 o inválido → INDETERMINADO.",
+      "columns": [
+        "r_rugosidad",
+        "r76_rugosidad",
+        "r89_rugosidad"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "UI / Back"
+    },
+    "rmr.r_relleno.CAL.1": {
+      "description": "Dado: clasificacion_relleno ∈ {1, 2, 3} y espesor_relleno ≥ 0 válidos (y abertura_mm ≠ -1 en UI)\nEntonces: aplica tabla por clase y espesor (≤ 5 vs > 5 mm). En Back, si difiere, emite alerta.\nAlguno vacío, -1 o inválido → INDETERMINADO.",
+      "columns": [
+        "r_relleno",
+        "r76_relleno",
+        "r89_relleno"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "UI / Back"
+    },
+    "rmr.r_intemperismo.CAL.1": {
+      "description": "Dado: intemperismo ∈ {UWF..RS} válido (y abertura_mm ≠ -1 en UI)\nEntonces: asigna puntaje '76 y '89 según tabla oficial. En Back, si difiere, emite alerta.\nintemperismo vacío, -1 o inválido → INDETERMINADO.",
+      "columns": [
+        "r_intemperismo",
+        "r76_intemperismo",
+        "r89_intemperismo"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "UI / Back"
+    },
+    "rmr.r_persistencia.CAL.1": {
+      "description": "Dado: los 4 sub-ratings (abertura, rugosidad, relleno, intemperismo) calculados en la versión correspondiente\nEntonces: persistencia = round_half_up((r_ab + r_rug + r_rel + r_int) / 4, 0). En Back, si difiere (o falta cuando r_abertura existe), emite alerta.\nFalta r_abertura o alguno de los 4 sub-ratings → INDETERMINADO.",
+      "columns": [
+        "r_persistencia",
+        "r76_persistencia",
+        "r89_persistencia"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "UI / Back"
+    },
+    "rmr.r_juntas.LIM.2": {
+      "description": "Dado: r76_juntas o r89_juntas numérico\nCuando: < 0 o > 30\nEntonces: emite alerta R_RMR76_JUNTAS_RANGE / R_RMR89_JUNTAS_RANGE.",
+      "columns": [
+        "r_juntas",
+        "r76_juntas",
+        "r89_juntas"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "Back"
+    },
+    "rmr.r_juntas.CAL.1": {
+      "description": "Dado: al menos un sub-rating de juntas informado (con vacíos tratados como 0)\nEntonces: r_juntas = r_abertura + r_rugosidad + r_relleno + r_intemperismo + r_persistencia. En Back, si está vacío con suma > 0 o `",
+      "columns": [
+        "r_juntas",
+        "UI",
+        "Back"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "r_juntas - suma"
+    },
+    "rmr.r_agua.CAL.1": {
+      "description": "Dado: presencia_agua ∈ {CDC, DPH, WTM, DGE, FGF} y en Back r_resistencia informado\nEntonces: asigna puntaje '76 (10, 7, 7, 4, 0) y '89 (15, 10, 7, 4, 0) según el código presencia_agua de la fila (sin puntuar agua en suelos OVD sin resistencia en Excel). En Back, si difiere, emite alerta.\npresencia_agua vacío/-1/inválido o r_resistencia vacío en Excel → INDETERMINADO.",
+      "columns": [
+        "r_agua",
+        "r76_agua",
+        "r89_agua"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "UI / Back"
+    },
+    "rmr.rmr_total.LIM.1": {
+      "description": "Dado: rmr76 o rmr89 numérico\nCuando: < 0 o > 100\nEntonces: emite alerta R_RMR76_RANGE / R_RMR89_RANGE.",
+      "columns": [
+        "rmr_total",
+        "rmr76",
+        "rmr89"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "Back"
+    },
+    "rmr.rmr_total.CAL.1": {
+      "description": "Dado: al menos un componente principal informado (vacíos tratados como 0 en Excel)\nEntonces: rmr = r_resistencia + r_rqd + r_espaciamiento + r_juntas + r_agua (en '76 y '89). En Back, si difiere de rmr registrado (> 0.5) o está vacío teniendo componentes, emite alerta R_RMR76_MISMATCH / R_RMR89_MISMATCH.\nNingún componente informado → INDETERMINADO.",
+      "columns": [
+        "rmr_total",
+        "rmr76",
+        "rmr89"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "UI / Back"
+    },
+    "rmr.calidad_roca.CAL.1": {
+      "description": "Dado: 0 ≤ rmr ≤ 100 válido (evaluado independientemente en '76 y '89)\nEntonces: clasifica ≥81 Muy Buena, 61–80 Buena, 41–60 Regular, 21–40 Mala, 0–20 Muy Mala. En Back, si difiere o aparece FALSE (rmr = 0 en fórmula Excel vieja), emite alerta.\nrmr vacío o fuera de [0, 100] → INDETERMINADO.",
+      "columns": [
+        "calidad_roca",
+        "r76_calidad_roca",
+        "r89_calidad_roca"
+      ],
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "layer": "UI / Back"
+    },
+    "collar.name.OBL": {
+      "description": "Cuando: El código de taladro está vacío o en '-1'.\nEntonces: Emite error VACIO en cabecera Collar y bloquea el guardado.",
+      "columns": [
+        "name"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "collar.name.LEN": {
+      "description": "Cuando: El código de taladro supera 50 caracteres.\nEntonces: Emite ALERTA para respetar VARCHAR(50) en base de datos.",
+      "columns": [
+        "name"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "collar.proyecto.OBL": {
+      "description": "Cuando: El proyecto geológico está vacío.\nEntonces: Emite error VACIO en cabecera Collar y bloquea el guardado.",
+      "columns": [
+        "proyecto"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "collar.geologo.OBL": {
+      "description": "Cuando: El responsable geotécnico está vacío.\nEntonces: Emite error VACIO en cabecera Collar y bloquea el guardado.",
+      "columns": [
+        "geologo"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "collar.diametro.OBL": {
+      "description": "Cuando: El diámetro nominal está vacío.\nEntonces: Emite error VACIO en cabecera Collar y bloquea el guardado.",
+      "columns": [
+        "diametro"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "collar.inclinacion.OBL": {
+      "description": "Cuando: La inclinación está vacía (0° sí es válido).\nEntonces: Emite error VACIO en cabecera Collar y bloquea el guardado.",
+      "columns": [
+        "inclinacion"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "collar.inclinacion.DOM": {
+      "description": "Cuando: La inclinación está fuera del rango [-90, 90] grados.\nEntonces: Emite ALERTA y bloquea el guardado.",
+      "columns": [
+        "inclinacion"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "collar.campana.OBL": {
+      "description": "Cuando: La campaña del taladro está vacía.\nEntonces: Emite error VACIO en cabecera Collar y bloquea el guardado.",
+      "columns": [
+        "campana"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "collar.collar_este.OBL": {
+      "description": "Cuando: La coordenada Este oficial está vacía o en 0.\nEntonces: Emite error VACIO y bloquea el guardado.",
+      "columns": [
+        "collar_este"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "collar.collar_este.DOM": {
+      "description": "Cuando: La coordenada Este no es numérica o es negativa.\nEntonces: Emite ALERTA y bloquea el guardado.",
+      "columns": [
+        "collar_este"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "collar.collar_norte.OBL": {
+      "description": "Cuando: La coordenada Norte oficial está vacía o en 0.\nEntonces: Emite error VACIO y bloquea el guardado.",
+      "columns": [
+        "collar_norte"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "collar.collar_norte.DOM": {
+      "description": "Cuando: La coordenada Norte no es numérica o es negativa.\nEntonces: Emite ALERTA y bloquea el guardado.",
+      "columns": [
+        "collar_norte"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "collar.collar_cota.OBL": {
+      "description": "Cuando: La cota oficial está vacía o en 0.\nEntonces: Emite error VACIO y bloquea el guardado.",
+      "columns": [
+        "collar_cota"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "collar.collar_cota.DOM": {
+      "description": "Cuando: La cota oficial no es numérica o es negativa.\nEntonces: Emite ALERTA y bloquea el guardado.",
+      "columns": [
+        "collar_cota"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "collar.prof_final_eoh.OBL": {
+      "description": "Cuando: La profundidad final EOH está vacía.\nEntonces: Emite error VACIO y bloquea el guardado.",
+      "columns": [
+        "prof_final_eoh"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "collar.prof_final_eoh.POS": {
+      "description": "Cuando: La profundidad final EOH es <= 0 m.\nEntonces: Emite ALERTA y bloquea el guardado.",
+      "columns": [
+        "prof_final_eoh"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "COLLAR_EOH_DISCREPA_LGG": {
+      "description": "Dado: Collar con EOH válido y corridas LGG registradas.\nCuando: |EOH - max(A_LGG)| > 0.05 m.\nEntonces: Emite ADVERTENCIA comparando EOH oficial contra avance final LGG.",
+      "columns": [
+        "prof_final_eoh"
+      ],
+      "source_doc": "06_CRUCE_GENERAL_Y_EOH.md",
+      "technical_formula": "|EOH_Collar - max(a_LGG)| <= 0.05 m"
+    },
+    "survey.depth.OBL": {
+      "description": "Cuando: Una fila activa de Survey tiene profundidad vacía.\nEntonces: Emite VACIO en Survey.",
+      "columns": [
+        "depth"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "survey.depth.DOM": {
+      "description": "Cuando: La profundidad de Survey es negativa o no numérica.\nEntonces: Emite ALERTA en Survey.",
+      "columns": [
+        "depth"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "SURVEY_DEPTH_EXCEDE_EOH": {
+      "description": "Dado: Lectura Survey y EOH oficial válido en Collar.\nCuando: Depth_Survey > EOH_Collar + 0.05 m.\nEntonces: Emite ALERTA por exceder profundidad final del sondaje.",
+      "columns": [
+        "depth"
+      ],
+      "source_doc": "06_CRUCE_GENERAL_Y_EOH.md"
+    },
+    "survey.dip.OBL": {
+      "description": "Cuando: El ángulo Dip está vacío en una fila activa de Survey.\nEntonces: Emite VACIO en Survey.",
+      "columns": [
+        "dip"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "SURVEY_DIP_RANGO": {
+      "description": "Cuando: El Dip en Survey está fuera de [-90, 90] o [0, 90] según corresponda.\nEntonces: Emite ALERTA en Survey.",
+      "columns": [
+        "dip"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "SURVEY_DIP_CAMBIO_BRUSCO": {
+      "description": "Dado: Estaciones consecutivas de Survey.\nCuando: |Dip[i] - Dip[i-1]| > 2°.\nEntonces: Emite ADVERTENCIA por desviación brusca.",
+      "columns": [
+        "dip"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "survey.azimuth.OBL": {
+      "description": "Cuando: El Azimut está vacío en una fila activa de Survey.\nEntonces: Emite VACIO en Survey.",
+      "columns": [
+        "azimuth"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "SURVEY_AZIMUTH_RANGO": {
+      "description": "Cuando: El Azimut está fuera de [0°, 360°].\nEntonces: Emite ALERTA en Survey.",
+      "columns": [
+        "azimuth"
+      ],
+      "source_doc": "01_COLLAR_Y_SURVEY.md"
+    },
+    "eoh.cruce_cuadruple.CRU.1": {
+      "description": "Dado: Lote completo (Collar, Survey, LGG, EST, RMR).\nCuando: EOH oficial de Collar o Survey difiere > 0.05 m del avance máximo en LGG.\nEntonces: Emite ALERTA R301 en hoja Cruce General.",
+      "columns": [
+        "Profundidad Final EOH"
+      ],
+      "source_doc": "06_CRUCE_GENERAL_Y_EOH.md",
+      "technical_formula": "|EOH - max(A_LGG)| <= 0.05 m"
+    },
+    "eoh.collar_ausente.EXI.1": {
+      "description": "Cuando: Un taladro con logueo LGG no existe en la hoja Collar.\nEntonces: Emite ALERTA R302 en auditoría Excel.",
+      "columns": [
+        "Taladro"
+      ],
+      "source_doc": "06_CRUCE_GENERAL_Y_EOH.md"
+    },
+    "eoh.survey_ausente.EXI.1": {
+      "description": "Cuando: Un taladro con logueo LGG no tiene lecturas en la hoja Survey.\nEntonces: Emite ALERTA R303 en auditoría Excel.",
+      "columns": [
+        "Taladro"
+      ],
+      "source_doc": "06_CRUCE_GENERAL_Y_EOH.md"
+    },
+    "eoh.collar_eoh.OBL.1": {
+      "description": "Cuando: Siempre que el archivo Collar sea suministrado en la auditoría\nEntonces: Profundidad final EOH vacía, nula o no numérica en archivo Collar\nEfecto: VACIO · Registra anomalía R304; asigna estado SIN_REFERENCIA",
+      "columns": [
+        "collar_eoh"
+      ],
+      "source_doc": "06_CRUCE_GENERAL_Y_EOH.md",
+      "layer": "Revisión Excel (Backend)"
+    },
+    "eoh.survey_depth.OBL.1": {
+      "description": "Cuando: Las lecturas Depth de un taladro en Survey están vacías o no son numéricas.\nEntonces: Emite VACIO R305 en auditoría Excel.",
+      "columns": [
+        "Depth (Survey)"
+      ],
+      "source_doc": "06_CRUCE_GENERAL_Y_EOH.md"
+    },
+    "eoh.collar_duplicado.UNI.1": {
+      "description": "Cuando: Un taladro aparece duplicado en Collar con cotas EOH distintas.\nEntonces: Emite ALERTA R306 y suspende el cruce EOH.",
+      "columns": [
+        "Taladro"
+      ],
+      "source_doc": "06_CRUCE_GENERAL_Y_EOH.md"
+    },
+    "eoh.taladro_huerfano.EXI.1": {
+      "description": "Cuando: Un taladro tiene filas en Estructural o RMR pero no existe en LGG.\nEntonces: Emite ALERTA R307.",
+      "columns": [
+        "Taladro"
+      ],
+      "source_doc": "06_CRUCE_GENERAL_Y_EOH.md"
+    },
+    "plt.fecha.OBL": {
+      "description": "Cuando: Siempre\nEntonces: Campo Fecha obligatorio\nEfecto: VACIO · Bloquea guardado en UI",
+      "columns": [
+        "fecha"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "plt.nro_muestra.OBL": {
+      "description": "Cuando: Siempre\nEntonces: Campo Nro Muestra obligatorio\nEfecto: VACIO · Bloquea guardado en UI",
+      "columns": [
+        "nro_muestra"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "plt.nro_caja.OBL": {
+      "description": "Cuando: Siempre\nEntonces: Campo Nro Caja obligatorio\nEfecto: VACIO · Bloquea guardado en UI",
+      "columns": [
+        "nro_caja"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "plt.corrida_desde.OBL": {
+      "description": "Cuando: Siempre\nEntonces: Campo Corrida Desde obligatorio\nEfecto: VACIO · Bloquea guardado en UI",
+      "columns": [
+        "corrida_desde"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "plt.corrida_hasta.OBL": {
+      "description": "Cuando: Siempre\nEntonces: Campo Corrida Hasta obligatorio\nEfecto: VACIO · Bloquea guardado en UI",
+      "columns": [
+        "corrida_hasta"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "plt.from_m.OBL": {
+      "description": "Cuando: Siempre\nEntonces: Campo From obligatorio\nEfecto: VACIO · Bloquea guardado en UI",
+      "columns": [
+        "from_m"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "plt.to_m.OBL": {
+      "description": "Cuando: Siempre\nEntonces: Campo To obligatorio\nEfecto: VACIO · Bloquea guardado en UI",
+      "columns": [
+        "to_m"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "plt.este_m.OBL": {
+      "description": "Cuando: Siempre\nEntonces: Coordenada Este obligatoria\nEfecto: VACIO · Bloquea guardado en UI",
+      "columns": [
+        "este_m"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "plt.norte_m.OBL": {
+      "description": "Cuando: Siempre\nEntonces: Coordenada Norte obligatoria\nEfecto: VACIO · Bloquea guardado en UI",
+      "columns": [
+        "norte_m"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "plt.elevacion_msnm.OBL": {
+      "description": "Cuando: Siempre\nEntonces: Elevación Z obligatoria\nEfecto: VACIO · Bloquea guardado en UI",
+      "columns": [
+        "elevacion_msnm"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "plt.tipo_de_ensayo.OBL": {
+      "description": "Cuando: Siempre\nEntonces: Tipo de Ensayo obligatorio\nEfecto: VACIO · Bloquea guardado en UI",
+      "columns": [
+        "tipo_de_ensayo"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "plt.diametro_taladro_nominacion.OBL": {
+      "description": "Cuando: Siempre\nEntonces: Diámetro de taladro obligatorio\nEfecto: VACIO · Bloquea guardado en UI",
+      "columns": [
+        "diametro_taladro_nominacion"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "plt.litologia_1.OBL": {
+      "description": "Cuando: Siempre\nEntonces: Litología 1 obligatoria\nEfecto: VACIO · Bloquea guardado en UI",
+      "columns": [
+        "litologia_1"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "plt.d_mm.OBL": {
+      "description": "Cuando: Siempre\nEntonces: Diámetro D (mm) obligatorio\nEfecto: VACIO · Bloquea guardado en UI",
+      "columns": [
+        "d_mm"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "plt.p_instr_kn.OBL": {
+      "description": "Cuando: Siempre\nEntonces: Carga P (kN) obligatoria\nEfecto: VACIO · Bloquea guardado en UI",
+      "columns": [
+        "p_instr_kn"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "plt.tipo_rotura_code.OBL": {
+      "description": "Cuando: Siempre\nEntonces: Tipo de Rotura obligatorio\nEfecto: VACIO · Bloquea guardado en UI",
+      "columns": [
+        "tipo_rotura_code"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "plt.direccion_rotura_code.OBL": {
+      "description": "Cuando: Si tipo_rotura != 'M'\nEntonces: Dirección de rotura obligatoria si el modo no es 'M' (Matriz)\nEfecto: VACIO · Dirección obligatoria",
+      "columns": [
+        "direccion_rotura_code"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "plt.ejecutadoPor.OBL": {
+      "description": "Cuando: Siempre\nEntonces: Campo Ejecutado por obligatorio\nEfecto: VACIO · Bloquea guardado en UI",
+      "columns": [
+        "ejecutadoPor"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "PLT_FROM_MAYOR_TO": {
+      "description": "Regla activa (PLT): From mayor o igual a To en PLT.",
+      "columns": [
+        "from_m"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "PLT_CORRIDA_INCONGRUENTE": {
+      "description": "Regla activa (PLT): Tramo de corrida incongruente en PLT.",
+      "columns": [
+        "corrida_desde"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "PLT_LONGITUD_CORRIDA_INCONGRUENTE": {
+      "description": "Regla activa (PLT): Longitud de corrida inconsistente en PLT.",
+      "columns": [
+        "long_de_corrida_m"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "PLT_DIAMETRO_RANGO": {
+      "description": "Regla activa (PLT): Diámetro D (mm) debe ser > 0.",
+      "columns": [
+        "d_mm"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "PLT_LONGITUD_MENOR_D": {
+      "description": "Regla activa (PLT): Longitud de muestra menor que diámetro D.",
+      "columns": [
+        "long_de_muestra_mm"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "PLT_P_INSTR_INVALIDO": {
+      "description": "Regla activa (PLT): Carga instrumental P instr debe ser > 0.",
+      "columns": [
+        "p_instr_kn"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "PLT_TIPO_ENSAYO_INVALIDO": {
+      "description": "Regla activa (PLT): Tipo de ensayo inválido en PLT.",
+      "columns": [
+        "tipo_de_ensayo"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "PLT_NOMINACION_INVALIDA": {
+      "description": "Regla activa (PLT): Diámetro de taladro inválido en PLT.",
+      "columns": [
+        "diametro_taladro_nominacion"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "PLT_TIPO_ROTURA_INVALIDO": {
+      "description": "Regla activa (PLT): Tipo de rotura inválido en PLT.",
+      "columns": [
+        "tipo_rotura_code"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "PLT_DIRECCION_ROTURA_INVALIDA": {
+      "description": "Regla activa (PLT): Dirección de rotura inválida en PLT.",
+      "columns": [
+        "direccion_rotura_code"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "PLT_FACTOR_K_RANGO": {
+      "description": "Regla activa (PLT): Factor K fuera de rango [5.0, 30.0].",
+      "columns": [
+        "factor_k"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "PLT_IS50_ANOMALO": {
+      "description": "Regla activa (PLT): Is(50) anómalo (> 25 MPa).",
+      "columns": [
+        "is_50_mpa"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "PLT_UCS_FUERA_RANGO": {
+      "description": "Regla activa (PLT): UCS fuera de rango físico [0, 500] MPa.",
+      "columns": [
+        "ucs"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "PLT_INTERVALO_HUERFANO": {
+      "description": "Regla activa (PLT): Intervalo PLT huérfano sin corrida LGG.",
+      "columns": [
+        "from_m"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "PLT_INTERVALO_FUERA_CORRIDA": {
+      "description": "Regla activa (PLT): Intervalo PLT excede límites de corrida.",
+      "columns": [
+        "from_m"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "PLT_LITOLOGIA_DISCREPA": {
+      "description": "Regla activa (PLT): Litología PLT discrepa con LGG.",
+      "columns": [
+        "litologia_1"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "PLT_DISCREPANCIA_GEOMECANICA": {
+      "description": "Regla activa (PLT): Resistencia PLT discrepa con LGG.",
+      "columns": [
+        "ucs"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "PLT_ESTE_LEJOS_COLLAR": {
+      "description": "Regla activa (PLT): Coordenada Este PLT lejana al Collar.",
+      "columns": [
+        "este_m"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "PLT_NORTE_LEJOS_COLLAR": {
+      "description": "Regla activa (PLT): Coordenada Norte PLT lejana al Collar.",
+      "columns": [
+        "norte_m"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "PLT_ELEVACION_LEJOS_COLLAR": {
+      "description": "Regla activa (PLT): Elevación PLT lejana a Cota del Collar.",
+      "columns": [
+        "elevacion_msnm"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    },
+    "PLT_MUESTRA_DUPLICADA": {
+      "description": "Regla activa (PLT): Nro de muestra duplicado en PLT.",
+      "columns": [
+        "nro_muestra"
+      ],
+      "source_doc": "05_ENSAYOS_PLT.md"
+    }
+  },
+  "extra_catalog_rules": [
+    {
+      "code": "PLT_CAMPANA_INVALIDA",
+      "back_code": "CAT_PLT_CAMPANA_INVALIDA",
+      "legacy_code": "CAT_PLT_CAMPANA_INVALIDA",
+      "name": "Año de campaña no válido (debe ser un año entre 2000 y 2035).",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Año de campaña no válido (debe ser un año entre 2000 y 2035).",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_FECHA_DISCORDANTE_CAMPANA",
+      "back_code": "CAT_PLT_FECHA_DISCORDANTE_CAMPANA",
+      "legacy_code": "CAT_PLT_FECHA_DISCORDANTE_CAMPANA",
+      "name": "Año de la fecha de ensayo no coincide con el año de campaña.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ADVERTENCIA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Año de la fecha de ensayo no coincide con el año de campaña.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_FECHA_INVALIDA",
+      "back_code": "CAT_PLT_FECHA_INVALIDA",
+      "legacy_code": "CAT_PLT_FECHA_INVALIDA",
+      "name": "Fecha de ensayo con formato no válido o no parseable.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Fecha de ensayo con formato no válido o no parseable.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_FECHA_FUTURA",
+      "back_code": "CAT_PLT_FECHA_FUTURA",
+      "legacy_code": "CAT_PLT_FECHA_FUTURA",
+      "name": "Fecha de ensayo posterior a la fecha actual del sistema.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Fecha de ensayo posterior a la fecha actual del sistema.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_CAJA_INVALIDA",
+      "back_code": "CAT_PLT_CAJA_INVALIDA",
+      "legacy_code": "CAT_PLT_CAJA_INVALIDA",
+      "name": "Nro de caja con formato no válido o menor a 1.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Nro de caja con formato no válido o menor a 1.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_TRAMO_MUESTRA_INCONGRUENTE",
+      "back_code": "CAT_PLT_TRAMO_MUESTRA_INCONGRUENTE",
+      "legacy_code": "CAT_PLT_TRAMO_MUESTRA_INCONGRUENTE",
+      "name": "Profundidad From es mayor o igual a To, o posee valores negativos.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Profundidad From es mayor o igual a To, o posee valores negativos.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_MUESTRA_FUERA_CORRIDA",
+      "back_code": "CAT_PLT_MUESTRA_FUERA_CORRIDA",
+      "legacy_code": "CAT_PLT_MUESTRA_FUERA_CORRIDA",
+      "name": "El intervalo de la muestra [From, To] excede los límites de la corrida reportada.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: El intervalo de la muestra [From, To] excede los límites de la corrida reportada.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_VERIF_CORRIDA_INCONGRUENTE",
+      "back_code": "CAT_PLT_VERIF_CORRIDA_INCONGRUENTE",
+      "legacy_code": "CAT_PLT_VERIF_CORRIDA_INCONGRUENTE",
+      "name": "Estado de Verif. Corrida no coincide con la contención geométrica real.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Estado de Verif. Corrida no coincide con la contención geométrica real.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_COORD_ESTE_RANGO",
+      "back_code": "CAT_PLT_COORD_ESTE_RANGO",
+      "legacy_code": "CAT_PLT_COORD_ESTE_RANGO",
+      "name": "Coordenada Este fuera de rango o menor/igual a cero.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Coordenada Este fuera de rango o menor/igual a cero.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_COORD_NORTE_RANGO",
+      "back_code": "CAT_PLT_COORD_NORTE_RANGO",
+      "legacy_code": "CAT_PLT_COORD_NORTE_RANGO",
+      "name": "Coordenada Norte fuera de rango o menor/igual a cero.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Coordenada Norte fuera de rango o menor/igual a cero.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_ELEVACION_RANGO",
+      "back_code": "CAT_PLT_ELEVACION_RANGO",
+      "legacy_code": "CAT_PLT_ELEVACION_RANGO",
+      "name": "Elevación topográfica Z (msnm) menor o igual a cero.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Elevación topográfica Z (msnm) menor o igual a cero.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_LONGITUD_MUESTRA_RANGO",
+      "back_code": "CAT_PLT_LONGITUD_MUESTRA_RANGO",
+      "legacy_code": "CAT_PLT_LONGITUD_MUESTRA_RANGO",
+      "name": "Longitud de muestra L (mm) menor o igual a cero.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Longitud de muestra L (mm) menor o igual a cero.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_VERIF_LONGITUD_INCONGRUENTE",
+      "back_code": "CAT_PLT_VERIF_LONGITUD_INCONGRUENTE",
+      "legacy_code": "CAT_PLT_VERIF_LONGITUD_INCONGRUENTE",
+      "name": "Verificación de longitud reportada no coincide con el criterio ISRM (L >= 0.5*D).",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Verificación de longitud reportada no coincide con el criterio ISRM (L >= 0.5*D).",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_LITO1_INVALIDA",
+      "back_code": "CAT_PLT_LITO1_INVALIDA",
+      "legacy_code": "CAT_PLT_LITO1_INVALIDA",
+      "name": "Litología 1 no existe en el catálogo litológico oficial de la mina.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Litología 1 no existe en el catálogo litológico oficial de la mina.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_LITOLOGIA_COMBINACION_INVALIDA",
+      "back_code": "CAT_PLT_LITOLOGIA_COMBINACION_INVALIDA",
+      "legacy_code": "CAT_PLT_LITOLOGIA_COMBINACION_INVALIDA",
+      "name": "Combinación litológica (Lito 1-2-3) no existe en la cascada geomecánica.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Combinación litológica (Lito 1-2-3) no existe en la cascada geomecánica.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_TIPO_LITOLOGICO_INVALIDO",
+      "back_code": "CAT_PLT_TIPO_LITOLOGICO_INVALIDO",
+      "legacy_code": "CAT_PLT_TIPO_LITOLOGICO_INVALIDO",
+      "name": "Tipo litológico no pertenece a los 5 grupos geológicos admitidos.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Tipo litológico no pertenece a los 5 grupos geológicos admitidos.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_TIPO_LITOLOGICO_INCONGRUENTE",
+      "back_code": "CAT_PLT_TIPO_LITOLOGICO_INCONGRUENTE",
+      "legacy_code": "CAT_PLT_TIPO_LITOLOGICO_INCONGRUENTE",
+      "name": "Tipo litológico no coincide con el grupo oficial para esta roca.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ADVERTENCIA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Tipo litológico no coincide con el grupo oficial para esta roca.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_FUERZA_P_RANGO",
+      "back_code": "CAT_PLT_FUERZA_P_RANGO",
+      "legacy_code": "CAT_PLT_FUERZA_P_RANGO",
+      "name": "Fuerza P (kN) debe ser un valor positivo mayor a cero (P > 0).",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Fuerza P (kN) debe ser un valor positivo mayor a cero (P > 0).",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_IS_INCONGRUENTE",
+      "back_code": "CAT_PLT_IS_INCONGRUENTE",
+      "legacy_code": "CAT_PLT_IS_INCONGRUENTE",
+      "name": "Índice Is (MPa) no coincide con la fórmula P*1000 / D^2.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Índice Is (MPa) no coincide con la fórmula P*1000 / D^2.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_FACTOR_F_INCONGRUENTE",
+      "back_code": "CAT_PLT_FACTOR_F_INCONGRUENTE",
+      "legacy_code": "CAT_PLT_FACTOR_F_INCONGRUENTE",
+      "name": "Factor de corrección F no coincide con la fórmula (D / 50)^0.45.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Factor de corrección F no coincide con la fórmula (D / 50)^0.45.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_IS50_INCONGRUENTE",
+      "back_code": "CAT_PLT_IS50_INCONGRUENTE",
+      "legacy_code": "CAT_PLT_IS50_INCONGRUENTE",
+      "name": "Índice normalizado Is(50) (MPa) no coincide con la fórmula Is * F.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Índice normalizado Is(50) (MPa) no coincide con la fórmula Is * F.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_FACTOR_K_INCONGRUENTE",
+      "back_code": "CAT_PLT_FACTOR_K_INCONGRUENTE",
+      "legacy_code": "CAT_PLT_FACTOR_K_INCONGRUENTE",
+      "name": "Factor K digitado no coincide con el valor asignado por la cascada litológica.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Factor K digitado no coincide con el valor asignado por la cascada litológica.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_UCS_INCONGRUENTE",
+      "back_code": "CAT_PLT_UCS_INCONGRUENTE",
+      "legacy_code": "CAT_PLT_UCS_INCONGRUENTE",
+      "name": "Resistencia UCS (MPa) no coincide con la fórmula Is(50) * K.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Resistencia UCS (MPa) no coincide con la fórmula Is(50) * K.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_RESISTENCIA_ISRM_INCONGRUENTE",
+      "back_code": "CAT_PLT_RESISTENCIA_ISRM_INCONGRUENTE",
+      "legacy_code": "CAT_PLT_RESISTENCIA_ISRM_INCONGRUENTE",
+      "name": "Clasificación ISRM no corresponde al rango de UCS según tabla oficial.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Clasificación ISRM no corresponde al rango de UCS según tabla oficial.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_FORMULA_ERROR",
+      "back_code": "CAT_PLT_FORMULA_ERROR",
+      "legacy_code": "CAT_PLT_FORMULA_ERROR",
+      "name": "La celda contiene un error de evaluación de fórmula (#VALUE!, #REF!, #DIV/0!).",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: La celda contiene un error de evaluación de fórmula (#VALUE!, #REF!, #DIV/0!).",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_TRAMO_DUPLICADO",
+      "back_code": "CAT_PLT_TRAMO_DUPLICADO",
+      "legacy_code": "CAT_PLT_TRAMO_DUPLICADO",
+      "name": "Mismo tramo ensayado más de una vez.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Mismo tramo ensayado más de una vez.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_TRAMOS_CRUZADOS",
+      "back_code": "CAT_PLT_TRAMOS_CRUZADOS",
+      "legacy_code": "CAT_PLT_TRAMOS_CRUZADOS",
+      "name": "Tramos de muestras que se cruzan o montan.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Tramos de muestras que se cruzan o montan.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_CARGA_REPETIDA",
+      "back_code": "CAT_PLT_CARGA_REPETIDA",
+      "legacy_code": "CAT_PLT_CARGA_REPETIDA",
+      "name": "Carga de ensayo repetida continuamente (revisar posible copia).",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ADVERTENCIA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Carga de ensayo repetida continuamente (revisar posible copia).",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_CORRIDA_NO_EXISTE_LGG",
+      "back_code": "CAT_PLT_CORRIDA_NO_EXISTE_LGG",
+      "legacy_code": "CAT_PLT_CORRIDA_NO_EXISTE_LGG",
+      "name": "Corrida no existe en el logueo (LGG).",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Corrida no existe en el logueo (LGG).",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_MUESTRA_FUERA_DE_CORRIDA",
+      "back_code": "CAT_PLT_MUESTRA_FUERA_DE_CORRIDA",
+      "legacy_code": "CAT_PLT_MUESTRA_FUERA_DE_CORRIDA",
+      "name": "Muestra se sale de la corrida de logueo.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ALERTA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Muestra se sale de la corrida de logueo.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_CORRIDA_DIFIERE_LGG",
+      "back_code": "CAT_PLT_CORRIDA_DIFIERE_LGG",
+      "legacy_code": "CAT_PLT_CORRIDA_DIFIERE_LGG",
+      "name": "Límites de corrida no coinciden con logueo.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ADVERTENCIA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Límites de corrida no coinciden con logueo.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_COMBINACION_LITO_DISCORDANTE_LGG",
+      "back_code": "CAT_PLT_COMBINACION_LITO_DISCORDANTE_LGG",
+      "legacy_code": "CAT_PLT_COMBINACION_LITO_DISCORDANTE_LGG",
+      "name": "Combinación de litología no coincide con logueo.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ADVERTENCIA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Combinación de litología no coincide con logueo.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "PLT_DUREZA_DIFIERE_LGG",
+      "back_code": "CAT_PLT_DUREZA_DIFIERE_LGG",
+      "legacy_code": "CAT_PLT_DUREZA_DIFIERE_LGG",
+      "name": "Dureza de campo (ISRM) difiere del ensayo.",
+      "module": "PLT (Excel)",
+      "field": "ensayo_plt",
+      "columns": [
+        "Ensayos PLT Regulares"
+      ],
+      "severity": "ADVERTENCIA",
+      "scope": [
+        "Back"
+      ],
+      "operations": [
+        "excel_review"
+      ],
+      "description": "Cuando: Se audita una fila en la planilla Excel de Ensayos PLT Regulares.\nEntonces: Dureza de campo (ISRM) difiere del ensayo.",
+      "source_doc": "05_ENSAYOS_PLT.md",
+      "enabled": true
+    },
+    {
+      "code": "de.COD.3",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI De: redondeo y tope 999.99",
+      "module": "LGG",
+      "field": "de",
+      "columns": [
+        "de"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: pierde el foco o pulsa Enter\nEntonces: redondea a 2 decimales y rechaza si excede 3 enteros (999.99).",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "de.COD.5",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI De: bloqueo de negativos",
+      "module": "LGG",
+      "field": "de",
+      "columns": [
+        "de"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: ingresa de < 0\nEntonces: rechaza antes del redondeo, sin pasar a 0.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "de.TRN.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI De: autocompletar desde A anterior",
+      "module": "LGG",
+      "field": "de",
+      "columns": [
+        "de"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: agrega fila i > 1\nEntonces: copia a[i-1] válida en de[i]; si falta o es inválida, la deja vacía y editable.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "a.COD.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI A: redondeo y tope 999.99",
+      "module": "LGG",
+      "field": "a",
+      "columns": [
+        "a"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: confirma edición\nEntonces: redondea a 2 decimales y rechaza si supera 3 enteros (999.99).",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "a.COD.3",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI A: bloqueo de negativos",
+      "module": "LGG",
+      "field": "a",
+      "columns": [
+        "a"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: ingresa a < 0\nEntonces: rechaza sin pasar a 0.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "rec_m.COD.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Rec. (m): redondeo y tope 9.99",
+      "module": "LGG",
+      "field": "rec_m",
+      "columns": [
+        "rec_m"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: confirma edición\nEntonces: redondea a 2 decimales y rechaza si supera 1 entero (9.99).",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "rec_m.COD.2",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Rec. (m): bloqueo de negativos",
+      "module": "LGG",
+      "field": "rec_m",
+      "columns": [
+        "rec_m"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: ingresa cualquier valor negativo\nEntonces: rechaza sin clamping.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "rqd_m.COD.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI RQD: redondeo y tope 9.99",
+      "module": "LGG",
+      "field": "rqd_m",
+      "columns": [
+        "rqd_m"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: confirma edición\nEntonces: redondea a 2 decimales; admite hasta 1 entero (9.99) o -1.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "rqd_m.COD.4",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI RQD: bloqueo de negativos",
+      "module": "LGG",
+      "field": "rqd_m",
+      "columns": [
+        "rqd_m"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: ingresa negativo ≠ -1\nEntonces: rechaza sin convertirlo en -1.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "rqd_m.TRN.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI RQD: conservar vacío vs -1",
+      "module": "LGG",
+      "field": "rqd_m",
+      "columns": [
+        "rqd_m"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: lee vacío o -1\nEntonces: muestra -1 solo si fue ingresado; un vacío queda vacío.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "lrf_m.COD.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI LRF: redondeo y tope 9.99",
+      "module": "LGG",
+      "field": "lrf_m",
+      "columns": [
+        "lrf_m"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: confirma edición\nEntonces: redondea a 2 decimales; admite hasta 1 entero (9.99) o -1.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "lrf_m.COD.2",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI LRF: bloqueo de negativos",
+      "module": "LGG",
+      "field": "lrf_m",
+      "columns": [
+        "lrf_m"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: ingresa negativo ≠ -1\nEntonces: rechaza sin clamping.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "small_frag_m.COD.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Frag. <10 cm: redondeo y tope 9.99",
+      "module": "LGG",
+      "field": "small_frag_m",
+      "columns": [
+        "small_frag_m"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: confirma edición\nEntonces: redondea a 2 decimales; admite hasta 1 entero (9.99) o -1.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "small_frag_m.COD.2",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Frag. <10 cm: bloqueo de negativos",
+      "module": "LGG",
+      "field": "small_frag_m",
+      "columns": [
+        "small_frag_m"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: ingresa negativo ≠ -1\nEntonces: rechaza sin pasar a -1.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "frf.CAL.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI FRF: cálculo automático desde LRF",
+      "module": "LGG",
+      "field": "frf",
+      "columns": [
+        "frf"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: cambia lrf_m\nEntonces: calcula frf (-1 → -1, 0 → 0, positivo → floor(LRF_cm / 5) + 1) o lo vacía si lrf_m falta/es inválido.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "frf.COD.3",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI FRF: campo de solo lectura",
+      "module": "LGG",
+      "field": "frf",
+      "columns": [
+        "frf"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Entonces: no admite edición directa; cambia solo al modificar lrf_m.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "frac_buz30.COD.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Buz. <30°: solo enteros 0–99 o -1",
+      "module": "LGG",
+      "field": "frac_buz30",
+      "columns": [
+        "frac_buz30"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita en UI\nEntonces: admite enteros 0–99 o -1; rechaza decimales (sin redondear ni truncar), ≥ 100 y negativos ≠ -1 (sin clamping).",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "frac_buz60.COD.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Buz. 30–60°: solo enteros 0–99 o -1",
+      "module": "LGG",
+      "field": "frac_buz60",
+      "columns": [
+        "frac_buz60"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita en UI\nEntonces: admite enteros 0–99 o -1; rechaza decimales (sin redondear ni truncar), ≥ 100 y negativos ≠ -1 (sin clamping).",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "frac_buz90.COD.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Buz. >60°: solo enteros 0–99 o -1",
+      "module": "LGG",
+      "field": "frac_buz90",
+      "columns": [
+        "frac_buz90"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita en UI\nEntonces: admite enteros 0–99 o -1; rechaza decimales (sin redondear ni truncar), ≥ 100 y negativos ≠ -1 (sin clamping).",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "lito1.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Lito 1: selector y carga Excel",
+      "module": "LGG",
+      "field": "lito1",
+      "columns": [
+        "lito1"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita en UI\nEntonces: ofrece solo códigos Lito 1 del catálogo del proyecto.\nCuando: importa Excel\nEntonces: conserva el valor tal cual, sin cambiarlo por otro código ni por -1.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "lito1.TRN.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Lito 1: limpieza de Lito 2 y Lito 3",
+      "module": "LGG",
+      "field": "lito1",
+      "columns": [
+        "lito1"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: cambia lito1\nEntonces: limpia lito2 y lito3 incompatibles según catálogo (editar lito2 o lito3 no altera lito1).",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "lito2.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Lito 2: selector filtrado y carga Excel",
+      "module": "LGG",
+      "field": "lito2",
+      "columns": [
+        "lito2"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita en UI\nEntonces: ofrece solo códigos Lito 2 válidos con (proyecto, lito1) (bloqueado sin ambos válidos).\nCuando: importa Excel\nEntonces: conserva el valor tal cual, sin sustituirlo.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "lito2.TRN.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Lito 2: autocompletado y limpieza Lito 3",
+      "module": "LGG",
+      "field": "lito2",
+      "columns": [
+        "lito2"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: lito1 deja solo 1 opción en Lito 2\nEntonces: completa lito2 automáticamente.\nCuando: cambia lito2\nEntonces: limpia lito3 incompatible sin alterar lito1.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "lito3.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Lito 3: selector filtrado",
+      "module": "LGG",
+      "field": "lito3",
+      "columns": [
+        "lito3"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita en UI\nEntonces: ofrece solo Lito 3 válido con (proyecto, lito1, lito2), queda bloqueado sin ambos combinando y conserva \"-\" sin pasarlo a -1.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "lito3.TRN.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Lito 3: autocompletado, Grupo y Factor K",
+      "module": "LGG",
+      "field": "lito3",
+      "columns": [
+        "lito3"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: (lito1, lito2) deja 1 opción en Lito 3\nEntonces: completa lito3 automáticamente.\nCuando: (lito1, lito2, lito3) es válida\nEntonces: calcula Grupo Geológico y Factor K en solo lectura.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "resistencia.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Resistencia: lista cerrada y carga Excel",
+      "module": "LGG",
+      "field": "resistencia",
+      "columns": [
+        "resistencia"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita en UI\nEntonces: ofrece solo {R0, R1, R2, R3, R4, R5, R6, -1}.\nCuando: importa Excel\nEntonces: conserva el valor tal cual, sin cambiarlo a -1 ni convertir números sueltos (3 → R3).",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "tipo_est1.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Est. 1: lista cerrada y carga Excel",
+      "module": "LGG",
+      "field": "tipo_est1",
+      "columns": [
+        "tipo_est1"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita en UI\nEntonces: ofrece solo {JN, RF, F-10, F+10, SZ, BED, VN, CON, SE, DQ, -1}.\nCuando: importa Excel\nEntonces: conserva cualquier otro valor sin sustituirlo por -1.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "tipo_est1.TRN.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Est. 1: autocompletar conteos en SE",
+      "module": "LGG",
+      "field": "tipo_est1",
+      "columns": [
+        "tipo_est1"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: selecciona SE en tipo_est1\nEntonces: cambia a 0 cada conteo {frac_nat, frac_buz30, frac_buz60, frac_buz90} que valga -1, sin tocar valores ≥ 0 ni ocultar tipo_est2.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "tipo_est1.TRN.2",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Est. 1: convertir J a JN en Excel",
+      "module": "LGG",
+      "field": "tipo_est1",
+      "columns": [
+        "tipo_est1"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: importa 'J' desde Excel (sin distinguir mayúsculas ni espacios)\nEntonces: convierte 'J' a 'JN'; nunca convierte 'J' ni inválidos en -1.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "tipo_est2.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Est. 2: lista filtrada y carga Excel",
+      "module": "LGG",
+      "field": "tipo_est2",
+      "columns": [
+        "tipo_est2"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita en UI\nEntonces: ofrece solo {JN, RF, F-10, F+10, SZ, BED, VN, CON, DQ, -1}.\nCuando: importa Excel\nEntonces: conserva cualquier otro valor sin sustituirlo por -1.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "tipo_est2.TRN.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Est. 2: convertir J a JN en Excel",
+      "module": "LGG",
+      "field": "tipo_est2",
+      "columns": [
+        "tipo_est2"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: importa 'J' desde Excel (sin distinguir mayúsculas ni espacios)\nEntonces: convierte 'J' a 'JN'; nunca convierte 'J' ni inválidos en -1.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "intemperismo.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Intemperismo: lista cerrada y carga Excel",
+      "module": "LGG",
+      "field": "intemperismo",
+      "columns": [
+        "intemperismo"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita en UI\nEntonces: ofrece solo {UWF, SWD, MWM, HWA, CWC, RS, -1} y distingue vacío de -1.\nCuando: importa Excel\nEntonces: conserva el valor tal cual, sin cambiarlo por otro código ni por -1.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "relleno1.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Relleno 1: lista cerrada y carga Excel",
+      "module": "LGG",
+      "field": "relleno1",
+      "columns": [
+        "relleno1"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita en UI\nEntonces: ofrece solo {ca, sand, ch, cl, gy, RXF, FBX, GOU, PAT, SIO, QZ, SU, OX, ep, cwf, -1} y distingue vacío de -1.\nCuando: importa Excel\nEntonces: conserva el valor tal cual, sin cambiarlo por otro código ni por -1.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "relleno2.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Relleno 2: lista filtrada y carga Excel",
+      "module": "LGG",
+      "field": "relleno2",
+      "columns": [
+        "relleno2"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita en UI\nEntonces: ofrece solo {ca, sand, ch, cl, gy, RXF, FBX, GOU, PAT, SIO, QZ, SU, OX, ep, -1} y distingue vacío de -1.\nCuando: importa Excel\nEntonces: conserva el valor tal cual, sin cambiarlo por otro código ni por -1.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "abertura.COD.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Abertura: redondeo y tope 9999.99",
+      "module": "LGG",
+      "field": "abertura",
+      "columns": [
+        "abertura"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: confirma edición\nEntonces: redondea a 2 decimales; admite hasta 4 enteros (9999.99) o -1.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "abertura.COD.2",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Abertura: bloqueo de negativos",
+      "module": "LGG",
+      "field": "abertura",
+      "columns": [
+        "abertura"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: ingresa negativo ≠ -1\nEntonces: rechaza sin pasar a -1 ni a 0.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "espesor.COD.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Espesor: redondeo y tope 9999.99",
+      "module": "LGG",
+      "field": "espesor",
+      "columns": [
+        "espesor"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: confirma edición\nEntonces: redondea a 2 decimales; admite hasta 4 enteros (9999.99) o -1.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "espesor.COD.2",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Espesor: bloqueo de negativos",
+      "module": "LGG",
+      "field": "espesor",
+      "columns": [
+        "espesor"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: ingresa negativo ≠ -1\nEntonces: rechaza sin pasar a -1 ni a 0.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "rugosidad.COD.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Rugosidad: enteros 1–9 y carga Excel",
+      "module": "LGG",
+      "field": "rugosidad",
+      "columns": [
+        "rugosidad"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita en UI\nEntonces: admite enteros 1..9 o -1, y rechaza 0, decimales (sin redondear ni truncar), > 9, negativos ≠ -1 y texto.\nCuando: importa Excel\nEntonces: conserva el valor tal cual, sin ajustarlo a 0.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "jrc10.COD.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI JRC10: redondeo y tope 99.99",
+      "module": "LGG",
+      "field": "jrc10",
+      "columns": [
+        "jrc10"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: confirma en UI\nEntonces: redondea a 2 decimales; admite hasta 2 enteros (0.00 a 99.99) o -1.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "jrc10.COD.2",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI JRC10: bloqueo negativos y carga Excel",
+      "module": "LGG",
+      "field": "jrc10",
+      "columns": [
+        "jrc10"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: ingresa negativo ≠ -1 en UI\nEntonces: rechaza sin sustituir.\nCuando: importa Excel\nEntonces: conserva el valor tal cual, sin pasar vacíos, -1 ni texto a 0 o 10.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "agua_obs.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Agua: lista cerrada y carga Excel",
+      "module": "LGG",
+      "field": "agua_obs",
+      "columns": [
+        "agua_obs"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita en UI\nEntonces: ofrece solo {CDC, DPH, WTM, DGE, FGF, -1} y distingue vacío de -1.\nCuando: importa Excel\nEntonces: conserva el valor tal cual, sin cambiar vacíos, -1 ni inválidos por CDC.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "turno.COD.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Turno: campo retirado de grilla LGG",
+      "module": "LGG",
+      "field": "turno",
+      "columns": [
+        "turno"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Entonces: no muestra ni edita turno por fila; al importar Excel a corridas no asigna D.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "comentarios.COD.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Comentarios: limpieza al confirmar",
+      "module": "LGG",
+      "field": "comentarios",
+      "columns": [
+        "comentarios"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: confirma o importa comentario\nEntonces: recorta espacios, pasa nulos (None, null, NaN) a \"\", reemplaza saltos de línea por espacio y no rellena con -1.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "geologo.COD.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Geotécnico: limpieza, tope 25 y sin RD/RB",
+      "module": "LGG",
+      "field": "geologo",
+      "columns": [
+        "geologo"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: confirma o importa geotécnico\nEntonces: recorta espacios, pasa nulos (None, null, NaN, N/A) a \"\", pasa a mayúsculas, admite hasta 25 caracteres y no rellena vacíos con \"RD/RB\" ni -1.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "geologo.TRN.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Geotécnico: herencia Collar y carga Excel",
+      "module": "LGG",
+      "field": "geologo",
+      "columns": [
+        "geologo"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: crea corrida sin geotécnico previo\nEntonces: hereda el del Collar si es válido.\nCuando: importa Excel\nEntonces: conserva el valor de cada fila sin unificarlo ni inventar \"RD/RB\".",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "campana.COD.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Campaña: sin relleno fijo y formato YYYY",
+      "module": "LGG",
+      "field": "campana",
+      "columns": [
+        "campana"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: falta valor o confirma en UI\nEntonces: no asigna \"2026\", \"Campaña 2020\", \"SIN-CAMPANA\" ni -1; recorta espacios, pasa nulos (None, null, NaN, N/A) a \"\", admite \"YYYY\" o \"Campaña YYYY\" y en Excel conserva el valor original.",
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "enabled": true
+    },
+    {
+      "code": "taladro.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Taladro: contexto activo y carga Excel",
+      "module": "ESTRUCTURAL",
+      "field": "taladro",
+      "columns": [
+        "taladro"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita en grilla\nEntonces: asigna el taladro activo en solo lectura.\nCuando: importa Excel\nEntonces: conserva el identificador recortado sin rellenar vacíos ni -1.",
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "enabled": true
+    },
+    {
+      "code": "de.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI De: herencia desde LGG y carga Excel",
+      "module": "ESTRUCTURAL",
+      "field": "de",
+      "columns": [
+        "de"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita profundidad en UI\nEntonces: copia en solo lectura de de la corrida LGG que contiene esa profundidad (si es cota huérfana ≥ 0, deja vacío sin rellenar 0.00; si cambia a -1 en una fila ya vinculada, conserva de).\nCuando: importa Excel\nEntonces: conserva de original a 2 decimales sin sustituirlo por 0.00 ni por otra corrida.",
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "enabled": true
+    },
+    {
+      "code": "a.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI A: herencia desde LGG y carga Excel",
+      "module": "ESTRUCTURAL",
+      "field": "a",
+      "columns": [
+        "a"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita profundidad en UI\nEntonces: copia en solo lectura a de la corrida LGG que contiene esa profundidad (si es cota huérfana ≥ 0, deja vacío sin rellenar 0.00; si cambia a -1 en una fila ya vinculada, conserva a).\nCuando: importa Excel\nEntonces: conserva a original a 2 decimales sin sustituirlo.",
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "enabled": true
+    },
+    {
+      "code": "profundidad.COD.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Profundidad: formato decimal, -1 y negativos",
+      "module": "ESTRUCTURAL",
+      "field": "profundidad",
+      "columns": [
+        "profundidad"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita manualmente y confirma\nEntonces: redondea a 2 decimales, admite -1 exacto y valores ≥ 0 hasta 999.99, rechazando negativos ≠ -1.\nCuando: importa Excel\nEntonces: conserva el valor original sin sustituirlo.",
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "enabled": true
+    },
+    {
+      "code": "profundidad.TRN.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Profundidad: autocompletado de tramo y fila",
+      "module": "ESTRUCTURAL",
+      "field": "profundidad",
+      "columns": [
+        "profundidad"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: cambia profundidad en UI hacia una cota ≥ 0 válida en LGG\nEntonces: asigna de, a, corrida (solo lectura), lito1..3 y dureza_pared de la corrida LGG coincidente (si cae en límite exacto entre corridas contiguas, toma la nueva [de, a) y usa a inclusivo solo en el cierre final); si es ≥ 0 huérfana fuera de LGG, limpia tramo y derivados sin poner 0.00; si cambia a -1, conserva (de, a) y derivados ya vinculados a LGG.",
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "enabled": true
+    },
+    {
+      "code": "tipo_estructura.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Estructura: lista cerrada y carga Excel",
+      "module": "ESTRUCTURAL",
+      "field": "tipo_estructura",
+      "columns": [
+        "tipo_estructura"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita en UI\nEntonces: ofrece solo {JN, RF, F-10, F+10, SZ, BED, VN, CON, SE, DQ, -1}.\nCuando: importa Excel\nEntonces: conserva cualquier otro código sin sustituirlo por -1 ni JN.",
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "enabled": true
+    },
+    {
+      "code": "tipo_estructura.TRN.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Estructura: convertir J a JN en Excel",
+      "module": "ESTRUCTURAL",
+      "field": "tipo_estructura",
+      "columns": [
+        "tipo_estructura"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: importa 'J' desde Excel (sin distinguir mayúsculas ni espacios)\nEntonces: convierte 'J' a 'JN'; nunca convierte 'J' ni inválidos en -1.",
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "enabled": true
+    },
+    {
+      "code": "alfa.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Alfa: formato decimal y carga Excel",
+      "module": "ESTRUCTURAL",
+      "field": "alfa",
+      "columns": [
+        "alfa"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita manualmente y confirma\nEntonces: redondea a 2 decimales, admite -1 y hasta 3 enteros (0.00 a 999.99), y rechaza negativos ≠ -1 sin aplicar clamping a [0, 90] ni rellenar vacíos.\nCuando: importa Excel\nEntonces: conserva el valor original tal cual, sin sustituir vacíos o -1 por 45 ni recortar valores fuera de rango.",
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "enabled": true
+    },
+    {
+      "code": "beta.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Beta: formato decimal y carga Excel",
+      "module": "ESTRUCTURAL",
+      "field": "beta",
+      "columns": [
+        "beta"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita manualmente y confirma\nEntonces: redondea a 2 decimales, admite -1 y hasta 3 enteros (0.00 a 999.99), y rechaza negativos ≠ -1 sin aplicar clamping a [0, 360].\nCuando: importa Excel\nEntonces: conserva el valor original sin sustituir vacíos, -1 ni recortar valores fuera de rango.",
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "enabled": true
+    },
+    {
+      "code": "dip.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Dip: formato decimal y carga Excel",
+      "module": "ESTRUCTURAL",
+      "field": "dip",
+      "columns": [
+        "dip"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita manualmente y confirma\nEntonces: redondea a 2 decimales, admite vacío, -1 y hasta 3 enteros (0.00 a 999.99), y rechaza negativos ≠ -1 sin aplicar clamping a [0, 90].\nCuando: importa Excel\nEntonces: conserva vacíos, -1 y decimales originales sin sustituirlos.",
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "enabled": true
+    },
+    {
+      "code": "azimuth.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Azimuth: formato decimal y carga Excel",
+      "module": "ESTRUCTURAL",
+      "field": "azimuth",
+      "columns": [
+        "azimuth"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita manualmente y confirma\nEntonces: redondea a 2 decimales, admite vacío, -1 y hasta 3 enteros (0.00 a 999.99), y rechaza negativos ≠ -1 sin aplicar clamping a [0, 360].\nCuando: importa Excel\nEntonces: conserva vacíos, -1 y decimales originales sin sustituirlos.",
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "enabled": true
+    },
+    {
+      "code": "forma.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Forma: lista cerrada (1–6, -1) y carga Excel",
+      "module": "ESTRUCTURAL",
+      "field": "forma",
+      "columns": [
+        "forma"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita en UI\nEntonces: ofrece solo {1..6, -1} (Plano a Irregular + Sin dato) y distingue vacío de -1. (Brecha UI: corregir structuralColumns.tsx, que actualmente lista etiquetas 1..9, y evitar relleno automático con 4 en ExcelImportModal).\nCuando: importa Excel\nEntonces: conserva vacíos, -1 y códigos fuera de rango (7..9) tal cual.",
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "enabled": true
+    },
+    {
+      "code": "rugosidad.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Rugosidad: lista cerrada (1–9, -1) y carga Excel",
+      "module": "ESTRUCTURAL",
+      "field": "rugosidad",
+      "columns": [
+        "rugosidad"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita en UI\nEntonces: ofrece solo {1..9, -1} y distingue vacío de -1.\nCuando: importa Excel\nEntonces: conserva vacíos, -1, 0, decimales y textos fuera de catálogo tal cual, sin sustituirlos por 2 ni -1.",
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "enabled": true
+    },
+    {
+      "code": "jrc10.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI JRC10: formato decimal, sin clamping y carga Excel",
+      "module": "ESTRUCTURAL",
+      "field": "jrc10",
+      "columns": [
+        "jrc10"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita manualmente y confirma\nEntonces: redondea a 2 decimales, admite -1 y hasta 2 enteros (0.00 a 99.99), rechazando negativos ≠ -1 sin aplicar clamping a [0, 20] (corregir encabezado visual JNRC10 a JRC10 en UI).\nCuando: importa Excel\nEntonces: conserva vacíos, -1, > 20 y texto tal cual, sin sustituirlos por 0 ni 10.",
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "enabled": true
+    },
+    {
+      "code": "abertura.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Abertura: formato decimal y carga Excel",
+      "module": "ESTRUCTURAL",
+      "field": "abertura",
+      "columns": [
+        "abertura"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita manualmente y confirma\nEntonces: redondea a 2 decimales, admite -1 y hasta 4 enteros (0.00 a 9999.99), y rechaza negativos ≠ -1 sin convertir a 0.\nCuando: importa Excel\nEntonces: conserva vacíos, -1, negativos y texto tal cual.",
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "enabled": true
+    },
+    {
+      "code": "weathering.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Weathering: lista cerrada y carga Excel",
+      "module": "ESTRUCTURAL",
+      "field": "weathering",
+      "columns": [
+        "weathering"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita en UI\nEntonces: ofrece solo {UWF, SWD, MWM, HWA, CWC, RS, -1} y distingue vacío de -1.\nCuando: importa Excel\nEntonces: conserva el valor original sin sustituir inválidos o vacíos por UWF ni -1.",
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "enabled": true
+    },
+    {
+      "code": "espesor.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Espesor: formato decimal y carga Excel",
+      "module": "ESTRUCTURAL",
+      "field": "espesor",
+      "columns": [
+        "espesor"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita manualmente y confirma\nEntonces: redondea a 2 decimales, admite -1 y hasta 4 enteros (0.00 a 9999.99), y rechaza negativos ≠ -1 sin convertir a 0.\nCuando: importa Excel\nEntonces: conserva vacíos, -1, negativos y texto tal cual.",
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "enabled": true
+    },
+    {
+      "code": "dureza_pared.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Dureza: lista cerrada, herencia y carga Excel",
+      "module": "ESTRUCTURAL",
+      "field": "dureza_pared",
+      "columns": [
+        "dureza_pared"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita en UI\nEntonces: ofrece solo {R0..R6, -1} (sin alias R3+), distingue vacío de -1, y autocompleta editable desde resistencia LGG al ingresar profundidad.\nCuando: importa Excel\nEntonces: conserva vacíos, -1 y códigos inválidos tal cual, sin sustituirlos por R4 ni por LGG.",
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "enabled": true
+    },
+    {
+      "code": "agua.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Agua: lista cerrada y carga Excel",
+      "module": "ESTRUCTURAL",
+      "field": "agua",
+      "columns": [
+        "agua"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita en UI\nEntonces: ofrece solo {CDC, DPH, WTM, DGE, FGF, -1} y distingue vacío de -1.\nCuando: importa Excel\nEntonces: conserva vacíos, -1 y códigos fuera de catálogo tal cual, sin sustituirlos por CDC ni -1.",
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "enabled": true
+    },
+    {
+      "code": "geotecnico.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Geotécnico: límite de texto y carga Excel",
+      "module": "ESTRUCTURAL",
+      "field": "geotecnico",
+      "columns": [
+        "geotecnico"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita manualmente\nEntonces: recorta espacios, pasa a mayúsculas y restringe a 25 caracteres.\nCuando: importa Excel\nEntonces: recorta espacios, convierte nulos literales en vacío y conserva -1 o cadenas inválidas sin inventar responsable.",
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "enabled": true
+    },
+    {
+      "code": "comentario.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Comentario: limpieza de texto y nulos",
+      "module": "ESTRUCTURAL",
+      "field": "comentario",
+      "columns": [
+        "comentario"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita en UI o importa Excel\nEntonces: recorta espacios externos, sustituye saltos de línea por un espacio y convierte nulos literales (nan, none, null) en vacío \"\", conservando -1 si viene explícito.",
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "enabled": true
+    },
+    {
+      "code": "campana.LIM.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI Campaña: año entero y carga Excel",
+      "module": "ESTRUCTURAL",
+      "field": "campana",
+      "columns": [
+        "campana"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Cuando: edita manualmente\nEntonces: admite año entero y conserva vacío sin sustituir por año por defecto ni -1.\nCuando: importa Excel\nEntonces: extrae el año de \"Campaña YYYY\" o YYYY.0 y conserva vacíos, -1 e inválidos tal cual (corregir excelMapper.ts, que hoy asigna \"SIN-CAMPANA\" a vacíos).",
+      "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
+      "enabled": true
+    },
+    {
+      "code": "rmr_fila.UI.1",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI RMR: derivación 1 a 1 desde LGG",
+      "module": "Validación RMR",
+      "field": "rmr_fila",
+      "columns": [
+        "rmr_fila"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Dado: taladro activo en LGG\nCuando: se abre Análisis RMR o cambia una corrida en LGG\nEntonces: la UI genera automáticamente en solo lectura una fila por cada corrida de LGG con idénticas cotas (de, a) y atributos heredados, sin permitir creación, edición ni duplicados manuales.",
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "enabled": true
+    },
+    {
+      "code": "rmr_fila.UI.2",
+      "back_code": null,
+      "legacy_code": null,
+      "name": "UI RMR: suspensión ERR en fila incompleta o inválida",
+      "module": "Validación RMR",
+      "field": "rmr_fila",
+      "columns": [
+        "rmr_fila"
+      ],
+      "severity": "INFORMATIVA",
+      "scope": [
+        "UI"
+      ],
+      "operations": [
+        "preview"
+      ],
+      "description": "Dado: fila derivada en UI\nCuando: falta algún campo base (≠ abertura = -1), vale -1 (≠ abertura = -1) o falla una restricción física (long_corrida ∉ (0, 1.60], rec_m > long_corrida, rqd_m > rec_m)\nEntonces: muestra ERR en RMR'76 / RMR'89, ERROR en Calidad y - en porcentajes, ff_1_m, spacing_mm y sub-ratings, excluyendo la fila de KPIs y gráficos (sin emitir alertas QAQC).",
+      "source_doc": "04_01_VALIDACION_RMR.md",
+      "enabled": true
+    }
+  ]
+}
