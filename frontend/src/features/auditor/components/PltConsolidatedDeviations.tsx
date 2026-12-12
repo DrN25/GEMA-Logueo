@@ -28,7 +28,7 @@ export default function PltConsolidatedDeviations({
                 {selectedRuleCode && (
                     <button
                         onClick={() => onSelectRuleCode(null)}
-                        className="text-[11px] text-cyan-400 hover:underline font-bold"
+                        className="text-xs text-cyan-400 hover:underline font-bold"
                     >
                         Mostrar todas las reglas
                     </button>
@@ -55,7 +55,7 @@ export default function PltConsolidatedDeviations({
                                 <span className="text-xs font-bold text-slate-200 line-clamp-2">
                                     {d.name}
                                 </span>
-                                <span className={`text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider shrink-0 ${
+                                <span className={`text-xs font-black px-2 py-0.5 rounded uppercase tracking-wider shrink-0 ${
                                     isAlert
                                         ? 'bg-red-500/20 text-red-400 border border-red-500/30'
                                         : isVacio

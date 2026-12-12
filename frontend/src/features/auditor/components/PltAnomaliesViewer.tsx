@@ -31,7 +31,7 @@ export default function PltAnomaliesViewer({
                         <h3 className="text-xs font-black uppercase tracking-wider text-slate-200">
                             Registro Detallado de Anomalías Fila a Fila
                         </h3>
-                        <p className="text-[11px] text-slate-400">
+                        <p className="text-xs text-slate-400">
                             Mostrando {incidencias.length} de {totalRecords.toLocaleString()} inconsistencias encontradas
                         </p>
                     </div>
@@ -94,7 +94,7 @@ export default function PltAnomaliesViewer({
                                                 #{inc.row_index}
                                             </td>
                                             <td className="py-2.5 px-3">
-                                                <span className={`inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded uppercase ${
+                                                <span className={`inline-flex items-center gap-1 text-xs font-black px-2 py-0.5 rounded uppercase ${
                                                     isAlert
                                                         ? 'bg-red-500/20 text-red-400 border border-red-500/30'
                                                         : isVacio

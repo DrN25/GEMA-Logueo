@@ -159,11 +159,11 @@ export default function StructuralView({
   const filterPanelContent = (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-navy-950/40 p-3.5 sm:p-4 border border-navy-800/60 rounded-xl">
       <div className="space-y-1">
-        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Tipo Estructura</label>
+        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Tipo Estructura</label>
         <select
           value={filterTipoEst}
           onChange={(e) => setFilterTipoEst(e.target.value)}
-          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2.5 py-1.5 text-slate-200 text-xxs focus:outline-none focus:ring-1 focus:ring-blue-500"
+          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2.5 py-1.5 text-slate-200 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
         >
           <option value="">TODAS</option>
           {EST_STRUCTURE_OPTIONS.filter(o => o !== "" && o !== "-1").map(opt => (
@@ -172,11 +172,11 @@ export default function StructuralView({
         </select>
       </div>
       <div className="space-y-1">
-        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Meteorización (Weathering)</label>
+        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Meteorización (Weathering)</label>
         <select
           value={filterWeathering}
           onChange={(e) => setFilterWeathering(e.target.value)}
-          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2.5 py-1.5 text-slate-200 text-xxs focus:outline-none focus:ring-1 focus:ring-blue-500"
+          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2.5 py-1.5 text-slate-200 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
         >
           <option value="">TODAS</option>
           {EST_WEATHERING_OPTIONS.filter(o => o !== "" && o !== "-1").map(opt => (

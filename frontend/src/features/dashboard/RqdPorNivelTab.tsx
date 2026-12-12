@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { Database, Compass, Info, ChevronDown, ChevronUp } from 'lucide-react';
+import { Database, Compass, ChevronDown, ChevronUp, Building2, BarChart2, Layers, BookOpen } from 'lucide-react';
+import SegmentedTabs from '../../components/ui/SegmentedTabs';
 import { LITHOLOGY_COLORS } from './rqdDashboardHelpers';
 import { getLithologyClass } from './RqdPorLitologiaTab';
 
@@ -173,40 +174,25 @@ export default function RqdPorNivelTab({ visiblePoints }: { visiblePoints: DashP
             </div>
             <h2 className="text-md font-black text-slate-100 tracking-wide uppercase">Análisis RQD por Nivel / Sector</h2>
           </div>
-          <p className="text-[11px] text-slate-400 font-semibold">
+          <p className="text-xs text-slate-400 font-semibold">
             Visualización estadística híbrida mediante diagramas de Caja-Violín para el control de calidad de roca en volumen.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 shrink-0">
-          {/* Selector de Agrupamiento */}
-          <div className="flex bg-navy-900/60 p-1 rounded-lg border border-navy-800/60">
-            <button
-              onClick={() => setGroupMode('nivel')}
-              className={`px-3 py-1 rounded-md text-xs font-bold transition-all ${
-                groupMode === 'nivel'
-                  ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shadow-md'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              🏢 Por Nivel (Elevación)
-            </button>
-            <button
-              onClick={() => setGroupMode('sector')}
-              className={`px-3 py-1 rounded-md text-xs font-bold transition-all ${
-                groupMode === 'sector'
-                  ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shadow-md'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              🧭 Por Sector Geotécnico
-            </button>
-          </div>
+          <SegmentedTabs
+            activeTab={groupMode}
+            onChange={setGroupMode}
+            tabs={[
+              { id: 'nivel', label: 'Por Nivel (Elevación)', icon: <Building2 size={14} /> },
+              { id: 'sector', label: 'Por Sector Geotécnico', icon: <Compass size={14} /> },
+            ]}
+          />
 
           {/* Selector de Banco de Cota (solo visible en modo Nivel) */}
           {groupMode === 'nivel' && (
             <div className="flex items-center gap-2 bg-navy-900/40 px-3 py-1.5 rounded-lg border border-navy-800/60">
-              <span className="text-[10px] uppercase font-bold text-slate-500">Banco:</span>
+              <span className="text-xs uppercase font-bold text-slate-500">Banco:</span>
               <select
                 value={binSize}
                 onChange={(e) => setBinSize(Number(e.target.value))}
@@ -240,11 +226,11 @@ export default function RqdPorNivelTab({ visiblePoints }: { visiblePoints: DashP
             </div>
             <div className="space-y-1">
               <h3 className="text-slate-200 text-sm font-black uppercase tracking-wider">Vista por Sector Geotécnico</h3>
-              <p className="text-[11px] text-slate-500 leading-relaxed">
+              <p className="text-xs text-slate-500 leading-relaxed">
                 Esta funcionalidad requiere la carga previa del modelo de bloques estructural o base de datos de dominios geotécnicos. Actualmente no hay sectores definidos en el collar o base de datos local.
               </p>
             </div>
-            <div className="text-[10px] text-amber-500/70 font-mono font-bold bg-amber-500/5 px-2.5 py-1 rounded border border-amber-500/10">
+            <div className="text-xs text-amber-500/70 font-mono font-bold bg-amber-500/5 px-2.5 py-1 rounded border border-amber-500/10">
               SCAFFOLD: VERSIÓN 2.1 (A SER IMPLEMENTADO)
             </div>
           </div>
@@ -256,7 +242,7 @@ export default function RqdPorNivelTab({ visiblePoints }: { visiblePoints: DashP
         ) : (
           <div className="flex items-start h-[380px] min-w-max select-none relative pr-4">
             {/* Eje Y flotante / guía izquierda */}
-            <div className="w-12 flex flex-col justify-between text-[10px] font-extrabold text-slate-500 border-r border-navy-850 h-[300px] pr-3 text-right sticky left-0 bg-[#090f1d]/90 z-20">
+            <div className="w-12 flex flex-col justify-between text-xs font-extrabold text-slate-500 border-r border-navy-850 h-[300px] pr-3 text-right sticky left-0 bg-[#090f1d]/90 z-20">
               <span>100%</span>
               <span>80%</span>
               <span>60%</span>
@@ -397,10 +383,10 @@ export default function RqdPorNivelTab({ visiblePoints }: { visiblePoints: DashP
 
                     {/* Leyendas Inferiores */}
                     <div className="mt-4 flex flex-col items-center text-center w-full bg-navy-950/60 py-1.5 px-1 border border-navy-900/60 rounded">
-                      <span className="text-[9px] font-black text-slate-200 tracking-wider truncate max-w-full uppercase" title={group.name}>
+                      <span className="text-xs font-black text-slate-200 tracking-wider truncate max-w-full uppercase" title={group.name}>
                         {groupMode === 'nivel' ? `N${group.key}` : group.key}
                       </span>
-                      <span className="text-[8px] text-slate-500 font-extrabold mt-0.5 uppercase tracking-wide">
+                      <span className="text-xs text-slate-500 font-extrabold mt-0.5 uppercase tracking-wide">
                         {group.count} Corr • {group.taladrosCount} Tal
                       </span>
                     </div>
@@ -425,15 +411,21 @@ export default function RqdPorNivelTab({ visiblePoints }: { visiblePoints: DashP
           {/* Header */}
           <div className="border-b border-navy-850 pb-2 mb-2">
             <p className="text-xs font-black text-cyan-400 uppercase tracking-widest">{hoveredGroup.name}</p>
-            <div className="flex gap-2 text-[10px] text-slate-500 font-bold mt-0.5">
-              <span>📊 {hoveredGroup.count} Corridas</span>
+            <div className="flex gap-2 text-xs text-slate-400 font-bold mt-0.5 items-center">
+              <span className="inline-flex items-center gap-1">
+                <BarChart2 size={12} className="text-cyan-400" />
+                <span>{hoveredGroup.count} Corridas</span>
+              </span>
               <span>•</span>
-              <span>💎 {hoveredGroup.taladrosCount} Taladros</span>
+              <span className="inline-flex items-center gap-1">
+                <Layers size={12} className="text-emerald-400" />
+                <span>{hoveredGroup.taladrosCount} Taladros</span>
+              </span>
             </div>
           </div>
 
           {/* Estadísticas */}
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] font-semibold">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs font-semibold">
             <div className="flex justify-between">
               <span className="text-slate-400">Máx:</span>
               <span className="text-slate-200 font-bold">{hoveredGroup.max}%</span>
@@ -454,7 +446,7 @@ export default function RqdPorNivelTab({ visiblePoints }: { visiblePoints: DashP
               <span className="text-slate-400">Mín:</span>
               <span className="text-slate-200 font-bold">{hoveredGroup.min}%</span>
             </div>
-            <div className="flex justify-between col-span-2 pt-1 border-t border-navy-900/40 text-[10px] text-slate-400 font-bold">
+            <div className="flex justify-between col-span-2 pt-1 border-t border-navy-900/40 text-xs text-slate-400 font-bold">
               <span>Promedio:</span>
               <span className="text-cyan-300 font-extrabold">{hoveredGroup.avg}%</span>
             </div>
@@ -462,13 +454,13 @@ export default function RqdPorNivelTab({ visiblePoints }: { visiblePoints: DashP
 
           {/* Desglose Litológico */}
           <div className="mt-3 border-t border-navy-850 pt-2">
-            <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">Distribución de Litología</p>
+            <p className="text-xs font-black text-slate-400 uppercase tracking-wider mb-1.5">Distribución de Litología</p>
             <div className="space-y-1 max-h-24 overflow-y-auto scrollbar-thin">
               {Object.entries(hoveredGroup.litoCounts).map(([litoClass, count]) => {
                 const col = LITHOLOGY_COLORS[litoClass]?.solid || LITHOLOGY_COLORS.DESCONOCIDO.solid;
                 const label = LITHOLOGY_COLORS[litoClass]?.label || litoClass;
                 return (
-                  <div key={litoClass} className="flex justify-between items-center text-[10px] font-bold">
+                  <div key={litoClass} className="flex justify-between items-center text-xs font-bold">
                     <span className="flex items-center gap-1.5" style={{ color: col }}>
                       <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: col }} />
                       {label}
@@ -490,17 +482,17 @@ export default function RqdPorNivelTab({ visiblePoints }: { visiblePoints: DashP
           className="flex items-center justify-between w-full text-slate-200 font-bold text-xs uppercase tracking-wider focus:outline-none"
         >
           <div className="flex items-center gap-2">
-            <Info size={16} className="text-cyan-400" />
-            <span>📖 Guía de Interpretación Geotécnica del Gráfico</span>
+            <BookOpen size={16} className="text-cyan-400" />
+            <span>Guía de Interpretación Geotécnica del Gráfico</span>
           </div>
           {showGuide ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
         </button>
 
         {showGuide && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-4 text-[11px] leading-relaxed text-slate-400 border-t border-navy-900/60 pt-4 animate-fade-in">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-4 text-xs leading-relaxed text-slate-400 border-t border-navy-900/60 pt-4 animate-fade-in">
             {/* Tarjeta 1 */}
             <div className="space-y-2 bg-navy-950/30 p-3.5 rounded-lg border border-navy-900/50">
-              <h4 className="font-extrabold text-cyan-400 uppercase tracking-widest text-[10px]">1. Muestras y Sondajes (n)</h4>
+              <h4 className="font-extrabold text-cyan-400 uppercase tracking-widest text-xs">1. Muestras y Sondajes (n)</h4>
               <p>
                 La variable <span className="font-bold text-slate-200">n = X Corr • Y Tal</span> indica el volumen de información física:
               </p>
@@ -508,14 +500,14 @@ export default function RqdPorNivelTab({ visiblePoints }: { visiblePoints: DashP
                 <li><span className="font-bold text-slate-300">Corr (Corridas)</span>: Cantidad total de tramos de perforación geotécnica mapeados en ese nivel/sector.</li>
                 <li><span className="font-bold text-slate-300">Tal (Taladros)</span>: Cantidad de pozos de perforación que interceptan esa cota o sector.</li>
               </ul>
-              <p className="italic text-[10px] text-slate-500">
+              <p className="italic text-xs text-slate-500">
                 Nota: No se puede graficar por metro exacto de cota ya que cada tramo de corrida tiene un RQD único; se agrupan en bancos para calcular densidades estadísticas.
               </p>
             </div>
 
             {/* Tarjeta 2 */}
             <div className="space-y-2 bg-navy-950/30 p-3.5 rounded-lg border border-navy-900/50">
-              <h4 className="font-extrabold text-cyan-400 uppercase tracking-widest text-[10px]">2. Box Plot (Línea y Caja Central)</h4>
+              <h4 className="font-extrabold text-cyan-400 uppercase tracking-widest text-xs">2. Box Plot (Línea y Caja Central)</h4>
               <ul className="list-disc pl-4 space-y-1">
                 <li>
                   <span className="font-bold text-slate-300">Punto Blanco Central</span>: Representa la <span className="font-bold text-slate-100 text-xs">Mediana (Percentil 50)</span>. Es el valor de RQD exacto que parte a la mitad los registros (50% arriba, 50% abajo), resistiendo distorsiones por valores atípicos.
@@ -531,7 +523,7 @@ export default function RqdPorNivelTab({ visiblePoints }: { visiblePoints: DashP
 
             {/* Tarjeta 3 */}
             <div className="space-y-2 bg-navy-950/30 p-3.5 rounded-lg border border-navy-900/50">
-              <h4 className="font-extrabold text-cyan-400 uppercase tracking-widest text-[10px]">3. Violin Plot (Sombra de Densidad)</h4>
+              <h4 className="font-extrabold text-cyan-400 uppercase tracking-widest text-xs">3. Violin Plot (Sombra de Densidad)</h4>
               <p>
                 La silueta lateral azul representa la <span className="font-bold text-slate-200">densidad de probabilidad</span> del RQD:
               </p>

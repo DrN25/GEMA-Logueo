@@ -132,8 +132,8 @@ function getCellTdStyle<T>(
 
   if (isRowSelected && !customCellStyle?.backgroundColor) {
     baseBg = baseBg
-      ? `linear-gradient(rgba(6, 182, 212, 0.12), rgba(6, 182, 212, 0.12)), ${baseBg}`
-      : 'rgba(6, 182, 212, 0.08)';
+      ? `linear-gradient(rgba(148, 163, 184, 0.08), rgba(148, 163, 184, 0.08)), ${baseBg}`
+      : 'rgba(148, 163, 184, 0.05)';
   }
 
   if (cellAlert) {
@@ -224,7 +224,7 @@ const GridHeaderInner = <T,>({
   );
 
   return (
-    <thead className="sticky top-0 z-30 font-bold uppercase tracking-wider text-center select-none text-[11px]">
+    <thead className="sticky top-0 z-30 font-bold uppercase tracking-wider text-center select-none text-xs">
       <tr>
         {columns.map((col) => {
           const colKey = String(col.key);
@@ -236,7 +236,7 @@ const GridHeaderInner = <T,>({
               className={`relative align-middle ${col.headerBgClass || 'th-grid-neutral'}`}
               style={getHeaderStyle(col, widthPx, stickyLayout)}
             >
-              <div className="px-1.5 h-12 flex items-center justify-center text-center leading-tight whitespace-normal break-words line-clamp-3">
+              <div className="px-1.5 py-1.5 min-h-[54px] flex items-center justify-center text-center leading-tight whitespace-normal break-words">
                 {col.label}
               </div>
 
@@ -291,8 +291,8 @@ function GridRowInner<T>({
     <tr
       data-row-index={rowIndex}
       style={{ height: `${ROW_HEIGHT_PX}px` }}
-      className={`geotech-table-row border-b border-navy-900/60 hover:bg-cyan-500/10 text-slate-100 font-medium group ${
-        isRowSelected ? 'bg-cyan-500/5' : ''
+      className={`geotech-table-row border-b border-navy-900/60 text-slate-100 font-medium group ${
+        isRowSelected ? 'geotech-row-selected' : ''
       }`}
     >
       {columns.map((col) => {

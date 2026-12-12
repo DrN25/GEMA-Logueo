@@ -84,7 +84,7 @@ export function CreateTaladroModal({
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
           <div className="space-y-1">
-            <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Código de Taladro</label>
+            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Código de Taladro</label>
             <input
               type="text"
               required
@@ -97,7 +97,7 @@ export function CreateTaladroModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Proyecto</label>
+              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Proyecto</label>
               <input
                 type="text"
                 required
@@ -107,7 +107,7 @@ export function CreateTaladroModal({
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Geólogo Logueador</label>
+              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Geólogo Logueador</label>
               <input
                 type="text"
                 required
@@ -120,7 +120,7 @@ export function CreateTaladroModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Diámetro</label>
+              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Diámetro</label>
               <select
                 value={diametro}
                 onChange={(e) => setDiametro(e.target.value)}
@@ -134,7 +134,7 @@ export function CreateTaladroModal({
               </select>
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Inclinación (&deg;)</label>
+              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Inclinación (&deg;)</label>
               <input
                 type="number"
                 step="0.1"
@@ -148,7 +148,7 @@ export function CreateTaladroModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Campaña</label>
+              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Campaña</label>
               <input
                 type="text"
                 required
@@ -158,7 +158,7 @@ export function CreateTaladroModal({
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Turno</label>
+              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Turno</label>
               <select
                 value={turno}
                 onChange={(e) => setTurno(e.target.value)}
@@ -234,7 +234,7 @@ export function RenameTaladroModal({
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
           <div className="space-y-1">
-            <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Nuevo Código del Taladro</label>
+            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Nuevo Código del Taladro</label>
             <input
               type="text"
               required

@@ -187,7 +187,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
           <div className="w-64 border-r border-navy-800 bg-navy-950/60 p-4 space-y-5 overflow-y-auto shrink-0 select-none scrollbar-thin">
             {groups.map((group, gIdx) => (
               <div key={gIdx} className="space-y-1.5">
-                <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">
+                <h4 className="text-xs font-black text-slate-500 uppercase tracking-widest px-2">
                   {group.title}
                 </h4>
                 <div className="flex flex-col gap-1">
@@ -241,13 +241,13 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <div
-                            className="min-w-[3.75rem] px-1.5 h-7 rounded-md border border-slate-900/15 dark:border-white/20 flex items-center justify-center text-[10px] font-black tracking-wider shrink-0 shadow-sm whitespace-nowrap"
+                            className="min-w-[3.75rem] px-1.5 h-7 rounded-md border border-slate-900/15 dark:border-white/20 flex items-center justify-center text-xs font-black tracking-wider shrink-0 shadow-sm whitespace-nowrap"
                             style={{ backgroundColor: item.bg, color: item.text }}
                           >
                             {code}
                           </div>
                           <div className="truncate min-w-0">
-                            <div className="text-[10px] font-bold text-slate-400">{code}</div>
+                            <div className="text-xs font-bold text-slate-400">{code}</div>
                             <div className="text-xs text-slate-200 font-semibold truncate" title={item.name}>{item.name}</div>
                           </div>
                         </div>
@@ -256,14 +256,14 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                             classes.map(cls => (
                               <span
                                 key={cls}
-                                className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase border truncate ${getClassPillStyles(cls)}`}
+                                className={`px-2 py-0.5 rounded text-xs font-bold uppercase border truncate ${getClassPillStyles(cls)}`}
                                 title={cls}
                               >
                                 {cls}
                               </span>
                             ))
                           ) : (
-                            <span className="px-2 py-0.5 rounded text-[9px] font-medium uppercase border border-navy-800 text-slate-500">
+                            <span className="px-2 py-0.5 rounded text-xs font-medium uppercase border border-navy-800 text-slate-500">
                               S/C
                             </span>
                           )}
@@ -291,7 +291,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60">Clase Geomecánica</th>
                         <th className="py-3 px-4 border-r border-navy-800/60">Lito 1</th>
                         <th className="py-3 px-4 border-r border-navy-800/60">Lito 2</th>
@@ -303,7 +303,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                       {LITHOLOGY_K_REFERENCES.map((r, idx) => (
                         <tr key={idx} className={`border-b border-navy-800/40 transition-colors ${getClassRowBgStyles(r.clase)}`}>
                           <td className="py-2.5 px-4 border-r border-navy-800/50">
-                            <span className={`px-2.5 py-0.5 rounded text-[10px] font-bold border uppercase ${getClassPillStyles(r.clase)}`}>
+                            <span className={`px-2.5 py-0.5 rounded text-xs font-bold border uppercase ${getClassPillStyles(r.clase)}`}>
                               {r.clase}
                             </span>
                           </td>
@@ -334,7 +334,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60">Forma de Juntas</th>
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center">Puntuación</th>
                         <th className="py-3 px-4 text-center">Forma Esquemática (Vectorial)</th>
@@ -423,13 +423,13 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg space-y-2">
                   <div className="px-4 pt-3 pb-1 text-xs font-black text-cyan-400 uppercase tracking-wider border-b border-navy-800 flex justify-between items-center">
                     <span>Tabla de Rugosidad (ISRM) — Reglas.md</span>
-                    <span className="text-[10px] text-slate-400 font-normal">
+                    <span className="text-xs text-slate-400 font-normal">
                       <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 font-bold border border-amber-500/30">R76</span> (Ámbar Sutil) vs <span className="px-1.5 py-0.5 rounded bg-fuchsia-500/15 text-fuchsia-400 font-bold border border-fuchsia-500/30">R89</span> (Fucsia Sutil)
                     </span>
                   </div>
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-2.5 px-4 border-r border-navy-800/60 text-center w-20">Código</th>
                         <th className="py-2.5 px-4 border-r border-navy-800/60">Roughness & Shape (ISRM)</th>
                         <th className="py-2.5 px-4 border-r border-navy-800/60 text-center text-amber-400 bg-amber-950/20">Val_RMR76</th>
@@ -494,7 +494,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60">Tipo de Relleno</th>
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center">Código</th>
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center">Clasificación Dureza</th>
@@ -526,7 +526,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                           <td className="py-2.5 px-4 border-r border-navy-800/50 font-bold text-slate-100">{r.name}</td>
                           <td className="py-2.5 px-4 border-r border-navy-800/50 text-center font-mono font-bold text-slate-400">{r.code}</td>
                           <td className="py-2.5 px-4 border-r border-navy-800/50 text-center">
-                            <span className={`px-2.5 py-0.5 rounded text-[10px] font-bold border uppercase ${r.col}`}>
+                            <span className={`px-2.5 py-0.5 rounded text-xs font-bold border uppercase ${r.col}`}>
                               {r.type} (Clase {r.cls})
                             </span>
                           </td>
@@ -557,7 +557,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center w-24">Código</th>
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center text-amber-400 bg-amber-950/20 w-20">RMR'76</th>
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center text-fuchsia-400 bg-fuchsia-950/20 w-20">RMR'89</th>
@@ -576,7 +576,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                       ].map(r => (
                         <tr key={r.code} className="border-b border-navy-800/40 hover:bg-cyan-500/5 transition-colors">
                           <td className="py-3 px-4 border-r border-navy-800/50 text-center">
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-black border uppercase ${r.badge}`}>
+                            <span className={`px-2 py-0.5 rounded text-xs font-black border uppercase ${r.badge}`}>
                               {r.code}
                             </span>
                           </td>
@@ -606,7 +606,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center w-24">Código</th>
                         <th className="py-3 px-4 border-r border-navy-800/60">Nombre de la Estructura</th>
                         <th className="py-3 px-4">Implicancia Geotécnica</th>
@@ -627,7 +627,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                       ].map(r => (
                         <tr key={r.code} className="border-b border-navy-800/40 hover:bg-cyan-500/5 transition-colors">
                           <td className="py-2.5 px-4 border-r border-navy-800/50 text-center font-black font-mono">
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-black border uppercase ${r.badge}`}>
+                            <span className={`px-2 py-0.5 rounded text-xs font-black border uppercase ${r.badge}`}>
                               {r.code}
                             </span>
                           </td>
@@ -656,7 +656,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center w-24">Código</th>
                         <th className="py-3 px-4 border-r border-navy-800/60">Descripción ISRM</th>
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center">Rango UCS (MPa)</th>
@@ -675,7 +675,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                       ].map(r => (
                         <tr key={r.code} className={`border-b border-navy-800/40 transition-colors ${r.rowBg}`}>
                           <td className="py-2.5 px-4 border-r border-navy-800/50 text-center">
-                            <span className={`px-2.5 py-0.5 rounded text-[10px] font-black border ${r.col}`}>
+                            <span className={`px-2.5 py-0.5 rounded text-xs font-black border ${r.col}`}>
                               {r.code}
                             </span>
                           </td>
@@ -705,7 +705,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60">Rango RQD (%)</th>
                         <th className="py-3 px-4 border-r border-navy-800/60">Calidad Cualitativa</th>
                         <th className="py-3 px-4 text-center text-cyan-400">Puntaje RMR</th>
@@ -735,7 +735,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
 
                 <div className="p-3 bg-navy-900/30 border border-navy-800 rounded-xl text-xs text-slate-400 space-y-1">
                   <span className="font-bold text-cyan-400 block uppercase">Ecuación Reactiva Continua (RQD Rating):</span>
-                  <code className="text-cyan-300 font-mono text-[11px] block bg-navy-950 p-2 rounded border border-navy-800">
+                  <code className="text-cyan-300 font-mono text-xs block bg-navy-950 p-2 rounded border border-navy-800">
                     Rating = ROUND(-0.000006 * RQD³ + 0.0015 * RQD² + 0.0806 * RQD + 3.0282, 0)
                   </code>
                 </div>
@@ -757,7 +757,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60">Espaciamiento (m / mm)</th>
                         <th className="py-3 px-4 border-r border-navy-800/60">Frecuencia Geomecánica</th>
                         <th className="py-3 px-4 text-center text-cyan-400">Puntaje RMR</th>
@@ -798,13 +798,13 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <div className="px-4 pt-3 pb-1 text-xs font-black text-cyan-400 uppercase tracking-wider border-b border-navy-800 flex justify-between items-center">
                     <span>Criterio de Profundidad (Reglas.md)</span>
-                    <span className="text-[10px] text-slate-400 font-normal">
+                    <span className="text-xs text-slate-400 font-normal">
                       <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 font-bold border border-amber-500/30">R76</span> (Ámbar Sutil) vs <span className="px-1.5 py-0.5 rounded bg-fuchsia-500/15 text-fuchsia-400 font-bold border border-fuchsia-500/30">R89</span> (Fucsia Sutil)
                     </span>
                   </div>
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-2.5 px-4 border-r border-navy-800/60 text-center w-24">Código</th>
                         <th className="py-2.5 px-4 border-r border-navy-800/60">Estado del Testigo</th>
                         <th className="py-2.5 px-4 border-r border-navy-800/60">Criterio de Profundidad (m)</th>
@@ -849,7 +849,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60">Rango de Puntaje</th>
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center">Clase Verbal</th>
                         <th className="py-3 px-4 border-r border-navy-800/60">Calidad Cualitativa</th>
@@ -896,7 +896,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center w-28">Código</th>
                         <th className="py-3 px-4">Tipo de Ensayo PLT</th>
                       </tr>
@@ -934,7 +934,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center w-28">Código</th>
                         <th className="py-3 px-4 text-center">Diámetro Nominal (mm)</th>
                       </tr>
@@ -972,7 +972,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center w-24">Código</th>
                         <th className="py-3 px-4">Descripción de la Falla</th>
                       </tr>
@@ -1009,7 +1009,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center w-24">Código</th>
                         <th className="py-3 px-4">Orientación de Falla</th>
                       </tr>
@@ -1046,7 +1046,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center w-28">Índice ISRM</th>
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center w-40">Rango UCS (MPa)</th>
                         <th className="py-3 px-4">Descripción de Clase</th>
@@ -1065,7 +1065,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                       ].map(r => (
                         <tr key={r.code} className={`border-b border-navy-800/40 transition-colors ${r.rowBg}`}>
                           <td className="py-3 px-4 border-r border-navy-800/50 text-center">
-                            <span className={`px-2.5 py-0.5 rounded text-[10px] font-black border ${r.col}`}>
+                            <span className={`px-2.5 py-0.5 rounded text-xs font-black border ${r.col}`}>
                               {r.code}
                             </span>
                           </td>

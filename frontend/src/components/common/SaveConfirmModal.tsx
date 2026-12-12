@@ -145,7 +145,7 @@ export default function SaveConfirmModal({
                   <div className={`w-4 h-4 rounded-full border mt-0.5 flex items-center justify-center shrink-0 ${
                     isScopeActive ? 'border-emerald-400 bg-emerald-500' : 'border-slate-600'
                   }`}>
-                    {isScopeActive && <CheckCircle2 size={10} className="text-slate-900" />}
+                    {isScopeActive && <CheckCircle2 size={11} className="text-white" />}
                   </div>
                   <div className="space-y-0.5">
                     <div className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
@@ -172,7 +172,7 @@ export default function SaveConfirmModal({
                 <div className={`w-4 h-4 rounded-full border mt-0.5 flex items-center justify-center shrink-0 ${
                   !isScopeActive ? 'border-emerald-400 bg-emerald-500' : 'border-slate-600'
                 }`}>
-                  {!isScopeActive && <CheckCircle2 size={10} className="text-slate-900" />}
+                  {!isScopeActive && <CheckCircle2 size={11} className="text-white" />}
                 </div>
                 <div className="space-y-0.5">
                   <div className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
@@ -250,7 +250,7 @@ export default function SaveConfirmModal({
                 {blockingIssues.criticas.map((err, idx) => (
                   <div key={`crit-${idx}`} className="text-xs bg-red-950/70 border border-red-500/50 rounded-xl p-3 flex items-center justify-between text-red-100">
                     <span className="font-semibold leading-tight">{err.message}</span>
-                    <span className="text-[10px] font-extrabold px-2 py-1 rounded-lg bg-red-500/30 text-red-200 uppercase shrink-0 ml-2 border border-red-500/40 tracking-wider">
+                    <span className="text-xs font-extrabold px-2 py-1 rounded-lg bg-red-500/30 text-red-200 uppercase shrink-0 ml-2 border border-red-500/40 tracking-wider">
                       Crítico
                     </span>
                   </div>
@@ -258,7 +258,7 @@ export default function SaveConfirmModal({
                 {blockingIssues.vacios.map((issue, idx) => (
                   <div key={`vac-${idx}`} className="text-xs bg-violet-900/60 border border-violet-500/40 rounded-xl p-3 flex items-center justify-between text-violet-100">
                     <span className="font-semibold leading-tight">{issue.message}</span>
-                    <span className="text-[10px] font-extrabold px-2 py-1 rounded-lg bg-violet-500/30 text-violet-200 uppercase shrink-0 ml-2 border border-violet-500/40 tracking-wider">
+                    <span className="text-xs font-extrabold px-2 py-1 rounded-lg bg-violet-500/30 text-violet-200 uppercase shrink-0 ml-2 border border-violet-500/40 tracking-wider">
                       {issue.section}
                     </span>
                   </div>
@@ -266,7 +266,7 @@ export default function SaveConfirmModal({
                 {blockingIssues.advertencias.map((err, idx) => (
                   <div key={`adv-${idx}`} className="text-xs bg-amber-950/60 border border-amber-500/40 rounded-xl p-3 flex items-center justify-between text-amber-100">
                     <span className="font-semibold leading-tight">{err.message}</span>
-                    <span className="text-[10px] font-extrabold px-2 py-1 rounded-lg bg-amber-500/30 text-amber-200 uppercase shrink-0 ml-2 border border-amber-500/40 tracking-wider">
+                    <span className="text-xs font-extrabold px-2 py-1 rounded-lg bg-amber-500/30 text-amber-200 uppercase shrink-0 ml-2 border border-amber-500/40 tracking-wider">
                       Advertencia
                     </span>
                   </div>

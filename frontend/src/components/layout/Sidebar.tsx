@@ -90,7 +90,7 @@ export default function Sidebar({
             <h1 className={`text-base font-black tracking-wider bg-gradient-to-r ${darkMode ? 'from-cyan-400 to-blue-500' : 'from-cyan-700 to-blue-700'} bg-clip-text text-transparent`}>
               LOGUEO 2026
             </h1>
-            <p className="text-[9px] text-cyan-400 font-bold uppercase tracking-widest leading-none mt-0.5">
+            <p className="text-xs text-cyan-400 font-bold uppercase tracking-widest leading-none mt-0.5">
               Geolog Pro v2.0
             </p>
           </div>
@@ -122,7 +122,7 @@ export default function Sidebar({
         {activeName ? (
           <div className="p-3.5 bg-navy-900/90 border border-cyan-500/30 rounded-xl shadow-md space-y-2 relative">
             <div className="flex items-center justify-between">
-              <span className="text-[9px] font-black text-cyan-400 uppercase tracking-widest flex items-center gap-1.5">
+              <span className="text-xs font-black text-cyan-400 uppercase tracking-widest flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
                 <span>Taladro Activo</span>
               </span>
@@ -143,7 +143,7 @@ export default function Sidebar({
 
                 if (details.length === 0) return null;
                 return (
-                  <p className="text-[11px] text-slate-400 font-medium truncate pl-4">
+                  <p className="text-xs text-slate-400 font-medium truncate pl-4">
                     {details.join(' · ')}
                   </p>
                 );
@@ -151,7 +151,7 @@ export default function Sidebar({
             </div>
 
             <div className="pt-2 border-t border-navy-800 flex items-center justify-between">
-              <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+              <span className={`inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full border ${
                 hasUnsavedChanges
                   ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
                   : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
@@ -172,10 +172,10 @@ export default function Sidebar({
           </div>
         ) : (
           <div className="p-3 bg-navy-900/40 border border-navy-800/80 rounded-xl text-center space-y-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
               Sin Sondaje Seleccionado
             </span>
-            <p className="text-[11px] text-slate-400 font-medium">
+            <p className="text-xs text-slate-400 font-medium">
               Selecciona un taladro en el Inicio para habilitar el registro.
             </p>
           </div>
@@ -192,7 +192,7 @@ export default function Sidebar({
             <div key={category} className="space-y-1">
               <div className="flex items-center gap-1.5 px-3 mb-1.5">
                 <span className="w-1 h-1 rounded-full bg-cyan-500/60" />
-                <h3 className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest">
                   {category}
                 </h3>
               </div>
@@ -236,7 +236,7 @@ export default function Sidebar({
       </nav>
 
       {/* Footer */}
-      <div className="p-3 border-t border-navy-800 text-[10px] text-slate-500 text-center font-medium bg-navy-950">
+      <div className="p-3 border-t border-navy-800 text-xs text-slate-500 text-center font-medium bg-navy-950">
         LGG-2026 GEMA &copy; 2026
       </div>
     </aside>

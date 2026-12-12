@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { MapPin, BarChart2 } from 'lucide-react';
 import {
   ComposedChart, Scatter, Line, XAxis, YAxis, ZAxis, CartesianGrid,
   ResponsiveContainer, Label, Cell, ReferenceArea
@@ -32,8 +33,11 @@ const PhTooltip = ({ hoveredPoint }: { hoveredPoint: any }) => {
 
   return (
     <div className="bg-navy-950/95 border border-navy-700 rounded-xl p-3 text-xs shadow-2xl backdrop-blur-sm space-y-1 w-[340px] text-left pointer-events-none whitespace-pre-line">
-      <p className="font-extrabold border-b border-navy-800 pb-1.5 mb-1 text-[11px] tracking-wide flex flex-wrap gap-x-1 items-center">
-        <span className="text-cyan-400">📍 {d.taladro}</span>
+      <p className="font-extrabold border-b border-navy-800 pb-1.5 mb-1 text-xs tracking-wide flex flex-wrap gap-x-1 items-center">
+        <span className="text-cyan-400 inline-flex items-center gap-1">
+          <MapPin size={12} className="shrink-0" />
+          <span>{d.taladro}</span>
+        </span>
         <span className="text-slate-500">-</span>
         <span className="text-orange-400">Corrida de {d.corrida}</span>
         <span className="text-slate-500">-</span>
@@ -92,11 +96,11 @@ const PriestHudsonChartSection = React.memo(({
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart margin={{ top: 10, right: 10, bottom: 20, left: -20 }} onMouseLeave={() => setHoveredPointPh(null)}>
               <CartesianGrid strokeDasharray="3 3" stroke="#1e293b/30" />
-              <XAxis type="number" dataKey="x" domain={[-0.5, 40.5]} ticks={[0, 5, 10, 15, 20, 25, 30, 35, 40]} tick={{ fill: '#64748b', fontSize: 10 }}>
-                <Label value="Frecuencia de Fracturas (fract/m)" position="insideBottom" offset={-15} fill="#64748b" fontSize={11} fontWeight="bold" />
+              <XAxis type="number" dataKey="x" domain={[-0.5, 40.5]} ticks={[0, 5, 10, 15, 20, 25, 30, 35, 40]} tick={{ fill: '#64748b', fontSize: 12 }}>
+                <Label value="Frecuencia de Fracturas (fract/m)" position="insideBottom" offset={-15} fill="#64748b" fontSize={12} fontWeight="bold" />
               </XAxis>
-              <YAxis dataKey="y" domain={[-2, 102]} ticks={[0, 20, 40, 60, 80, 100]} tick={{ fill: '#64748b', fontSize: 10 }}>
-                <Label value="RQD (%)" angle={-90} position="insideLeft" offset={15} fill="#64748b" fontSize={11} fontWeight="bold" />
+              <YAxis dataKey="y" domain={[-2, 102]} ticks={[0, 20, 40, 60, 80, 100]} tick={{ fill: '#64748b', fontSize: 12 }}>
+                <Label value="RQD (%)" angle={-90} position="insideLeft" offset={15} fill="#64748b" fontSize={12} fontWeight="bold" />
               </YAxis>
               <ZAxis type="number" range={[16, 16]} />
 
@@ -218,11 +222,14 @@ const PriestHudsonChartSection = React.memo(({
             marginLeft: '-12px',
           }}
         >
-          <p className="font-extrabold border-b border-navy-800 pb-1.5 mb-1 text-[11px] tracking-wide flex items-center justify-between">
-            <span className="text-cyan-400">📊 RQD {hoveredBin.bin.binIdx * 10}-{(hoveredBin.bin.binIdx + 1) * 10}%</span>
-            <span className="text-[9px] text-slate-500 font-bold uppercase">Densidad</span>
+          <p className="font-extrabold border-b border-navy-800 pb-1.5 mb-1 text-xs tracking-wide flex items-center justify-between">
+            <span className="text-cyan-400 inline-flex items-center gap-1">
+              <BarChart2 size={12} className="shrink-0" />
+              <span>RQD {hoveredBin.bin.binIdx * 10}-{(hoveredBin.bin.binIdx + 1) * 10}%</span>
+            </span>
+            <span className="text-xs text-slate-500 font-bold uppercase">Densidad</span>
           </p>
-          <p className="text-slate-300 font-bold text-[11px]">
+          <p className="text-slate-300 font-bold text-xs">
             Predominante:{' '}
             <span className="font-black animate-pulse" style={{ color: hoveredBin.bin.dominantColor }}>
               {LITHOLOGY_COLORS[hoveredBin.bin.dominantClass]?.label || hoveredBin.bin.dominantClass}
@@ -234,7 +241,7 @@ const PriestHudsonChartSection = React.memo(({
               const col = LITHOLOGY_COLORS[clase]?.solid || LITHOLOGY_COLORS.DESCONOCIDO.solid;
               const label = LITHOLOGY_COLORS[clase]?.label || clase;
               return (
-                <p key={clase} className="flex justify-between font-bold text-[11px]">
+                <p key={clase} className="flex justify-between font-bold text-xs">
                   <span className="flex items-center gap-1.5" style={{ color: col }}>
                     <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: col }} />
                     {label}

@@ -175,13 +175,13 @@ export default function LggExportModal({
       case 'de': return row.de;
       case 'a': return row.a;
       case 'perf': return perf;
-      case 'check_perf_lr': return errPerfLr ? '✘' : '✔';
+      case 'check_perf_lr': return errPerfLr ? 'ERROR' : 'OK';
       case 'rec_m': return clean(row.rec_m, true);
       case 'rqd_m': return clean(row.rqd_m, true);
       case 'lrf_m': return clean(row.lrf_m, true);
       case 'small_frag_m': return clean(row.small_frag_m, true);
       case 'sum_control': return sumControlVal;
-      case 'check_lr_rqd_lrf': return errLrRqdLrf ? '✘' : '✔';
+      case 'check_lr_rqd_lrf': return errLrRqdLrf ? 'ERROR' : 'OK';
       case 'frf': return computeFrfFromLrf(row.lrf_m);
       case 'frac_nat': return clean(row.frac_nat, true);
       case 'lito1': return clean(row.lito1);
@@ -194,16 +194,16 @@ export default function LggExportModal({
       case 'frac_buz60': return clean(row.frac_buz60, true);
       case 'frac_buz90': return clean(row.frac_buz90, true);
       case 'sum_frac_nat': return sBuz30 + sBuz60 + sBuz90;
-      case 'check_fn': return errFn ? '✘' : '✔';
+      case 'check_fn': return errFn ? 'ERROR' : 'OK';
       case 'abertura': return clean(row.abertura, true);
       case 'rugosidad': return clean(row.rugosidad, true);
       case 'jrc10': return clean(row.jrc10, true);
-      case 'check_rug_jrc': return errRugJrc ? '✘' : '✔';
+      case 'check_rug_jrc': return errRugJrc ? 'ERROR' : 'OK';
       case 'intemperismo': return clean(row.intemperismo);
       case 'relleno1': return clean(row.relleno1);
       case 'relleno2': return clean(row.relleno2);
       case 'espesor': return clean(row.espesor, true);
-      case 'check_abert_rell': return errAbertRell ? '✘' : '✔';
+      case 'check_abert_rell': return errAbertRell ? 'ERROR' : 'OK';
       case 'agua_obs': return clean(row.agua_obs);
       case 'geologo': return lastRowGeologo();
       case 'fecha': return lastRowFecha();
@@ -412,7 +412,7 @@ export default function LggExportModal({
                           key={f.key}
                           type="button"
                           onClick={() => toggleField(f.key)}
-                          className={`flex items-center gap-2 p-2 rounded-lg text-[11px] font-medium border text-left transition-all ${active
+                          className={`flex items-center gap-2 p-2 rounded-lg text-xs font-medium border text-left transition-all ${active
                               ? 'bg-blue-600/10 border-blue-500/30 text-blue-400'
                               : 'bg-navy-950/30 border-navy-800/50 text-slate-500 hover:text-slate-300'
                             }`}

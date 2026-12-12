@@ -1,5 +1,6 @@
 import React from 'react';
 import { Eye, EyeOff, Filter, Upload, Download, Plus } from 'lucide-react';
+import SectionHeader from '../ui/SectionHeader';
 
 interface SubTab {
   id: string;
@@ -106,53 +107,46 @@ export default function GeotechModuleLayout<T extends string = string>({
             {/* Cabecera Colapsable Fluida */}
             {showKpis && (
               <div className="shrink-0 space-y-2.5 w-full min-w-0">
-                <div className="glass-panel p-3 sm:p-3.5 rounded-xl border border-navy-800/80 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 shadow-lg bg-navy-900/40 backdrop-blur-md">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="p-2 rounded-lg bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 shrink-0">
-                      {icon}
-                    </div>
-                    <div className="min-w-0">
-                      <h2 className="text-sm font-bold text-slate-100 tracking-wide truncate">
-                        {title}
-                      </h2>
-                      <p className="text-[11px] text-slate-400 truncate">{subtitle}</p>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {filterContent && (
+                <SectionHeader
+                  icon={icon}
+                  title={title}
+                  subtitle={subtitle}
+                  actions={
+                    <>
+                      {filterContent && (
+                        <button
+                          type="button"
+                          onClick={() => setShowFilters(!showFilters)}
+                          className={`flex items-center gap-1.5 border active:scale-95 px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm cursor-pointer whitespace-nowrap ${
+                            showFilters
+                              ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'
+                              : 'bg-navy-900 border-navy-700 text-slate-300 hover:bg-navy-850 hover:text-slate-100'
+                          }`}
+                        >
+                          <Filter size={13} />
+                          <span>{showFilters ? 'Ocultar Filtros' : 'Filtros'}</span>
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => setShowFilters(!showFilters)}
-                        className={`flex items-center gap-1.5 border active:scale-95 px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm cursor-pointer whitespace-nowrap ${
-                          showFilters
-                            ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'
-                            : 'bg-navy-900 border-navy-700 text-slate-300 hover:bg-navy-850 hover:text-slate-100'
-                        }`}
+                        onClick={onImportClick}
+                        className="flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20 active:scale-95 text-emerald-400 px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm cursor-pointer whitespace-nowrap"
                       >
-                        <Filter size={13} />
-                        <span>{showFilters ? 'Ocultar Filtros' : 'Filtros'}</span>
+                        <Upload size={13} />
+                        <span>Importar Excel</span>
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={onImportClick}
-                      className="flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20 active:scale-95 text-emerald-400 px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm cursor-pointer whitespace-nowrap"
-                    >
-                      <Upload size={13} />
-                      <span>Importar Excel</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onExportClick}
-                      disabled={isExportDisabled}
-                      className="flex items-center gap-1.5 bg-blue-500/10 border border-blue-500/30 hover:bg-blue-500/20 active:scale-95 text-blue-400 px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
-                    >
-                      <Download size={13} />
-                      <span>Exportar Excel</span>
-                    </button>
-                  </div>
-                </div>
+                      <button
+                        type="button"
+                        onClick={onExportClick}
+                        disabled={isExportDisabled}
+                        className="flex items-center gap-1.5 bg-blue-500/10 border border-blue-500/30 hover:bg-blue-500/20 active:scale-95 text-blue-400 px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+                      >
+                        <Download size={13} />
+                        <span>Exportar Excel</span>
+                      </button>
+                    </>
+                  }
+                />
 
                 {showFilters && filterContent && (
                   <div className="w-full min-w-0">{filterContent}</div>
@@ -165,11 +159,11 @@ export default function GeotechModuleLayout<T extends string = string>({
               <div className="flex flex-wrap items-center gap-2 min-w-0">
                 {!showKpis && (
                   <div className="flex items-center gap-2 border-r border-navy-800 pr-2.5 mr-0.5">
-                    <span className="text-[11px] font-black text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-2 py-0.5 rounded-md tracking-wider whitespace-nowrap">
+                    <span className="text-xs font-black text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-2 py-0.5 rounded-md tracking-wider whitespace-nowrap">
                       {activeTaladroName}
                     </span>
                     {geologo && (
-                      <span className="text-[11px] font-bold text-slate-400 truncate max-w-[100px] hidden sm:inline">
+                      <span className="text-xs font-bold text-slate-400 truncate max-w-[110px] hidden sm:inline">
                         {geologo}
                       </span>
                     )}
@@ -215,7 +209,7 @@ export default function GeotechModuleLayout<T extends string = string>({
                 </div>
               </div>
 
-              <div className="text-[11px] text-slate-400 font-medium hidden xl:block whitespace-nowrap">
+              <div className="text-xs text-slate-400 font-medium hidden xl:block whitespace-nowrap">
                 <span className="font-bold text-slate-300">Flechas / Tab</span> navegar •{' '}
                 <span className="font-bold text-slate-300">ENTER / F2 / Escribir</span> editar •{' '}
                 <span className="font-bold text-slate-300">ESC</span> cancelar.

@@ -14,14 +14,8 @@ export const getLithologyStyle = (val: string, darkMode: boolean) =>
   getLithologyCellStyle(val, darkMode, { treatDashAsEmpty: true });
 
 export const getCellSectionClass = (colKey: string): string => {
-  if (['from_m', 'to_m', 'long_de_muestra_mm', 'd_mm', 'diametro_taladro_nominacion', 'verif_de_longitud'].includes(colKey)) {
-    return "bg-blue-500/5 dark:bg-blue-500/10 text-blue-800 dark:text-blue-300";
-  } else if (['litologia_1', 'litologia_2', 'litologia_3', 'tipo_litologico'].includes(colKey)) {
-    return "bg-purple-500/5 dark:bg-purple-500/10 text-purple-800 dark:text-purple-300";
-  } else if (['tipo_de_ensayo', 'p_instr_kn', 'tipo_rotura_code', 'direccion_rotura_code'].includes(colKey)) {
-    return "bg-amber-500/5 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300";
-  } else if (['is_mpa', 'fact_corr', 'is_50_mpa', 'factor_k', 'ucs', 'isrm_indice_r'].includes(colKey)) {
-    return "bg-emerald-500/5 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 font-semibold";
+  if (['is_mpa', 'fact_corr', 'is_50_mpa', 'factor_k', 'ucs', 'isrm_indice_r'].includes(colKey)) {
+    return "text-emerald-400 font-semibold";
   }
   return "";
 };
@@ -52,7 +46,7 @@ export function getPltColumns({
       stickyLeft: 0,
       headerBgClass: GRID_HEADER_TONE.sticky,
       renderCell: (_, idx) => (
-        <div className="text-center font-bold text-blue-600 dark:text-cyan-400 py-1.5">
+        <div className="text-center font-bold text-cyan-400 py-1.5">
           {idx + 1}
         </div>
       )

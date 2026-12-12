@@ -185,7 +185,7 @@ export default function LggQaqcPanel({
           {/* Total Tramos Card */}
           <div className="glass-panel p-4 rounded-xl border border-navy-800/40 bg-navy-900/10 flex flex-col justify-between shadow-md">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Tramos Logueados</span>
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Tramos Logueados</span>
               <Layers size={16} className="text-cyan-400" />
             </div>
             <div className="mt-4">
@@ -197,7 +197,7 @@ export default function LggQaqcPanel({
           {/* Recuperación Ponderada Card */}
           <div className="glass-panel p-4 rounded-xl border border-navy-800/40 bg-navy-900/10 flex flex-col justify-between shadow-md">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Recuperación Ponderada</span>
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Recuperación Ponderada</span>
               <Zap size={16} className={recPondClean >= 95 ? "text-emerald-400" : "text-amber-400"} />
             </div>
             <div className="mt-4">
@@ -209,7 +209,7 @@ export default function LggQaqcPanel({
           {/* RQD Ponderado Card */}
           <div className="glass-panel p-4 rounded-xl border border-navy-800/40 bg-navy-900/10 flex flex-col justify-between shadow-md">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">RQD Ponderado</span>
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">RQD Ponderado</span>
               <Activity size={16} className={rqdPondClean >= 75 ? "text-emerald-400" : rqdPondClean >= 50 ? "text-amber-400" : "text-red-400"} />
             </div>
             <div className="mt-4">
@@ -225,7 +225,7 @@ export default function LggQaqcPanel({
           {/* Promedio RMR Card */}
           <div className="glass-panel p-4 rounded-xl border border-navy-800/40 bg-navy-900/10 flex flex-col justify-between shadow-md">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Promedio RMR'89</span>
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Promedio RMR'89</span>
               <BarChart3 size={16} className="text-emerald-400" />
             </div>
             <div className="mt-4">
@@ -241,7 +241,7 @@ export default function LggQaqcPanel({
           {/* Revisión QA/QC Card */}
           <div className="glass-panel p-4 rounded-xl border border-navy-800/40 bg-navy-900/10 flex flex-col justify-between shadow-md">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">QA/QC en LGG</span>
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">QA/QC en LGG</span>
               {criticalCount > 0 ? (
                 <ShieldAlert size={16} className="text-red-400 animate-pulse" />
               ) : (
@@ -252,15 +252,15 @@ export default function LggQaqcPanel({
               <div className="flex gap-2.5">
                 <div>
                   <span className={`text-lg font-black ${criticalCount > 0 ? 'text-red-400' : 'text-slate-500'}`}>{criticalCount}</span>
-                  <span className="text-[9px] text-slate-500 font-bold block uppercase tracking-wide">Críticos</span>
+                  <span className="text-xs text-slate-500 font-bold block uppercase tracking-wide">Críticos</span>
                 </div>
                 <div>
                   <span className={`text-lg font-black ${warningCount > 0 ? 'text-amber-400' : 'text-slate-500'}`}>{warningCount}</span>
-                  <span className="text-[9px] text-slate-500 font-bold block uppercase tracking-wide">Avisos</span>
+                  <span className="text-xs text-slate-500 font-bold block uppercase tracking-wide">Avisos</span>
                 </div>
                 <div>
                   <span className={`text-lg font-black ${vacioCount > 0 ? 'text-slate-400' : 'text-slate-500'}`}>{vacioCount}</span>
-                  <span className="text-[9px] text-slate-500 font-bold block uppercase tracking-wide">Vacíos</span>
+                  <span className="text-xs text-slate-500 font-bold block uppercase tracking-wide">Vacíos</span>
                 </div>
               </div>
             </div>
@@ -283,7 +283,7 @@ export default function LggQaqcPanel({
             </div>
 
             {/* Color Legend */}
-            <div className="flex flex-wrap gap-4 py-2 border-y border-navy-800/40 text-[10px] uppercase font-bold tracking-wider">
+            <div className="flex flex-wrap gap-4 py-2 border-y border-navy-800/40 text-xs uppercase font-bold tracking-wider">
               <div className="flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded bg-emerald-500" />
                 <span className="text-slate-300">RQD (&ge;10cm)</span>
@@ -337,11 +337,11 @@ export default function LggQaqcPanel({
                         <span className="font-black text-cyan-400">Corrida {c.corrida}</span>
                         <span className="text-slate-500 font-semibold">{de.toFixed(2)} - {a.toFixed(2)} m</span>
                       </div>
-                      <div className="flex gap-3 text-[10px] text-slate-400 font-bold">
+                      <div className="flex gap-3 text-xs text-slate-400 font-bold">
                         <span>Perf: {perf.toFixed(2)}m</span>
                         <span>Rec: {rec_m.toFixed(2)}m ({perf > 0 ? ((rec_m / perf) * 100).toFixed(0) : '0'}%)</span>
                         {hasBalanceErr && (
-                          <span className="bg-red-500/10 text-red-400 border border-red-500/20 px-1 rounded uppercase text-[8px] animate-pulse">ERROR FÍSICO</span>
+                          <span className="bg-red-500/10 text-red-400 border border-red-500/20 px-1 rounded uppercase text-xs animate-pulse">ERROR FÍSICO</span>
                         )}
                       </div>
                     </div>
@@ -401,7 +401,7 @@ export default function LggQaqcPanel({
                 <h3 className="text-sm font-bold text-slate-100 uppercase tracking-wide">
                   Distribución de Calidad RQD
                 </h3>
-                <p className="text-[11px] text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-400 mt-0.5">
                   Clasificación de calidad geotécnica según longitud RQD
                 </p>
               </div>
@@ -436,7 +436,7 @@ export default function LggQaqcPanel({
                 <h3 className="text-sm font-bold text-slate-100 uppercase tracking-wide">
                   Distribución de Clases RMR'89
                 </h3>
-                <p className="text-[11px] text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-400 mt-0.5">
                   Clasificación cualitativa del macizo rocoso
                 </p>
               </div>

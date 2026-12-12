@@ -143,7 +143,7 @@ export default function StructuralQaqcPanel({
           {/* Total Discontinuities */}
           <div className="glass-panel p-4 rounded-xl border border-navy-800/40 bg-navy-900/10 flex flex-col justify-between shadow-md">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Estructuras</span>
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Estructuras</span>
               <Layers size={16} className="text-cyan-400" />
             </div>
             <div className="mt-4">
@@ -155,18 +155,18 @@ export default function StructuralQaqcPanel({
           {/* Average Angles */}
           <div className="glass-panel p-4 rounded-xl border border-navy-800/40 bg-navy-900/10 flex flex-col justify-between shadow-md">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Ángulos Promedio</span>
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Ángulos Promedio</span>
               <Zap size={16} className="text-yellow-400" />
             </div>
             <div className="mt-4">
               <div className="flex gap-4">
                 <div>
                   <span className="text-lg font-extrabold text-slate-200">{avgAlfa.toFixed(1)}°</span>
-                  <span className="text-[10px] text-slate-500 block">Alfa (α)</span>
+                  <span className="text-xs text-slate-500 block">Alfa (α)</span>
                 </div>
                 <div>
                   <span className="text-lg font-extrabold text-slate-200">{avgBeta.toFixed(1)}°</span>
-                  <span className="text-[10px] text-slate-500 block">Beta (β)</span>
+                  <span className="text-xs text-slate-500 block">Beta (β)</span>
                 </div>
               </div>
             </div>
@@ -175,7 +175,7 @@ export default function StructuralQaqcPanel({
           {/* Average JRC10 */}
           <div className="glass-panel p-4 rounded-xl border border-navy-800/40 bg-navy-900/10 flex flex-col justify-between shadow-md">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">JRC10 Promedio</span>
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">JRC10 Promedio</span>
               <Tag size={16} className="text-purple-400" />
             </div>
             <div className="mt-4">
@@ -187,7 +187,7 @@ export default function StructuralQaqcPanel({
           {/* Review Alerts Card */}
           <div className="glass-panel p-4 rounded-xl border border-navy-800/40 bg-navy-900/10 flex flex-col justify-between shadow-md">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Calidad Estructural</span>
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Calidad Estructural</span>
               {criticalCount > 0 ? (
                 <ShieldAlert size={16} className="text-red-400 animate-pulse" />
               ) : (
@@ -198,15 +198,15 @@ export default function StructuralQaqcPanel({
               <div className="flex gap-3">
                 <div>
                   <span className={`text-lg font-black ${criticalCount > 0 ? 'text-red-400' : 'text-slate-500'}`}>{criticalCount}</span>
-                  <span className="text-[9px] text-slate-500 font-bold block uppercase tracking-wide">Críticos</span>
+                  <span className="text-xs text-slate-500 font-bold block uppercase tracking-wide">Críticos</span>
                 </div>
                 <div>
                   <span className={`text-lg font-black ${warningCount > 0 ? 'text-amber-400' : 'text-slate-500'}`}>{warningCount}</span>
-                  <span className="text-[9px] text-slate-500 font-bold block uppercase tracking-wide">Avisos</span>
+                  <span className="text-xs text-slate-500 font-bold block uppercase tracking-wide">Avisos</span>
                 </div>
                 <div>
                   <span className={`text-lg font-black ${vacioCount > 0 ? 'text-slate-400' : 'text-slate-500'}`}>{vacioCount}</span>
-                  <span className="text-[9px] text-slate-500 font-bold block uppercase tracking-wide">Vacíos</span>
+                  <span className="text-xs text-slate-500 font-bold block uppercase tracking-wide">Vacíos</span>
                 </div>
               </div>
             </div>
@@ -219,9 +219,9 @@ export default function StructuralQaqcPanel({
             <div className="flex justify-between items-center border-b border-navy-800/40 pb-3">
               <div>
                 <h3 className="text-sm font-bold text-slate-100 uppercase tracking-wider">Reporte de Revisión QA/QC (Discontinuidades)</h3>
-                <p className="text-[11px] text-slate-400">Verificaciones de consistencia espacial y física aplicadas a cada junta</p>
+                <p className="text-xs text-slate-400">Verificaciones de consistencia espacial y física aplicadas a cada junta</p>
               </div>
-              <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-navy-900 border border-navy-800 text-slate-400">
+              <span className="px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-navy-900 border border-navy-800 text-slate-400">
                 {structuralAlerts.length} {structuralAlerts.length === 1 ? 'Alerta' : 'Alertas'}
               </span>
             </div>
@@ -260,10 +260,10 @@ export default function StructuralQaqcPanel({
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-200">
+                            <span className="text-xs font-extrabold uppercase tracking-wide text-slate-200">
                               Fila #{rowNumber}
                             </span>
-                            <span className="text-[10px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider bg-navy-900 text-slate-400">
+                            <span className="text-xs px-1.5 py-0.5 rounded font-bold uppercase tracking-wider bg-navy-900 text-slate-400">
                               Celdas: {context.column}
                             </span>
                           </div>
@@ -271,7 +271,7 @@ export default function StructuralQaqcPanel({
                         </div>
                       </div>
                       <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-wide">Corregir Celda</span>
+                        <span className="text-xs font-bold text-cyan-400 uppercase tracking-wide">Corregir Celda</span>
                         <ArrowRight size={13} className="text-cyan-400" />
                       </div>
                     </div>

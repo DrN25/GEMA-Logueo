@@ -14,10 +14,10 @@ interface RmrGridProps {
 }
 
 const getQualityColor = (rmr: number) => {
-  if (rmr >= 81) return "text-emerald-400 border-emerald-500/20 bg-emerald-500/5";
-  if (rmr >= 61) return "text-cyan-400 border-cyan-500/20 bg-cyan-500/5";
-  if (rmr >= 41) return "text-amber-400 border-amber-500/20 bg-amber-500/5";
-  return "text-red-400 border-red-500/20 bg-red-500/5";
+  if (rmr >= 81) return "text-emerald-300 border-emerald-500/35 bg-emerald-500/15";
+  if (rmr >= 61) return "text-cyan-300 border-cyan-500/35 bg-cyan-500/15";
+  if (rmr >= 41) return "text-amber-300 border-amber-500/35 bg-amber-500/15";
+  return "text-red-300 border-red-500/35 bg-red-500/15";
 };
 
 const getClasificacionRelleno = (relleno: string): number | string => {
@@ -172,7 +172,7 @@ export default function RmrGrid({
     if (showAllColumns) {
       list.push(
         {
-          key: 'lito2', label: 'Lito 2', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'lito2', label: 'Lito 2', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_lito_heredada" params={{ corrida: row.corrida, lito1: row.lito1, lito2: row.lito2, lito3: row.lito3 }} position="bottom">
               <div className="text-center py-1.5">{row.lito2 === "-1" ? "-" : row.lito2}</div>
@@ -180,7 +180,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'lito3', label: 'Lito 3', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'lito3', label: 'Lito 3', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_lito_heredada" params={{ corrida: row.corrida, lito1: row.lito1, lito2: row.lito2, lito3: row.lito3 }} position="bottom">
               <div className="text-center py-1.5">{row.lito3 === "-1" ? "-" : row.lito3}</div>
@@ -188,7 +188,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'de', label: 'Desde (m)', width: 'w-24', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'de', label: 'Desde (m)', width: 'w-24', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_de_a" params={{ corrida: row.corrida, de: row.de, a: row.a }} position="bottom">
               <div className="text-center font-mono py-1.5">{typeof row.de === 'number' ? row.de.toFixed(2) : row.de}</div>
@@ -196,7 +196,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'a', label: 'Hasta (m)', width: 'w-24', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'a', label: 'Hasta (m)', width: 'w-24', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_de_a" params={{ corrida: row.corrida, de: row.de, a: row.a }} position="bottom">
               <div className="text-center font-mono py-1.5">{typeof row.a === 'number' ? row.a.toFixed(2) : row.a}</div>
@@ -204,7 +204,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'perf', label: 'Perf (m)', width: 'w-24', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'perf', label: 'Perf (m)', width: 'w-24', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="lgg_perf" params={{ de: row.de, a: row.a, val: row.perf }} position="bottom">
               <div className="text-center font-bold py-1.5">{row.perf}</div>
@@ -212,7 +212,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'rec_m', label: 'Rec (m)', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'rec_m', label: 'Rec (m)', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_field_lgg_import" params={{ campo: "Longitud Recuperada (m)", val: row.rec_m }} position="bottom">
               <div className="text-center py-1.5">{row.rec_m}</div>
@@ -220,7 +220,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'rec_pct', label: 'Rec (%)', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'rec_pct', label: 'Rec (%)', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_rec_pct" params={{ rec: row.rec_m, perf: row.perf, val: row.rec_pct }} position="bottom">
               <div className="text-center py-1.5">{row.rec_pct}</div>
@@ -228,7 +228,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'rqd_m', label: 'RQD (m)', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'rqd_m', label: 'RQD (m)', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_field_lgg_import" params={{ campo: "Metraje RQD ≥ 10cm (m)", val: row.rqd_m }} position="bottom">
               <div className="text-center py-1.5">{row.rqd_m}</div>
@@ -236,7 +236,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'rqd_pct', label: 'RQD (%)', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'rqd_pct', label: 'RQD (%)', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_rqd_pct" params={{ rqd: row.rqd_m, perf: row.perf, val: row.rqd_pct }} position="bottom">
               <div className="text-center font-bold py-1.5">{row.rqd_pct}</div>
@@ -244,7 +244,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'lrf_m', label: 'LRF (m)', width: 'w-24', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'lrf_m', label: 'LRF (m)', width: 'w-24', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_field_lgg_import" params={{ campo: "Long. Roca Fracturada LRF (m)", val: row.lrf_m }} position="bottom">
               <div className="text-center py-1.5">{row.lrf_m}</div>
@@ -252,7 +252,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'frf', label: 'FRF', width: 'w-16', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'frf', label: 'FRF', width: 'w-16', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="lgg_frf" params={{ lrf: row.lrf_m, val: row.frf }} position="bottom">
               <div className="text-center font-bold py-1.5">{row.frf}</div>
@@ -260,7 +260,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'frac_nat', label: 'Frac Nat', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'frac_nat', label: 'Frac Nat', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_field_lgg_import" params={{ campo: "N° Fracturas Naturales", val: row.frac_nat }} position="bottom">
               <div className="text-center py-1.5">{row.frac_nat}</div>
@@ -268,7 +268,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'total_frac', label: 'Total Frac', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'total_frac', label: 'Total Frac', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_total_frac" params={{ frf: row.frf, fracNat: row.frac_nat, val: row.total_frac }} position="bottom">
               <div className="text-center font-bold py-1.5">{row.total_frac}</div>
@@ -276,7 +276,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'ff_1_m', label: 'FF/1m', width: 'w-16', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'ff_1_m', label: 'FF/1m', width: 'w-16', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_ff_1_m" params={{ totalFrac: row.total_frac, perf: row.perf, val: row.ff_1_m }} position="bottom">
               <div className="text-center py-1.5">{row.ff_1_m}</div>
@@ -284,7 +284,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'spacing_mm', label: 'Espac (mm)', width: 'w-24', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'spacing_mm', label: 'Espac (mm)', width: 'w-24', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_spacing_calc" params={{ perf: row.perf, totalFrac: row.total_frac, val: row.spacing_mm }} position="bottom">
               <div className="text-center py-1.5">{row.spacing_mm}</div>
@@ -292,7 +292,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'resistencia', label: 'Resistencia', width: 'w-24', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'resistencia', label: 'Resistencia', width: 'w-24', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_field_lgg_import" params={{ campo: "Resistencia Estimada ISRM", val: row.resistencia }} position="bottom">
               <div className="text-center py-1.5">{row.resistencia}</div>
@@ -300,7 +300,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'tipo_est1', label: 'Estructura', width: 'w-24', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'tipo_est1', label: 'Estructura', width: 'w-24', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_field_lgg_import" params={{ campo: "Tipo de Estructura Principal", val: row.tipo_est1 }} position="bottom">
               <div className="text-center py-1.5 uppercase">{row.tipo_est1}</div>
@@ -308,7 +308,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'abertura', label: 'Abert (mm)', width: 'w-24', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'abertura', label: 'Abert (mm)', width: 'w-24', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_field_lgg_import" params={{ campo: "Abertura de Junta (mm)", val: row.abertura }} position="bottom">
               <div className="text-center py-1.5">{row.abertura}</div>
@@ -316,7 +316,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'rugosidad', label: 'Rugosidad', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'rugosidad', label: 'Rugosidad', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_field_lgg_import" params={{ campo: "Perfil Rugosidad ISRM", val: row.rugosidad }} position="bottom">
               <div className="text-center py-1.5">{row.rugosidad}</div>
@@ -324,7 +324,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'relleno1', label: 'Relleno', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'relleno1', label: 'Relleno', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_field_lgg_import" params={{ campo: "Tipo de Relleno 1", val: row.relleno1 }} position="bottom">
               <div className="text-center py-1.5 uppercase">{row.relleno1}</div>
@@ -332,7 +332,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'clasif_relleno', label: 'Clasif Rell', width: 'w-24', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'clasif_relleno', label: 'Clasif Rell', width: 'w-24', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_clasif_relleno" params={{ code: row.relleno1, val: row.clasif_relleno }} position="bottom">
               <div className="text-center py-1.5">{row.clasif_relleno}</div>
@@ -340,7 +340,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'intemperismo', label: 'Intemp', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'intemperismo', label: 'Intemp', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_field_lgg_import" params={{ campo: "Grado Intemperismo ISRM", val: row.intemperismo }} position="bottom">
               <div className="text-center py-1.5">{row.intemperismo}</div>
@@ -348,7 +348,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'jrc10', label: 'JRC10', width: 'w-16', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'jrc10', label: 'JRC10', width: 'w-16', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_field_lgg_import" params={{ campo: "Rugosidad JRC10", val: row.jrc10 }} position="bottom">
               <div className="text-center py-1.5">{row.jrc10}</div>
@@ -356,7 +356,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'espesor', label: 'Espesor', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'espesor', label: 'Espesor', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_field_lgg_import" params={{ campo: "Espesor de Relleno (mm)", val: row.espesor }} position="bottom">
               <div className="text-center py-1.5">{row.espesor}</div>
@@ -364,7 +364,7 @@ export default function RmrGrid({
           )
         },
         {
-          key: 'agua_obs', label: 'Agua', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.purple,
+          key: 'agua_obs', label: 'Agua', width: 'w-20', type: 'readonly', headerBgClass: GRID_HEADER_TONE.neutral,
           renderCell: (row) => (
             <FormulaTooltipTrigger formulaId="rmr_field_lgg_import" params={{ campo: "Condición de Agua Subterránea", val: row.agua_obs }} position="bottom">
               <div className="text-center py-1.5">{row.agua_obs}</div>
@@ -378,8 +378,8 @@ export default function RmrGrid({
     list.push(
       {
         key: 's_76', label: '[76] Res.', width: 'w-16', type: 'readonly',
-        headerBgClass: GRID_HEADER_TONE.amber,
-        cellClassName: 'bg-amber-500/5 text-amber-200',
+        headerBgClass: `${GRID_HEADER_TONE.amber} border-l-2 border-amber-500/45`,
+        cellClassName: 'rmr-cell-76 border-l-2 border-amber-500/35',
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_strength" params={{ code: row.resistencia, val: row.s_76 }} position="bottom">
             <div className="text-center py-1.5">{row.s_76}</div>
@@ -389,7 +389,7 @@ export default function RmrGrid({
       {
         key: 'rqd_76', label: '[76] RQD', width: 'w-16', type: 'readonly',
         headerBgClass: GRID_HEADER_TONE.amber,
-        cellClassName: 'bg-amber-500/5 text-amber-200',
+        cellClassName: 'rmr-cell-76',
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_rqd" params={{ rqd: row.rqd_pct, val: row.rqd_76 }} position="bottom">
             <div className="text-center py-1.5">{row.rqd_76}</div>
@@ -399,7 +399,7 @@ export default function RmrGrid({
       {
         key: 'sp_76', label: '[76] Espac.', width: 'w-16', type: 'readonly',
         headerBgClass: GRID_HEADER_TONE.amber,
-        cellClassName: 'bg-amber-500/5 text-amber-200',
+        cellClassName: 'rmr-cell-76',
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_spacing_76" params={{ spacing: row.spacing_mm, val: row.sp_76 }} position="bottom">
             <div className="text-center py-1.5">{row.sp_76}</div>
@@ -409,7 +409,7 @@ export default function RmrGrid({
       {
         key: 'ab_76', label: '[76] Abert.', width: 'w-16', type: 'readonly',
         headerBgClass: GRID_HEADER_TONE.amber,
-        cellClassName: 'bg-amber-500/5 text-amber-200',
+        cellClassName: 'rmr-cell-76',
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_aperture_76" params={{ aperture: row.abertura, val: row.ab_76 }} position="bottom">
             <div className="text-center py-1.5">{row.ab_76}</div>
@@ -419,7 +419,7 @@ export default function RmrGrid({
       {
         key: 'rg_76', label: '[76] Rug.', width: 'w-16', type: 'readonly',
         headerBgClass: GRID_HEADER_TONE.amber,
-        cellClassName: 'bg-amber-500/5 text-amber-200',
+        cellClassName: 'rmr-cell-76',
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_roughness_76" params={{ roughness: row.rugosidad, val: row.rg_76 }} position="bottom">
             <div className="text-center py-1.5">{row.rg_76}</div>
@@ -429,7 +429,7 @@ export default function RmrGrid({
       {
         key: 'fl_76', label: '[76] Rell.', width: 'w-16', type: 'readonly',
         headerBgClass: GRID_HEADER_TONE.amber,
-        cellClassName: 'bg-amber-500/5 text-amber-200',
+        cellClassName: 'rmr-cell-76',
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_filling_76" params={{ code: row.relleno1, thickness: row.espesor, val: row.fl_76 }} position="bottom">
             <div className="text-center py-1.5">{row.fl_76}</div>
@@ -439,7 +439,7 @@ export default function RmrGrid({
       {
         key: 'wt_76', label: '[76] Intemp.', width: 'w-16', type: 'readonly',
         headerBgClass: GRID_HEADER_TONE.amber,
-        cellClassName: 'bg-amber-500/5 text-amber-200',
+        cellClassName: 'rmr-cell-76',
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_weathering_76" params={{ code: row.intemperismo, val: row.wt_76 }} position="bottom">
             <div className="text-center py-1.5">{row.wt_76}</div>
@@ -449,7 +449,7 @@ export default function RmrGrid({
       {
         key: 'p_76', label: '[76] Pers.', width: 'w-16', type: 'readonly',
         headerBgClass: GRID_HEADER_TONE.amber,
-        cellClassName: 'bg-amber-500/5 text-amber-200',
+        cellClassName: 'rmr-cell-76',
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_persistence_76" params={{ ab: row.ab_76, rg: row.rg_76, fl: row.fl_76, wt: row.wt_76, val: row.p_76 }} position="bottom">
             <div className="text-center py-1.5">{row.p_76}</div>
@@ -459,17 +459,17 @@ export default function RmrGrid({
       {
         key: 'j_76', label: '[76] Juntas', width: 'w-18', type: 'readonly',
         headerBgClass: GRID_HEADER_TONE.amber,
-        cellClassName: 'bg-amber-500/5 font-bold text-amber-300',
+        cellClassName: 'rmr-cell-76 font-bold',
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_joints_76" params={{ ab: row.ab_76, rg: row.rg_76, fl: row.fl_76, wt: row.wt_76, pe: row.p_76, val: row.j_76 }} position="bottom">
-            <div className="text-center font-bold text-amber-300 py-1.5">{row.j_76}</div>
+            <div className="text-center font-bold py-1.5">{row.j_76}</div>
           </FormulaTooltipTrigger>
         )
       },
       {
         key: 'w_76', label: '[76] Agua', width: 'w-16', type: 'readonly',
         headerBgClass: GRID_HEADER_TONE.amber,
-        cellClassName: 'bg-amber-500/5 text-amber-200',
+        cellClassName: 'rmr-cell-76',
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_water" params={{ depth: row.a, wt: 97, code: row.agua_obs, val76: row.w_76, val89: row.w_89 }} position="bottom">
             <div className="text-center py-1.5">{row.w_76}</div>
@@ -482,7 +482,7 @@ export default function RmrGrid({
         width: 'w-20',
         type: 'readonly',
         headerBgClass: GRID_HEADER_TONE.amber,
-        cellClassName: 'bg-amber-500/5',
+        cellClassName: 'rmr-cell-76',
         renderCell: (row) => {
           const score = row.rmr_76;
           if (score === 'ERR') {
@@ -495,7 +495,7 @@ export default function RmrGrid({
           return (
             <FormulaTooltipTrigger formulaId="rmr_total_76" params={{ s: row.s_76, rqd: row.rqd_76, sp: row.sp_76, j: row.j_76, w: row.w_76 }} position="top">
               <div className="flex justify-center items-center h-full w-full py-0.5">
-                <span className={`inline-flex items-center justify-center w-12 py-0.5 rounded font-black text-[11px] border ${getQualityColor(score)}`}>
+                <span className={`inline-flex items-center justify-center w-12 py-0.5 rounded font-black text-xs border ${getQualityColor(score)}`}>
                   {score}
                 </span>
               </div>
@@ -509,11 +509,11 @@ export default function RmrGrid({
         width: 'w-24',
         type: 'readonly',
         headerBgClass: GRID_HEADER_TONE.amber,
-        cellClassName: 'bg-amber-500/5',
+        cellClassName: 'rmr-cell-76',
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_class" params={{ rmr: row.rmr_76 === 'ERR' ? 0 : row.rmr_76, val: row.class_76 }} position="top">
             <div className="flex justify-center items-center h-full w-full py-0.5">
-              <span className={`inline-flex items-center justify-center px-2 py-0.5 rounded text-[10px] font-bold uppercase ${getQualityColor(row.rmr_76 === 'ERR' ? 0 : row.rmr_76)}`}>
+              <span className={`inline-flex items-center justify-center px-2 py-0.5 rounded text-xs font-bold uppercase ${getQualityColor(row.rmr_76 === 'ERR' ? 0 : row.rmr_76)}`}>
                 {row.class_76}
               </span>
             </div>
@@ -526,8 +526,8 @@ export default function RmrGrid({
     list.push(
       {
         key: 's_89', label: '[89] Res.', width: 'w-16', type: 'readonly',
-        headerBgClass: GRID_HEADER_TONE.fuchsia,
-        cellClassName: 'bg-fuchsia-500/5 text-fuchsia-200',
+        headerBgClass: `${GRID_HEADER_TONE.purple} border-l-2 border-purple-500/45`,
+        cellClassName: 'rmr-cell-89 border-l-2 border-purple-500/35',
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_strength" params={{ code: row.resistencia, val: row.s_89 }} position="bottom">
             <div className="text-center py-1.5">{row.s_89}</div>
@@ -536,8 +536,8 @@ export default function RmrGrid({
       },
       {
         key: 'rqd_89', label: '[89] RQD', width: 'w-16', type: 'readonly',
-        headerBgClass: GRID_HEADER_TONE.fuchsia,
-        cellClassName: 'bg-fuchsia-500/5 text-fuchsia-200',
+        headerBgClass: GRID_HEADER_TONE.purple,
+        cellClassName: 'rmr-cell-89',
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_rqd" params={{ rqd: row.rqd_pct, val: row.rqd_89 }} position="bottom">
             <div className="text-center py-1.5">{row.rqd_89}</div>
@@ -546,8 +546,8 @@ export default function RmrGrid({
       },
       {
         key: 'sp_89', label: '[89] Espac.', width: 'w-16', type: 'readonly',
-        headerBgClass: GRID_HEADER_TONE.fuchsia,
-        cellClassName: 'bg-fuchsia-500/5 text-fuchsia-200',
+        headerBgClass: GRID_HEADER_TONE.purple,
+        cellClassName: 'rmr-cell-89',
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_spacing_89" params={{ spacing: row.spacing_mm, val: row.sp_89 }} position="bottom">
             <div className="text-center py-1.5">{row.sp_89}</div>
@@ -556,8 +556,8 @@ export default function RmrGrid({
       },
       {
         key: 'ab_89', label: '[89] Abert.', width: 'w-16', type: 'readonly',
-        headerBgClass: GRID_HEADER_TONE.fuchsia,
-        cellClassName: 'bg-fuchsia-500/5 text-fuchsia-200',
+        headerBgClass: GRID_HEADER_TONE.purple,
+        cellClassName: 'rmr-cell-89',
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_aperture_89" params={{ aperture: row.abertura, val: row.ab_89 }} position="bottom">
             <div className="text-center py-1.5">{row.ab_89}</div>
@@ -566,8 +566,8 @@ export default function RmrGrid({
       },
       {
         key: 'rg_89', label: '[89] Rug.', width: 'w-16', type: 'readonly',
-        headerBgClass: GRID_HEADER_TONE.fuchsia,
-        cellClassName: 'bg-fuchsia-500/5 text-fuchsia-200',
+        headerBgClass: GRID_HEADER_TONE.purple,
+        cellClassName: 'rmr-cell-89',
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_roughness_89" params={{ roughness: row.rugosidad, val: row.rg_89 }} position="bottom">
             <div className="text-center py-1.5">{row.rg_89}</div>
@@ -576,8 +576,8 @@ export default function RmrGrid({
       },
       {
         key: 'fl_89', label: '[89] Rell.', width: 'w-16', type: 'readonly',
-        headerBgClass: GRID_HEADER_TONE.fuchsia,
-        cellClassName: 'bg-fuchsia-500/5 text-fuchsia-200',
+        headerBgClass: GRID_HEADER_TONE.purple,
+        cellClassName: 'rmr-cell-89',
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_filling_89" params={{ code: row.relleno1, thickness: row.espesor, val: row.fl_89 }} position="bottom">
             <div className="text-center py-1.5">{row.fl_89}</div>
@@ -586,8 +586,8 @@ export default function RmrGrid({
       },
       {
         key: 'wt_89', label: '[89] Intemp.', width: 'w-16', type: 'readonly',
-        headerBgClass: GRID_HEADER_TONE.fuchsia,
-        cellClassName: 'bg-fuchsia-500/5 text-fuchsia-200',
+        headerBgClass: GRID_HEADER_TONE.purple,
+        cellClassName: 'rmr-cell-89',
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_weathering_89" params={{ code: row.intemperismo, val: row.wt_89 }} position="bottom">
             <div className="text-center py-1.5">{row.wt_89}</div>
@@ -596,8 +596,8 @@ export default function RmrGrid({
       },
       {
         key: 'p_89', label: '[89] Pers.', width: 'w-16', type: 'readonly',
-        headerBgClass: GRID_HEADER_TONE.fuchsia,
-        cellClassName: 'bg-fuchsia-500/5 text-fuchsia-200',
+        headerBgClass: GRID_HEADER_TONE.purple,
+        cellClassName: 'rmr-cell-89',
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_persistence_89" params={{ ab: row.ab_89, rg: row.rg_89, fl: row.fl_89, wt: row.wt_89, val: row.p_89 }} position="bottom">
             <div className="text-center py-1.5">{row.p_89}</div>
@@ -606,18 +606,18 @@ export default function RmrGrid({
       },
       {
         key: 'j_89', label: '[89] Juntas', width: 'w-18', type: 'readonly',
-        headerBgClass: GRID_HEADER_TONE.fuchsia,
-        cellClassName: 'bg-fuchsia-500/5 font-bold text-fuchsia-300',
+        headerBgClass: GRID_HEADER_TONE.purple,
+        cellClassName: 'rmr-cell-89 font-bold',
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_joints_89" params={{ ab: row.ab_89, rg: row.rg_89, fl: row.fl_89, wt: row.wt_89, pe: row.p_89, val: row.j_89 }} position="bottom">
-            <div className="text-center font-bold text-fuchsia-300 py-1.5">{row.j_89}</div>
+            <div className="text-center font-bold py-1.5">{row.j_89}</div>
           </FormulaTooltipTrigger>
         )
       },
       {
         key: 'w_89', label: '[89] Agua', width: 'w-16', type: 'readonly',
-        headerBgClass: GRID_HEADER_TONE.fuchsia,
-        cellClassName: 'bg-fuchsia-500/5 text-fuchsia-200',
+        headerBgClass: GRID_HEADER_TONE.purple,
+        cellClassName: 'rmr-cell-89',
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_water" params={{ depth: row.a, wt: 97, code: row.agua_obs, val76: row.w_76, val89: row.w_89 }} position="bottom">
             <div className="text-center py-1.5">{row.w_89}</div>
@@ -629,8 +629,8 @@ export default function RmrGrid({
         label: "RMR'89",
         width: 'w-24',
         type: 'readonly',
-        headerBgClass: GRID_HEADER_TONE.fuchsia,
-        cellClassName: 'bg-fuchsia-500/5',
+        headerBgClass: GRID_HEADER_TONE.purple,
+        cellClassName: 'rmr-cell-89',
         renderCell: (row) => {
           const score = row.rmr_89;
           if (score === 'ERR') {
@@ -643,7 +643,7 @@ export default function RmrGrid({
           return (
             <FormulaTooltipTrigger formulaId="rmr_total_89" params={{ s: row.s_89, rqd: row.rqd_89, sp: row.sp_89, j: row.j_89, w: row.w_89 }} position="top">
               <div className="flex justify-center items-center h-full w-full py-0.5">
-                <span className={`inline-flex items-center justify-center w-12 py-0.5 rounded font-black text-[11px] border ${getQualityColor(score)}`}>
+                <span className={`inline-flex items-center justify-center w-12 py-0.5 rounded font-black text-xs border ${getQualityColor(score)}`}>
                   {score}
                 </span>
               </div>
@@ -656,12 +656,12 @@ export default function RmrGrid({
         label: 'Calidad 89',
         width: 'w-28',
         type: 'readonly',
-        headerBgClass: GRID_HEADER_TONE.fuchsia,
-        cellClassName: 'bg-fuchsia-500/5',
+        headerBgClass: GRID_HEADER_TONE.purple,
+        cellClassName: 'rmr-cell-89',
         renderCell: (row) => (
           <FormulaTooltipTrigger formulaId="rmr_class" params={{ rmr: row.rmr_89 === 'ERR' ? 0 : row.rmr_89, val: row.class_89 }} position="top">
             <div className="flex justify-center items-center h-full w-full py-0.5">
-              <span className={`inline-flex items-center justify-center px-2 py-0.5 rounded text-[10px] font-bold uppercase ${getQualityColor(row.rmr_89 === 'ERR' ? 0 : row.rmr_89)}`}>
+              <span className={`inline-flex items-center justify-center px-2 py-0.5 rounded text-xs font-bold uppercase ${getQualityColor(row.rmr_89 === 'ERR' ? 0 : row.rmr_89)}`}>
                 {row.class_89}
               </span>
             </div>

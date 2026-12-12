@@ -139,7 +139,7 @@ export default function PltQaqcPanel({
                     {/* Total Ensayos */}
                     <div className="glass-panel p-4 rounded-xl border border-navy-800/40 bg-navy-900/10 flex flex-col justify-between shadow-md">
                         <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Muestras Ensayadas</span>
+                            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Muestras Ensayadas</span>
                             <Layers size={16} className="text-cyan-400" />
                         </div>
                         <div className="mt-4">
@@ -151,7 +151,7 @@ export default function PltQaqcPanel({
                     {/* Carga Promedio */}
                     <div className="glass-panel p-4 rounded-xl border border-navy-800/40 bg-navy-900/10 flex flex-col justify-between shadow-md">
                         <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Carga de Ruptura (P)</span>
+                            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Carga de Ruptura (P)</span>
                             <Scale size={16} className="text-amber-400" />
                         </div>
                         <div className="mt-4">
@@ -163,7 +163,7 @@ export default function PltQaqcPanel({
                     {/* Diámetro Promedio */}
                     <div className="glass-panel p-4 rounded-xl border border-navy-800/40 bg-navy-900/10 flex flex-col justify-between shadow-md">
                         <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Diámetro Promedio (D)</span>
+                            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Diámetro Promedio (D)</span>
                             <Activity size={16} className="text-cyan-400" />
                         </div>
                         <div className="mt-4">
@@ -175,7 +175,7 @@ export default function PltQaqcPanel({
                     {/* UCS Estimado Medio */}
                     <div className="glass-panel p-4 rounded-xl border border-navy-800/40 bg-navy-900/10 flex flex-col justify-between shadow-md">
                         <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">UCS Promedio (Is50 * k)</span>
+                            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">UCS Promedio (Is50 * k)</span>
                             <TrendingUp size={16} className="text-emerald-400" />
                         </div>
                         <div className="mt-4">
@@ -187,7 +187,7 @@ export default function PltQaqcPanel({
                     {/* Revisión QA/QC PLT Card */}
                     <div className="glass-panel p-4 rounded-xl border border-navy-800/40 bg-navy-900/10 flex flex-col justify-between shadow-md">
                         <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">QA/QC PLT</span>
+                            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">QA/QC PLT</span>
                             {criticalCount > 0 ? (
                                 <ShieldAlert size={16} className="text-red-400 animate-pulse" />
                             ) : (
@@ -201,7 +201,7 @@ export default function PltQaqcPanel({
                                 </span>
                                 <span className="text-xs text-slate-400 font-semibold">alertas</span>
                             </div>
-                            <div className="text-[10px] text-slate-500 flex gap-1.5 mt-1.5 flex-wrap">
+                            <div className="text-xs text-slate-500 flex gap-1.5 mt-1.5 flex-wrap">
                                 <span className="bg-red-500/10 text-red-400 px-1.5 py-0.5 rounded border border-red-500/20">{criticalCount} Err</span>
                                 <span className="bg-amber-500/10 text-amber-400 px-1.5 py-0.5 rounded border border-amber-500/20">{warningCount} Adv</span>
                                 <span className="bg-slate-500/10 text-slate-400 px-1.5 py-0.5 rounded border border-slate-500/20">{vacioCount} Vac</span>
@@ -284,7 +284,7 @@ export default function PltQaqcPanel({
                             <h3 className="text-sm font-bold text-slate-100 uppercase tracking-wide">
                                 Clasificación de Resistencia (ISRM)
                             </h3>
-                            <p className="text-[11px] text-slate-400 mt-0.5">
+                            <p className="text-xs text-slate-400 mt-0.5">
                                 Desglose cualitativo determinado por el UCS
                             </p>
                         </div>

@@ -246,7 +246,7 @@ export function getLggColumns({
         const disp = formatCodeDisplay(val);
         return (
           <FormulaTooltipTrigger formulaId="lgg_frf" params={{ lrf: lrfNum !== null ? lrfNum.toFixed(2) : String(row.lrf_m ?? ''), val }} position="bottom">
-            <div className={`text-center font-bold py-1.5 ${disp.isNoData ? 'text-slate-400 text-[10px]' : disp.isEmpty ? 'text-slate-600' : 'text-purple-400'}`}>
+            <div className={`text-center font-bold py-1.5 ${disp.isNoData ? 'text-slate-400 text-xs' : disp.isEmpty ? 'text-slate-600' : 'text-purple-400'}`}>
               {disp.text}
             </div>
           </FormulaTooltipTrigger>
@@ -372,7 +372,7 @@ export function getLggColumns({
       headerBgClass: purpleGroupHeader,
       renderCell: (row) => {
         const derived = resolveLithologyDerived(row.lito1, row.lito2, row.lito3, proyecto);
-        return <div className="text-center font-semibold text-slate-300 py-1.5 text-[11px] truncate">{derived.grupo}</div>;
+        return <div className="text-center font-semibold text-slate-300 py-1.5 text-xs truncate">{derived.grupo}</div>;
       }
     },
     {
@@ -563,7 +563,7 @@ export function getLggColumns({
       getDisplayValue: (row) => {
         const disp = formatCodeDisplay(row.relleno2);
         return (
-          <span className={`font-semibold ${disp.isEmpty ? 'text-slate-500 italic' : disp.isNoData ? 'text-slate-400 text-[10px]' : 'text-slate-300'}`}>
+          <span className={`font-semibold ${disp.isEmpty ? 'text-slate-500 italic' : disp.isNoData ? 'text-slate-400 text-xs' : 'text-slate-300'}`}>
             {disp.text}
           </span>
         );
@@ -652,7 +652,6 @@ export function getLggColumns({
       isStickyRight: true,
       stickyRight: 144,
       headerBgClass: amberGroupHeader,
-      cellClassName: 'bg-amber-500/5',
       renderCell: (row) => {
         const score = row.rmr76Score;
         if (score === 'ERR') {
@@ -679,7 +678,6 @@ export function getLggColumns({
       isStickyRight: true,
       stickyRight: 80,
       headerBgClass: fuchsiaGroupHeader,
-      cellClassName: 'bg-fuchsia-500/5',
       renderCell: (row) => {
         const score = row.rmr89Score;
         if (score === 'ERR') {

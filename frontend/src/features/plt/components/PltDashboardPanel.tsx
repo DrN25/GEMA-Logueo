@@ -19,14 +19,14 @@ const safeFloat = (val: any, fallback = 0.0): number => {
 
 // Colores estándar de ISRM
 const ISRM_COLORS: Record<string, string> = {
-    Suelo: 'bg-blue-600/35 border-blue-500/50 text-blue-200',
-    R0: 'bg-sky-900/40 border-sky-700/50 text-sky-200',
-    R1: 'bg-emerald-950/40 border-emerald-700/50 text-emerald-200',
-    R2: 'bg-emerald-900/40 border-emerald-600/50 text-emerald-300',
-    R3: 'bg-amber-900/40 border-amber-600/50 text-amber-300',
-    R4: 'bg-orange-900/40 border-orange-600/50 text-orange-300',
-    R5: 'bg-red-950/40 border-red-700/50 text-red-200',
-    R6: 'bg-purple-950/40 border-purple-700/50 text-purple-200',
+    Suelo: 'bg-blue-500/15 border-blue-500/35 text-blue-300',
+    R0: 'bg-sky-500/15 border-sky-500/35 text-sky-300',
+    R1: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300',
+    R2: 'bg-teal-500/15 border-teal-500/35 text-teal-300',
+    R3: 'bg-amber-500/15 border-amber-500/35 text-amber-300',
+    R4: 'bg-orange-500/15 border-orange-500/35 text-orange-300',
+    R5: 'bg-red-500/15 border-red-500/35 text-red-300',
+    R6: 'bg-purple-500/15 border-purple-500/35 text-purple-300',
 };
 
 const CHART_COLORS = ["#29b6f6", "#26a69a", "#66bb6a", "#ffa726", "#ef5350", "#ab47bc", "#f06292", "#80cbc4"];
@@ -209,27 +209,27 @@ export default function QaqcPltDashboardPanel({
             {/* Indicadores Clave de Desempeño (KPIs) */}
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 shrink-0">
                 <div className="bg-card border border-navy-800/40 rounded-xl p-3 flex flex-col gap-1 shadow-md bg-navy-900/10">
-                    <span className="text-[10px] text-slate-400 uppercase tracking-wide">Total Ensayos</span>
+                    <span className="text-xs text-slate-400 uppercase tracking-wide">Total Ensayos</span>
                     <span className="text-2xl font-black text-slate-100">{totalCount}</span>
                 </div>
                 <div className="bg-card border border-navy-800/40 rounded-xl p-3 flex flex-col gap-1 shadow-md bg-navy-900/10">
-                    <span className="text-[10px] text-slate-400 uppercase tracking-wide">Válidos</span>
+                    <span className="text-xs text-slate-400 uppercase tracking-wide">Válidos</span>
                     <span className="text-2xl font-black text-emerald-400">{validCount} <span className="text-xs text-slate-500 font-semibold">({formatPercent(validCount, totalCount)})</span></span>
                 </div>
                 <div className="bg-card border border-navy-800/40 rounded-xl p-3 flex flex-col gap-1 shadow-md bg-navy-900/10">
-                    <span className="text-[10px] text-slate-400 uppercase tracking-wide">Con Obs. QA/QC</span>
+                    <span className="text-xs text-slate-400 uppercase tracking-wide">Con Obs. QA/QC</span>
                     <span className="text-2xl font-black text-yellow-400">{obsCount} <span className="text-xs text-slate-500 font-semibold">({formatPercent(obsCount, totalCount)})</span></span>
                 </div>
                 <div className="bg-card border border-navy-800/40 rounded-xl p-3 flex flex-col gap-1 shadow-md bg-navy-900/10">
-                    <span className="text-[10px] text-slate-400 uppercase tracking-wide">Prom. Is(50)</span>
+                    <span className="text-xs text-slate-400 uppercase tracking-wide">Prom. Is(50)</span>
                     <span className="text-2xl font-black text-cyan-400">{avgIs50 > 0 ? `${avgIs50.toFixed(3)} MPa` : '—'}</span>
                 </div>
                 <div className="bg-card border border-navy-800/40 rounded-xl p-3 flex flex-col gap-1 shadow-md bg-navy-900/10">
-                    <span className="text-[10px] text-slate-400 uppercase tracking-wide">Promedio UCS</span>
+                    <span className="text-xs text-slate-400 uppercase tracking-wide">Promedio UCS</span>
                     <span className="text-2xl font-black text-emerald-400">{avgUcs > 0 ? `${avgUcs.toFixed(1)} MPa` : '—'}</span>
                 </div>
                 <div className="bg-card border border-navy-800/40 rounded-xl p-3 flex flex-col gap-1 shadow-md bg-navy-900/10">
-                    <span className="text-[10px] text-slate-400 uppercase tracking-wide">Clase Predominante</span>
+                    <span className="text-xs text-slate-400 uppercase tracking-wide">Clase Predominante</span>
                     <div className="mt-1">
                         {clasePredominante !== 'S/D' ? (
                             <span className={`inline-flex items-center justify-center px-2.5 py-0.5 rounded text-xs font-black border ${ISRM_COLORS[clasePredominante]}`}>
@@ -249,7 +249,7 @@ export default function QaqcPltDashboardPanel({
                 <div className="bg-card border border-navy-800/40 rounded-xl p-5 bg-navy-900/10 shadow-lg flex flex-col justify-between">
                     <div>
                         <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">UCS Promedio (MPa) por Taladro</h3>
-                        <p className="text-[10px] text-slate-500 mt-0.5">Comparativa de resistencia a la compresión media registrada por sondaje</p>
+                        <p className="text-xs text-slate-500 mt-0.5">Comparativa de resistencia a la compresión media registrada por sondaje</p>
                     </div>
                     {taladroData.length === 0 ? (
                         <div className="h-56 flex items-center justify-center text-xs text-slate-500 italic">No hay datos geomecánicos calculados.</div>
@@ -282,7 +282,7 @@ export default function QaqcPltDashboardPanel({
                 <div className="bg-card border border-navy-800/40 rounded-xl p-5 bg-navy-900/10 shadow-lg flex flex-col justify-between">
                     <div>
                         <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Is(50) Corregido (MPa) por Litología</h3>
-                        <p className="text-[10px] text-slate-500 mt-0.5">Resistencia puntual promedio ajustada a diámetro estándar de 50mm</p>
+                        <p className="text-xs text-slate-500 mt-0.5">Resistencia puntual promedio ajustada a diámetro estándar de 50mm</p>
                     </div>
                     {litoStats.length === 0 ? (
                         <div className="h-56 flex items-center justify-center text-xs text-slate-500 italic">No hay datos geomecánicos calculados.</div>
@@ -371,7 +371,7 @@ export default function QaqcPltDashboardPanel({
                             </svg>
 
                             {/* Leyenda de la dispersión */}
-                            <div className="flex flex-wrap gap-3.5 justify-center mt-2 text-[10px] font-bold text-slate-400">
+                            <div className="flex flex-wrap gap-3.5 justify-center mt-2 text-xs font-bold text-slate-400">
                                 {scatterSeries.map((series) => (
                                     <div key={series.taladro} className="flex items-center gap-1.5">
                                         <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: series.color }} />
@@ -463,12 +463,12 @@ export default function QaqcPltDashboardPanel({
                 <div className="bg-card border border-navy-800/40 rounded-xl p-5 bg-navy-900/10 shadow-lg lg:col-span-2 space-y-4">
                     <div>
                         <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">UCS Promedio y Desviación por Litología</h3>
-                        <p className="text-[10px] text-slate-500 mt-0.5">Muestra el desglose de resistencia media y homogeneidad por unidad de roca matriz</p>
+                        <p className="text-xs text-slate-500 mt-0.5">Muestra el desglose de resistencia media y homogeneidad por unidad de roca matriz</p>
                     </div>
                     <div className="overflow-auto max-h-[220px] scrollbar-thin">
                         <table className="w-full text-xs text-left border-collapse">
                             <thead>
-                                <tr className="border-b border-navy-800 text-slate-400 uppercase tracking-wider text-[10px]">
+                                <tr className="border-b border-navy-800 text-slate-400 uppercase tracking-wider text-xs">
                                     <th className="py-2.5 px-3">Litología</th>
                                     <th className="py-2.5 px-3 text-center">n (Muestras)</th>
                                     <th className="py-2.5 px-3 text-right">Promedio Is(50) (MPa)</th>
@@ -500,7 +500,7 @@ export default function QaqcPltDashboardPanel({
                 <div className="bg-card border border-navy-800/40 rounded-xl p-5 bg-navy-900/10 shadow-lg space-y-4">
                     <div>
                         <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Referencia de Resistencia ISRM</h3>
-                        <p className="text-[10px] text-slate-500 mt-0.5">Rangos de resistencia teóricos con su conteo en este proyecto</p>
+                        <p className="text-xs text-slate-500 mt-0.5">Rangos de resistencia teóricos con su conteo en este proyecto</p>
                     </div>
                     <div className="grid grid-cols-1 gap-2 max-h-[220px] overflow-y-auto scrollbar-thin pr-1">
                         {[
@@ -514,10 +514,10 @@ export default function QaqcPltDashboardPanel({
                         ].map(({ cls, rango, desc, count }) => (
                             <div key={cls} className="bg-navy-950/40 rounded p-2 text-xs flex items-center justify-between border border-navy-900/60 hover:bg-navy-900/20">
                                 <div className="flex items-center gap-2">
-                                    <span className={`inline-flex items-center justify-center w-8 h-5 rounded font-black text-[10px] border ${ISRM_COLORS[cls]}`}>
+                                    <span className={`inline-flex items-center justify-center w-8 h-5 rounded font-black text-xs border ${ISRM_COLORS[cls]}`}>
                                         {cls}
                                     </span>
-                                    <div className="text-[10px] text-slate-400">
+                                    <div className="text-xs text-slate-400">
                                         <span className="font-bold text-slate-300 block leading-tight">{desc}</span>
                                         <span className="font-mono">{rango}</span>
                                     </div>
@@ -544,7 +544,7 @@ export default function QaqcPltDashboardPanel({
                     <div className="overflow-x-auto">
                         <table className="w-full text-xs border-collapse text-left">
                             <thead>
-                                <tr className="border-b border-navy-800 text-slate-400 uppercase tracking-wider text-[10px]">
+                                <tr className="border-b border-navy-800 text-slate-400 uppercase tracking-wider text-xs">
                                     <th className="py-2">Muestra</th>
                                     <th className="py-2 text-center">Profundidad</th>
                                     <th className="py-2 text-center">Litología</th>
@@ -562,7 +562,7 @@ export default function QaqcPltDashboardPanel({
                                         <td className="py-2 text-right font-mono">{safeFloat(p.p_instr_kn).toFixed(2)}</td>
                                         <td className="py-2 text-right font-black font-mono text-emerald-400">{safeFloat(p.ucs).toFixed(1)}</td>
                                         <td className="py-2 text-center">
-                                            <span className={`inline-flex items-center justify-center px-2 py-0.5 rounded text-[10px] font-black border ${ISRM_COLORS[p.isrm_indice_r || 'R0']}`}>
+                                            <span className={`inline-flex items-center justify-center px-2 py-0.5 rounded text-xs font-black border ${ISRM_COLORS[p.isrm_indice_r || 'R0']}`}>
                                                 {p.isrm_indice_r}
                                             </span>
                                         </td>
@@ -589,7 +589,7 @@ export default function QaqcPltDashboardPanel({
                     <div className="overflow-x-auto">
                         <table className="w-full text-xs border-collapse text-left">
                             <thead>
-                                <tr className="border-b border-navy-800 text-slate-400 uppercase tracking-wider text-[10px]">
+                                <tr className="border-b border-navy-800 text-slate-400 uppercase tracking-wider text-xs">
                                     <th className="py-2">Muestra</th>
                                     <th className="py-2 text-center">Profundidad</th>
                                     <th className="py-2 text-center">Litología</th>
@@ -607,7 +607,7 @@ export default function QaqcPltDashboardPanel({
                                         <td className="py-2 text-right font-mono">{safeFloat(p.p_instr_kn).toFixed(2)}</td>
                                         <td className="py-2 text-right font-black font-mono text-orange-400">{safeFloat(p.ucs).toFixed(1)}</td>
                                         <td className="py-2 text-center">
-                                            <span className={`inline-flex items-center justify-center px-2 py-0.5 rounded text-[10px] font-black border ${ISRM_COLORS[p.isrm_indice_r || 'R0']}`}>
+                                            <span className={`inline-flex items-center justify-center px-2 py-0.5 rounded text-xs font-black border ${ISRM_COLORS[p.isrm_indice_r || 'R0']}`}>
                                                 {p.isrm_indice_r}
                                             </span>
                                         </td>

@@ -11,6 +11,7 @@ import PltConsolidatedDeviations from './components/PltConsolidatedDeviations';
 import PltDistributionBreakdown from './components/PltDistributionBreakdown';
 import PltAnomaliesViewer from './components/PltAnomaliesViewer';
 import AuditYearSelector, { ALL_AUDIT_YEARS } from './components/AuditYearSelector';
+import SectionHeader from '../../components/ui/SectionHeader';
 
 interface PltBulkAuditorProps {
     apiBase: string;
@@ -268,60 +269,51 @@ export default function PltBulkAuditor({
     };
 
     return (
-        <div className="flex-1 flex flex-col min-w-0 bg-navy-950 overflow-y-auto p-4 sm:p-6 space-y-6 scrollbar-thin">
-            {/* Cabecera Principal */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-navy-900/60 border border-navy-800 p-5 rounded-2xl shadow-lg">
-                <div className="flex items-center gap-3">
-                    <div className="p-3 bg-cyan-500/10 text-cyan-400 rounded-xl">
-                        <FileSpreadsheet size={24} />
-                    </div>
-                    <div>
-                        <div className="flex flex-wrap items-center gap-2.5">
-                            <h1 className="text-base sm:text-lg font-black tracking-wider text-slate-100 uppercase">
-                                Revisión QA/QC — Ensayos PLT Regulares (DDH)
-                            </h1>
-                            {kpis?.has_lgg_crosscheck ? (
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-cyan-500/15 text-cyan-400 border border-cyan-500/30">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
-                                    Cruce LGG Activo
-                                </span>
-                            ) : kpis ? (
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-500/15 text-slate-400 border border-slate-500/25">
-                                    Modo Autónomo (Sin LGG)
-                                </span>
-                            ) : null}
-                        </div>
-                        <p className="text-xs text-slate-400">
-                            Validación de duplicados, consistencia de Factor K vs Litología y cruce con corridas LGG
-                        </p>
-                    </div>
-                </div>
-
-                <div className="flex items-center gap-2.5 w-full sm:w-auto">
-                    <button
-                        onClick={() => setIsWizardOpen(true)}
-                        className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black bg-cyan-500 text-slate-950 hover:bg-cyan-400 transition-all shadow-md shadow-cyan-500/20"
-                    >
-                        <PlusCircle size={15} />
-                        <span>Nueva Revisión</span>
-                    </button>
-
-                    {status === 'loaded' && (
+        <div className="flex-1 flex flex-col min-w-0 overflow-y-auto p-4 sm:p-6 space-y-5 scrollbar-thin">
+            <SectionHeader
+                icon={<FileSpreadsheet size={18} />}
+                title="Revisión QA/QC — Ensayos PLT Regulares (DDH)"
+                subtitle="Validación de duplicados, consistencia de Factor K vs Litología y cruce con corridas LGG"
+                badge={
+                    kpis?.has_lgg_crosscheck ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-cyan-500/15 text-cyan-400 border border-cyan-500/30">
+                            Cruce LGG Activo
+                        </span>
+                    ) : kpis ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-navy-900 text-slate-400 border border-navy-700">
+                            Modo Autónomo (Sin LGG)
+                        </span>
+                    ) : null
+                }
+                actions={
+                    <>
                         <button
-                            onClick={handleDownloadExcel}
-                            disabled={isDownloading}
-                            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black bg-emerald-500 text-slate-950 hover:bg-emerald-400 disabled:opacity-50 transition-all shadow-md shadow-emerald-500/20"
+                            type="button"
+                            onClick={() => setIsWizardOpen(true)}
+                            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35 hover:bg-cyan-500/25 transition-all shadow-sm cursor-pointer whitespace-nowrap"
                         >
-                            {isDownloading ? (
-                                <Loader2 size={15} className="animate-spin" />
-                            ) : (
-                                <Download size={15} />
-                            )}
-                            <span>Descargar Reporte Excel</span>
+                            <PlusCircle size={14} />
+                            <span>Nueva Revisión</span>
                         </button>
-                    )}
-                </div>
-            </div>
+
+                        {status === 'loaded' && (
+                            <button
+                                type="button"
+                                onClick={handleDownloadExcel}
+                                disabled={isDownloading}
+                                className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 hover:bg-emerald-500/25 disabled:opacity-50 transition-all shadow-sm cursor-pointer whitespace-nowrap"
+                            >
+                                {isDownloading ? (
+                                    <Loader2 size={14} className="animate-spin" />
+                                ) : (
+                                    <Download size={14} />
+                                )}
+                                <span>Exportar Excel</span>
+                            </button>
+                        )}
+                    </>
+                }
+            />
 
             {/* Historial de Revisiones */}
             {history.length > 0 && (
@@ -333,23 +325,24 @@ export default function PltBulkAuditor({
                 />
             )}
 
-            {/* Estado Inicial / Sin Revisión */}
+            {/* Estado Inicial / Sin Revisión (unificado con DDH) */}
             {status === 'idle' && history.length === 0 && (
-                <div className="rounded-2xl border border-dashed border-navy-800 bg-navy-900/30 p-12 flex flex-col items-center justify-center text-center space-y-4">
-                    <div className="p-4 bg-navy-900 text-cyan-400 rounded-2xl border border-navy-800">
-                        <FileSpreadsheet size={40} />
+                <div className="glass-panel rounded-xl border border-dashed border-cyan-500/35 p-10 flex flex-col items-center justify-center text-center space-y-4">
+                    <div className="p-3.5 bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 rounded-xl">
+                        <FileSpreadsheet size={32} />
                     </div>
                     <div className="max-w-md space-y-1">
-                        <h3 className="text-sm font-black text-slate-200 uppercase tracking-wider">
+                        <h3 className="text-sm font-bold text-slate-100 uppercase tracking-wide">
                             No hay revisiones PLT activas
                         </h3>
-                        <p className="text-xs text-slate-400">
-                            Carga una planilla Excel de Ensayos PLT Regulares (DDH) para ejecutar el motor de validación geomecánica de 34 columnas.
+                        <p className="text-xs text-slate-400 leading-relaxed">
+                            Carga una planilla Excel de Ensayos PLT Regulares (DDH) para ejecutar el motor de validación geomecánica de 34 columnas (.xlsx).
                         </p>
                     </div>
                     <button
+                        type="button"
                         onClick={() => setIsWizardOpen(true)}
-                        className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black bg-cyan-500 text-slate-950 hover:bg-cyan-400 transition-all shadow-lg shadow-cyan-500/20"
+                        className="flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35 hover:bg-cyan-500/25 transition-all shadow-sm cursor-pointer"
                     >
                         <PlusCircle size={15} />
                         <span>Cargar Archivo Excel</span>

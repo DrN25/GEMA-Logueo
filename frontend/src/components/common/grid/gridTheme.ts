@@ -55,8 +55,8 @@ export function getLithologyCellStyle(
   if (isEmpty) {
     if (options?.nullable || options?.treatDashAsEmpty) {
       return darkMode
-        ? { backgroundColor: 'rgba(168, 85, 247, 0.05)', color: '#94a3b8' }
-        : { backgroundColor: 'rgba(0, 0, 0, 0.02)', color: '#475569' };
+        ? { backgroundColor: 'transparent', color: '#94a3b8' }
+        : { backgroundColor: 'transparent', color: '#475569' };
     }
   }
 

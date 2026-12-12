@@ -128,11 +128,11 @@ export default function LggView({
   const filterPanelContent = (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-navy-950/40 p-3.5 sm:p-4 border border-navy-800/60 rounded-xl">
       <div className="space-y-1">
-        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Litología 1</label>
+        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Litología 1</label>
         <select
           value={filterLito}
           onChange={(e) => setFilterLito(e.target.value)}
-          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2 py-1.5 text-slate-200 text-xxs focus:outline-none"
+          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2 py-1.5 text-slate-200 text-xs focus:outline-none"
         >
           <option value="">TODAS</option>
           {LITO_OPTIONS.map(opt => (
@@ -142,11 +142,11 @@ export default function LggView({
       </div>
 
       <div className="space-y-1">
-        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Resistencia Máxima (ISRM)</label>
+        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Resistencia Máxima (ISRM)</label>
         <select
           value={filterResistencia}
           onChange={(e) => setFilterResistencia(e.target.value)}
-          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2 py-1.5 text-slate-200 text-xxs focus:outline-none"
+          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2 py-1.5 text-slate-200 text-xs focus:outline-none"
         >
           <option value="">TODAS</option>
           <option value="R0">R0 (Extremadamente Blanda)</option>
@@ -160,11 +160,11 @@ export default function LggView({
       </div>
 
       <div className="space-y-1">
-        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Clasificación RMR'89</label>
+        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Clasificación RMR'89</label>
         <select
           value={filterRmrClass}
           onChange={(e) => setFilterRmrClass(e.target.value)}
-          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2 py-1.5 text-slate-200 text-xxs focus:outline-none"
+          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2 py-1.5 text-slate-200 text-xs focus:outline-none"
         >
           <option value="">TODAS</option>
           <option value="Muy Buena">Muy Buena (81 - 100)</option>
@@ -176,13 +176,13 @@ export default function LggView({
       </div>
 
       <div className="space-y-1">
-        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Logueador / Geólogo</label>
+        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Logueador / Geólogo</label>
         <input
           type="text"
           placeholder="ej. J.PEREZ"
           value={filterGeotecnico}
           onChange={(e) => setFilterGeotecnico(e.target.value)}
-          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2 py-1.5 text-slate-200 text-xxs focus:outline-none"
+          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2 py-1.5 text-slate-200 text-xs focus:outline-none"
         />
       </div>
     </div>

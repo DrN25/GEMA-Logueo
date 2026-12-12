@@ -238,7 +238,7 @@ export default function BulkImportWizard({ isOpen, onClose, onConfirm }: BulkImp
                                         }`}>
                                         <div className="flex justify-between items-center">
                                             <span className="font-bold text-slate-200 truncate">{field.label}</span>
-                                            {field.required && <span className="text-[9px] bg-red-500/20 text-red-400 px-1 rounded font-black">REQ</span>}
+                                            {field.required && <span className="text-xs bg-red-500/20 text-red-400 px-1 rounded font-black">REQ</span>}
                                         </div>
                                         <select
                                             value={isMapped ? mapState.mappings[field.key] : -1}
@@ -308,7 +308,7 @@ export default function BulkImportWizard({ isOpen, onClose, onConfirm }: BulkImp
                                         <Layers size={16} className="text-cyan-400" />
                                         <span className="text-xs font-bold text-slate-200 uppercase tracking-wider">Formato de Plantilla a Revisar:</span>
                                     </div>
-                                    <span className="text-[11px] font-bold text-cyan-400 font-mono">
+                                    <span className="text-xs font-bold text-cyan-400 font-mono">
                                         {formato === '2026' ? 'Reglas 2026 activas' : formato === 'tradicional' ? 'Reglas Tradicionales activas' : 'Detección Automática'}
                                     </span>
                                 </div>
@@ -331,7 +331,7 @@ export default function BulkImportWizard({ isOpen, onClose, onConfirm }: BulkImp
                                             </span>
                                             {formato === '2026' && <CheckCircle2 size={15} className="text-cyan-400" />}
                                         </div>
-                                        <p className="text-[11px] text-slate-400 mt-1.5 leading-snug">
+                                        <p className="text-xs text-slate-400 mt-1.5 leading-snug">
                                             45 col LGG, 27 col Estructural. Orientación por Línea, Alfa y Beta (sin Dip/Azimut).
                                         </p>
                                     </button>
@@ -353,7 +353,7 @@ export default function BulkImportWizard({ isOpen, onClose, onConfirm }: BulkImp
                                             </span>
                                             {formato === 'tradicional' && <CheckCircle2 size={15} className="text-cyan-400" />}
                                         </div>
-                                        <p className="text-[11px] text-slate-400 mt-1.5 leading-snug">
+                                        <p className="text-xs text-slate-400 mt-1.5 leading-snug">
                                             Campañas 2020-2025. Incluye Dip (°) y Azimut (°) estructurales, Lito 1 y Lito 2.
                                         </p>
                                     </button>
@@ -375,7 +375,7 @@ export default function BulkImportWizard({ isOpen, onClose, onConfirm }: BulkImp
                                             </span>
                                             {formato === 'auto' && <CheckCircle2 size={15} className="text-cyan-400" />}
                                         </div>
-                                        <p className="text-[11px] text-slate-400 mt-1.5 leading-snug">
+                                        <p className="text-xs text-slate-400 mt-1.5 leading-snug">
                                             Identifica el formato automáticamente según los nombres de columna del Excel.
                                         </p>
                                     </button>
@@ -404,9 +404,9 @@ export default function BulkImportWizard({ isOpen, onClose, onConfirm }: BulkImp
                                         <input type="file" className="hidden" accept=".xlsx, .xls" ref={inputCollarRef} onChange={(e) => handleFileUpload(e, 'COLLAR')} />
                                         {loadingFiles.COLLAR ? <RefreshCw size={24} className="animate-spin text-cyan-500 mb-2" /> : <MapIcon size={24} className={fileCollar.file ? 'text-emerald-400 mb-2' : 'text-slate-500 mb-2'} />}
                                         <h3 className="text-xs font-bold text-slate-300">Archivo de Collar</h3>
-                                        <p className="text-[10px] text-slate-500 mt-1">{loadingFiles.COLLAR ? 'Leyendo...' : fileCollar.file ? fileCollar.file.name : 'Haz clic para explorar'}</p>
+                                        <p className="text-xs text-slate-500 mt-1">{loadingFiles.COLLAR ? 'Leyendo...' : fileCollar.file ? fileCollar.file.name : 'Haz clic para explorar'}</p>
                                         {fileCollar.file && !loadingFiles.COLLAR && (
-                                            <button onClick={(e) => { e.stopPropagation(); setFileCollar({ file: null, sheets: [], preview: null }); }} className="mt-2 text-[10px] text-red-400 hover:underline">Eliminar</button>
+                                            <button onClick={(e) => { e.stopPropagation(); setFileCollar({ file: null, sheets: [], preview: null }); }} className="mt-2 text-xs text-red-400 hover:underline">Eliminar</button>
                                         )}
                                     </div>
 
@@ -417,9 +417,9 @@ export default function BulkImportWizard({ isOpen, onClose, onConfirm }: BulkImp
                                         <input type="file" className="hidden" accept=".xlsx, .xls" ref={inputSurveyRef} onChange={(e) => handleFileUpload(e, 'SURVEY')} />
                                         {loadingFiles.SURVEY ? <RefreshCw size={24} className="animate-spin text-cyan-500 mb-2" /> : <Compass size={24} className={fileSurvey.file ? 'text-emerald-400 mb-2' : 'text-slate-500 mb-2'} />}
                                         <h3 className="text-xs font-bold text-slate-300">Archivo de Survey</h3>
-                                        <p className="text-[10px] text-slate-500 mt-1">{loadingFiles.SURVEY ? 'Leyendo...' : fileSurvey.file ? fileSurvey.file.name : 'Haz clic para explorar'}</p>
+                                        <p className="text-xs text-slate-500 mt-1">{loadingFiles.SURVEY ? 'Leyendo...' : fileSurvey.file ? fileSurvey.file.name : 'Haz clic para explorar'}</p>
                                         {fileSurvey.file && !loadingFiles.SURVEY && (
-                                            <button onClick={(e) => { e.stopPropagation(); setFileSurvey({ file: null, sheets: [], preview: null }); }} className="mt-2 text-[10px] text-red-400 hover:underline">Eliminar</button>
+                                            <button onClick={(e) => { e.stopPropagation(); setFileSurvey({ file: null, sheets: [], preview: null }); }} className="mt-2 text-xs text-red-400 hover:underline">Eliminar</button>
                                         )}
                                     </div>
                                 </div>

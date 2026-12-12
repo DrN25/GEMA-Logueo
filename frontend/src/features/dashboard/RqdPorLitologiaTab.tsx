@@ -159,14 +159,14 @@ export default function RqdPorLitologiaTab({ visiblePoints }: { visiblePoints: D
             <div className="relative w-full h-[360px] border-b border-navy-800 mt-6 flex">
 
                 {/* Y-Axis Labels */}
-                <div className="w-10 flex flex-col justify-between text-[10px] font-bold text-slate-500 border-r border-navy-850 h-[300px] pr-2 text-right relative">
+                <div className="w-10 flex flex-col justify-between text-xs font-bold text-slate-500 border-r border-navy-850 h-[300px] pr-2 text-right relative">
                     <span>100</span>
                     <span>75</span>
                     <span>50</span>
                     <span>25</span>
                     <span>0</span>
                     <div className="absolute right-0 top-0 bottom-0 w-[1px] bg-navy-800" />
-                    <span className="absolute left-[-15px] top-[140px] -rotate-90 text-[9px] uppercase tracking-wider text-slate-500 font-black">RQD (%)</span>
+                    <span className="absolute left-[-15px] top-[140px] -rotate-90 text-xs uppercase tracking-wider text-slate-500 font-black">RQD (%)</span>
                 </div>
 
                 {/* Boxplot Render Area */}
@@ -246,12 +246,12 @@ export default function RqdPorLitologiaTab({ visiblePoints }: { visiblePoints: D
                                     </div>
                                 ) : (
                                     <div className="w-10 h-full flex items-center justify-center">
-                                        <span className="text-[10px] text-slate-500 italic">S/D</span>
+                                        <span className="text-xs text-slate-500 italic">S/D</span>
                                     </div>
                                 )}
 
                                 {/* Etiquetas de las Categorías en el Eje X */}
-                                <span className="absolute bottom-[-24px] text-[10px] font-bold text-slate-400 uppercase tracking-wider">{stat.code}</span>
+                                <span className="absolute bottom-[-24px] text-xs font-bold text-slate-400 uppercase tracking-wider">{stat.code}</span>
                             </div>
                         );
                     })}
@@ -259,7 +259,7 @@ export default function RqdPorLitologiaTab({ visiblePoints }: { visiblePoints: D
                     {/* ── TOOLTIP FLOTANTE TOTALMENTE SÓLIDO (FUERA DE LAS COLUMNAS) ── */}
                     {activeHoveredStat && hoveredIndex !== -1 && (
                         <div
-                            className="absolute bg-navy-950 border-2 border-navy-700 rounded-lg p-3 w-48 text-left text-[10px] pointer-events-none animate-fade-in space-y-1 shadow-2xl"
+                            className="absolute bg-navy-950 border-2 border-navy-700 rounded-lg p-3 w-48 text-left text-xs pointer-events-none animate-fade-in space-y-1 shadow-2xl"
                             style={{
                                 zIndex: 99999,
                                 opacity: 1,
@@ -268,7 +268,7 @@ export default function RqdPorLitologiaTab({ visiblePoints }: { visiblePoints: D
                             }}
                         >
                             <p className="font-black text-slate-100 text-xs tracking-wider uppercase" style={{ color: activeHoveredStat.color }}>{activeHoveredStat.code}</p>
-                            <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wide border-b border-navy-850 pb-1">{activeHoveredStat.classLabel} - N = {activeHoveredStat.count}</p>
+                            <p className="text-xs text-slate-400 font-bold uppercase tracking-wide border-b border-navy-850 pb-1">{activeHoveredStat.classLabel} - N = {activeHoveredStat.count}</p>
 
                             <div className="grid grid-cols-2 gap-y-0.5 pt-1 font-mono font-medium text-slate-300">
                                 <span>Máx</span><span className="text-right font-bold text-slate-100">{activeHoveredStat.max}</span>
@@ -287,12 +287,12 @@ export default function RqdPorLitologiaTab({ visiblePoints }: { visiblePoints: D
             </div>
 
             {/* Etiqueta del Eje X */}
-            <div className="text-center text-[10px] font-bold uppercase tracking-widest text-slate-500 mt-2">
+            <div className="text-center text-xs font-bold uppercase tracking-widest text-slate-500 mt-2">
                 Litología
             </div>
 
             {/* Leyenda de Clases Geológicas */}
-            <div className="flex flex-wrap gap-x-4 gap-y-2 justify-center text-[9px] font-black uppercase tracking-wider text-slate-500 pt-2">
+            <div className="flex flex-wrap gap-x-4 gap-y-2 justify-center text-xs font-black uppercase tracking-wider text-slate-500 pt-2">
                 <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#60a5fa]" /> INTRUSIVOS</div>
                 <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#eab308]" /> SEDIMENTARIOS</div>
                 <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#f472b6]" /> BRECHAS</div>
@@ -302,7 +302,7 @@ export default function RqdPorLitologiaTab({ visiblePoints }: { visiblePoints: D
             </div>
 
             {/* Leyenda de Guías Geomecánicas */}
-            <div className="flex flex-wrap gap-x-5 justify-center text-[9px] font-bold text-slate-500">
+            <div className="flex flex-wrap gap-x-5 justify-center text-xs font-bold text-slate-500">
                 <div className="flex items-center gap-2"><span className="w-5 h-[1.5px] border-b border-red-500 border-dashed" /> RQD 25% (Muy mala calidad)</div>
                 <div className="flex items-center gap-2"><span className="w-5 h-[1.5px] border-b border-amber-500 border-dashed" /> RQD 50% (Regular)</div>
                 <div className="flex items-center gap-2"><span className="w-5 h-[1.5px] border-b border-emerald-500 border-dashed" /> RQD 75% (Buena calidad)</div>

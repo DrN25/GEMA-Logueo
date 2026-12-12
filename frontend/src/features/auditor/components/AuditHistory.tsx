@@ -57,7 +57,7 @@ export default function AuditHistory({
                     <span className="text-red-400 font-bold">{audit.total_alertas} Alertas</span>
                   </div>
                   {audit.formato && (
-                    <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-navy-800 border border-navy-700 text-cyan-400">
+                    <span className="text-xs font-black uppercase px-1.5 py-0.5 rounded bg-navy-800 border border-navy-700 text-cyan-400">
                       {audit.formato === '2026' ? '2026' : 'Trad.'}
                     </span>
                   )}

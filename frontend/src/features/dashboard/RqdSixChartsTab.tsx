@@ -265,7 +265,7 @@ export default function RqdSixChartsTab({ visiblePoints }: RqdSixChartsTabProps)
 
         <div className="flex-1 w-full overflow-auto scrollbar-thin mt-2 border border-navy-900/60 rounded-lg p-2 bg-navy-950/40">
           <div className="min-w-[600px] h-[320px] flex items-stretch">
-            <div className="w-8 flex flex-col justify-between text-[10px] font-bold text-slate-500 border-r border-navy-900/60 pr-1 select-none py-2">
+            <div className="w-8 flex flex-col justify-between text-xs font-bold text-slate-500 border-r border-navy-900/60 pr-1 select-none py-2">
               <span>100</span><span>80</span><span>60</span><span>40</span><span>20</span><span>0</span>
             </div>
             <div className="flex-1 flex justify-around items-end pl-4 relative h-full">
@@ -273,7 +273,7 @@ export default function RqdSixChartsTab({ visiblePoints }: RqdSixChartsTabProps)
                 {[1, 2, 3, 4, 5].map(v => <div key={v} className="w-full border-b border-navy-900/40" />)}
               </div>
               {lito3BoxPlotData.length === 0 ? (
-                <div className="text-[10px] text-slate-500 italic m-auto">Datos insuficientes</div>
+                <div className="text-xs text-slate-500 italic m-auto">Datos insuficientes</div>
               ) : (
                 lito3BoxPlotData.map(group => {
                   const toY = (val: number) => 100 - val;
@@ -301,10 +301,10 @@ export default function RqdSixChartsTab({ visiblePoints }: RqdSixChartsTabProps)
                           <div key={idx} className="absolute w-2 h-2 rounded-full bg-red-500 border border-slate-900 left-[12px]" style={{ top: `${toY(o)}%` }} />
                         ))}
                       </div>
-                      <span className="text-[10px] font-black text-slate-300 tracking-wider truncate max-w-full uppercase mt-3">{group.name}</span>
-                      <span className="text-[9px] text-slate-500 font-bold leading-none mt-1">n={group.count}</span>
+                      <span className="text-xs font-black text-slate-300 tracking-wider truncate max-w-full uppercase mt-3">{group.name}</span>
+                      <span className="text-xs text-slate-500 font-bold leading-none mt-1">n={group.count}</span>
 
-                      <div className="absolute bottom-full mb-1 hidden group-hover:block bg-[#090f1d] border border-navy-700 p-3 rounded-lg text-[10px] text-slate-200 z-50 w-32 text-left shadow-2xl pointer-events-none">
+                      <div className="absolute bottom-full mb-1 hidden group-hover:block bg-[#090f1d] border border-navy-700 p-3 rounded-lg text-xs text-slate-200 z-50 w-32 text-left shadow-2xl pointer-events-none">
                         <p className="font-extrabold text-cyan-400 mb-1">Roca: {group.name}</p>
                         <p>Máx: {group.whiskerMax}%</p>
                         <p>Q3: {q3}%</p>
@@ -333,7 +333,7 @@ export default function RqdSixChartsTab({ visiblePoints }: RqdSixChartsTabProps)
 
         <div className="flex-1 w-full overflow-auto scrollbar-thin mt-2 border border-navy-900/60 rounded-lg p-2 bg-navy-950/40">
           <div className="min-w-[600px] h-[320px] flex items-stretch">
-            <div className="w-8 flex flex-col justify-between text-[10px] font-bold text-slate-500 border-r border-navy-900/60 pr-1 select-none py-2">
+            <div className="w-8 flex flex-col justify-between text-xs font-bold text-slate-500 border-r border-navy-900/60 pr-1 select-none py-2">
               <span>100</span><span>80</span><span>60</span><span>40</span><span>20</span><span>0</span>
             </div>
             <div className="flex-1 flex justify-around items-end pl-4 relative h-full">
@@ -341,7 +341,7 @@ export default function RqdSixChartsTab({ visiblePoints }: RqdSixChartsTabProps)
                 {[1, 2, 3, 4, 5].map(v => <div key={v} className="w-full border-b border-navy-900/40" />)}
               </div>
               {levelViolinData.length === 0 ? (
-                <div className="text-[10px] text-slate-500 italic m-auto">Sin niveles cargados</div>
+                <div className="text-xs text-slate-500 italic m-auto">Sin niveles cargados</div>
               ) : (
                 levelViolinData.map(group => {
                   const toY = (val: number) => 100 - val;
@@ -378,10 +378,10 @@ export default function RqdSixChartsTab({ visiblePoints }: RqdSixChartsTabProps)
                         <div className="absolute w-2.5 h-2.5 rounded-full bg-white border border-slate-950 z-20 shadow-md" style={{ top: `calc(${toY(group.median)}% - 5px)` }} />
                       </div>
 
-                      <span className="text-[10px] font-black text-slate-300 tracking-wider mt-3 uppercase">{group.name.replace('Nivel ', 'N')}</span>
-                      <span className="text-[9px] text-slate-500 font-bold leading-none mt-1">n={group.count}</span>
+                      <span className="text-xs font-black text-slate-300 tracking-wider mt-3 uppercase">{group.name.replace('Nivel ', 'N')}</span>
+                      <span className="text-xs text-slate-500 font-bold leading-none mt-1">n={group.count}</span>
 
-                      <div className="absolute bottom-full mb-1 hidden group-hover:block bg-[#090f1d] border border-navy-700 p-3 rounded-lg text-[10px] text-slate-200 z-50 w-32 text-left shadow-2xl pointer-events-none">
+                      <div className="absolute bottom-full mb-1 hidden group-hover:block bg-[#090f1d] border border-navy-700 p-3 rounded-lg text-xs text-slate-200 z-50 w-32 text-left shadow-2xl pointer-events-none">
                         <p className="font-extrabold text-cyan-400 mb-1">Cota: {group.bench}m</p>
                         <p>Máx RQD: {group.max}%</p>
                         <p>Q3: {q3}%</p>
@@ -413,14 +413,14 @@ export default function RqdSixChartsTab({ visiblePoints }: RqdSixChartsTabProps)
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart margin={{ top: 15, right: 15, bottom: 0, left: -15 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1e293b/40" />
-                <XAxis type="number" dataKey="x" domain={[0, 100]} tick={{ fill: '#64748b', fontSize: 10 }}>
-                  <Label value="RQD (%)" offset={-5} position="insideBottom" fill="#64748b" fontSize={11} fontWeight="bold" />
+                <XAxis type="number" dataKey="x" domain={[0, 100]} tick={{ fill: '#64748b', fontSize: 12 }}>
+                  <Label value="RQD (%)" offset={-5} position="insideBottom" fill="#64748b" fontSize={12} fontWeight="bold" />
                 </XAxis>
-                <YAxis type="number" dataKey="y" domain={[0, 120]} ticks={[0, 20, 40, 60, 80, 100, 120]} tick={{ fill: '#64748b', fontSize: 10 }}>
-                  <Label value="RMR'89" angle={-90} position="insideLeft" offset={15} fill="#64748b" fontSize={11} fontWeight="bold" />
+                <YAxis type="number" dataKey="y" domain={[0, 120]} ticks={[0, 20, 40, 60, 80, 100, 120]} tick={{ fill: '#64748b', fontSize: 12 }}>
+                  <Label value="RMR'89" angle={-90} position="insideLeft" offset={15} fill="#64748b" fontSize={12} fontWeight="bold" />
                 </YAxis>
                 <ZAxis type="number" range={[30, 30]} />
-                <Tooltip contentStyle={{ background: '#090f1d', borderColor: '#1e293b', fontSize: 11 }} />
+                <Tooltip contentStyle={{ background: '#090f1d', borderColor: '#1e293b', fontSize: 12 }} />
 
                 <Scatter name="Datos" data={scatterRmrRqd}>
                   {scatterRmrRqd.map((entry, idx) => (
@@ -452,16 +452,16 @@ export default function RqdSixChartsTab({ visiblePoints }: RqdSixChartsTabProps)
               <table className="w-full min-w-max border-collapse">
                 <thead>
                   <tr>
-                    <th className="p-2 text-left text-[10px] font-bold text-slate-400 uppercase tracking-widest sticky left-0 bg-navy-950 z-20 w-24">Taladro</th>
+                    <th className="p-2 text-left text-xs font-bold text-slate-400 uppercase tracking-widest sticky left-0 bg-navy-950 z-20 w-24">Taladro</th>
                     {heatmapMatrix.benches.map(bench => (
-                      <th key={bench} className="p-2 text-center text-[10px] font-bold text-slate-400 whitespace-nowrap px-4">{bench}m</th>
+                      <th key={bench} className="p-2 text-center text-xs font-bold text-slate-400 whitespace-nowrap px-4">{bench}m</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {heatmapMatrix.taladros.map(tal => (
                     <tr key={tal}>
-                      <td className="p-2 text-[10px] font-black text-slate-200 truncate sticky left-0 bg-navy-950 border-r border-navy-900" title={tal}>{tal.slice(-10)}</td>
+                      <td className="p-2 text-xs font-black text-slate-200 truncate sticky left-0 bg-navy-950 border-r border-navy-900" title={tal}>{tal.slice(-10)}</td>
                       {heatmapMatrix.benches.map(bench => {
                         const val = heatmapMatrix.grid[tal]?.[bench];
                         return (
@@ -483,7 +483,7 @@ export default function RqdSixChartsTab({ visiblePoints }: RqdSixChartsTabProps)
         </div>
 
         <div className="flex items-center justify-between mt-4 shrink-0">
-          <span className="text-[10px] text-slate-400 uppercase font-black tracking-widest">Escala RQD Promedio (%)</span>
+          <span className="text-xs text-slate-400 uppercase font-black tracking-widest">Escala RQD Promedio (%)</span>
           <div className="flex gap-1 h-3 items-stretch w-40">
             {['bg-[#4c1d95]', 'bg-[#b91c1c]', 'bg-[#ea580c]', 'bg-[#eab308]', 'bg-[#22c55e]', 'bg-[#16a34a]'].map((bg, idx) => (
               <div key={idx} className={`flex-1 ${bg} rounded-sm`} title={[`<25%`, `25-40%`, `40-50%`, `50-65%`, `65-80%`, `>80%`][idx]} />
@@ -507,12 +507,12 @@ export default function RqdSixChartsTab({ visiblePoints }: RqdSixChartsTabProps)
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={rqdDistributionData} margin={{ top: 20, right: 15, bottom: 0, left: -15 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1e293b/40" vertical={false} />
-                <XAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 10 }} interval={0} />
-                <YAxis tick={{ fill: '#64748b', fontSize: 10 }} />
-                <Tooltip contentStyle={{ background: '#090f1d', borderColor: '#1e293b', fontSize: 11 }} />
+                <XAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 12 }} interval={0} />
+                <YAxis tick={{ fill: '#64748b', fontSize: 12 }} />
+                <Tooltip contentStyle={{ background: '#090f1d', borderColor: '#1e293b', fontSize: 12 }} />
 
                 <Bar dataKey="cantidad" fill="#1e3a8a" radius={[4, 4, 0, 0]} name="Frecuencia">
-                  <LabelList dataKey="cantidad" position="top" fill="#94a3b8" fontSize={11} fontWeight="bold" />
+                  <LabelList dataKey="cantidad" position="top" fill="#94a3b8" fontSize={12} fontWeight="bold" />
                 </Bar>
                 <Line type="monotone" dataKey="densidad" stroke="#38bdf8" strokeWidth={2.5} dot={false} activeDot={false} name="Densidad Promedio" />
               </ComposedChart>
@@ -536,17 +536,17 @@ export default function RqdSixChartsTab({ visiblePoints }: RqdSixChartsTabProps)
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={rmrLitoStackedData} margin={{ top: 20, right: 15, bottom: 0, left: -15 }} maxBarSize={70}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1e293b/40" vertical={false} />
-                <XAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 10 }} />
-                <YAxis tick={{ fill: '#64748b', fontSize: 10 }} />
-                <Tooltip contentStyle={{ background: '#090f1d', borderColor: '#1e293b', fontSize: 11 }} />
-                <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: 11, fontWeight: 'bold' }} />
+                <XAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 12 }} />
+                <YAxis tick={{ fill: '#64748b', fontSize: 12 }} />
+                <Tooltip contentStyle={{ background: '#090f1d', borderColor: '#1e293b', fontSize: 12 }} />
+                <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: 12, fontWeight: 'bold' }} />
 
                 <Bar dataKey="Muy buena" stackId="a" fill="#10b981" />
                 <Bar dataKey="Buena" stackId="a" fill="#3b82f6" />
                 <Bar dataKey="Regular" stackId="a" fill="#eab308" />
                 <Bar dataKey="Mala" stackId="a" fill="#f97316" />
                 <Bar dataKey="Muy mala" stackId="a" fill="#ef4444">
-                  <LabelList dataKey="total" position="top" fill="#cbd5e1" fontSize={11} fontWeight="bold" />
+                  <LabelList dataKey="total" position="top" fill="#cbd5e1" fontSize={12} fontWeight="bold" />
                 </Bar>
               </BarChart>
             </ResponsiveContainer>

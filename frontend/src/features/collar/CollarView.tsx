@@ -1,37 +1,11 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Plus, Trash2, CheckCircle2, MapPin, Database, AlertTriangle, Upload, Edit2, Lock, X, Info } from 'lucide-react';
+import { MapPin, Edit2, Lock, X, Info } from 'lucide-react';
 import ExcelImportModal from '../../components/common/ExcelImportModal';
+import SectionHeader from '../../components/ui/SectionHeader';
+import SurveyTableSection from './components/SurveyTableSection';
+import RenameTaladroModal from './components/RenameTaladroModal';
 import type { ValidationAlert } from '../../types/validation';
-
-interface Survey {
-  id?: number;   // SurveyID (para UPSERT backend)
-  depth: number;
-  dip: number;
-  azimuth: number;
-}
-
-interface Collar {
-  name: string;
-  proyecto: string;
-  geologo: string;
-  diametro: string;
-  inclinacion: number;
-  campana: string;
-  fecha_registro: string;
-  // Proyectado
-  collar_este_proyectado?: number;
-  collar_norte_proyectado?: number;
-  collar_cota_proyectado?: number;
-  prof_final_eoh_proyectada?: number;
-  comentarios_proyectado?: string;
-  // Oficial
-  collar_este: number;
-  collar_norte: number;
-  collar_cota: number;
-  prof_final_eoh?: number;
-  comentarios?: string;
-  turno: string;
-}
+import type { Survey, Collar } from '../../types/taladro';
 
 interface CollarSurveyFormProps {
   collar: Collar;
@@ -254,23 +228,12 @@ export default function CollarSurveyForm({
   );
 
   return (
-    <div className="space-y-6 select-none w-full">
-      {/* Panel de Introducción */}
-      <div className="glass-panel p-4 rounded-xl border border-navy-800/40 flex justify-between items-center shadow-lg bg-navy-900/10">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-blue-500/10 text-blue-500 dark:text-cyan-400 border border-blue-500/20">
-            <MapPin size={20} />
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-slate-100 uppercase tracking-wide">
-              Collar & Survey de Sondaje
-            </h2>
-            <p className="text-xs text-slate-400">
-              Ubicación espacial, coordenadas del collar, y lecturas de trayectoria (Dip/Azimut)
-            </p>
-          </div>
-        </div>
-      </div>
+    <div className="space-y-4 select-none w-full">
+      <SectionHeader
+        icon={<MapPin size={18} />}
+        title="Collar & Survey de Sondaje"
+        subtitle="Ubicación espacial, coordenadas del collar y lecturas de trayectoria (Dip / Azimut)"
+      />
 
       {renameNotification && (
         <div className="flex items-center justify-between p-4 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs shadow-md animate-fade-in">
@@ -280,7 +243,7 @@ export default function CollarSurveyForm({
               <p className="font-bold text-slate-100">
                 Sondaje renombrado localmente: <span className="line-through text-slate-400">{renameNotification.oldName}</span> &rarr; <span className="text-cyan-300 font-black">{renameNotification.newName}</span>
               </p>
-              <p className="text-[11px] text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-400 mt-0.5">
                 El cambio se encuentra resguardado en la memoria de la aplicación. Para actualizar la base de datos SQL Server, recuerde presionar <strong>"Guardar Cambios"</strong> en la barra superior.
               </p>
             </div>
@@ -298,7 +261,7 @@ export default function CollarSurveyForm({
       <div className="glass-panel p-5 rounded-xl border border-navy-800 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-9 gap-4 items-end">
         {/* Código del Taladro */}
         <div className="space-y-1.5 lg:col-span-3">
-          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">
+          <label className="text-xs font-bold text-slate-400 uppercase tracking-widest block">
             Código de Taladro
           </label>
           <div className="flex items-center gap-2">
@@ -329,7 +292,7 @@ export default function CollarSurveyForm({
 
         {/* Proyecto */}
         <div className="space-y-1.5">
-          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Proyecto</label>
+          <label className="text-xs font-bold text-slate-400 uppercase tracking-widest block">Proyecto</label>
           <select
             id="header-proyecto"
             value={safeCollar.proyecto || 'Proyecto A'}
@@ -337,18 +300,18 @@ export default function CollarSurveyForm({
             className="w-full bg-navy-950 border border-navy-800 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 font-semibold cursor-pointer transition-all"
           >
             {safeCollar.proyecto && safeCollar.proyecto !== 'Proyecto A' && safeCollar.proyecto !== 'Proyecto B' && (
-              <option value={safeCollar.proyecto} className="bg-navy-950 text-slate-200 py-1.5">
+              <option value={safeCollar.proyecto} className="py-1.5">
                 {safeCollar.proyecto}
               </option>
             )}
-            <option value="Proyecto A" className="bg-navy-950 text-slate-200 py-1.5">Proyecto A</option>
-            <option value="Proyecto B" className="bg-navy-950 text-slate-200 py-1.5">Proyecto B</option>
+            <option value="Proyecto A" className="py-1.5">Proyecto A</option>
+            <option value="Proyecto B" className="py-1.5">Proyecto B</option>
           </select>
         </div>
 
         {/* Geólogo */}
         <div className="space-y-1.5">
-          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Geólogo</label>
+          <label className="text-xs font-bold text-slate-400 uppercase tracking-widest block">Geólogo</label>
           <input
             id="header-geologo"
             type="text"
@@ -361,7 +324,7 @@ export default function CollarSurveyForm({
 
         {/* Campaña */}
         <div className="space-y-1.5">
-          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Campaña</label>
+          <label className="text-xs font-bold text-slate-400 uppercase tracking-widest block">Campaña</label>
           <select
             id="header-campana"
             value={safeCollar.campana || ''}
@@ -369,12 +332,12 @@ export default function CollarSurveyForm({
             className="w-full bg-navy-950 border border-navy-800 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 font-semibold cursor-pointer transition-all"
           >
             {safeCollar.campana && !availableCampanas.includes(safeCollar.campana) && (
-              <option value={safeCollar.campana} className="bg-navy-950 text-slate-200 py-1.5">
+              <option value={safeCollar.campana} className="py-1.5">
                 {safeCollar.campana.replace(/^CAMPAÑA\s*/i, '').replace(/^CAMPAÑA_/i, '').trim()}
               </option>
             )}
             {availableCampanas.map((c) => (
-              <option key={c} value={c} className="bg-navy-950 text-slate-200 py-1.5">
+              <option key={c} value={c} className="py-1.5">
                 {c.replace(/^CAMPAÑA\s*/i, '').replace(/^CAMPAÑA_/i, '').trim()}
               </option>
             ))}
@@ -383,39 +346,39 @@ export default function CollarSurveyForm({
 
         {/* Turno */}
         <div className="space-y-1.5">
-          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Turno</label>
+          <label className="text-xs font-bold text-slate-400 uppercase tracking-widest block">Turno</label>
           <select
             id="header-turno"
             value={safeCollar.turno || 'D'}
             onChange={(e) => onCollarChange({ ...safeCollar, turno: e.target.value })}
             className="w-full bg-navy-950 border border-navy-800 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 font-semibold cursor-pointer transition-all"
           >
-            <option value="D" className="bg-navy-950 text-slate-200 py-1.5">Día</option>
-            <option value="N" className="bg-navy-950 text-slate-200 py-1.5">Noche</option>
+            <option value="D" className="py-1.5">Día</option>
+            <option value="N" className="py-1.5">Noche</option>
           </select>
         </div>
 
         {/* Diámetro */}
         <div className="space-y-1.5">
-          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Diámetro</label>
+          <label className="text-xs font-bold text-slate-400 uppercase tracking-widest block">Diámetro</label>
           <select
             id="header-diametro"
             value={safeCollar.diametro || 'HQ3'}
             onChange={(e) => onCollarChange({ ...safeCollar, diametro: e.target.value })}
             className="w-full bg-navy-950 border border-navy-800 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 font-semibold cursor-pointer transition-all"
           >
-            <option value="HQ3" className="bg-navy-950 text-slate-200 py-1.5">HQ3</option>
-            <option value="NQ3" className="bg-navy-950 text-slate-200 py-1.5">NQ3</option>
-            <option value="PQ3" className="bg-navy-950 text-slate-200 py-1.5">PQ3</option>
-            <option value="HQ" className="bg-navy-950 text-slate-200 py-1.5">HQ</option>
-            <option value="NQ" className="bg-navy-950 text-slate-200 py-1.5">NQ</option>
-            <option value="PQ" className="bg-navy-950 text-slate-200 py-1.5">PQ</option>
+            <option value="HQ3" className="py-1.5">HQ3</option>
+            <option value="NQ3" className="py-1.5">NQ3</option>
+            <option value="PQ3" className="py-1.5">PQ3</option>
+            <option value="HQ" className="py-1.5">HQ</option>
+            <option value="NQ" className="py-1.5">NQ</option>
+            <option value="PQ" className="py-1.5">PQ</option>
           </select>
         </div>
 
         {/* Inclinación / Dip (°) */}
         <div className="space-y-1.5">
-          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Inclinación (°)</label>
+          <label className="text-xs font-bold text-slate-400 uppercase tracking-widest block">Inclinación (°)</label>
           <input
             id="header-inclinacion"
             type="number"
@@ -440,7 +403,7 @@ export default function CollarSurveyForm({
           <div className="grid grid-cols-2 gap-4">
             {/* Este Proyectado */}
             <div className="space-y-1.5 col-span-1">
-              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
                 Este Proyectado (X - m)
               </label>
               <input
@@ -456,7 +419,7 @@ export default function CollarSurveyForm({
 
             {/* Norte Proyectado */}
             <div className="space-y-1.5 col-span-1">
-              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
                 Norte Proyectado (Y - m)
               </label>
               <input
@@ -472,7 +435,7 @@ export default function CollarSurveyForm({
 
             {/* Cota Proyectada */}
             <div className="space-y-1.5 col-span-1">
-              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
                 Cota Proyectada (Z - msnm)
               </label>
               <input
@@ -488,7 +451,7 @@ export default function CollarSurveyForm({
 
             {/* Profundidad Final EOH Proyectada */}
             <div className="space-y-1.5 col-span-1">
-              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
                 Prof. EOH Proyectada (m)
               </label>
               <input
@@ -505,7 +468,7 @@ export default function CollarSurveyForm({
 
             {/* Comentarios Proyectado */}
             <div className="space-y-1.5 col-span-2">
-              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
                 Comentarios Proyectado
               </label>
               <textarea
@@ -529,7 +492,7 @@ export default function CollarSurveyForm({
           <div className="grid grid-cols-2 gap-4">
             {/* Este Oficial */}
             <div className="space-y-1.5 col-span-1">
-              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
                 Este Oficial (X - m)
               </label>
               <input
@@ -545,7 +508,7 @@ export default function CollarSurveyForm({
 
             {/* Norte Oficial */}
             <div className="space-y-1.5 col-span-1">
-              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
                 Norte Oficial (Y - m)
               </label>
               <input
@@ -561,7 +524,7 @@ export default function CollarSurveyForm({
 
             {/* Cota Oficial */}
             <div className="space-y-1.5 col-span-1">
-              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
                 Cota Oficial (Z - msnm)
               </label>
               <input
@@ -577,7 +540,7 @@ export default function CollarSurveyForm({
 
             {/* Profundidad Final EOH Oficial */}
             <div className="space-y-1.5 col-span-1">
-              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
                 Prof. Final EOH Oficial (m)
               </label>
               <input
@@ -601,7 +564,7 @@ export default function CollarSurveyForm({
 
             {/* Comentarios Oficial */}
             <div className="space-y-1.5 col-span-2">
-              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
                 Comentarios
               </label>
               <textarea
@@ -616,155 +579,20 @@ export default function CollarSurveyForm({
         </div>
       </div>
 
-      {/* REGISTRO DE SURVEY */}
-      <div className="glass-panel p-5 rounded-xl border border-navy-800 space-y-4">
-        <div className="flex justify-between items-center border-b border-navy-800 pb-2">
-          <div className="flex items-center gap-2">
-            <h3 className="text-xs font-bold text-slate-300 uppercase tracking-widest">
-              REGISTRO DE SURVEY
-            </h3>
-            <span className="bg-navy-950 border border-navy-800 text-[10px] px-2 py-0.5 rounded-full text-slate-400 flex items-center gap-1.5 font-semibold">
-              <Database size={12} className="text-cyan-400" />
-              <span>{safeSurveys.length} {safeSurveys.length === 1 ? 'survey' : 'surveys'}</span>
-            </span>
-          </div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => setIsImportModalOpen(true)}
-              className="flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 hover:bg-emerald-500/20 active:scale-95 text-emerald-400 px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm cursor-pointer"
-            >
-              <Upload size={14} className="text-emerald-400" />
-              <span>Importar Excel</span>
-            </button>
-            <button
-              onClick={addSurveyRow}
-              className="flex items-center gap-1.5 bg-cyan-500/10 border border-cyan-500/30 hover:bg-cyan-500/20 text-cyan-400 px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm active:scale-95 cursor-pointer"
-            >
-              <Plus size={14} />
-              <span>Agregar lectura</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Alerta de consistencia */}
-        {hasInconsistentDepths && (
-          <div className="flex items-center gap-2.5 p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-red-400 text-xs font-medium">
-            <AlertTriangle size={16} className="shrink-0" />
-            <span>
-              Inconsistencia detectada: Tienes registros de profundidad que superan el límite de perforación (EOH: {isEmptyValue(safeCollar.prof_final_eoh) ? 'Sin Definir' : `${safeCollar.prof_final_eoh} m`}).
-            </span>
-          </div>
-        )}
-
-        {/* Tabla de Survey Equilibrada de Ancho Completo sin huecos negros vacíos */}
-        <div className="overflow-x-auto w-full">
-          <table className="w-full text-left border-collapse text-sm">
-            <thead>
-              <tr className="text-xs text-slate-400 font-bold uppercase tracking-wider border-b border-navy-800 bg-navy-900/40 h-10">
-                <th className="py-2.5 px-6 w-[30%]">
-                  Profundidad <span className="normal-case text-slate-500">(m)</span>
-                </th>
-                <th className="py-2.5 px-6 w-[32%]">
-                  Dip / Inclinación <span className="normal-case text-slate-500">(0-90°)</span>
-                </th>
-                <th className="py-2.5 px-6 w-[32%]">
-                  Azimut UTM <span className="normal-case text-slate-500">(0-360°)</span>
-                </th>
-                <th className="py-2.5 px-4 w-[6%] text-center">Acción</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-navy-900/50">
-              {safeSurveys.map((survey, index) => {
-                return (
-                  <tr key={index} className="border-b border-navy-900/60 hover:bg-navy-900/20 transition-colors h-12">
-
-                    {/* Celda: Profundidad */}
-                    <td className="py-2 px-6">
-                      <input
-                        id={`survey-depth-${index}`}
-                        type="number"
-                        value={toInputValue(survey.depth)}
-                        onChange={(e) => handleSurveyChangeNoClamping(index, 'depth', fromInputValue(e.target.value))}
-                        onBlur={() => handleSurveyBlur(index, 'depth')}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            e.currentTarget.blur();
-                          }
-                        }}
-                        onWheel={(e) => e.currentTarget.blur()}
-                        className={`w-full max-w-xs bg-navy-950/80 border rounded-lg px-3.5 py-2 text-xs font-semibold focus:outline-none ${getInputStyle(`survey-depth-${index}`)}`}
-                        placeholder="0.0 m"
-                      />
-                    </td>
-
-                    {/* Celda: Dip */}
-                    <td className="py-2 px-6">
-                      <input
-                        id={`survey-dip-${index}`}
-                        type="number"
-                        step="0.1"
-                        value={toInputValue(survey.dip)}
-                        onChange={(e) => handleSurveyChangeNoClamping(index, 'dip', fromInputValue(e.target.value))}
-                        onBlur={() => handleSurveyBlur(index, 'dip')}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            e.currentTarget.blur();
-                          }
-                        }}
-                        onWheel={(e) => e.currentTarget.blur()}
-                        className={`w-full max-w-xs bg-navy-950/80 border rounded-lg px-3.5 py-2 text-xs font-semibold focus:outline-none ${getInputStyle(`survey-dip-${index}`)}`}
-                        placeholder="0.0°"
-                      />
-                    </td>
-
-                    {/* Celda: Azimut */}
-                    <td className="py-2 px-6">
-                      <input
-                        id={`survey-azimuth-${index}`}
-                        type="number"
-                        step="0.1"
-                        value={toInputValue(survey.azimuth)}
-                        onChange={(e) => handleSurveyChangeNoClamping(index, 'azimuth', fromInputValue(e.target.value))}
-                        onBlur={() => handleSurveyBlur(index, 'azimuth')}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            e.currentTarget.blur();
-                          }
-                        }}
-                        onWheel={(e) => e.currentTarget.blur()}
-                        className={`w-full max-w-xs bg-navy-950/80 border rounded-lg px-3.5 py-2 text-xs font-semibold focus:outline-none ${getInputStyle(`survey-azimuth-${index}`)}`}
-                        placeholder="0.0°"
-                      />
-                    </td>
-
-                    {/* Celda: Acción */}
-                    <td className="py-2 px-4 text-center">
-                      <button
-                        onClick={() => deleteSurveyRow(index)}
-                        className="p-1.5 rounded-lg border border-rose-500/20 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 hover:text-rose-300 hover:border-rose-500/40 transition-all duration-200 shadow-sm active:scale-90 flex items-center justify-center mx-auto cursor-pointer"
-                        title="Eliminar lectura"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </td>
-
-                  </tr>
-                );
-              })}
-              {safeSurveys.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="py-8 text-center text-slate-500 text-xs">
-                    Sin lecturas de survey ingresadas. Haz clic en "Agregar lectura" para registrar la inclinación.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <SurveyTableSection
+        surveys={safeSurveys}
+        hasInconsistentDepths={hasInconsistentDepths}
+        eohValue={safeCollar.prof_final_eoh}
+        isEohEmpty={isCollarEmptyValue(safeCollar.prof_final_eoh)}
+        getInputStyle={getInputStyle}
+        toInputValue={toInputValue}
+        fromInputValue={fromInputValue}
+        onSurveyChange={handleSurveyChangeNoClamping}
+        onSurveyBlur={handleSurveyBlur}
+        onAddRow={addSurveyRow}
+        onDeleteRow={deleteSurveyRow}
+        onOpenImportModal={() => setIsImportModalOpen(true)}
+      />
 
       <ExcelImportModal
         isOpen={isImportModalOpen}
@@ -776,98 +604,18 @@ export default function CollarSurveyForm({
         }}
       />
 
-      {/* Modal de Renombrado Seguro */}
-      {isRenameModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/80 backdrop-blur-sm animate-fade-in text-left">
-          <div className="glass-panel w-full max-w-md p-6 rounded-xl border border-navy-800 space-y-4 shadow-2xl bg-navy-900/95">
-            <div className="flex justify-between items-center border-b border-navy-800 pb-3">
-              <div className="flex items-center gap-2">
-                <Edit2 size={16} className="text-cyan-400" />
-                <h3 className="text-sm font-black text-slate-100 tracking-wide uppercase">
-                  Renombrar Código de Sondaje
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsRenameModalOpen(false)}
-                className="text-slate-400 hover:text-slate-200 transition-colors p-1 rounded-lg hover:bg-navy-800"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <form onSubmit={handleApplyRename} className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">
-                  Código Actual: <span className="text-slate-200 font-bold">{safeCollar.name}</span>
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    autoFocus
-                    maxLength={25}
-                    placeholder="ej. FEGT25-002"
-                    value={tempName}
-                    onChange={(e) => setTempName(e.target.value.toUpperCase())}
-                    className={`w-full bg-navy-950 border rounded-lg px-4 py-2 text-slate-100 text-xs focus:outline-none font-bold tracking-wider ${isDuplicateName || isEmptyName
-                        ? 'border-rose-500/80 text-rose-300 focus:ring-1 focus:ring-rose-500'
-                        : isNameChanged
-                          ? 'border-emerald-500/80 text-emerald-300 focus:ring-1 focus:ring-emerald-500'
-                          : 'border-navy-800 focus:ring-cyan-500'
-                      }`}
-                  />
-                  {isDuplicateName || isEmptyName ? (
-                    <AlertTriangle size={16} className="absolute right-3 top-2.5 text-rose-500 animate-pulse" />
-                  ) : isNameChanged ? (
-                    <CheckCircle2 size={16} className="absolute right-3 top-2.5 text-emerald-500" />
-                  ) : (
-                    <CheckCircle2 size={16} className="absolute right-3 top-2.5 text-slate-600" />
-                  )}
-                </div>
-
-                {isDuplicateName && (
-                  <p className="text-[10px] font-bold text-rose-400 mt-1 flex items-center gap-1">
-                    <AlertTriangle size={12} />
-                    <span>El código '{cleanTempName}' ya pertenece a otro sondaje en el proyecto.</span>
-                  </p>
-                )}
-                {isEmptyName && (
-                  <p className="text-[10px] font-bold text-rose-400 mt-1 flex items-center gap-1">
-                    <AlertTriangle size={12} />
-                    <span>El código de taladro no puede estar vacío.</span>
-                  </p>
-                )}
-                {isNameChanged && !isDuplicateName && !isEmptyName && (
-                  <p className="text-[10px] font-bold text-emerald-400 mt-1 flex items-center gap-1">
-                    <CheckCircle2 size={12} />
-                    <span>Código único disponible para renombrar.</span>
-                  </p>
-                )}
-              </div>
-
-              <div className="flex gap-2 justify-end pt-3 border-t border-navy-800">
-                <button
-                  type="button"
-                  onClick={() => setIsRenameModalOpen(false)}
-                  className="bg-navy-900 border border-navy-800 hover:bg-navy-850 text-slate-400 px-4 py-2 rounded-lg text-xs font-semibold transition-all active:scale-95"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={!isValidNewName}
-                  className={`px-4 py-2 rounded-lg text-xs font-bold transition-all shadow-sm active:scale-95 ${isValidNewName
-                      ? 'bg-cyan-500/10 border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/20 cursor-pointer'
-                      : 'bg-navy-900 border border-navy-800 text-slate-600 cursor-not-allowed opacity-50'
-                    }`}
-                >
-                  Aplicar Renombrado
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <RenameTaladroModal
+        isOpen={isRenameModalOpen}
+        currentName={safeCollar.name}
+        tempName={tempName}
+        onTempNameChange={setTempName}
+        isDuplicateName={isDuplicateName}
+        isEmptyName={isEmptyName}
+        isNameChanged={isNameChanged}
+        isValidNewName={isValidNewName}
+        onSubmit={handleApplyRename}
+        onClose={() => setIsRenameModalOpen(false)}
+      />
     </div>
   );
 }

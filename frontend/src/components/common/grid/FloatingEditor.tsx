@@ -192,8 +192,13 @@ export function FloatingEditor<T>({
         : 'border-cyan-400 ring-2 ring-cyan-400/25';
 
   const surfaceClass = darkMode
-    ? 'bg-navy-900 text-cyan-100'
-    : 'bg-white text-slate-900';
+    ? 'bg-[#0b1629] text-[#f1f5f9]'
+    : 'bg-[#ffffff] text-[#0f172a]';
+
+  const optionStyle: React.CSSProperties = {
+    backgroundColor: darkMode ? '#0b1629' : '#ffffff',
+    color: darkMode ? '#f1f5f9' : '#0f172a',
+  };
 
   return (
     <div
@@ -224,7 +229,8 @@ export function FloatingEditor<T>({
             <option
               key={opt.value || '__empty__'}
               value={opt.value}
-              className={darkMode ? 'bg-navy-950 text-slate-200' : 'bg-white text-slate-800'}
+              style={optionStyle}
+              className={darkMode ? 'bg-[#0b1629] text-[#f1f5f9]' : 'bg-[#ffffff] text-[#0f172a]'}
             >
               {opt.label}
             </option>
@@ -249,7 +255,7 @@ export function FloatingEditor<T>({
       {tooltipText && (
         <div
           data-testid="floating-editor-tooltip"
-          className={`absolute top-full left-0 mt-1 px-2.5 py-1 text-[11px] font-medium rounded-md shadow-2xl whitespace-nowrap max-w-[340px] truncate z-50 pointer-events-none border ${
+          className={`absolute top-full left-0 mt-1 px-2.5 py-1 text-xs font-medium rounded-md shadow-2xl whitespace-nowrap max-w-[340px] truncate z-50 pointer-events-none border ${
             isCriticalTooltip
               ? 'bg-rose-950/95 border-rose-500 text-rose-100'
               : 'bg-amber-950/95 border-amber-500 text-amber-100'

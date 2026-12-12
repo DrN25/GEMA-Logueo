@@ -1,4 +1,4 @@
-import { Calendar, Check, RotateCcw, Sparkles } from 'lucide-react';
+import { Calendar, Check, RotateCcw, Sparkles, AlertTriangle } from 'lucide-react';
 
 export const ALL_AUDIT_YEARS = ['2020', '2021', '2022', '2023', '2024', '2025', '2026'];
 
@@ -56,10 +56,10 @@ export default function AuditYearSelector({
                     </div>
                     <div>
                         <div className="flex items-center gap-2">
-                            <span className="text-[11px] font-black text-slate-300 uppercase tracking-wider">
+                            <span className="text-xs font-black text-slate-300 uppercase tracking-wider">
                                 {title}
                             </span>
-                            <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${
+                            <span className={`text-xs font-extrabold px-2 py-0.5 rounded-full border ${
                                 isAllSelected
                                     ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
                                     : isNoneSelected
@@ -108,7 +108,7 @@ export default function AuditYearSelector({
                                 type="button"
                                 onClick={handleSelectAll}
                                 title="Seleccionar todas las campañas (2020 - 2026)"
-                                className={`px-2 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
+                                className={`px-2 py-1 rounded-lg text-xs font-black transition-all cursor-pointer ${
                                     isAllSelected
                                         ? 'bg-navy-800 text-cyan-400 border border-cyan-500/30'
                                         : 'bg-navy-950 text-slate-400 hover:text-slate-200 hover:bg-navy-800 border border-navy-800'
@@ -121,7 +121,7 @@ export default function AuditYearSelector({
                                 type="button"
                                 onClick={handleSelectRecent}
                                 title="Revisar solo 2025 y 2026"
-                                className="px-2 py-1 rounded-lg text-[11px] font-black bg-navy-950 text-slate-400 hover:text-slate-200 hover:bg-navy-800 border border-navy-800 transition-all cursor-pointer"
+                                className="px-2 py-1 rounded-lg text-xs font-black bg-navy-950 text-slate-400 hover:text-slate-200 hover:bg-navy-800 border border-navy-800 transition-all cursor-pointer"
                             >
                                 2025-2026
                             </button>
@@ -130,7 +130,7 @@ export default function AuditYearSelector({
                                 type="button"
                                 onClick={handleSelectOnly2026}
                                 title="Revisar solo 2026 (Chalcobamba)"
-                                className="px-2 py-1 rounded-lg text-[11px] font-black bg-navy-950 text-amber-400 hover:bg-amber-500/10 border border-amber-500/30 transition-all cursor-pointer flex items-center gap-1"
+                                className="px-2 py-1 rounded-lg text-xs font-black bg-navy-950 text-amber-400 hover:bg-amber-500/10 border border-amber-500/30 transition-all cursor-pointer flex items-center gap-1"
                             >
                                 <Sparkles size={11} />
                                 <span>2026</span>
@@ -153,8 +153,11 @@ export default function AuditYearSelector({
 
             {/* Alerta si no hay años seleccionados */}
             {isNoneSelected && (
-                <div className="mt-2 p-2 rounded-lg bg-red-500/10 border border-red-500/20 text-red-300 text-xs font-semibold flex items-center justify-between">
-                    <span>⚠️ Has deseleccionado todos los años. Activa al menos uno para visualizar los resultados.</span>
+                <div className="mt-2 p-2 rounded-lg bg-red-500/10 border border-red-500/20 text-red-300 text-xs font-semibold flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5">
+                        <AlertTriangle size={14} className="shrink-0" />
+                        <span>Has deseleccionado todos los años. Activa al menos uno para visualizar los resultados.</span>
+                    </span>
                     <button
                         type="button"
                         onClick={handleSelectAll}

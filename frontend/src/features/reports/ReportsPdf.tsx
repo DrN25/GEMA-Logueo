@@ -3,212 +3,23 @@ import { calculateRowRmr } from '../../utils/formulaEngine';
 import { FileText, Printer } from 'lucide-react';
 import WaterControlReport from './WaterControlReport';
 import DailyOperationReport from './DailyOperationReport';
-
-interface Survey {
-  depth: number;
-  dip: number;
-  azimuth: number;
-}
-
-interface Corrida {
-  corrida: number;
-  de: number;
-  a: number;
-  rec_m: number;
-  rqd_m: number;
-  lrf_m: number;
-  small_frag_m: number;
-  lito1: string;
-  lito2?: string;
-  lito3?: string;
-  resistencia: string;
-  orientacion?: string;
-  offset?: number;
-  tipo_est1: string;
-  tipo_est2?: string;
-  frac_nat: number;
-  frac_buz30: number;
-  frac_buz60: number;
-  frac_buz90: number;
-  abertura: number;
-  rugosidad: number;
-  jrc10: number;
-  intemperismo: string;
-  relleno1: string;
-  relleno2?: string;
-  espesor: number;
-  agua_obs: string;
-  turno?: string;
-  comentarios?: string;
-}
-
-interface Discontinuidad {
-  id: number;
-  de: number | string;
-  a: number | string;
-  profundidad: number | string;
-  litologia: string;
-  tipo_estructura: string;
-  alfa: number | string;
-  beta: number | string;
-  dip?: number | string;
-  azimuth?: number | string;
-  forma: number | string;
-  rugosidad: number | string;
-  jrc10: number | string;
-  abertura: number | string;
-  weathering: string;
-  espesor: number | string;
-  relleno1: string;
-  relleno2?: string;
-  dureza_pared: string;
-  agua: string;
-  geotecnico: string;
-  comentario?: string;
-  corrida: number | string;
-  campana?: number | string;
-  lito1?: string;
-  lito2?: string;
-  lito3?: string;
-}
-
-interface EnsayoPlt {
-  id?: number;
-  fecha: string;
-  nro_muestra: string;
-  nro_caja: number;
-  from_m: number;
-  to_m: number;
-  verif_corrida: string;
-  long_de_corrida_m: number;
-  este_m: number;
-  norte_m: number;
-  elevacion_msnm: number;
-  long_de_muestra_mm: number;
-  tipo_de_ensayo: string;
-  diametro_taladro_nominacion: string;
-  d_mm: number;
-  verif_de_longitud: string;
-  p_instr_kn: number;
-  tipo_rotura_code: string;
-  direccion_rotura_code: string;
-  ejecutadoPor: string;
-  is_mpa: number;
-  fact_corr: number;
-  is_50_mpa: number;
-  factor_k?: number;
-  ucs: number;
-  isrm_indice_r: string;
-  observaciones?: string;
-  corrida_desde?: number;
-  corrida_hasta?: number;
-}
-
-interface Collar {
-  name: string;
-  proyecto: string;
-  geologo: string;
-  diametro: string;
-  inclinacion: number;
-  campana: string;
-  fecha_registro: string;
-  nivel_freatico?: number;
-  collar_este_proyectado?: number;
-  collar_norte_proyectado?: number;
-  collar_cota_proyectado?: number;
-  prof_final_eoh_proyectada?: number;
-  comentarios_proyectado?: string;
-  collar_este: number;
-  collar_norte: number;
-  collar_cota: number;
-  prof_final_eoh?: number;
-  comentarios?: string;
-  turno: string;
-}
-
-interface Taladro extends Collar {
-  surveys: Survey[];
-  corridas: Corrida[];
-  discontinuidades: Discontinuidad[];
-  ensayos_plt: EnsayoPlt[];
-}
-
-interface TaladroSummary {
-  name: string;
-  proyecto: string;
-  geologo: string;
-  diametro: string;
-  inclinacion: number;
-  fecha_registro: string;
-  corridas_count: number;
-  surveys_count: number;
-}
+import SectionHeader from '../../components/ui/SectionHeader';
+import SegmentedTabs from '../../components/ui/SegmentedTabs';
+import './reportsPrint.css';
+import {
+  type Taladro,
+  type TaladroSummary,
+  type WaterReading,
+  type ActivityRow,
+  getNextDay,
+  calculateHoursWithDates,
+} from './reportsPdfHelpers';
 
 interface ReportsPdfProps {
   activeTaladro: Taladro;
   taladros: TaladroSummary[];
   onSelectTaladro: (name: string) => void;
 }
-
-interface WaterReading {
-  id: string;
-  fecha: string;
-  hora: string;
-  turno: string;
-  nivelAgua: number | '';
-  profundidad: number | '';
-  observacion: string;
-}
-
-interface ActivityRow {
-  id: string;
-  actividad: string;
-  desdeFecha: string;
-  desde: string; // Hora de inicio
-  hastaFecha: string;
-  hasta: string; // Hora de fin
-  horas: number;
-  idHerramienta: string;
-}
-
-const getNextDay = (dateStr: string): string => {
-  if (!dateStr) return '';
-  try {
-    const d = new Date(dateStr + 'T12:00:00');
-    d.setDate(d.getDate() + 1);
-    return d.toISOString().split('T')[0];
-  } catch (e) {
-    return dateStr;
-  }
-};
-
-const calculateHours = (desde: string, hasta: string): number => {
-  if (!desde || !hasta) return 0;
-  const [h1, m1] = desde.split(':').map(Number);
-  const [h2, m2] = hasta.split(':').map(Number);
-  if (isNaN(h1) || isNaN(m1) || isNaN(h2) || isNaN(m2)) return 0;
-  let diffMins = (h2 * 60 + m2) - (h1 * 60 + m1);
-  if (diffMins < 0) {
-    diffMins += 24 * 60;
-  }
-  return parseFloat((diffMins / 60).toFixed(2));
-};
-
-const calculateHoursWithDates = (desdeF: string, desdeH: string, hastaF: string, hastaH: string): number => {
-  if (!desdeF || !desdeH || !hastaF || !hastaH) return 0;
-  try {
-    const d1 = new Date(`${desdeF}T${desdeH}`);
-    const d2 = new Date(`${hastaF}T${hastaH}`);
-    if (isNaN(d1.getTime()) || isNaN(d2.getTime())) {
-      return calculateHours(desdeH, hastaH);
-    }
-    const diffMs = d2.getTime() - d1.getTime();
-    if (diffMs <= 0) return 0;
-    return parseFloat((diffMs / (1000 * 60 * 60)).toFixed(2));
-  } catch (e) {
-    return calculateHours(desdeH, hastaH);
-  }
-};
 
 export default function ReportsPdf({ activeTaladro, taladros, onSelectTaladro }: ReportsPdfProps) {
   const [activeTab, setActiveTab] = useState<'water' | 'daily'>('water');
@@ -694,196 +505,47 @@ export default function ReportsPdf({ activeTaladro, taladros, onSelectTaladro }:
   const azimutDisplay = activeTaladro.surveys[0]?.azimuth !== undefined ? `${activeTaladro.surveys[0].azimuth}°` : '-';
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 overflow-y-auto p-4 space-y-4 select-text font-arial">
-
-      {/* Global CSS style overrides strictly for print to support formal Excel tables and prevent page truncating */}
-      <style dangerouslySetInnerHTML={{
-        __html: `
-        /* Force Arial font family for everything */
-        * {
-          font-family: Arial, Helvetica, sans-serif !important;
-        }
-
-        @media print {
-          /* Force standard light styling for print and hide browser defaults */
-          @page {
-            size: portrait;
-            margin: 0 !important; /* Hides default browser headers/footers completely */
-          }
-          
-          html, body {
-            height: auto !important;
-            min-height: 100% !important;
-            overflow: visible !important;
-            position: static !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            background-color: white !important;
-            color: black !important;
-            width: 100% !important;
-          }
-          
-          /* Nullify fixed viewport heights and overflow scroll blocks in parent containers */
-          #root, #root > div, main, main > div, .flex-1, .overflow-y-auto, .overflow-hidden {
-            height: auto !important;
-            min-height: 0 !important;
-            overflow: visible !important;
-            position: static !important;
-            display: block !important; 
-            padding: 0 !important;
-            margin: 0 !important;
-            width: 100% !important;
-            border: none !important;
-            box-shadow: none !important;
-          }
-          
-          /* Hide non-printable selectors/chrome */
-          aside, header, nav, .no-print, button, select, input[type="date"], [role="dialog"], .fixed {
-            display: none !important;
-          }
-          
-          /* Specifically hide sidebar container transition wrapper */
-          .transition-all.duration-300 {
-            display: none !important;
-          }
-
-          /* Specifically hide floating validation panel */
-          .fixed.bottom-6.right-6 {
-            display: none !important;
-          }
-
-          .print-card {
-            background: white !important;
-            color: black !important;
-            border: none !important;
-            box-shadow: none !important;
-            padding: 15mm 15mm 15mm 15mm !important; /* Simulates portrait page margins natively without triggering headers */
-            margin: 0 !important;
-            width: 100% !important;
-            max-width: 100% !important;
-            position: static !important;
-            display: block !important;
-          }
-
-          /* Reset inputs to flat print markers (Force NOT bold for clean representation) */
-          .print-input, input, select, textarea {
-            border: none !important;
-            background: transparent !important;
-            color: black !important;
-            font-weight: normal !important;
-            font-size: 11px !important; /* Matches target document text density */
-            padding: 0 !important;
-            text-align: center !important;
-            box-shadow: none !important;
-            outline: none !important;
-            width: 100% !important;
-            appearance: none !important;
-            resize: none !important;
-          }
-
-          .text-left-important {
-            text-align: left !important;
-          }
-          
-          textarea {
-            text-align: left !important;
-          }
-
-          /* Solid thin black table grid borders */
-          table, th, td {
-            border: 1px solid black !important;
-            border-collapse: collapse !important;
-            color: black !important;
-            background: transparent !important;
-          }
-          
-          th {
-            font-weight: bold !important;
-            font-size: 11px !important; 
-            background-color: #f4f4f5 !important;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-          }
-
-          td {
-            font-size: 11px !important; 
-            padding: 3px 5px !important; 
-            height: auto !important; 
-          }
-
-          .yellow-banner {
-            background-color: #f4cc70 !important;
-            color: black !important;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-            border: 1px solid black !important;
-            font-weight: bold !important;
-            font-size: 11px !important;
-            padding: 3px 0 !important;
-            text-align: center !important;
-          }
-          
-          tr, .print-avoid-break {
-            page-break-inside: avoid !important;
-          }
-          
-          .chart-container-print {
-            height: 280px !important; 
-            width: 100% !important;
-          }
-
-          /* 3-Page layout simulated wrapper class */
-          .print-page-container {
-            min-height: 290mm !important;
-            page-break-after: always !important;
-            break-after: page !important;
-            box-sizing: border-box !important;
-          }
-          .print-page-container:last-child {
-            page-break-after: avoid !important;
-            break-after: avoid !important;
-            min-height: auto !important;
-          }
-        }
-      ` }} />
-
-      {/* Toolbar / Selectors Section (no-print) */}
-      <div className="glass-panel p-4 rounded-xl border border-navy-800 bg-navy-950/20 shadow-md space-y-3 no-print">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-blue-500/10 border border-blue-500/20 text-cyan-400 rounded-lg">
-              <FileText size={20} />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-slate-100 uppercase tracking-wider">Exportación PDF (Fidelidad de Campo)</h2>
-              <p className="text-xs text-slate-400">Replicación exacta de formatos físicos A4 del proyecto de perforación</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
+    <div className="flex-1 flex flex-col min-w-0 overflow-y-auto space-y-4 select-text">
+      <SectionHeader
+        icon={<FileText size={18} />}
+        title="Exportación PDF (Fidelidad de Campo)"
+        subtitle="Replicación exacta de formatos físicos A4 del proyecto de perforación"
+        className="no-print"
+        actions={
+          <>
+            <SegmentedTabs
+              activeTab={activeTab}
+              onChange={setActiveTab}
+              tabs={[
+                { id: 'water', label: 'Control de Agua' },
+                { id: 'daily', label: 'Reporte Diario' },
+              ]}
+            />
             <button
+              type="button"
               onClick={handlePrint}
-              className="flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs px-4 py-2 rounded-lg border border-emerald-500/20 shadow-md active:scale-95 transition-all"
+              className="flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs px-4 py-2 rounded-lg border border-emerald-500/20 shadow-md active:scale-95 transition-all cursor-pointer whitespace-nowrap"
             >
               <Printer size={14} />
               <span>Exportar PDF / Imprimir</span>
             </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 pt-2 border-t border-navy-850/60">
+          </>
+        }
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="space-y-1">
-            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Taladro Activo</label>
+            <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Taladro Activo</label>
             <select
               value={activeTaladro.name}
               onChange={(e) => onSelectTaladro(e.target.value)}
-              className="w-full bg-navy-900 border border-navy-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none"
+              className="w-full bg-navy-900 border border-navy-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none font-semibold"
             >
               {taladros.map(t => <option key={t.name} value={t.name}>{t.name}</option>)}
             </select>
           </div>
 
           <div className="space-y-1">
-            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Fecha del Reporte</label>
+            <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Fecha del Reporte</label>
             <div className="flex gap-1.5">
               <select
                 value={selectedDate}
@@ -904,7 +566,7 @@ export default function ReportsPdf({ activeTaladro, taladros, onSelectTaladro }:
           </div>
 
           <div className="space-y-1">
-            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Turno del Reporte</label>
+            <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Turno del Reporte</label>
             <select
               value={selectedTurno}
               onChange={(e) => setSelectedTurno(e.target.value as 'D' | 'N')}
@@ -914,63 +576,11 @@ export default function ReportsPdf({ activeTaladro, taladros, onSelectTaladro }:
               <option value="N">Noche (N)</option>
             </select>
           </div>
-
-          <div className="space-y-1">
-            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Formato de Salida</label>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={() => setActiveTab('water')}
-                className={`py-1.5 px-2 rounded-lg text-xs font-bold transition-all border ${activeTab === 'water' ? 'bg-cyan-500/10 border-cyan-400 text-cyan-300' : 'bg-navy-900 border-navy-800 text-slate-400 hover:text-slate-200'}`}
-              >
-                Control de Agua
-              </button>
-              <button
-                onClick={() => setActiveTab('daily')}
-                className={`py-1.5 px-2 rounded-lg text-xs font-bold transition-all border ${activeTab === 'daily' ? 'bg-cyan-500/10 border-cyan-400 text-cyan-300' : 'bg-navy-900 border-navy-800 text-slate-400 hover:text-slate-200'}`}
-              >
-                Reporte Diario
-              </button>
-            </div>
-          </div>
         </div>
-      </div>
+      </SectionHeader>
 
       {/* WYSIWYG White Paper Container */}
       <div className="print-card w-full max-w-[950px] mx-auto bg-white text-zinc-900 border border-zinc-200 shadow-2xl p-6 md:p-8 rounded-lg select-text">
-
-        {/* Style helper for screen inputs */}
-        <style dangerouslySetInnerHTML={{
-          __html: `
-          .screen-td-input {
-            width: 100%;
-            background-color: #f4f4f5 !important;
-            border: 1px solid #d4d4d8 !important;
-            color: #000000 !important;
-            text-align: center;
-            font-size: 11px !important; 
-            padding: 2px 4px;
-            font-weight: normal !important;
-            border-radius: 3px;
-          }
-          .screen-td-input:focus {
-            outline: none !important;
-            border-color: #a1a1aa !important;
-            background-color: #ffffff !important;
-          }
-          .text-left-important {
-            text-align: left !important;
-          }
-          @media print {
-            .screen-td-input {
-              border: none !important;
-              background-color: transparent !important;
-              color: black !important;
-              padding: 0 !important;
-              font-weight: normal !important;
-              font-size: 11px !important;
-            }
-          }
-        ` }} />
 
         {/* Tab 1: Water Control Report */}
         {activeTab === 'water' && (

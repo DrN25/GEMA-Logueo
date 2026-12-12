@@ -215,17 +215,30 @@ input[type=number] {
   border-color: #94a3b8;
   color: #0f172a;
 }
+.light select,
+.light select option {
+  background-color: #ffffff;
+  color: #0f172a;
+  color-scheme: light;
+}
+.dark select,
+.dark select option {
+  background-color: #0b1629;
+  color: #f1f5f9;
+  color-scheme: dark;
+}
 
 /* ================================================================
  * LIGHT MODE - PALETA SEMÁNTICA PASTEL + TEXTO DE ALTO CONTRASTE
  * (Patrón Mapeo unificado en toda la interfaz excepto cabeceras th-*)
  * ================================================================ */
-.light [class*="bg-cyan-500/5"] { background-color: #ecfeff; }
-.light [class*="bg-cyan-500/10"] { background-color: #cffafe; }
-.light [class*="bg-cyan-500/15"] { background-color: #cffafe; }
-.light [class*="bg-cyan-500/20"]:not([class*="hover:"]) { background-color: #a5f3fc; }
-.light [class*="hover:bg-cyan-500/20"]:hover,
-.light [class*="hover:bg-cyan-500/15"]:hover { background-color: #a5f3fc; }
+.light [class~="bg-cyan-500/5"] { background-color: #ecfeff; }
+.light [class~="bg-cyan-500/10"] { background-color: #cffafe; }
+.light [class~="bg-cyan-500/15"] { background-color: #cffafe; }
+.light [class~="bg-cyan-500/20"] { background-color: #a5f3fc; }
+.light [class~="hover:bg-cyan-500/20"]:hover,
+.light [class~="hover:bg-cyan-500/15"]:hover { background-color: #a5f3fc; }
+.light [class~="hover:bg-cyan-500/10"]:hover { background-color: #cffafe; }
 .light [class*="bg-cyan-950/"] { background-color: #ecfeff; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-cyan-200"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-cyan-300"],
@@ -243,23 +256,23 @@ input[type=number] {
   color: #ffffff !important;
 }
 
-.light [class*="bg-sky-500/5"] { background-color: #f0f9ff; }
-.light [class*="bg-sky-500/10"],
-.light [class*="bg-sky-500/15"] { background-color: #e0f2fe; }
-.light [class*="bg-sky-500/20"]:not([class*="hover:"]) { background-color: #bae6fd; }
-.light [class*="hover:bg-sky-500/20"]:hover { background-color: #bae6fd; }
+.light [class~="bg-sky-500/5"] { background-color: #f0f9ff; }
+.light [class~="bg-sky-500/10"],
+.light [class~="bg-sky-500/15"] { background-color: #e0f2fe; }
+.light [class~="bg-sky-500/20"] { background-color: #bae6fd; }
+.light [class~="hover:bg-sky-500/20"]:hover { background-color: #bae6fd; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-sky-300"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-sky-400"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-sky-500"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-sky-600"] { color: #075985; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="border-sky-500/"] { border-color: #0284c7; }
 
-.light [class*="bg-blue-500/5"],
-.light [class*="bg-blue-600/5"] { background-color: #eff6ff; }
-.light [class*="bg-blue-500/10"],
-.light [class*="bg-blue-500/15"] { background-color: #dbeafe; }
-.light [class*="bg-blue-500/20"]:not([class*="hover:"]) { background-color: #bfdbfe; }
-.light [class*="hover:bg-blue-500/20"]:hover { background-color: #bfdbfe; }
+.light [class~="bg-blue-500/5"],
+.light [class~="bg-blue-600/5"] { background-color: #eff6ff; }
+.light [class~="bg-blue-500/10"],
+.light [class~="bg-blue-500/15"] { background-color: #dbeafe; }
+.light [class~="bg-blue-500/20"] { background-color: #bfdbfe; }
+.light [class~="hover:bg-blue-500/20"]:hover { background-color: #bfdbfe; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-blue-200"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-blue-300"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-blue-400"],
@@ -267,11 +280,11 @@ input[type=number] {
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-blue-600"] { color: #1e40af; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="border-blue-500/"] { border-color: #2563eb; }
 
-.light [class*="bg-indigo-500/5"] { background-color: #eef2ff; }
-.light [class*="bg-indigo-500/10"],
-.light [class*="bg-indigo-500/15"] { background-color: #e0e7ff; }
-.light [class*="bg-indigo-500/20"]:not([class*="hover:"]) { background-color: #c7d2fe; }
-.light [class*="hover:bg-indigo-500/20"]:hover { background-color: #c7d2fe; }
+.light [class~="bg-indigo-500/5"] { background-color: #eef2ff; }
+.light [class~="bg-indigo-500/10"],
+.light [class~="bg-indigo-500/15"] { background-color: #e0e7ff; }
+.light [class~="bg-indigo-500/20"] { background-color: #c7d2fe; }
+.light [class~="hover:bg-indigo-500/20"]:hover { background-color: #c7d2fe; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-indigo-200"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-indigo-300"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-indigo-400"],
@@ -279,11 +292,11 @@ input[type=number] {
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-indigo-600"] { color: #3730a3; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="border-indigo-500/"] { border-color: #4f46e5; }
 
-.light [class*="bg-purple-500/5"] { background-color: #faf5ff; }
-.light [class*="bg-purple-500/10"],
-.light [class*="bg-purple-500/15"] { background-color: #f3e8ff; }
-.light [class*="bg-purple-500/20"]:not([class*="hover:"]) { background-color: #e9d5ff; }
-.light [class*="hover:bg-purple-500/20"]:hover { background-color: #e9d5ff; }
+.light [class~="bg-purple-500/5"] { background-color: #faf5ff; }
+.light [class~="bg-purple-500/10"],
+.light [class~="bg-purple-500/15"] { background-color: #f3e8ff; }
+.light [class~="bg-purple-500/20"] { background-color: #e9d5ff; }
+.light [class~="hover:bg-purple-500/20"]:hover { background-color: #e9d5ff; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-purple-200"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-purple-300"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-purple-400"],
@@ -291,11 +304,12 @@ input[type=number] {
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-purple-600"] { color: #6b21a8; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="border-purple-500/"] { border-color: #9333ea; }
 
-.light [class*="bg-violet-500/5"] { background-color: #f5f3ff; }
-.light [class*="bg-violet-500/10"],
-.light [class*="bg-violet-500/15"] { background-color: #ede9fe; }
-.light [class*="bg-violet-500/20"]:not([class*="hover:"]) { background-color: #ddd6fe; }
-.light [class*="hover:bg-violet-500/20"]:hover { background-color: #ddd6fe; }
+.light [class~="bg-violet-500/5"] { background-color: #f5f3ff; }
+.light [class~="bg-violet-500/10"],
+.light [class~="bg-violet-500/15"] { background-color: #ede9fe; }
+.light [class~="bg-violet-500/20"] { background-color: #ddd6fe; }
+.light [class~="hover:bg-violet-500/20"]:hover,
+.light [class~="hover:bg-violet-500/15"]:hover { background-color: #ddd6fe; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-violet-200"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-violet-300"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-violet-400"],
@@ -303,11 +317,11 @@ input[type=number] {
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-violet-600"] { color: #5b21b6; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="border-violet-500/"] { border-color: #7c3aed; }
 
-.light [class*="bg-fuchsia-500/5"] { background-color: #fdf4ff; }
-.light [class*="bg-fuchsia-500/10"],
-.light [class*="bg-fuchsia-500/15"] { background-color: #fae8ff; }
-.light [class*="bg-fuchsia-500/20"]:not([class*="hover:"]) { background-color: #f5d0fe; }
-.light [class*="hover:bg-fuchsia-500/20"]:hover { background-color: #f5d0fe; }
+.light [class~="bg-fuchsia-500/5"] { background-color: #fdf4ff; }
+.light [class~="bg-fuchsia-500/10"],
+.light [class~="bg-fuchsia-500/15"] { background-color: #fae8ff; }
+.light [class~="bg-fuchsia-500/20"] { background-color: #f5d0fe; }
+.light [class~="hover:bg-fuchsia-500/20"]:hover { background-color: #f5d0fe; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-fuchsia-200"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-fuchsia-300"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-fuchsia-400"],
@@ -315,79 +329,80 @@ input[type=number] {
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-fuchsia-600"] { color: #86198f; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="border-fuchsia-500/"] { border-color: #c026d3; }
 
-.light [class*="bg-pink-500/5"] { background-color: #fdf2f8; }
-.light [class*="bg-pink-500/10"],
-.light [class*="bg-pink-500/15"] { background-color: #fce7f3; }
-.light [class*="bg-pink-500/20"]:not([class*="hover:"]) { background-color: #fbcfe8; }
-.light [class*="hover:bg-pink-500/20"]:hover { background-color: #fbcfe8; }
+.light [class~="bg-pink-500/5"] { background-color: #fdf2f8; }
+.light [class~="bg-pink-500/10"],
+.light [class~="bg-pink-500/15"] { background-color: #fce7f3; }
+.light [class~="bg-pink-500/20"] { background-color: #fbcfe8; }
+.light [class~="hover:bg-pink-500/20"]:hover { background-color: #fbcfe8; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-pink-300"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-pink-400"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-pink-500"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-pink-600"] { color: #9d174d; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="border-pink-500/"] { border-color: #db2777; }
 
-.light [class*="bg-rose-500/5"] { background-color: #fff1f2; }
-.light [class*="bg-rose-500/10"],
-.light [class*="bg-rose-500/15"] { background-color: #ffe4e6; }
-.light [class*="bg-rose-500/20"]:not([class*="hover:"]) { background-color: #fecdd3; }
-.light [class*="hover:bg-rose-500/20"]:hover { background-color: #fecdd3; }
+.light [class~="bg-rose-500/5"] { background-color: #fff1f2; }
+.light [class~="bg-rose-500/10"],
+.light [class~="bg-rose-500/15"] { background-color: #ffe4e6; }
+.light [class~="bg-rose-500/20"] { background-color: #fecdd3; }
+.light [class~="hover:bg-rose-500/20"]:hover { background-color: #fecdd3; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-rose-300"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-rose-400"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-rose-500"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-rose-600"] { color: #9f1239; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="border-rose-500/"] { border-color: #e11d48; }
 
-.light [class*="bg-red-500/5"],
+.light [class~="bg-red-500/5"],
 .light [class*="bg-red-950/"] { background-color: #fef2f2; }
-.light [class*="bg-red-500/10"],
-.light [class*="bg-red-500/15"] { background-color: #fee2e2; }
-.light [class*="bg-red-500/20"]:not([class*="hover:"]) { background-color: #fecaca; }
-.light [class*="hover:bg-red-500/20"]:hover,
-.light [class*="hover:bg-red-500/15"]:hover { background-color: #fecaca; }
+.light [class~="bg-red-500/10"],
+.light [class~="bg-red-500/15"] { background-color: #fee2e2; }
+.light [class~="bg-red-500/20"] { background-color: #fecaca; }
+.light [class~="hover:bg-red-500/20"]:hover,
+.light [class~="hover:bg-red-500/15"]:hover { background-color: #fecaca; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-red-200"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-red-300"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-red-400"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-red-500"] { color: #991b1b; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="border-red-500/"] { border-color: #dc2626; }
 
-.light [class*="bg-amber-500/5"],
+.light [class~="bg-amber-500/5"],
 .light [class*="bg-amber-950/"] { background-color: #fffbeb; }
-.light [class*="bg-amber-500/10"],
-.light [class*="bg-amber-500/15"] { background-color: #fef3c7; }
-.light [class*="bg-amber-500/20"]:not([class*="hover:"]) { background-color: #fde68a; }
-.light [class*="hover:bg-amber-500/20"]:hover { background-color: #fde68a; }
+.light [class~="bg-amber-500/10"],
+.light [class~="bg-amber-500/15"] { background-color: #fef3c7; }
+.light [class~="bg-amber-500/20"] { background-color: #fde68a; }
+.light [class~="hover:bg-amber-500/20"]:hover,
+.light [class~="hover:bg-amber-500/15"]:hover { background-color: #fde68a; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-amber-200"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-amber-300"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-amber-400"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-amber-500"] { color: #92400e; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="border-amber-500/"] { border-color: #d97706; }
 
-.light [class*="bg-yellow-500/5"] { background-color: #fefce8; }
-.light [class*="bg-yellow-500/10"],
-.light [class*="bg-yellow-500/15"] { background-color: #fef9c3; }
-.light [class*="bg-yellow-500/20"]:not([class*="hover:"]) { background-color: #fef08a; }
-.light [class*="hover:bg-yellow-500/20"]:hover { background-color: #fef08a; }
+.light [class~="bg-yellow-500/5"] { background-color: #fefce8; }
+.light [class~="bg-yellow-500/10"],
+.light [class~="bg-yellow-500/15"] { background-color: #fef9c3; }
+.light [class~="bg-yellow-500/20"] { background-color: #fef08a; }
+.light [class~="hover:bg-yellow-500/20"]:hover { background-color: #fef08a; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-yellow-300"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-yellow-400"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-yellow-500"] { color: #854d0e; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="border-yellow-500/"] { border-color: #ca8a04; }
 
-.light [class*="bg-orange-500/5"] { background-color: #fff7ed; }
-.light [class*="bg-orange-500/10"],
-.light [class*="bg-orange-500/15"] { background-color: #ffedd5; }
-.light [class*="bg-orange-500/20"]:not([class*="hover:"]) { background-color: #fed7aa; }
-.light [class*="hover:bg-orange-500/20"]:hover { background-color: #fed7aa; }
+.light [class~="bg-orange-500/5"] { background-color: #fff7ed; }
+.light [class~="bg-orange-500/10"],
+.light [class~="bg-orange-500/15"] { background-color: #ffedd5; }
+.light [class~="bg-orange-500/20"] { background-color: #fed7aa; }
+.light [class~="hover:bg-orange-500/20"]:hover { background-color: #fed7aa; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-orange-300"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-orange-400"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-orange-500"] { color: #9a3412; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="border-orange-500/"] { border-color: #ea580c; }
 
-.light [class*="bg-emerald-500/5"] { background-color: #ecfdf5; }
-.light [class*="bg-emerald-500/10"],
-.light [class*="bg-emerald-500/15"],
+.light [class~="bg-emerald-500/5"] { background-color: #ecfdf5; }
+.light [class~="bg-emerald-500/10"],
+.light [class~="bg-emerald-500/15"],
 .light [class*="bg-emerald-600/"] { background-color: #d1fae5; }
-.light [class*="bg-emerald-500/20"]:not([class*="hover:"]) { background-color: #a7f3d0; }
-.light [class*="hover:bg-emerald-500/20"]:hover,
+.light [class~="bg-emerald-500/20"] { background-color: #a7f3d0; }
+.light [class~="hover:bg-emerald-500/20"]:hover,
 .light [class*="hover:bg-emerald-600/"]:hover { background-color: #a7f3d0; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-emerald-200"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-emerald-300"],
@@ -402,20 +417,20 @@ input[type=number] {
   background-color: #065f46;
 }
 
-.light [class*="bg-teal-500/5"] { background-color: #f0fdfa; }
-.light [class*="bg-teal-500/10"],
-.light [class*="bg-teal-500/15"] { background-color: #ccfbf1; }
-.light [class*="bg-teal-500/20"]:not([class*="hover:"]) { background-color: #99f6e4; }
-.light [class*="hover:bg-teal-500/20"]:hover { background-color: #99f6e4; }
+.light [class~="bg-teal-500/5"] { background-color: #f0fdfa; }
+.light [class~="bg-teal-500/10"],
+.light [class~="bg-teal-500/15"] { background-color: #ccfbf1; }
+.light [class~="bg-teal-500/20"] { background-color: #99f6e4; }
+.light [class~="hover:bg-teal-500/20"]:hover { background-color: #99f6e4; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-teal-300"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-teal-400"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-teal-500"] { color: #115e59; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="border-teal-500/"] { border-color: #0d9488; }
 
-.light [class*="bg-green-500/5"] { background-color: #f0fdf4; }
-.light [class*="bg-green-500/10"],
-.light [class*="bg-green-500/15"] { background-color: #dcfce7; }
-.light [class*="bg-green-500/20"]:not([class*="hover:"]) { background-color: #bbf7d0; }
+.light [class~="bg-green-500/5"] { background-color: #f0fdf4; }
+.light [class~="bg-green-500/10"],
+.light [class~="bg-green-500/15"] { background-color: #dcfce7; }
+.light [class~="bg-green-500/20"] { background-color: #bbf7d0; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-green-300"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-green-400"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-green-500"] { color: #166534; }
@@ -566,5 +581,37 @@ input[type=number] {
 .light .th-rmr-89 {
   background-color: #fae8ff !important;
   color: #86198f !important;
+}
+
+/* RMR Grid 3-Division Row Surfaces (Datos Neutral | RMR'76 Amber | RMR'89 Purple — WCAG 2.2 AA) */
+.rmr-cell-76 {
+  background-color: rgba(245, 158, 11, 0.07);
+  color: #fde68a;
+}
+.light .rmr-cell-76 {
+  background-color: #fffbeb;
+  color: #78350f;
+}
+
+.rmr-cell-89 {
+  background-color: rgba(168, 85, 247, 0.07);
+  color: #e9d5ff;
+}
+.light .rmr-cell-89 {
+  background-color: #f5f3ff;
+  color: #4c1d95;
+}
+
+.geotech-table-row:hover {
+  background-color: rgba(6, 182, 212, 0.08);
+}
+.light .geotech-table-row:hover {
+  background-color: rgba(241, 245, 249, 0.9);
+}
+.geotech-table-row.geotech-row-selected {
+  background-color: rgba(148, 163, 184, 0.06);
+}
+.light .geotech-table-row.geotech-row-selected {
+  background-color: rgba(248, 250, 252, 0.92);
 }
 

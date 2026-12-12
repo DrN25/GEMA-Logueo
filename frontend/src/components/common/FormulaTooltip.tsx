@@ -30,12 +30,12 @@ export const FORMULA_DEFS: Record<string, FormulaDef> = {
 
   lgg_rec_check: {
     title: "QA/QC — Perf./LR",
-    equation: 'Validez = (LR ≤ Perf.) → ✓ / ✗',
+    equation: 'Validez = (LR ≤ Perf.) → OK / ERROR',
     description: "Si la Longitud Recuperada supera la Perforación, se genera una alerta de inconsistencia física. Condición: LR no puede ser mayor que Perf.",
     inputs: ["Long. Recuperada (m)", "Perforación (m)"],
     calcExplanation: (p) => {
       if (!p) return "";
-      return `LR: ${p.rec ?? '—'} m ≤ Perf: ${p.perf ?? '—'} m → ${p.valid ? '✓ OK' : '✗ ERROR'}`;
+      return `LR: ${p.rec ?? '—'} m ≤ Perf: ${p.perf ?? '—'} m → ${p.valid ? 'OK' : 'ERROR'}`;
     }
   },
 
@@ -69,7 +69,7 @@ export const FORMULA_DEFS: Record<string, FormulaDef> = {
     inputs: ["∑ RQD+LRF+Frag<10", "Perforación (m)", "RQD (m)", "Long. Recuperada (m)"],
     calcExplanation: (p) => {
       if (!p) return "";
-      return `∑: ${p.sum ?? '—'} ≤ Perf: ${p.perf ?? '—'} ∧ RQD: ${p.rqd ?? '—'} ≤ LR: ${p.rec ?? '—'} → ${p.valid ? '✓ OK' : '✗ ERROR'}`;
+      return `∑: ${p.sum ?? '—'} ≤ Perf: ${p.perf ?? '—'} ∧ RQD: ${p.rqd ?? '—'} ≤ LR: ${p.rec ?? '—'} → ${p.valid ? 'OK' : 'ERROR'}`;
     }
   },
 
@@ -91,7 +91,7 @@ export const FORMULA_DEFS: Record<string, FormulaDef> = {
     inputs: ["∑ Fracturas por Buzamiento", "N° Fracturas Naturales"],
     calcExplanation: (p) => {
       if (!p) return "";
-      return `∑Buz: ${p.sumBuz ?? '—'} = Frac.Nat: ${p.fracNat ?? '—'} → ${p.valid ? '✓ Coincide' : '✗ No coincide'}`;
+      return `∑Buz: ${p.sumBuz ?? '—'} = Frac.Nat: ${p.fracNat ?? '—'} → ${p.valid ? 'Coincide' : 'No coincide'}`;
     }
   },
 
@@ -102,7 +102,7 @@ export const FORMULA_DEFS: Record<string, FormulaDef> = {
     inputs: ["Abertura (mm)", "Espesor Relleno (mm)"],
     calcExplanation: (p) => {
       if (!p) return "";
-      return `Abertura: ${p.abertura ?? '—'} mm | Espesor: ${p.espesor ?? '—'} mm → ${p.valid ? '✓ Consistente' : '✗ Inconsistente'}`;
+      return `Abertura: ${p.abertura ?? '—'} mm | Espesor: ${p.espesor ?? '—'} mm → ${p.valid ? 'Consistente' : 'Inconsistente'}`;
     }
   },
 
@@ -559,7 +559,7 @@ export const FORMULA_DEFS: Record<string, FormulaDef> = {
     inputs: ["from (m)", "to (m)", "Corridas LGG"],
     calcExplanation: (p) => {
       if (!p) return "";
-      return `[${p.from ?? '—'}, ${p.to ?? '—'}] m → ${p.valid ? '✓ OK' : '✗ Sin corrida'}`;
+      return `[${p.from ?? '—'}, ${p.to ?? '—'}] m → ${p.valid ? 'OK' : 'Sin corrida'}`;
     }
   },
 
@@ -571,7 +571,7 @@ export const FORMULA_DEFS: Record<string, FormulaDef> = {
     calcExplanation: (p) => {
       if (!p) return "";
       const longMm = ((p.to ?? 0) - (p.from ?? 0)) * 1000;
-      return `(${p.to ?? '—'} − ${p.from ?? '—'}) × 1000 = ${longMm.toFixed(1)} mm > D: ${p.d ?? '—'} mm → ${p.valid ? '✓ OK' : '✗ Error'}`;
+      return `(${p.to ?? '—'} − ${p.from ?? '—'}) × 1000 = ${longMm.toFixed(1)} mm > D: ${p.d ?? '—'} mm → ${p.valid ? 'OK' : 'Error'}`;
     }
   }
 };
@@ -709,10 +709,10 @@ const PortalTooltip: React.FC<PortalTooltipProps> = ({ coords, def, params, posi
       className="p-4 bg-slate-950/95 border border-indigo-500/40 rounded-xl shadow-2xl backdrop-blur-md text-left select-none animate-fade-in text-xs space-y-3 pointer-events-none"
     >
       <div className="flex items-center justify-between border-b border-navy-850 pb-1.5">
-        <span className="font-black text-indigo-400 uppercase tracking-widest text-[9px]">
+        <span className="font-black text-indigo-400 uppercase tracking-widest text-xs">
           Ecuación Geomecánica
         </span>
-        <span className="text-[9px] font-extrabold bg-indigo-500/10 border border-indigo-500/30 text-indigo-400 px-1.5 py-0.5 rounded uppercase tracking-wider">
+        <span className="text-xs font-extrabold bg-indigo-500/10 border border-indigo-500/30 text-indigo-400 px-1.5 py-0.5 rounded uppercase tracking-wider">
           Auto
         </span>
       </div>
@@ -721,18 +721,18 @@ const PortalTooltip: React.FC<PortalTooltipProps> = ({ coords, def, params, posi
         {def.title}
       </h4>
 
-      <div className="bg-navy-900/60 border border-navy-800/80 rounded-lg p-2 font-mono text-[10px] text-cyan-400 font-semibold break-words whitespace-pre-wrap">
+      <div className="bg-navy-900/60 border border-navy-800/80 rounded-lg p-2 font-mono text-xs text-cyan-400 font-semibold break-words whitespace-pre-wrap">
         {def.equation}
       </div>
 
-      <p className="text-slate-400 text-[11px] leading-relaxed">
+      <p className="text-slate-400 text-xs leading-relaxed">
         {def.description}
       </p>
 
       <div className="flex flex-wrap gap-1 items-center">
-        <span className="text-slate-500 font-extrabold uppercase text-[8px]">Depende de:</span>
+        <span className="text-slate-500 font-extrabold uppercase text-xs">Depende de:</span>
         {def.inputs.map((inp, idx) => (
-          <span key={idx} className="bg-navy-900 border border-navy-800/80 px-1.5 py-0.5 rounded text-[9px] text-slate-300 font-semibold">
+          <span key={idx} className="bg-navy-900 border border-navy-800/80 px-1.5 py-0.5 rounded text-xs text-slate-300 font-semibold">
             {inp}
           </span>
         ))}
@@ -740,8 +740,8 @@ const PortalTooltip: React.FC<PortalTooltipProps> = ({ coords, def, params, posi
 
       {def.calcExplanation && params && (
         <div className="border-t border-navy-900 pt-2 space-y-1">
-          <span className="text-[9px] text-slate-500 font-black uppercase tracking-wider">Reemplazo en fórmula:</span>
-          <div className="font-mono text-[10px] text-indigo-300 font-bold break-words bg-indigo-500/5 border border-indigo-500/10 rounded px-2 py-1">
+          <span className="text-xs text-slate-500 font-black uppercase tracking-wider">Reemplazo en fórmula:</span>
+          <div className="font-mono text-xs text-indigo-300 font-bold break-words bg-indigo-500/5 border border-indigo-500/10 rounded px-2 py-1">
             {def.calcExplanation(params)}
           </div>
         </div>
