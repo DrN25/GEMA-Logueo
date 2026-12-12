@@ -1,10 +1,43 @@
+import { useMemo } from 'react';
 import { Calendar, Check, RotateCcw, Sparkles, AlertTriangle } from 'lucide-react';
+import { getCurrentCalendarYear, getDynamicAuditYearCodes } from '../../../utils/campanaUtils';
 
-export const ALL_AUDIT_YEARS = ['2020', '2021', '2022', '2023', '2024', '2025', '2026'];
+export const ALL_AUDIT_YEARS = getDynamicAuditYearCodes();
+
+export function loadInitialAuditYears(
+    availableYears: string[] = ALL_AUDIT_YEARS,
+    storage?: Pick<Storage, 'getItem'> | null,
+): string[] {
+    const safeStorage =
+        storage !== undefined
+            ? storage
+            : typeof window !== 'undefined'
+              ? window.localStorage
+              : null;
+    if (safeStorage) {
+        try {
+            const saved = safeStorage.getItem('gema_selected_audit_years');
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    const validSet = new Set(availableYears);
+                    const normalized = parsed
+                        .map((item) => String(item).trim())
+                        .filter((yr) => validSet.has(yr));
+                    if (normalized.length > 0) return normalized;
+                }
+            }
+        } catch {
+            // Fallback a todos los años disponibles
+        }
+    }
+    return [...availableYears];
+}
 
 interface AuditYearSelectorProps {
     selectedYears: string[];
     onYearsChange: (years: string[]) => void;
+    availableCampanas?: string[];
     className?: string;
     compact?: boolean;
     title?: string;
@@ -13,11 +46,26 @@ interface AuditYearSelectorProps {
 export default function AuditYearSelector({
     selectedYears,
     onYearsChange,
+    availableCampanas,
     className = '',
     compact = false,
     title = 'Campañas / Años a Revisar:'
 }: AuditYearSelectorProps) {
-    const isAllSelected = selectedYears.length === ALL_AUDIT_YEARS.length;
+    const yearOptions = useMemo(
+        () => getDynamicAuditYearCodes(new Date(), availableCampanas),
+        [availableCampanas],
+    );
+    const currentYearCode = String(getCurrentCalendarYear());
+    const prevYearCode = String(getCurrentCalendarYear() - 1);
+    const recentYears = yearOptions.includes(prevYearCode)
+        ? [prevYearCode, currentYearCode]
+        : [currentYearCode];
+    const recentLabel = recentYears.length > 1 ? `${recentYears[0]}-${recentYears[1]}` : currentYearCode;
+    const minYearLabel = yearOptions[0] || currentYearCode;
+    const maxYearLabel = yearOptions[yearOptions.length - 1] || currentYearCode;
+
+    const selectedSet = new Set(selectedYears);
+    const isAllSelected = yearOptions.length > 0 && yearOptions.every((yr) => selectedSet.has(yr));
     const isNoneSelected = selectedYears.length === 0;
 
     const handleToggleYear = (year: string) => {
@@ -31,19 +79,19 @@ export default function AuditYearSelector({
     };
 
     const handleSelectAll = () => {
-        onYearsChange([...ALL_AUDIT_YEARS]);
+        onYearsChange([...yearOptions]);
     };
 
     const handleSelectNone = () => {
         onYearsChange([]);
     };
 
-    const handleSelectOnly2026 = () => {
-        onYearsChange(['2026']);
+    const handleSelectOnlyCurrentYear = () => {
+        onYearsChange([currentYearCode]);
     };
 
     const handleSelectRecent = () => {
-        onYearsChange(['2025', '2026']);
+        onYearsChange(recentYears);
     };
 
     return (
@@ -67,10 +115,10 @@ export default function AuditYearSelector({
                                     : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                             }`}>
                                 {isAllSelected
-                                    ? 'Todos (7/7)'
+                                    ? `Todos (${yearOptions.length}/${yearOptions.length})`
                                     : isNoneSelected
                                     ? '0 seleccionados'
-                                    : `${selectedYears.length}/7: ${selectedYears.join(', ')}`}
+                                    : `${selectedYears.length}/${yearOptions.length}: ${selectedYears.join(', ')}`}
                             </span>
                         </div>
                     </div>
@@ -78,9 +126,9 @@ export default function AuditYearSelector({
 
                 {/* Botones de Años y Accesos Rápidos */}
                 <div className="flex flex-wrap items-center gap-1.5">
-                    {/* Botones de Años Individuales (2020 a 2026) */}
+                    {/* Botones de Años Individuales dinámicos */}
                     <div className="inline-flex p-1 bg-navy-950 rounded-xl border border-navy-800 shadow-inner flex-wrap gap-1">
-                        {ALL_AUDIT_YEARS.map(yr => {
+                        {yearOptions.map(yr => {
                             const isChecked = selectedYears.includes(yr);
                             return (
                                 <button
@@ -107,7 +155,7 @@ export default function AuditYearSelector({
                             <button
                                 type="button"
                                 onClick={handleSelectAll}
-                                title="Seleccionar todas las campañas (2020 - 2026)"
+                                title={`Seleccionar todas las campañas (${minYearLabel} - ${maxYearLabel})`}
                                 className={`px-2 py-1 rounded-lg text-xs font-black transition-all cursor-pointer ${
                                     isAllSelected
                                         ? 'bg-navy-800 text-cyan-400 border border-cyan-500/30'
@@ -120,20 +168,20 @@ export default function AuditYearSelector({
                             <button
                                 type="button"
                                 onClick={handleSelectRecent}
-                                title="Revisar solo 2025 y 2026"
+                                title={`Revisar solo ${recentLabel}`}
                                 className="px-2 py-1 rounded-lg text-xs font-black bg-navy-950 text-slate-400 hover:text-slate-200 hover:bg-navy-800 border border-navy-800 transition-all cursor-pointer"
                             >
-                                2025-2026
+                                {recentLabel}
                             </button>
 
                             <button
                                 type="button"
-                                onClick={handleSelectOnly2026}
-                                title="Revisar solo 2026 (Chalcobamba)"
+                                onClick={handleSelectOnlyCurrentYear}
+                                title={`Revisar solo campaña ${currentYearCode}`}
                                 className="px-2 py-1 rounded-lg text-xs font-black bg-navy-950 text-amber-400 hover:bg-amber-500/10 border border-amber-500/30 transition-all cursor-pointer flex items-center gap-1"
                             >
                                 <Sparkles size={11} />
-                                <span>2026</span>
+                                <span>{currentYearCode}</span>
                             </button>
 
                             {!isNoneSelected && (

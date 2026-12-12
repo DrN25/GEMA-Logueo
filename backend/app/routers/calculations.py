@@ -6,6 +6,7 @@ import math
 
 from app.database import get_db
 from app.calculator import calculate_row_rmr
+from app.core.campana_service import current_calendar_year
 from app.core.projects import normalize_concrete_project, resolve_request_project_scope
 from app.validation.adapters.payload_adapter import snapshot_from_payload
 from app.validation.contracts import Operation, Severity
@@ -104,7 +105,7 @@ def get_dashboard_rqd_summary(
 
     for row in rows:
         name = row[0] or "TALADRO"
-        campania = str(row[1] or "2026")
+        campania = str(row[1] or current_calendar_year())
         de_m = float(row[2] or 0.0)
         a_m = float(row[3] or 0.0)
         rec_m = float(row[4] or 0.0)

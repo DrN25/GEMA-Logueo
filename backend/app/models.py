@@ -9,7 +9,7 @@ Base = declarative_base()
 class Campaña(Base):
     __tablename__ = "Campañas"
     __table_args__ = {"schema": "dbo"}
-    CampañaID = Column(Integer, primary_key=True)
+    CampañaID = Column(Integer, primary_key=True)  # Nota: dbo.Campañas.CampañaID no es IDENTITY en SQL Server; insertar vía campana_service.ensure_campana_in_db
     NombreCampaña = Column(String(100), unique=True, nullable=False)
     FechaInicio = Column(Date, nullable=True)
     FechaFin = Column(Date, nullable=True)

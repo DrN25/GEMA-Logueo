@@ -60,7 +60,10 @@ export function getPltColumns({
       stickyLeft: 48,
       headerBgClass: GRID_HEADER_TONE.sticky,
       renderCell: () => {
-        const campaignVal = collar.name ? collar.name.match(/\d+/)?.[0] || '2026' : '2026';
+        const yearNow = String(new Date().getFullYear());
+        const campaignVal = collar.campana
+          ? collar.campana.match(/\d{4}/)?.[0] || collar.name?.match(/\d+/)?.[0] || yearNow
+          : collar.name?.match(/\d+/)?.[0] || yearNow;
         return (
           <div className="text-center text-slate-500 font-bold py-1.5 select-all">
             {campaignVal}

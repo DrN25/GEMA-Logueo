@@ -269,7 +269,10 @@ export function usePltState({
 
   const handleExportExcel = useCallback(() => {
     try {
-      const campaignVal = collar.name ? collar.name.match(/\d+/)?.[0] || '2026' : '2026';
+      const yearNow = String(new Date().getFullYear());
+      const campaignVal = collar.campana
+        ? collar.campana.match(/\d{4}/)?.[0] || collar.name?.match(/\d+/)?.[0] || yearNow
+        : collar.name?.match(/\d+/)?.[0] || yearNow;
       const exportRows = ensayos_plt.map((plt) => {
         return {
           'Campaña': campaignVal,

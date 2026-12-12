@@ -5,6 +5,11 @@ from sqlalchemy import func
 from fastapi import HTTPException
 from app import models
 from app.calculator import calculate_row_rmr, resolve_filling_class, round_half_up
+from app.core.campana_service import (
+    current_calendar_year,
+    ensure_campana_in_db,
+    format_campana_name,
+)
 from app.core.projects import normalize_concrete_project
 
 class GemaMigrationEngine:
@@ -50,19 +55,16 @@ class GemaMigrationEngine:
         return None
 
     def resolve_campana(self, name_str: str) -> int:
-        clean_name = str(name_str).strip().upper()
-        if "CAMPAÑA" not in clean_name and len(clean_name) == 4:
-            clean_name = f"CAMPAÑA {clean_name}"
-        
-        if clean_name in self.campana_cache:
-            return self.campana_cache[clean_name]
-        
-        # Crear en caliente si no existe para evitar fallo de FK
-        nueva = models.Campaña(NombreCampaña=clean_name, FechaRegistro=datetime.datetime.now())
-        self.db.add(nueva)
-        self.db.flush()
-        self.campana_cache[clean_name] = nueva.CampañaID
-        return nueva.CampañaID
+        clean_name = format_campana_name(name_str)
+        cache_key = clean_name.strip().upper()
+        if cache_key in self.campana_cache:
+            return self.campana_cache[cache_key]
+
+        campana_row = ensure_campana_in_db(self.db, clean_name)
+        if campana_row.NombreCampaña:
+            self.campana_cache[campana_row.NombreCampaña.strip().upper()] = campana_row.CampañaID
+        self.campana_cache[cache_key] = campana_row.CampañaID
+        return campana_row.CampañaID
 
     def resolve_turno(self, code_str: str) -> int:
         """Resuelve dinámicamente el TurnoID a partir de cadenas del Excel o JSON."""
@@ -121,7 +123,7 @@ class GemaMigrationEngine:
     def migrate_sondaje_collar(self, data: dict) -> int:
         """Migra la metadata y coordenadas del pozo a GEMA."""
         sondaje_code = str(data.get("name")).strip()
-        camp_id = self.resolve_campana(data.get("campana", "2020"))
+        camp_id = self.resolve_campana(data.get("campana") or str(current_calendar_year()))
         
         sondaje = self.db.query(models.Sondaje).filter_by(CodigoSondaje=sondaje_code).first()
 

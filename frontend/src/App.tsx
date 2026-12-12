@@ -1,6 +1,11 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import ConfigView from './features/config/ConfigView';
 import ImportModulePlaceholder from './features/import-export/ImportModulePlaceholder';
+import {
+  formatCampanaName,
+  getCurrentCalendarYear,
+  getDynamicFallbackCampanas,
+  mergeAndSortCampanas,
+} from './utils/campanaUtils';
 
 import Sidebar from './components/layout/Sidebar';
 import NoTaladroSelectedView from './components/layout/NoTaladroSelectedView';
@@ -130,10 +135,10 @@ export default function App() {
   const [showCatalogsModal, setShowCatalogsModal] = useState<boolean>(false);
   const [showFormulasModal, setShowFormulasModal] = useState<boolean>(false);
 
-  // Catálogo de Campañas dinámico desde la BD
-  const [availableCampanas, setAvailableCampanas] = useState<string[]>([
-    "Campaña 2020", "Campaña 2021", "Campaña 2022", "Campaña 2023", "Campaña 2024", "Campaña 2025", "Campaña 2026"
-  ]);
+  // Catálogo de Campañas dinámico desde la BD (con fallback dinámico al año actual)
+  const [availableCampanas, setAvailableCampanas] = useState<string[]>(() =>
+    getDynamicFallbackCampanas()
+  );
 
   useEffect(() => {
     fetchCampanas();
@@ -145,12 +150,38 @@ export default function App() {
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data) && data.length > 0) {
-          setAvailableCampanas(data);
+          setAvailableCampanas(mergeAndSortCampanas(data));
         }
       }
     } catch (e) {
       console.warn("Could not fetch campanas catalog from backend:", e);
     }
+  };
+
+  const handleRegisterCampana = async (yearOrName: string): Promise<string | null> => {
+    const formatted = formatCampanaName(yearOrName);
+    try {
+      const res = await fetch(`${API_BASE}/api/catalogs/campanas`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ campana: formatted }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const created = typeof data?.campana === 'string' && data.campana.trim()
+          ? data.campana.trim()
+          : formatted;
+        const nextList = Array.isArray(data?.campanas) && data.campanas.length > 0
+          ? mergeAndSortCampanas(data.campanas)
+          : mergeAndSortCampanas([...availableCampanas, created]);
+        setAvailableCampanas(nextList);
+        return created;
+      }
+    } catch (e) {
+      console.warn("Could not register campana in backend, updating local list:", e);
+    }
+    setAvailableCampanas((prev) => mergeAndSortCampanas([...prev, formatted]));
+    return formatted;
   };
 
   // Estados del Dashboard: KPIs, paginación, filtros de fecha y búsqueda por botón
@@ -994,7 +1025,7 @@ export default function App() {
           geologo: "RD/RB",
           diametro: "HQ3",
           inclinacion: -60.0,
-          campana: "2026",
+          campana: formatCampanaName(getCurrentCalendarYear()),
           fecha_registro: toLocalDateStr(new Date()),
           collar_este_proyectado: '' as unknown as number,
           collar_norte_proyectado: '' as unknown as number,
@@ -1103,7 +1134,7 @@ export default function App() {
         geologo: activeTaladro?.geologo || "RD/RB",
         diametro: activeTaladro?.diametro || "HQ3",
         inclinacion: activeTaladro?.inclinacion || -60.0,
-        campana: activeTaladro?.campana || "2026",
+        campana: activeTaladro?.campana || formatCampanaName(getCurrentCalendarYear()),
         fecha_registro: toLocalDateStr(new Date()),
         collar_este_proyectado: 0.0,
         collar_norte_proyectado: 0.0,
@@ -1143,7 +1174,7 @@ export default function App() {
           geologo: activeTaladro?.geologo || "RD/RB",
           diametro: activeTaladro?.diametro || "HQ3",
           inclinacion: activeTaladro?.inclinacion || -60.0,
-          campana: activeTaladro?.campana || "2026",
+          campana: activeTaladro?.campana || formatCampanaName(getCurrentCalendarYear()),
           fecha_registro: toLocalDateStr(new Date()),
           collar_este_proyectado: 0.0,
           collar_norte_proyectado: 0.0,
@@ -2100,7 +2131,6 @@ export default function App() {
                 dashboard_rqd: 'Dashboard y Gráficos',
                 reports_pdf: 'Reportes PDF',
                 reports_plt: 'Ensayos PLT',
-                config: 'Configuración',
                 import: 'Importación',
               }[currentView] || 'esta sección'}
               onGoToDashboard={() => setCurrentView('dashboard')}
@@ -2142,6 +2172,7 @@ export default function App() {
                 onCreateTaladro={handleCreateTaladro}
                 onDeleteTaladro={handleDeleteTaladro}
                 availableCampanas={availableCampanas}
+                onRegisterCampana={handleRegisterCampana}
                 pendingTaladros={pendingTaladroSummaries}
                 pendingTaladroNames={pendingTaladroNames}
               />
@@ -2162,6 +2193,7 @@ export default function App() {
                   existingTaladrosNames={taladros.map(t => t.name)}
                   checkNameExists={checkNameExists}
                   availableCampanas={availableCampanas}
+                  onRegisterCampana={handleRegisterCampana}
                   selectedProject={selectedProject}
                   onSwitchProjectScope={(newScope) =>
                     handleProjectScopeChange(newScope, {
@@ -2268,15 +2300,6 @@ export default function App() {
                 activeTaladro={activeTaladro}
                 taladros={taladros}
                 onSelectTaladro={(name) => handleSelectTaladro(name, false)}
-              />
-            </div>
-          )}
-
-          {activeTaladro && currentView === 'config' && (
-            <div className="flex-1 overflow-y-auto">
-              <ConfigView
-                activeTaladro={activeTaladro}
-                onCollarChange={handleCollarChange}
               />
             </div>
           )}

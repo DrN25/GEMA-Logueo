@@ -1,9 +1,19 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 
 from app.database import get_db
 from app import models
+from app.core.campana_service import (
+    build_default_campanas,
+    ensure_campana_in_db,
+    extract_campana_year,
+    format_campana_name,
+    get_dynamic_campanas_list,
+    max_campana_year,
+    MIN_CAMPANA_YEAR,
+)
 from app.core.projects import CANONICAL_PROJECTS, normalize_concrete_project
 
 router = APIRouter(
@@ -107,11 +117,8 @@ def get_catalogs(db: Session = Depends(get_db)):
         except Exception as e:
             print("Error loading FactorK_PLT for catalogs:", e)
 
-        # 13. Campañas Registradas (dbo.Campañas)
-        campanas_db = db.query(models.Campaña).order_by(models.Campaña.NombreCampaña).all()
-        campanas_list = [c.NombreCampaña.strip() for c in campanas_db if c.NombreCampaña]
-        if not campanas_list:
-            campanas_list = ["Campaña 2020", "Campaña 2021", "Campaña 2022", "Campaña 2023", "Campaña 2024", "Campaña 2025", "Campaña 2026"]
+        # 13. Campañas Registradas (dbo.Campañas) — dinámico según año calendario actual + BD
+        campanas_list = get_dynamic_campanas_list(db, ensure_current_year=True)
 
         # 14. Proyectos Registrados (orden canónico + cualquier extra en dbo.Sondajes)
         proyectos_list = list(CANONICAL_PROJECTS)
@@ -180,7 +187,7 @@ def get_catalogs(db: Session = Depends(get_db)):
                 {"id": 1, "code": "D", "name": "Día / Day Shift"},
                 {"id": 2, "code": "N", "name": "Noche / Night Shift"}
             ],
-            "campanas": ["Campaña 2020", "Campaña 2021", "Campaña 2022", "Campaña 2023", "Campaña 2024", "Campaña 2025", "Campaña 2026"],
+            "campanas": build_default_campanas(),
             "proyectos": list(CANONICAL_PROJECTS),
             "error_db": str(e)
         }
@@ -188,15 +195,34 @@ def get_catalogs(db: Session = Depends(get_db)):
 @router.get("/campanas")
 def get_campanas(db: Session = Depends(get_db)):
     """
-    Endpoint especializado para obtener únicamente los nombres de campañas registradas 
-    en la tabla dbo.Campañas de SQL Server.
+    Endpoint especializado para obtener los nombres de campañas registradas
+    en dbo.Campañas, asegurando el año calendario actual.
     """
     try:
-        campanas_db = db.query(models.Campaña).order_by(models.Campaña.NombreCampaña).all()
-        result = [c.NombreCampaña.strip() for c in campanas_db if c.NombreCampaña]
-        if not result:
-            return ["Campaña 2020", "Campaña 2021", "Campaña 2022", "Campaña 2023", "Campaña 2024", "Campaña 2025", "Campaña 2026"]
-        return result
+        return get_dynamic_campanas_list(db, ensure_current_year=True)
     except Exception as e:
         print("[!] Error al consultar campañas en SQL Server:", e)
-        return ["Campaña 2020", "Campaña 2021", "Campaña 2022", "Campaña 2023", "Campaña 2024", "Campaña 2025", "Campaña 2026"]
+        return build_default_campanas()
+
+
+class CampanaCreatePayload(BaseModel):
+    year: int | str | None = None
+    campana: str | None = None
+
+
+@router.post("/campanas")
+def create_campana(payload: CampanaCreatePayload, db: Session = Depends(get_db)):
+    """Registra una nueva campaña en dbo.Campañas (o devuelve la existente normalizada)."""
+    raw_value = payload.campana if payload.campana not in (None, "") else payload.year
+    year = extract_campana_year(raw_value)
+    if year is None:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Año de campaña inválido. Debe estar entre {MIN_CAMPANA_YEAR} y {max_campana_year()}.",
+        )
+    created = ensure_campana_in_db(db, format_campana_name(year))
+    db.commit()
+    return {
+        "campana": created.NombreCampaña.strip(),
+        "campanas": get_dynamic_campanas_list(db, ensure_current_year=True),
+    }

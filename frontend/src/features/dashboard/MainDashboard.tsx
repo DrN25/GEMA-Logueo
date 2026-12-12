@@ -23,6 +23,7 @@ import {
 import type { PendingTaladroSummary } from '../../utils/taladroRegistry';
 import { TALADRO_SOURCE_LABELS } from '../../utils/taladroRegistry';
 import CreateTaladroModal from './components/CreateTaladroModal';
+import { getDynamicFallbackCampanas } from '../../utils/campanaUtils';
 import {
   PROJECT_ALL_OPTION,
   PROJECT_OPTIONS,
@@ -112,8 +113,9 @@ export default function Dashboard({
   onSelectTaladro,
   onCreateTaladro,
   onDeleteTaladro,
-  availableCampanas = ["Campaña 2020", "Campaña 2021", "Campaña 2022", "Campaña 2023", "Campaña 2024", "Campaña 2025", "Campaña 2026"]
-}: DashboardProps & { availableCampanas?: string[] }) {
+  availableCampanas = getDynamicFallbackCampanas(),
+  onRegisterCampana,
+}: DashboardProps & { availableCampanas?: string[]; onRegisterCampana?: (yearOrName: string) => Promise<string | null> }) {
   const [showModal, setShowModal] = useState(false);
   const [localSearch, setLocalSearch] = useState(searchTerm);
   const [sortCol, setSortCol] = useState<'name' | 'fecha_registro' | 'proyecto' | 'perf_total' | 'corridas_count' | null>(null);
@@ -826,6 +828,7 @@ export default function Dashboard({
         checkNameExists={checkNameExists}
         availableCampanas={availableCampanas}
         formatCampanaLabel={formatCampanaLabel}
+        onRegisterCampana={onRegisterCampana}
         onCreateTaladro={onCreateTaladro}
         onSwitchProjectScope={onSwitchProjectScope}
         onClose={() => setShowModal(false)}

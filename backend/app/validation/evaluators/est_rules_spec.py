@@ -160,7 +160,7 @@ EST_RULE_SPECS: Tuple[RuleSpec, ...] = (
     _r("comentario.COD.1", "comentario.COD.2", "Comentario con marcador sin dato (-1)", "comentario", Severity.ADVERTENCIA, "est.com.m1"),
     # §25 campana
     _r("campana.OBL.1", "campana.OBL.2", "Campaña vacía o sin dato (-1)", "campana", Severity.VACIO, "est.camp.obl"),
-    _r("campana.COD.1", "campana.LIM.2", "Campaña fuera de rango (2000-2035)", "campana", Severity.ALERTA, "est.camp.lim"),
+    _r("campana.COD.1", "campana.LIM.2", "Campaña fuera de rango permitido", "campana", Severity.ALERTA, "est.camp.lim"),
     _r("campana.CRU.1", "campana.CRU.2", "Múltiples campañas en el taladro", "campana", Severity.ADVERTENCIA, "est.camp.multi"),
     _r("campana.CRU.3", "campana.CRU.4", "Campaña distinta a corrida LGG", "campana", Severity.ADVERTENCIA, "est.camp.diff_lgg"),
 )

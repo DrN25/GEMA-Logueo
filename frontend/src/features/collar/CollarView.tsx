@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { MapPin, Edit2, Lock, X, Info } from 'lucide-react';
+import { MapPin, Edit2, Lock, Plus, X, Info } from 'lucide-react';
 import ExcelImportModal from '../../components/common/ExcelImportModal';
 import SectionHeader from '../../components/ui/SectionHeader';
 import SurveyTableSection from './components/SurveyTableSection';
@@ -8,6 +8,13 @@ import ProjectMismatchModal from '../../components/common/ProjectMismatchModal';
 import PolicyInput from '../../components/common/PolicyInput';
 import type { ValidationAlert } from '../../types/validation';
 import type { Survey, Collar } from '../../types/taladro';
+import {
+  MIN_CAMPANA_YEAR,
+  extractCampanaYear,
+  getCurrentCalendarYear,
+  getDynamicFallbackCampanas,
+  getMaxCampanaYear,
+} from '../../utils/campanaUtils';
 import {
   PROJECT_ALL_OPTION,
   PROJECT_OPTIONS,
@@ -25,6 +32,7 @@ interface CollarSurveyFormProps {
   existingTaladrosNames?: string[];
   checkNameExists?: (name: string) => Promise<boolean>;
   availableCampanas?: string[];
+  onRegisterCampana?: (yearOrName: string) => Promise<string | null>;
   selectedProject?: ProjectScope;
   onSwitchProjectScope?: (newScope: ProjectScope) => void;
 }
@@ -37,10 +45,15 @@ export default function CollarSurveyForm({
   onSurveysChange,
   existingTaladrosNames = [],
   checkNameExists,
-  availableCampanas = ["Campaña 2020", "Campaña 2021", "Campaña 2022", "Campaña 2023", "Campaña 2024", "Campaña 2025", "Campaña 2026"],
+  availableCampanas = getDynamicFallbackCampanas(),
+  onRegisterCampana,
   selectedProject = PROJECT_ALL_OPTION,
   onSwitchProjectScope,
 }: CollarSurveyFormProps) {
+  const [showAddCampana, setShowAddCampana] = useState(false);
+  const [newCampanaYear, setNewCampanaYear] = useState(() => String(getCurrentCalendarYear() + 1));
+  const [campanaAddError, setCampanaAddError] = useState<string | null>(null);
+  const [addingCampana, setAddingCampana] = useState(false);
 
   // --- Objetos de Respaldo Seguros ---
   const safeCollar: Collar = collar || {
@@ -327,24 +340,95 @@ export default function CollarSurveyForm({
 
         {/* Campaña */}
         <div className="space-y-1.5">
-          <label className="text-xs font-bold text-slate-400 uppercase tracking-widest block">Campaña</label>
-          <select
-            id="header-campana"
-            value={safeCollar.campana || ''}
-            onChange={(e) => onCollarChange({ ...safeCollar, campana: e.target.value })}
-            className="w-full bg-navy-950 border border-navy-800 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 font-semibold cursor-pointer transition-all"
-          >
-            {safeCollar.campana && !availableCampanas.includes(safeCollar.campana) && (
-              <option value={safeCollar.campana} className="py-1.5">
-                {safeCollar.campana.replace(/^CAMPAÑA\s*/i, '').replace(/^CAMPAÑA_/i, '').trim()}
-              </option>
-            )}
-            {availableCampanas.map((c) => (
-              <option key={c} value={c} className="py-1.5">
-                {c.replace(/^CAMPAÑA\s*/i, '').replace(/^CAMPAÑA_/i, '').trim()}
-              </option>
-            ))}
-          </select>
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-bold text-slate-400 uppercase tracking-widest block">Campaña</label>
+            <button
+              type="button"
+              onClick={() => {
+                setShowAddCampana((prev) => !prev);
+                setCampanaAddError(null);
+              }}
+              title="Registrar nuevo año de campaña"
+              className="inline-flex items-center gap-0.5 text-xs font-bold text-cyan-400 hover:text-cyan-300 cursor-pointer"
+            >
+              <Plus size={12} /> Año
+            </button>
+          </div>
+          {(() => {
+            const currentYear = extractCampanaYear(safeCollar.campana);
+            const matchedOption = currentYear !== null
+              ? availableCampanas.find((c) => extractCampanaYear(c) === currentYear)
+              : availableCampanas.find((c) => c === safeCollar.campana);
+            const selectValue = matchedOption || safeCollar.campana || '';
+            return (
+              <select
+                id="header-campana"
+                value={selectValue}
+                onChange={(e) => onCollarChange({ ...safeCollar, campana: e.target.value })}
+                className="w-full bg-navy-950 border border-navy-800 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 font-semibold cursor-pointer transition-all"
+              >
+                {safeCollar.campana && !matchedOption && (
+                  <option value={safeCollar.campana} className="py-1.5">
+                    {safeCollar.campana.replace(/^CAMPAÑA\s*/i, '').replace(/^CAMPAÑA_/i, '').trim()}
+                  </option>
+                )}
+                {availableCampanas.map((c) => (
+                  <option key={c} value={c} className="py-1.5">
+                    {c.replace(/^CAMPAÑA\s*/i, '').replace(/^CAMPAÑA_/i, '').trim()}
+                  </option>
+                ))}
+              </select>
+            );
+          })()}
+          {showAddCampana && (
+            <div className="pt-1 space-y-1">
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={newCampanaYear}
+                  onChange={(e) => {
+                    setNewCampanaYear(e.target.value.replace(/\D/g, '').slice(0, 4));
+                    setCampanaAddError(null);
+                  }}
+                  placeholder={String(getCurrentCalendarYear() + 1)}
+                  className="w-24 bg-navy-950 border border-cyan-500/40 rounded-lg px-2.5 py-1.5 text-slate-100 text-xs font-mono font-bold focus:outline-none focus:ring-1 focus:ring-cyan-500"
+                />
+                <button
+                  type="button"
+                  disabled={addingCampana}
+                  onClick={async () => {
+                    const parsedYear = extractCampanaYear(newCampanaYear);
+                    const maxYear = getMaxCampanaYear();
+                    if (parsedYear === null) {
+                      setCampanaAddError(`Año inválido (${MIN_CAMPANA_YEAR}–${maxYear}).`);
+                      return;
+                    }
+                    setCampanaAddError(null);
+                    setAddingCampana(true);
+                    try {
+                      const created = onRegisterCampana
+                        ? await onRegisterCampana(String(parsedYear))
+                        : `Campaña ${parsedYear}`;
+                      if (created) {
+                        onCollarChange({ ...safeCollar, campana: created });
+                      }
+                      setShowAddCampana(false);
+                    } finally {
+                      setAddingCampana(false);
+                    }
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/25 text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {addingCampana ? '...' : 'Agregar'}
+                </button>
+              </div>
+              {campanaAddError && (
+                <p className="text-xs font-semibold text-red-400">{campanaAddError}</p>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Turno */}

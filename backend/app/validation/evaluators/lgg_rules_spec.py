@@ -228,7 +228,7 @@ LGG_RULE_SPECS: Tuple[RuleSpec, ...] = (
     _r("geologo.LIM.1", "geologo.LIM.2", "Geotécnico numérico o mayor a 25 car.", "geologo", Severity.ALERTA, "lgg.geo.lim"),
     # §29 campana
     _r("campana.OBL.1", "campana.OBL.2", "Campaña vacía o sin dato (-1)", "campana", Severity.VACIO, "lgg.camp.obl"),
-    _r("campana.LIM.1", "campana.LIM.2", "Campaña fuera de rango (2000-2035)", "campana", Severity.ALERTA, "lgg.camp.lim"),
+    _r("campana.LIM.1", "campana.LIM.2", "Campaña fuera de rango permitido", "campana", Severity.ALERTA, "lgg.camp.lim"),
     _r("campana.CRU.1", "campana.CRU.2", "Múltiples campañas en el taladro", "campana", Severity.ADVERTENCIA, "lgg.camp.multi"),
 )
 

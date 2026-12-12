@@ -574,7 +574,8 @@ def test_sec21_to_25_dureza_agua_geotecnico_comentario_campana():
 
     assert _est_findings(_eval([_valid_est_row(campana="Campaña 2025")])) == []
     assert "est.campana.COD.1" in _codes(_eval([_valid_est_row(campana=1999)]))
-    assert "campana.LIM.2" in _codes(_eval([_valid_est_row(campana=2036)], op=Operation.EXCEL_REVIEW))
+    from app.core.campana_service import max_campana_year
+    assert "campana.LIM.2" in _codes(_eval([_valid_est_row(campana=max_campana_year() + 1)], op=Operation.EXCEL_REVIEW))
 
     # Multi-campana & diff LGG
     lggs = [_valid_lgg_run(de=0.0, a=1.5, campana=2025), _valid_lgg_run(de=1.5, a=3.0, campana=2025)]

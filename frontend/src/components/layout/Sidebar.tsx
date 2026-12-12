@@ -4,7 +4,6 @@ import {
   FileText,
   Share2,
   TrendingUp,
-  Settings,
   BarChart2,
   Moon,
   Sun,
@@ -66,7 +65,6 @@ export default function Sidebar({
     { id: 'reports_pdf', label: 'Reportes PDF', icon: FileText, category: 'REPORTES' },
     { id: 'reports_plt', label: 'Ensayos PLT', icon: BarChart2, category: 'ENSAYOS' },
     { id: 'revision', label: 'Carga para Revisión', icon: ShieldCheck, category: 'REVISION GENERAL' },
-    { id: 'config', label: 'Parámetros del Sistema', icon: Settings, category: 'CONFIGURACIÓN' },
   ];
 
   const categories = [
@@ -76,7 +74,6 @@ export default function Sidebar({
     'REPORTES',
     'ENSAYOS',
     'REVISION GENERAL',
-    'CONFIGURACIÓN',
   ];
 
   const activeName = activeTaladroObj?.name || selectedTaladro;
@@ -283,7 +280,7 @@ export default function Sidebar({
 
       {/* Footer */}
       <div className="p-3 border-t border-navy-800 text-xs text-slate-500 text-center font-medium bg-navy-950">
-        Logueo Geotécnico &copy; 2026
+        Logueo Geotécnico &copy; {new Date().getFullYear()}
       </div>
     </aside>
   );

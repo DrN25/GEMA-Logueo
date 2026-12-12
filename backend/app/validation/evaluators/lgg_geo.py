@@ -803,7 +803,7 @@ def eval_camp_obl(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCatalo
 def eval_camp_lim(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCatalogs, op: Operation, outcomes) -> EvaluatorResult:
     def check(row: LggPreparedRow, idx, rows, proj_idx, pol, rl, oper):
         if row.campana_status == FieldStatus.INVALID:
-            return [lgg_finding(rl, oper, row, f"Campaña inválida '{row.campana_raw}': se espera año entre 2000 y 2035.", valor_actual=row.campana_raw)], False
+            return [lgg_finding(rl, oper, row, f"Campaña inválida '{row.campana_raw}': se espera año válido (>= 2000).", valor_actual=row.campana_raw)], False
         return (), False
     return evaluate_lgg_rows(snap, rule, policy, op, check)
 

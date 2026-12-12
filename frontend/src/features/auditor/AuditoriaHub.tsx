@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Layers, Activity, BookOpen } from 'lucide-react';
 import BulkAuditor from './BulkAuditor';
 import PltBulkAuditor from './PltBulkAuditor';
-import AuditYearSelector, { ALL_AUDIT_YEARS } from './components/AuditYearSelector';
+import AuditYearSelector, { loadInitialAuditYears } from './components/AuditYearSelector';
 import ReglasCatalogoView from './components/ReglasCatalogoView';
 import SegmentedTabs from '../../components/ui/SegmentedTabs';
 import type { ProjectScope } from '../../utils/projectScope';
@@ -19,18 +19,7 @@ export default function AuditoriaHub({ apiBase, selectedProject = 'Todos' }: Aud
         return 'logueo';
     });
 
-    const [selectedYears, setSelectedYears] = useState<string[]>(() => {
-        const saved = localStorage.getItem('gema_selected_audit_years');
-        if (saved) {
-            try {
-                const parsed = JSON.parse(saved);
-                if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-            } catch {
-                // Fallback a todos los años si localStorage contiene JSON inválido
-            }
-        }
-        return ALL_AUDIT_YEARS;
-    });
+    const [selectedYears, setSelectedYears] = useState<string[]>(() => loadInitialAuditYears());
 
     useEffect(() => {
         localStorage.setItem('gema_logueo_active_audit_mode', auditMode);

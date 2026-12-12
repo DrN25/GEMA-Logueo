@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Tuple
 
+from app.core.campana_service import MIN_CAMPANA_YEAR, max_campana_year
 from app.validation.contracts import (
     FieldStatus,
     Operation,
@@ -81,9 +82,10 @@ def expected_frf(lrf_dec: Decimal) -> int:
 def parse_campana_year(raw: Any) -> Tuple[FieldStatus, Optional[int], bool]:
     """
     Parse campana into (FieldStatus, year_int_or_None, is_out_of_range_or_bad_format).
-    EMPTY: blank/whitespace/None/NaN/N/A; NO_DATA: -1; VALID: int in 2000..2035;
-    INVALID: malformed, decimal, or year outside [2000, 2035].
+    EMPTY: blank/whitespace/None/NaN/N/A; NO_DATA: -1; VALID: int in MIN_CAMPANA_YEAR..max_campana_year();
+    INVALID: malformed, decimal, or year outside [MIN_CAMPANA_YEAR, max_campana_year()].
     """
+    upper_year = max_campana_year()
     if raw is None:
         return FieldStatus.EMPTY, None, False
     if isinstance(raw, bool):
@@ -99,7 +101,7 @@ def parse_campana_year(raw: Any) -> Tuple[FieldStatus, Optional[int], bool]:
         if not f.is_integer():
             return FieldStatus.INVALID, None, True
         year = int(round(f))
-        if 2000 <= year <= 2035:
+        if MIN_CAMPANA_YEAR <= year <= upper_year:
             return FieldStatus.VALID, year, False
         return FieldStatus.INVALID, year, True
 
@@ -118,7 +120,7 @@ def parse_campana_year(raw: Any) -> Tuple[FieldStatus, Optional[int], bool]:
                 return FieldStatus.NO_DATA, None, False
             if dec == dec.to_integral_value():
                 year = int(dec)
-                if 2000 <= year <= 2035:
+                if MIN_CAMPANA_YEAR <= year <= upper_year:
                     return FieldStatus.VALID, year, False
                 return FieldStatus.INVALID, year, True
         except InvalidOperation:
@@ -126,7 +128,7 @@ def parse_campana_year(raw: Any) -> Tuple[FieldStatus, Optional[int], bool]:
         return FieldStatus.INVALID, None, True
 
     year = int(m.group(1))
-    if 2000 <= year <= 2035:
+    if MIN_CAMPANA_YEAR <= year <= upper_year:
         return FieldStatus.VALID, year, False
     return FieldStatus.INVALID, year, True
 

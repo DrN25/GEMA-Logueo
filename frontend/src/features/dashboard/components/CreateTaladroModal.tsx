@@ -1,8 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, Plus, X } from 'lucide-react';
 import type { Taladro } from '../../../types/taladro';
 import ProjectMismatchModal from '../../../components/common/ProjectMismatchModal';
 import PolicyInput from '../../../components/common/PolicyInput';
+import {
+  MIN_CAMPANA_YEAR,
+  extractCampanaYear,
+  getCurrentCalendarYear,
+  getMaxCampanaYear,
+  persistPreferredCampana,
+  resolveDefaultCreationCampana,
+} from '../../../utils/campanaUtils';
 import {
   PROJECT_ALL_OPTION,
   PROJECT_OPTIONS,
@@ -19,6 +27,7 @@ interface CreateTaladroModalProps {
   checkNameExists?: (name: string) => Promise<{ exists: boolean; proyecto?: string | null }>;
   availableCampanas: string[];
   formatCampanaLabel: (str: string) => string;
+  onRegisterCampana?: (yearOrName: string) => Promise<string | null>;
   onCreateTaladro: (newTaladro: Taladro) => void;
   onSwitchProjectScope?: (newScope: ProjectScope) => void;
   onClose: () => void;
@@ -37,6 +46,7 @@ export default function CreateTaladroModal({
   checkNameExists,
   availableCampanas,
   formatCampanaLabel,
+  onRegisterCampana,
   onCreateTaladro,
   onSwitchProjectScope,
   onClose,
@@ -48,7 +58,13 @@ export default function CreateTaladroModal({
   const [geologo, setGeologo] = useState('RD/RB');
   const [diametro, setDiametro] = useState('HQ3');
   const [inclinacion, setInclinacion] = useState(-60.0);
-  const [campana, setCampana] = useState(availableCampanas[0] || '2026');
+  const [campana, setCampana] = useState(() =>
+    resolveDefaultCreationCampana(availableCampanas)
+  );
+  const [showAddCampana, setShowAddCampana] = useState(false);
+  const [newCampanaYear, setNewCampanaYear] = useState(() => String(getCurrentCalendarYear() + 1));
+  const [campanaAddError, setCampanaAddError] = useState<string | null>(null);
+  const [addingCampana, setAddingCampana] = useState(false);
   const [turno, setTurno] = useState('D');
   const [remoteDupInfo, setRemoteDupInfo] = useState<{ name: string; proyecto?: string | null } | null>(null);
   const [isCheckingDup, setIsCheckingDup] = useState(false);
@@ -59,12 +75,38 @@ export default function CreateTaladroModal({
   useEffect(() => {
     if (isOpen && !wasOpenRef.current) {
       setProyecto(resolveDefaultCreationProject(selectedProject));
+      setCampana(resolveDefaultCreationCampana(availableCampanas));
+      setShowAddCampana(false);
+      setCampanaAddError(null);
       setRemoteDupInfo(null);
       setPendingMismatchTaladro(null);
       setPendingProjectChange(null);
     }
     wasOpenRef.current = isOpen;
-  }, [isOpen, selectedProject]);
+  }, [isOpen, selectedProject, availableCampanas]);
+
+  const handleAddCampanaYear = async () => {
+    const parsedYear = extractCampanaYear(newCampanaYear);
+    const maxYear = getMaxCampanaYear();
+    if (parsedYear === null) {
+      setCampanaAddError(`Año inválido (${MIN_CAMPANA_YEAR}–${maxYear}).`);
+      return;
+    }
+    setCampanaAddError(null);
+    setAddingCampana(true);
+    try {
+      const created = onRegisterCampana
+        ? await onRegisterCampana(String(parsedYear))
+        : `Campaña ${parsedYear}`;
+      if (created) {
+        setCampana(created);
+        persistPreferredCampana(created);
+      }
+      setShowAddCampana(false);
+    } finally {
+      setAddingCampana(false);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -100,6 +142,7 @@ export default function CreateTaladroModal({
   });
 
   const finalizeCreate = (payload: Taladro, newScope?: ProjectScope) => {
+    persistPreferredCampana(payload.campana);
     if (newScope && onSwitchProjectScope) {
       onSwitchProjectScope(newScope);
     }
@@ -278,12 +321,28 @@ export default function CreateTaladroModal({
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-xs font-black text-slate-400 uppercase tracking-wider block">
-                  Campaña
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-black text-slate-400 uppercase tracking-wider block">
+                    Campaña
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAddCampana((prev) => !prev);
+                      setCampanaAddError(null);
+                    }}
+                    title="Registrar nuevo año de campaña en el catálogo"
+                    className="inline-flex items-center gap-0.5 text-[11px] font-bold text-cyan-400 hover:text-cyan-300 cursor-pointer"
+                  >
+                    <Plus size={11} /> Año
+                  </button>
+                </div>
                 <select
                   value={campana}
-                  onChange={(e) => setCampana(e.target.value)}
+                  onChange={(e) => {
+                    setCampana(e.target.value);
+                    persistPreferredCampana(e.target.value);
+                  }}
                   className="w-full bg-navy-950 border border-navy-800 rounded-lg px-2 py-2 text-slate-100 text-xs focus:outline-none focus:ring-1 focus:ring-cyan-500 font-semibold"
                 >
                   {availableCampanas.map((c) => (
@@ -292,6 +351,35 @@ export default function CreateTaladroModal({
                     </option>
                   ))}
                 </select>
+                {showAddCampana && (
+                  <div className="pt-1 space-y-1">
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={4}
+                        value={newCampanaYear}
+                        onChange={(e) => {
+                          setNewCampanaYear(e.target.value.replace(/\D/g, '').slice(0, 4));
+                          setCampanaAddError(null);
+                        }}
+                        placeholder={String(getCurrentCalendarYear() + 1)}
+                        className="w-20 bg-navy-950 border border-cyan-500/40 rounded px-2 py-1 text-slate-100 text-xs font-mono font-bold focus:outline-none focus:ring-1 focus:ring-cyan-500"
+                      />
+                      <button
+                        type="button"
+                        disabled={addingCampana}
+                        onClick={() => void handleAddCampanaYear()}
+                        className="px-2 py-1 rounded bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/25 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                      >
+                        {addingCampana ? '...' : 'Agregar'}
+                      </button>
+                    </div>
+                    {campanaAddError && (
+                      <p className="text-[11px] font-semibold text-red-400">{campanaAddError}</p>
+                    )}
+                  </div>
+                )}
               </div>
               <div className="space-y-1">
                 <label className="text-xs font-black text-slate-400 uppercase tracking-wider block">

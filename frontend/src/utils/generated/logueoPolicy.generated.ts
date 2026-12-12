@@ -2395,7 +2395,7 @@ export const LOGUEO_POLICY = {
   "thresholds": {
     "max_run_length_m": 1.6,
     "campaign_min_year": 2000,
-    "campaign_max_year": 2035,
+    "campaign_max_year": 2099,
     "max_geologist_len": 25
   },
   "field_specs": {
@@ -2625,7 +2625,7 @@ export const LOGUEO_POLICY = {
         "decimals": 0,
         "int_digits": 4,
         "min": 2000,
-        "max": 2035,
+        "max": 2099,
         "allow_minus_one": false,
         "mandatory": true,
         "strict_int": true
@@ -2827,7 +2827,7 @@ export const LOGUEO_POLICY = {
         "decimals": 0,
         "int_digits": 4,
         "min": 2000,
-        "max": 2035,
+        "max": 2099,
         "allow_minus_one": false,
         "mandatory": true,
         "strict_int": true
@@ -2873,7 +2873,7 @@ export const LOGUEO_POLICY = {
         "decimals": 0,
         "int_digits": 4,
         "min": 2000,
-        "max": 2035,
+        "max": 2099,
         "allow_minus_one": false,
         "mandatory": true,
         "strict_int": true

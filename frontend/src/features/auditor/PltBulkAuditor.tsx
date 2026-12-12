@@ -10,7 +10,7 @@ import PltKpiMetrics from './components/PltKpiMetrics';
 import PltConsolidatedDeviations from './components/PltConsolidatedDeviations';
 import PltDistributionBreakdown from './components/PltDistributionBreakdown';
 import PltAnomaliesViewer from './components/PltAnomaliesViewer';
-import AuditYearSelector, { ALL_AUDIT_YEARS } from './components/AuditYearSelector';
+import AuditYearSelector, { ALL_AUDIT_YEARS, loadInitialAuditYears } from './components/AuditYearSelector';
 import SectionHeader from '../../components/ui/SectionHeader';
 import { PROJECT_ALL_OPTION, type ProjectScope } from '../../utils/projectScope';
 
@@ -27,16 +27,7 @@ export default function PltBulkAuditor({
     onSelectedYearsChange,
     selectedProject = PROJECT_ALL_OPTION
 }: PltBulkAuditorProps) {
-    const [internalYears, setInternalYears] = useState<string[]>(() => {
-        const saved = localStorage.getItem('gema_selected_audit_years');
-        if (saved) {
-            try {
-                const parsed = JSON.parse(saved);
-                if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-            } catch {}
-        }
-        return ALL_AUDIT_YEARS;
-    });
+    const [internalYears, setInternalYears] = useState<string[]>(() => loadInitialAuditYears());
 
     const activeYears = propSelectedYears !== undefined ? propSelectedYears : internalYears;
     const setActiveYears = (years: string[]) => {

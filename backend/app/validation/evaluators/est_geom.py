@@ -333,7 +333,7 @@ def eval_camp_obl(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCatalo
 def eval_camp_lim(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCatalogs, op: Operation, outcomes) -> EvaluatorResult:
     def check(row: EstPreparedRow, idx: int, ctx: EstContext, pol: PolicyCatalogs, rl: RuleSpec, oper: Operation):
         if row.campana_status == FieldStatus.INVALID:
-            return [est_finding(rl, oper, row, f"Campaña inválida '{row.campana_raw}': se espera año entre 2000 y 2035.", valor_actual=row.campana_raw)], False
+            return [est_finding(rl, oper, row, f"Campaña inválida '{row.campana_raw}': se espera año válido (>= 2000).", valor_actual=row.campana_raw)], False
         return (), False
     return evaluate_est_rows(snap, rule, policy, op, check)
 

@@ -13,7 +13,7 @@ import KpiMetrics from './components/KpiMetrics';
 import ConsolidatedDeviations from './components/ConsolidatedDeviations';
 import DistributionBreakdown from './components/DistributionBreakdown';
 import AnomaliesViewer from './components/AnomaliesViewer';
-import AuditYearSelector, { ALL_AUDIT_YEARS } from './components/AuditYearSelector';
+import AuditYearSelector, { ALL_AUDIT_YEARS, loadInitialAuditYears } from './components/AuditYearSelector';
 
 interface BulkAuditorProps {
   apiBase: string;
@@ -67,16 +67,7 @@ export default function BulkAuditor({
   const [filterSearch, setFilterSearch] = useState<string>('');
 
   // Interactive filters
-  const [internalYears, setInternalYears] = useState<string[]>(() => {
-    const saved = localStorage.getItem('gema_selected_audit_years');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      } catch {}
-    }
-    return ALL_AUDIT_YEARS;
-  });
+  const [internalYears, setInternalYears] = useState<string[]>(() => loadInitialAuditYears());
 
   const selectedYears = propSelectedYears !== undefined ? propSelectedYears : internalYears;
   const setSelectedYears = (years: string[]) => {

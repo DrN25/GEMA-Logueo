@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 from app.schemas import TaladroSchema, CorridaSchema, SurveySchema, DiscontinuidadSchema, EnsayoPltSchema
 from app.database import get_db
 from app import models
+from app.core.campana_service import current_calendar_year
 from app.core.migration_service import GemaMigrationEngine
 from app.core.projects import (
     CANONICAL_PROJECTS,
@@ -636,7 +637,7 @@ def save_taladro(
 
             # 1. Guardar Sondaje y Collar (Soporta fallback de proyectados internos)
             sondaje_id = engine.migrate_sondaje_collar(taladro.dict())
-            campana_id = engine.resolve_campana(taladro.campana or "2020")
+            campana_id = engine.resolve_campana(taladro.campana or str(current_calendar_year()))
             geotecnico_id = engine.resolve_geotecnico(taladro.geologo or "RD/RB")
 
             # 2. Guardar Surveys / Trayectorias
