@@ -13,8 +13,15 @@ import {
   CheckCircle2,
   AlertCircle,
   ChevronRight,
+  Layers,
   X
 } from 'lucide-react';
+import {
+  PROJECT_ALL_OPTION,
+  PROJECT_SELECTOR_OPTIONS,
+  normalizeProjectScope,
+  type ProjectScope,
+} from '../../utils/projectScope';
 
 interface SidebarProps {
   currentView: string;
@@ -31,6 +38,8 @@ interface SidebarProps {
   hasUnsavedChanges?: boolean;
   onClearActiveTaladro?: () => void;
   onCloseMobile?: () => void;
+  selectedProject: ProjectScope;
+  onProjectChange: (project: ProjectScope) => void;
 }
 
 export default function Sidebar({
@@ -42,6 +51,8 @@ export default function Sidebar({
   activeTaladroObj,
   hasUnsavedChanges = false,
   onCloseMobile,
+  selectedProject,
+  onProjectChange,
 }: SidebarProps) {
   // Mantener 100% de los nombres de secciones y categorías originales
   const menuItems = [
@@ -234,6 +245,41 @@ export default function Sidebar({
           );
         })}
       </nav>
+
+      {/* Selector de Proyecto Activo (barra inferior izquierda) */}
+      <div className="px-3.5 py-3 border-t border-navy-800 bg-navy-950/90 space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <label
+            htmlFor="sidebar-project-selector"
+            className="text-xs font-black text-slate-400 uppercase tracking-wider flex items-center gap-1.5"
+          >
+            <Layers size={13} className="text-cyan-400 shrink-0" />
+            <span>Proyecto</span>
+          </label>
+          <span
+            className={`text-xs font-bold px-2 py-0.5 rounded-full border ${
+              selectedProject === PROJECT_ALL_OPTION
+                ? 'bg-navy-900 border-navy-800 text-slate-400'
+                : 'bg-cyan-500/10 border-cyan-500/35 text-cyan-300'
+            }`}
+          >
+            {selectedProject === PROJECT_ALL_OPTION ? 'Global' : 'Filtrado'}
+          </span>
+        </div>
+        <select
+          id="sidebar-project-selector"
+          aria-label="Seleccionar proyecto activo"
+          value={selectedProject}
+          onChange={(e) => onProjectChange(normalizeProjectScope(e.target.value))}
+          className="w-full bg-navy-900 hover:bg-navy-850 border border-navy-800 focus:border-cyan-500/50 rounded-lg px-2.5 py-2 text-xs font-bold text-slate-100 focus:outline-none focus:ring-1 focus:ring-cyan-500/30 cursor-pointer transition-colors"
+        >
+          {PROJECT_SELECTOR_OPTIONS.map((proj) => (
+            <option key={proj} value={proj}>
+              {proj === PROJECT_ALL_OPTION ? 'Todos (3 proyectos)' : proj}
+            </option>
+          ))}
+        </select>
+      </div>
 
       {/* Footer */}
       <div className="p-3 border-t border-navy-800 text-xs text-slate-500 text-center font-medium bg-navy-950">

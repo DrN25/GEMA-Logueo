@@ -23,6 +23,12 @@ import {
 import type { PendingTaladroSummary } from '../../utils/taladroRegistry';
 import { TALADRO_SOURCE_LABELS } from '../../utils/taladroRegistry';
 import CreateTaladroModal from './components/CreateTaladroModal';
+import {
+  PROJECT_ALL_OPTION,
+  PROJECT_OPTIONS,
+  getProjectBadgeClass,
+  type ProjectScope,
+} from '../../utils/projectScope';
 
 export interface TaladroSummary {
   name: string;
@@ -53,6 +59,7 @@ interface DashboardProps {
   totalFiltered: number;
   totalPages: number;
   loading: boolean;
+  kpisLoading?: boolean;
   searchTerm: string;
   isGlobalSearch: boolean;
   activeDateRange: string;
@@ -65,6 +72,9 @@ interface DashboardProps {
   onFilterChange: (filters: { dateRange?: string }) => void;
   onAdvancedFiltersChange: (filters: { proyecto: string; geologo: string; diametro: string }) => void;
   advancedFilters: { proyecto: string; geologo: string; diametro: string };
+  selectedProject: ProjectScope;
+  onSwitchProjectScope: (newScope: ProjectScope) => void;
+  checkNameExists?: (name: string) => Promise<{ exists: boolean; proyecto?: string | null }>;
   onSelectTaladro: (name: string) => void;
   onCreateTaladro: (newTaladro: any) => void;
   onDeleteTaladro: (name: string) => void;
@@ -83,6 +93,7 @@ export default function Dashboard({
   totalFiltered,
   totalPages,
   loading,
+  kpisLoading = false,
   searchTerm,
   isGlobalSearch,
   activeDateRange,
@@ -95,6 +106,9 @@ export default function Dashboard({
   onFilterChange,
   onAdvancedFiltersChange,
   advancedFilters,
+  selectedProject,
+  onSwitchProjectScope,
+  checkNameExists,
   onSelectTaladro,
   onCreateTaladro,
   onDeleteTaladro,
@@ -137,16 +151,20 @@ export default function Dashboard({
   const [advGeologoInput, setAdvGeologoInput] = useState(advancedFilters.geologo);
   const [advDiametroInput, setAdvDiametroInput] = useState(advancedFilters.diametro);
 
+  useEffect(() => {
+    setAdvProyectoInput(selectedProject === PROJECT_ALL_OPTION ? advancedFilters.proyecto : selectedProject);
+  }, [selectedProject, advancedFilters.proyecto]);
+
   const applyAdvancedFilters = () => {
     onAdvancedFiltersChange({
-      proyecto: advProyectoInput,
+      proyecto: selectedProject === PROJECT_ALL_OPTION ? advProyectoInput : '',
       geologo: advGeologoInput,
       diametro: advDiametroInput
     });
   };
 
   const clearAdvancedFilters = () => {
-    setAdvProyectoInput('');
+    setAdvProyectoInput(selectedProject === PROJECT_ALL_OPTION ? '' : selectedProject);
     setAdvGeologoInput('');
     setAdvDiametroInput('');
     onAdvancedFiltersChange({ proyecto: '', geologo: '', diametro: '' });
@@ -167,18 +185,25 @@ export default function Dashboard({
           activeDateRange === 'ano' ? 'Este año' : 'Todo';
 
   const totalGlobal = kpis?.total_taladros || taladros.length;
-  const kpiSubset = totalFiltered !== totalGlobal
-    ? `Sobre ${totalFiltered.toLocaleString()} sondajes de ${totalGlobal.toLocaleString()} totales`
-    : `Total: ${totalGlobal.toLocaleString()} sondajes`;
+  const kpiSubset = kpisLoading
+    ? 'Actualizando métricas...'
+    : totalFiltered !== totalGlobal
+      ? `Sobre ${totalFiltered.toLocaleString()} sondajes de ${totalGlobal.toLocaleString()} totales`
+      : `Total: ${totalGlobal.toLocaleString()} sondajes`;
 
   return (
     <div className="space-y-6 select-none w-full animate-fade-in text-left">
       {/* Header Banner */}
       <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
         <div>
-          <h2 className="text-xl font-black text-slate-100 tracking-wide flex items-center gap-2">
+          <h2 className="text-xl font-black text-slate-100 tracking-wide flex flex-wrap items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.8)]" />
             <span>Panel de Control de Logueo Geotécnico de Sondajes</span>
+            {selectedProject !== PROJECT_ALL_OPTION && (
+              <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${getProjectBadgeClass(selectedProject)}`}>
+                {selectedProject}
+              </span>
+            )}
           </h2>
           <p className="text-slate-400 text-xs mt-1 font-semibold">{kpiSubset}</p>
         </div>
@@ -226,16 +251,30 @@ export default function Dashboard({
         <div className="mt-3 p-4 bg-navy-950/40 border border-navy-800 rounded-xl grid grid-cols-2 md:grid-cols-4 gap-3">
           <div className="space-y-1">
             <label className="text-xs font-black text-slate-500 uppercase tracking-wider block">Proyecto</label>
-            <input
-              type="text"
-              placeholder="Proyecto A, B..."
-              value={advProyectoInput}
-              onChange={(e) => setAdvProyectoInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') applyAdvancedFilters();
+            <select
+              value={selectedProject !== PROJECT_ALL_OPTION ? selectedProject : advProyectoInput}
+              disabled={selectedProject !== PROJECT_ALL_OPTION}
+              onChange={(e) => {
+                const nextP = e.target.value;
+                setAdvProyectoInput(nextP);
+                onAdvancedFiltersChange({
+                  proyecto: nextP,
+                  geologo: advGeologoInput,
+                  diametro: advDiametroInput
+                });
               }}
-              className="w-full bg-navy-950 border border-navy-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-cyan-500"
-            />
+              title={
+                selectedProject !== PROJECT_ALL_OPTION
+                  ? 'Filtro controlado por el selector de proyecto de la barra lateral'
+                  : 'Filtrar taladros por proyecto'
+              }
+              className="w-full bg-navy-950 border border-navy-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-cyan-500 disabled:opacity-70 disabled:cursor-not-allowed font-semibold"
+            >
+              <option value="">Todos</option>
+              {PROJECT_OPTIONS.map((p) => (
+                <option key={p} value={p}>{p}</option>
+              ))}
+            </select>
           </div>
           <div className="space-y-1">
             <label className="text-xs font-black text-slate-500 uppercase tracking-wider block">Geólogo</label>
@@ -302,7 +341,9 @@ export default function Dashboard({
         <div className="glass-panel p-4 rounded-xl border border-navy-800 bg-navy-950/20 flex items-center justify-between shadow-lg">
           <div className="space-y-1 min-w-0">
             <span className="text-xs font-black text-slate-500 uppercase tracking-widest block">Total Taladros</span>
-            <span className="text-xl font-black text-slate-100 block">{(kpis?.total_taladros ?? totalFiltered).toLocaleString()}</span>
+            <span className="text-xl font-black text-slate-100 block">
+              {kpisLoading ? '...' : (kpis?.total_taladros ?? totalFiltered).toLocaleString()}
+            </span>
             <span className="text-xs font-bold text-slate-400 block leading-none truncate">{kpiSubset}</span>
           </div>
           <LayoutGrid size={20} className="text-cyan-500/40 shrink-0 ml-1" />
@@ -615,15 +656,25 @@ export default function Dashboard({
                       <button
                         type="button"
                         onClick={() => {
+                          if (selectedProject !== PROJECT_ALL_OPTION) return;
                           const proj = t.proyecto || '';
+                          if (!proj) return;
                           const next = advancedFilters.proyecto === proj ? '' : proj;
                           setAdvProyectoInput(next);
                           onAdvancedFiltersChange({ ...advancedFilters, proyecto: next });
                         }}
-                        title="Clic para filtrar por este proyecto"
-                        className="px-2 py-0.5 rounded-md text-xs font-semibold bg-navy-900/70 border border-navy-800 text-slate-300 hover:border-cyan-500/50 hover:text-cyan-400 transition-colors cursor-pointer"
+                        title={
+                          selectedProject !== PROJECT_ALL_OPTION
+                            ? `Proyecto activo: ${selectedProject}`
+                            : 'Clic para filtrar por este proyecto'
+                        }
+                        className={`px-2 py-0.5 rounded-md text-xs font-semibold border transition-colors ${getProjectBadgeClass(t.proyecto)} ${
+                          selectedProject === PROJECT_ALL_OPTION
+                            ? 'hover:brightness-110 cursor-pointer'
+                            : 'cursor-default'
+                        }`}
                       >
-                        {t.proyecto || 'Proyecto A'}
+                        {t.proyecto || '—'}
                       </button>
                     </td>
                     <td className="py-2.5 px-4 text-center text-slate-300 font-bold">
@@ -770,10 +821,13 @@ export default function Dashboard({
 
       <CreateTaladroModal
         isOpen={showModal}
+        selectedProject={selectedProject}
         existingNames={taladros.map((t) => t.name)}
+        checkNameExists={checkNameExists}
         availableCampanas={availableCampanas}
         formatCampanaLabel={formatCampanaLabel}
         onCreateTaladro={onCreateTaladro}
+        onSwitchProjectScope={onSwitchProjectScope}
         onClose={() => setShowModal(false)}
       />
     </div>

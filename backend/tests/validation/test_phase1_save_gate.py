@@ -104,10 +104,10 @@ class _FakeMigrationEngine:
     def migrate_surveys(self, sondaje_id, surveys):
         return None
 
-    def migrate_corridas_and_calculate_rmr(self, sondaje_id, campana_id, geotecnico_id, corridas):
+    def migrate_corridas_and_calculate_rmr(self, sondaje_id, campana_id, geotecnico_id, corridas, proyecto=None):
         return None
 
-    def migrate_discontinuidades(self, sondaje_id, campana_id, geotecnico_id, discontinuidades):
+    def migrate_discontinuidades(self, sondaje_id, campana_id, geotecnico_id, discontinuidades, proyecto=None):
         return None
 
     def migrate_ensayos_plt(self, sondaje_id, campana_id, ensayos):

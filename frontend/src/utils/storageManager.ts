@@ -50,6 +50,7 @@ export const getUnsavedStorageKey = () => KEY_UNSAVED;
 const GLOBAL_KEYS = new Set([
   'geolog_active_view',
   'geolog_active_taladro_name',
+  'geolog_selected_project',
   'geolog_dashboard_page',
   'geolog_dashboard_pagesize',
   'geolog_dashboard_date_range',

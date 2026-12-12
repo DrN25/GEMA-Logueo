@@ -15,14 +15,26 @@ import SectionHeader from '../../components/ui/SectionHeader';
 import SegmentedTabs from '../../components/ui/SegmentedTabs';
 import { FullscreenButton, FullscreenModal } from '../../components/ui/FullscreenModal';
 import { LithologyTag } from '../../components/ui/LithologyTag';
+import {
+  PROJECT_ALL_OPTION,
+  buildProjectScopeHeaders,
+  getProjectBadgeClass,
+  taladroMatchesProjectScope,
+  type ProjectScope,
+} from '../../utils/projectScope';
 
 interface Props {
-  activeTaladro: { name: string; corridas: Corrida[]; nivel_freatico?: number; [key: string]: any } | null;
+  activeTaladro: { name: string; proyecto?: string; corridas: Corrida[]; nivel_freatico?: number; [key: string]: any } | null;
   taladros: TaladroSummary[];
   onSelectTaladro: (name: string) => void;
+  selectedProject?: ProjectScope;
 }
 
-export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Props) {
+export default function RqdDashboard({
+  activeTaladro,
+  taladros: _taladros,
+  selectedProject = PROJECT_ALL_OPTION,
+}: Props) {
   const darkMode = useIsDarkMode();
   // Pestaña activa por defecto: correlaciones (Priest & Bieniawski)
   const [activeTab, setActiveTab] = useState<'correlaciones' | 'propuesta' | 'lito_rqd' | 'nivel_rqd'>('correlaciones');
@@ -51,13 +63,28 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
   }, []);
 
   useEffect(() => {
+    hasInitialized.current = false;
+    setSelectedDrills(new Set());
+    setSelectedLitos(new Set());
+    const controller = new AbortController();
+    let cancelled = false;
+
     const fetchAllData = async () => {
       const API_BASE = (import.meta as any).env?.VITE_API_BASE || "";
       setLoadingAll(true);
       try {
-        const res = await fetch(`${API_BASE}/api/dashboard/rqd-summary`);
+        const query =
+          selectedProject !== PROJECT_ALL_OPTION
+            ? `?proyecto=${encodeURIComponent(selectedProject)}`
+            : '';
+        const res = await fetch(`${API_BASE}/api/dashboard/rqd-summary${query}`, {
+          headers: buildProjectScopeHeaders(selectedProject),
+          signal: controller.signal,
+        });
+        if (cancelled) return;
         if (res.ok) {
           const data = await res.json();
+          if (cancelled) return;
           const pts = data.points_rqd_esp || [];
           const list = data.taladros || [];
           setAllPoints(pts);
@@ -71,8 +98,10 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
         } else {
           throw new Error();
         }
-      } catch {
-        const summaries: TaladroSummary[] = JSON.parse(localStorage.getItem('geolog_taladros_summaries') || '[]');
+      } catch (e: any) {
+        if (e?.name === 'AbortError' || cancelled) return;
+        const summaries: TaladroSummary[] = JSON.parse(localStorage.getItem('geolog_taladros_summaries') || '[]')
+          .filter((s: TaladroSummary) => taladroMatchesProjectScope(s.proyecto, selectedProject));
         const pts: DashPoint[] = [];
         const infos: any[] = [];
         for (const s of summaries) {
@@ -101,12 +130,18 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
           hasInitialized.current = true;
         }
       } finally {
-        setLoadingAll(false);
+        if (!cancelled) setLoadingAll(false);
       }
     };
-    fetchAllData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const timer = setTimeout(() => {
+      if (!cancelled) void fetchAllData();
+    }, 120);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [selectedProject]);
 
   const toggleDrill = useCallback((name: string) => {
     setSelectedDrills(prev => {
@@ -128,19 +163,24 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
     setSelectedDrills(new Set([name]));
   }, []);
 
+  const activeTaladroInScope = useMemo(() => {
+    if (!activeTaladro) return null;
+    return taladroMatchesProjectScope(activeTaladro.proyecto, selectedProject) ? activeTaladro : null;
+  }, [activeTaladro, selectedProject]);
+
   const activePoints = useMemo(() => {
-    return activeTaladro ? computePointsFromCorridas(activeTaladro.corridas, activeTaladro.name) : [];
-  }, [activeTaladro]);
+    return activeTaladroInScope ? computePointsFromCorridas(activeTaladroInScope.corridas, activeTaladroInScope.name) : [];
+  }, [activeTaladroInScope]);
 
   const visiblePoints = useMemo(() => {
-    const merged = activeTaladro
-      ? [...allPoints.filter(p => p.taladro !== activeTaladro.name), ...activePoints]
+    const merged = activeTaladroInScope
+      ? [...allPoints.filter(p => p.taladro !== activeTaladroInScope.name), ...activePoints]
       : allPoints;
 
     return deferredSelected.size === 0
       ? merged
       : merged.filter(p => deferredSelected.has(p.taladro));
-  }, [allPoints, activePoints, deferredSelected, activeTaladro]);
+  }, [allPoints, activePoints, deferredSelected, activeTaladroInScope]);
 
   const litoTagCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -409,8 +449,8 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
   }, [visiblePoints]);
 
   const drillNames = useMemo(() => {
-    return Array.from(new Set([...allPoints.map(p => p.taladro), ...(activeTaladro ? [activeTaladro.name] : [])])).sort();
-  }, [allPoints, activeTaladro]);
+    return Array.from(new Set([...allPoints.map(p => p.taladro), ...(activeTaladroInScope ? [activeTaladroInScope.name] : [])])).sort();
+  }, [allPoints, activeTaladroInScope]);
 
   const isAllSelected = deferredSelected.size === 0;
 
@@ -453,6 +493,11 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
         icon={<BarChart2 size={18} />}
         title="Validación de Espaciamiento RQD% - FF/1m"
         subtitle="Visualizaciones geomecánicas interactivas para validación de datos espaciales y clasificaciones RMR"
+        badge={
+          <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${getProjectBadgeClass(selectedProject)}`}>
+            {selectedProject === PROJECT_ALL_OPTION ? 'Todos los proyectos' : selectedProject}
+          </span>
+        }
         actions={
           <SegmentedTabs
             activeTab={activeTab}

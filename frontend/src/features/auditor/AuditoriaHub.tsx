@@ -5,12 +5,14 @@ import PltBulkAuditor from './PltBulkAuditor';
 import AuditYearSelector, { ALL_AUDIT_YEARS } from './components/AuditYearSelector';
 import ReglasCatalogoView from './components/ReglasCatalogoView';
 import SegmentedTabs from '../../components/ui/SegmentedTabs';
+import type { ProjectScope } from '../../utils/projectScope';
 
 interface AuditoriaHubProps {
     apiBase: string;
+    selectedProject?: ProjectScope;
 }
 
-export default function AuditoriaHub({ apiBase }: AuditoriaHubProps) {
+export default function AuditoriaHub({ apiBase, selectedProject = 'Todos' }: AuditoriaHubProps) {
     const [auditMode, setAuditMode] = useState<'logueo' | 'plt' | 'reglas'>(() => {
         const saved = localStorage.getItem('gema_logueo_active_audit_mode');
         if (saved === 'logueo' || saved === 'plt' || saved === 'reglas') return saved;
@@ -96,6 +98,7 @@ export default function AuditoriaHub({ apiBase }: AuditoriaHubProps) {
                         apiBase={apiBase}
                         selectedYears={selectedYears}
                         onSelectedYearsChange={setSelectedYears}
+                        selectedProject={selectedProject}
                     />
                 ) : (
                     <ReglasCatalogoView

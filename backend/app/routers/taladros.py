@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta
 from fastapi import APIRouter, Body, HTTPException, Depends, Query
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import func, case
 from sqlalchemy.exc import IntegrityError
 from typing import Any, Dict, List, Optional
 
@@ -12,6 +12,13 @@ from app.schemas import TaladroSchema, CorridaSchema, SurveySchema, Discontinuid
 from app.database import get_db
 from app import models
 from app.core.migration_service import GemaMigrationEngine
+from app.core.projects import (
+    CANONICAL_PROJECTS,
+    apply_project_filter,
+    normalize_concrete_project,
+    projects_match,
+    resolve_request_project_scope,
+)
 from app.validation.adapters.payload_adapter import snapshot_from_payload
 from app.validation.contracts import Operation
 from app.validation.service import ValidationService, get_validation_service
@@ -96,7 +103,7 @@ def get_dashboard_stats(
     fecha_hasta: Optional[str] = Query(None, description="YYYY-MM-DD"),
     q: Optional[str] = Query(None, description="Buscar por código de sondaje"),
     search_global: bool = Query(False, description="Ignorar filtro de fecha"),
-    proyecto: Optional[str] = Query(None),
+    project_scope: Optional[str] = Depends(resolve_request_project_scope),
     geologo: Optional[str] = Query(None),
     diametro: Optional[str] = Query(None),
     db: Session = Depends(get_db),
@@ -126,8 +133,7 @@ def get_dashboard_stats(
 
         if q and q.strip():
             sondaje_q = sondaje_q.filter(models.Sondaje.CodigoSondaje.ilike(f"%{q.strip()}%"))
-        if proyecto and proyecto.strip():
-            sondaje_q = sondaje_q.filter(models.Sondaje.Proyecto.ilike(f"%{proyecto.strip()}%"))
+        sondaje_q = apply_project_filter(sondaje_q, models.Sondaje.Proyecto, project_scope)
         if geologo and geologo.strip():
             sondaje_q = sondaje_q.filter(models.Sondaje.Geotecnico.ilike(f"%{geologo.strip()}%"))
         if diametro and diametro.strip():
@@ -135,29 +141,30 @@ def get_dashboard_stats(
 
         total_sondajes = sondaje_q.count()
 
-        lgg_q = db.query(models.LogueoGeotecnicoGeneral).filter(
-            models.LogueoGeotecnicoGeneral.SondajeID.in_(sondaje_q)
-        )
-
-        # Perforación acumulada total y perforación de HOY (del subconjunto filtrado)
-        perf_total_raw = db.query(
-            func.sum(models.LogueoGeotecnicoGeneral.IntervaloA - models.LogueoGeotecnicoGeneral.IntervaloDe)
-        ).filter(
-            models.LogueoGeotecnicoGeneral.SondajeID.in_(sondaje_q)
-        ).scalar()
-        perf_total = float(perf_total_raw) if perf_total_raw is not None else 0.0
-
         today_start = datetime.combine(date.today(), datetime.min.time())
         today_end = datetime.combine(date.today(), datetime.max.time())
 
-        perf_hoy_raw = db.query(
-            func.sum(models.LogueoGeotecnicoGeneral.IntervaloA - models.LogueoGeotecnicoGeneral.IntervaloDe)
+        # Agregado único LGG (reduce 3 roundtrips SQL a 1 consulta)
+        lgg_agg_row = db.query(
+            func.sum(models.LogueoGeotecnicoGeneral.IntervaloA - models.LogueoGeotecnicoGeneral.IntervaloDe),
+            func.sum(
+                case(
+                    (
+                        (models.LogueoGeotecnicoGeneral.FechaRegistro >= today_start)
+                        & (models.LogueoGeotecnicoGeneral.FechaRegistro <= today_end),
+                        models.LogueoGeotecnicoGeneral.IntervaloA - models.LogueoGeotecnicoGeneral.IntervaloDe,
+                    ),
+                    else_=0.0,
+                )
+            ),
+            func.sum(models.LogueoGeotecnicoGeneral.SumaFragmentos10cm),
         ).filter(
-            models.LogueoGeotecnicoGeneral.SondajeID.in_(sondaje_q),
-            models.LogueoGeotecnicoGeneral.FechaRegistro >= today_start,
-            models.LogueoGeotecnicoGeneral.FechaRegistro <= today_end
-        ).scalar()
-        perf_hoy = float(perf_hoy_raw) if perf_hoy_raw is not None else 0.0
+            models.LogueoGeotecnicoGeneral.SondajeID.in_(sondaje_q)
+        ).one()
+
+        perf_total = float(lgg_agg_row[0]) if lgg_agg_row[0] is not None else 0.0
+        perf_hoy = float(lgg_agg_row[1]) if lgg_agg_row[1] is not None else 0.0
+        tot_rqd_m = float(lgg_agg_row[2]) if lgg_agg_row[2] is not None else 0.0
 
         # RMR89 Promedio (del subconjunto filtrado)
         rmr_avg_raw = db.query(func.avg(models.ValidacionRMR.RMR89_Total)).filter(
@@ -167,18 +174,14 @@ def get_dashboard_stats(
 
         # RQD % Promedio: Suma(Fragmentos>=10cm) / Suma(Avance) * 100
         rqd_avg = 0.0
-        tot_rqd_m_raw = db.query(func.sum(models.LogueoGeotecnicoGeneral.SumaFragmentos10cm)).filter(
-            models.LogueoGeotecnicoGeneral.SondajeID.in_(sondaje_q)
-        ).scalar()
-        tot_rqd_m = float(tot_rqd_m_raw) if tot_rqd_m_raw is not None else 0.0
         if perf_total > 0.0:
             rqd_avg = min(100.0, max(0.0, (tot_rqd_m / perf_total) * 100.0))
 
         # Geólogo / Mapeador más reciente (del subconjunto filtrado)
-        last_sondaje = db.query(models.Sondaje).filter(
-            models.Sondaje.SondajeID.in_(sondaje_q)
-        ).order_by(models.Sondaje.FechaRegistro.desc()).first()
-        last_geologo = last_sondaje.Geotecnico if last_sondaje and last_sondaje.Geotecnico else "RD/RB"
+        last_geo_row = sondaje_q.with_entities(models.Sondaje.Geotecnico).order_by(
+            models.Sondaje.FechaRegistro.desc()
+        ).first()
+        last_geologo = last_geo_row[0] if last_geo_row and last_geo_row[0] else "RD/RB"
 
         return {
             "total_taladros": total_sondajes,
@@ -207,7 +210,7 @@ def list_taladros(
     fecha_hasta: Optional[str] = Query(None, description="YYYY-MM-DD"),
     q: Optional[str] = Query(None, description="Buscar por código de sondaje"),
     search_global: bool = Query(False, description="Ignorar filtro de fecha y buscar en todo el historial"),
-    proyecto: Optional[str] = Query(None),
+    project_scope: Optional[str] = Depends(resolve_request_project_scope),
     geologo: Optional[str] = Query(None),
     diametro: Optional[str] = Query(None),
     db: Session = Depends(get_db),
@@ -262,8 +265,7 @@ def list_taladros(
         if q and q.strip():
             query = query.filter(models.Sondaje.CodigoSondaje.ilike(f"%{q.strip()}%"))
 
-        if proyecto and proyecto.strip():
-            query = query.filter(models.Sondaje.Proyecto.ilike(f"%{proyecto.strip()}%"))
+        query = apply_project_filter(query, models.Sondaje.Proyecto, project_scope)
         if geologo and geologo.strip():
             query = query.filter(models.Sondaje.Geotecnico.ilike(f"%{geologo.strip()}%"))
         if diametro and diametro.strip():
@@ -284,7 +286,7 @@ def list_taladros(
         for s, perf_total, corridas_count, surveys_count in items:
             results.append({
                 "name": s.CodigoSondaje,
-                "proyecto": s.Proyecto or "Proyecto A",
+                "proyecto": normalize_concrete_project(s.Proyecto) or (s.Proyecto or ""),
                 "geologo": s.Geotecnico or "RD/RB",
                 "diametro": s.DiametroPerfora or "HQ3",
                 "inclinacion": float(s.InclinacionTaladro) if s.InclinacionTaladro is not None else -60.0,
@@ -313,16 +315,27 @@ def list_taladros(
 
 @router.get("/existe")
 def check_taladro_existe(name: str = Query(..., description="Código de sondaje a verificar"), db: Session = Depends(get_db)):
-    """Verifica si un código de sondaje ya existe (COUNT ligero, patrón Mapeo /ventanas-check)."""
-    exists = db.query(models.Sondaje).filter(models.Sondaje.CodigoSondaje == name.strip()).first() is not None
-    return {"name": name.strip(), "exists": exists}
+    """Verifica si un código de sondaje ya existe y retorna su proyecto dueño."""
+    clean = name.strip()
+    s = db.query(models.Sondaje).filter(models.Sondaje.CodigoSondaje == clean).first()
+    proj = (normalize_concrete_project(s.Proyecto) or s.Proyecto) if s else None
+    return {"name": clean, "exists": s is not None, "proyecto": proj}
 
 @router.get("/{name}", response_model=TaladroSchema)
-def get_taladro(name: str, db: Session = Depends(get_db)):
-    """Obtiene toda la información de un sondaje por su código, traduciendo IDs a texto."""
+def get_taladro(
+    name: str,
+    project_scope: Optional[str] = Depends(resolve_request_project_scope),
+    db: Session = Depends(get_db),
+):
+    """Obtiene toda la información de un sondaje por su código, respetando el proyecto activo."""
     s = db.query(models.Sondaje).filter_by(CodigoSondaje=name).first()
     if not s:
         raise HTTPException(status_code=404, detail="Sondaje no encontrado en GEMA")
+    if not projects_match(s.Proyecto, project_scope):
+        raise HTTPException(
+            status_code=403,
+            detail=f"El sondaje '{name}' pertenece al proyecto '{s.Proyecto or 'Sin proyecto'}', distinto al proyecto activo '{project_scope}'.",
+        )
         
     collar = s.collar
     geologo = s.Geotecnico if s.Geotecnico is not None else ""
@@ -535,7 +548,7 @@ def get_taladro(name: str, db: Session = Depends(get_db)):
 
     return TaladroSchema(
         name=name,
-        proyecto=s.Proyecto if s.Proyecto is not None else "",
+        proyecto=normalize_concrete_project(s.Proyecto) or (s.Proyecto if s.Proyecto is not None else ""),
         geologo=geologo,
         diametro=s.DiametroPerfora if s.DiametroPerfora is not None else "",
         inclinacion=float(s.InclinacionTaladro) if s.InclinacionTaladro is not None else None,
@@ -590,16 +603,33 @@ def validate_and_parse_taladro_payload(
 @router.post("")
 def save_taladro(
     raw_payload: Dict[str, Any] = Body(...),
+    project_scope: Optional[str] = Depends(resolve_request_project_scope),
     db: Session = Depends(get_db),
     service: ValidationService = Depends(get_validation_service),
 ):
-    """Crea o actualiza un taladro verificando reglas SSOT antes de migrar a SQL Server.
+    """Crea o actualiza un taladro verificando reglas SSOT y proyecto antes de migrar a SQL Server.
 
     Retry automático: si el INSERT de un sondaje NUEVO colisiona por PK (dos guardados
     simultáneos leyendo el mismo MAX(SondajeID), ya que la tabla no es IDENTITY), se
     reintenta 1 vez — el segundo intento calcula el MAX actualizado y no vuelve a colisionar.
     """
     taladro = validate_and_parse_taladro_payload(raw_payload, service)
+    canonical_proj = normalize_concrete_project(taladro.proyecto)
+    if not canonical_proj:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": f"Proyecto '{taladro.proyecto}' inválido. Seleccione uno de: {', '.join(CANONICAL_PROJECTS)}.",
+            },
+        )
+    if project_scope and not projects_match(canonical_proj, project_scope):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": f"No se puede guardar '{taladro.name}' en el proyecto '{canonical_proj}' mientras el selector activo está en '{project_scope}'. Cambia el proyecto a '{canonical_proj}' o a 'Todos'.",
+            },
+        )
+    taladro.proyecto = canonical_proj
     for attempt in range(2):
         try:
             engine = GemaMigrationEngine(db)
@@ -613,20 +643,24 @@ def save_taladro(
             surveys_list = [s.dict() for s in taladro.surveys]
             engine.migrate_surveys(sondaje_id, surveys_list)
 
-            # 3. Guardar Corridas y calcular RMR en ValidaciónRMR
+            # 3. Guardar Corridas y calcular RMR en ValidaciónRMR (propagando Proyecto)
             corridas_list = [c.dict() for c in taladro.corridas]
-            engine.migrate_corridas_and_calculate_rmr(sondaje_id, campana_id, geotecnico_id, corridas_list)
+            engine.migrate_corridas_and_calculate_rmr(
+                sondaje_id, campana_id, geotecnico_id, corridas_list, proyecto=canonical_proj
+            )
 
-            # 4. Guardar Discontinuidades Estructurales
+            # 4. Guardar Discontinuidades Estructurales (propagando Proyecto)
             discontinuidades_list = [d.dict() for d in taladro.discontinuidades]
-            engine.migrate_discontinuidades(sondaje_id, campana_id, geotecnico_id, discontinuidades_list)
+            engine.migrate_discontinuidades(
+                sondaje_id, campana_id, geotecnico_id, discontinuidades_list, proyecto=canonical_proj
+            )
 
             # 5. Guardar Ensayos PLT
             plt_list = [p.dict() for p in taladro.ensayos_plt]
             engine.migrate_ensayos_plt(sondaje_id, campana_id, plt_list)
 
             db.commit()
-            return {"status": "success", "message": f"Taladro {taladro.name} migrado y guardado con éxito en GEMA"}
+            return {"status": "success", "message": f"Taladro {taladro.name} migrado y guardado con éxito en GEMA ({canonical_proj})"}
 
         except IntegrityError as ie:
             db.rollback()
@@ -644,11 +678,20 @@ def save_taladro(
             raise HTTPException(status_code=500, detail=f"Fallo en migración de guardado: {str(e)}")
 
 @router.delete("/{name}")
-def delete_taladro(name: str, db: Session = Depends(get_db)):
-    """Elimina un sondaje de GEMA, limpiando previamente dependencias manuales."""
+def delete_taladro(
+    name: str,
+    project_scope: Optional[str] = Depends(resolve_request_project_scope),
+    db: Session = Depends(get_db),
+):
+    """Elimina un sondaje de GEMA, validando que pertenezca al proyecto activo."""
     s = db.query(models.Sondaje).filter_by(CodigoSondaje=name).first()
     if not s:
         raise HTTPException(status_code=404, detail="Sondaje no encontrado en GEMA")
+    if not projects_match(s.Proyecto, project_scope):
+        raise HTTPException(
+            status_code=403,
+            detail=f"No se puede eliminar '{name}' porque pertenece al proyecto '{s.Proyecto}', distinto al proyecto activo '{project_scope}'.",
+        )
         
     try:
         db.delete(s)

@@ -5,6 +5,7 @@ from sqlalchemy import func
 from fastapi import HTTPException
 from app import models
 from app.calculator import calculate_row_rmr, resolve_filling_class, round_half_up
+from app.core.projects import normalize_concrete_project
 
 class GemaMigrationEngine:
     def __init__(self, db: Session):
@@ -125,6 +126,8 @@ class GemaMigrationEngine:
         sondaje = self.db.query(models.Sondaje).filter_by(CodigoSondaje=sondaje_code).first()
 
         resolved_turno_id = self.resolve_turno(data.get("turno", "D"))
+        raw_proj = str(data.get("proyecto") or "").strip()
+        resolved_project = normalize_concrete_project(raw_proj) or raw_proj
         if not sondaje:
             # La tabla dbo.Sondajes de GEMA NO tiene SondajeID como IDENTITY:
             # el ID debe generarse explícitamente (MAX + 1), igual que el sistema
@@ -137,7 +140,7 @@ class GemaMigrationEngine:
                 CampañaID=camp_id,
                 DiametroPerfora=data.get("diametro") or "",
                 InclinacionTaladro=incl_val,
-                Proyecto=data.get("proyecto") or "",
+                Proyecto=resolved_project,
                 Geotecnico=data.get("geologo") or "",
                 TurnoID=resolved_turno_id,
                 FechaRegistro=datetime.datetime.now()
@@ -149,7 +152,7 @@ class GemaMigrationEngine:
             sondaje.CampañaID = camp_id
             sondaje.DiametroPerfora = data.get("diametro") or ""
             sondaje.InclinacionTaladro = incl_val
-            sondaje.Proyecto = data.get("proyecto") or ""
+            sondaje.Proyecto = resolved_project
             sondaje.Geotecnico = data.get("geologo") or ""
             sondaje.TurnoID = resolved_turno_id
 
@@ -232,13 +235,25 @@ class GemaMigrationEngine:
                 self.db.delete(s)
         self.db.flush()
 
-    def migrate_corridas_and_calculate_rmr(self, sondaje_id: int, campana_id: int, geotecnico_id: int, corridas: list):
+    def migrate_corridas_and_calculate_rmr(
+        self,
+        sondaje_id: int,
+        campana_id: int,
+        geotecnico_id: int,
+        corridas: list,
+        proyecto: str | None = None,
+    ):
         """Guarda las corridas en dbo.LogueoGeotecnicoGeneral y procesa Validación RMR.
 
         UPSERT (ya NO delete+insert): los registros existentes se ACTUALIZAN por id
         (fallback por intervalo de/a) preservando columnas que otros sistemas llenan;
         solo se eliminan los que el usuario quitó de la lista.
         """
+        resolved_project = normalize_concrete_project(proyecto) or (proyecto.strip() if proyecto else None)
+        if not resolved_project:
+            s_obj = self.db.query(models.Sondaje.Proyecto).filter_by(SondajeID=sondaje_id).first()
+            if s_obj and s_obj[0]:
+                resolved_project = normalize_concrete_project(s_obj[0]) or str(s_obj[0]).strip()
         now = datetime.datetime.now()
         existing = {
             l.LogueoGeneralID: l
@@ -331,6 +346,7 @@ class GemaMigrationEngine:
             row_camp_id = self.resolve_campana(c.get("campana")) if (c.get("campana") and str(c.get("campana")).strip()) else campana_id
             target.GeotecnicoID = row_geo_id
             target.Comentarios = "" if c.get("comentarios") is None else str(c.get("comentarios"))
+            target.Proyecto = resolved_project
             target.CampañaID = row_camp_id
 
             # 2. Computar RMR dinámicamente usando el calculador
@@ -409,6 +425,7 @@ class GemaMigrationEngine:
                 v_rmr.RMR89_CalidadRoca = rmr_res.get("class_89")
 
                 v_rmr.LitologiaFinal = c.get("lito1") or ""
+                v_rmr.Proyecto = resolved_project
             elif v_rmr is not None:
                 # La corrida quedó incompleta -> su fila de ValidacionRMR no debe existir
                 self.db.delete(v_rmr)
@@ -423,8 +440,20 @@ class GemaMigrationEngine:
 
         self.db.flush()
 
-    def migrate_discontinuidades(self, sondaje_id: int, campana_id: int, geotecnico_id: int, discontinuidades: list):
+    def migrate_discontinuidades(
+        self,
+        sondaje_id: int,
+        campana_id: int,
+        geotecnico_id: int,
+        discontinuidades: list,
+        proyecto: str | None = None,
+    ):
         """Guarda las estructuras puntuales en dbo.LogueoEstructural (UPSERT por id)."""
+        resolved_project = normalize_concrete_project(proyecto) or (proyecto.strip() if proyecto else None)
+        if not resolved_project:
+            s_obj = self.db.query(models.Sondaje.Proyecto).filter_by(SondajeID=sondaje_id).first()
+            if s_obj and s_obj[0]:
+                resolved_project = normalize_concrete_project(s_obj[0]) or str(s_obj[0]).strip()
         now = datetime.datetime.now()
         existing = {
             d.LogueoEstructuralID: d
@@ -479,6 +508,7 @@ class GemaMigrationEngine:
             target.GeotecnicoID = self.resolve_geotecnico(d.get("geotecnico"))
             target.IntervaloComentario = "" if d.get("comentario") is None else str(d.get("comentario"))
             row_camp_id = self.resolve_campana(d.get("campana")) if (d.get("campana") and str(d.get("campana")).strip()) else campana_id
+            target.Proyecto = resolved_project
             target.CampañaID = row_camp_id
 
         # DELETE selectivo: solo los que el usuario quitó de la lista

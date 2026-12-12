@@ -108,11 +108,12 @@ def to_int(val: Any) -> Optional[int]:
 
 
 def detect_project_for_drillhole(taladro: str, default_project: Optional[str] = None) -> str:
-    """Detecta si un taladro pertenece al depósito Chalcobamba o Ferrobamba."""
-    if default_project and str(default_project).strip().lower() not in ("auto", "detect", "none", ""):
-        return "chalco" if "chalco" in str(default_project).lower() else "ferrobamba"
+    """Detecta si un taladro pertenece al catálogo Chalcobamba/Charcas o Ferrobamba."""
+    if default_project and str(default_project).strip().lower() not in ("auto", "detect", "none", "todos", ""):
+        low = str(default_project).lower()
+        return "chalco" if ("chalco" in low or "charcas" in low) else "ferrobamba"
     t = str(taladro or "").strip().upper()
-    if "-CB" in t or "_CB" in t or t.startswith("CB") or "CHALCO" in t:
+    if "-CB" in t or "_CB" in t or t.startswith("CB") or "CHALCO" in t or t.startswith("CREX") or t.startswith("CH"):
         return "chalco"
     return "ferrobamba"
 

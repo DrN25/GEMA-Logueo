@@ -6,6 +6,13 @@ import SurveyTableSection from './components/SurveyTableSection';
 import RenameTaladroModal from './components/RenameTaladroModal';
 import type { ValidationAlert } from '../../types/validation';
 import type { Survey, Collar } from '../../types/taladro';
+import {
+  PROJECT_ALL_OPTION,
+  PROJECT_OPTIONS,
+  normalizeConcreteProject,
+  taladroMatchesProjectScope,
+  type ProjectScope,
+} from '../../utils/projectScope';
 
 interface CollarSurveyFormProps {
   collar: Collar;
@@ -16,6 +23,8 @@ interface CollarSurveyFormProps {
   existingTaladrosNames?: string[];
   checkNameExists?: (name: string) => Promise<boolean>;
   availableCampanas?: string[];
+  selectedProject?: ProjectScope;
+  onSwitchProjectScope?: (newScope: ProjectScope) => void;
 }
 
 export default function CollarSurveyForm({
@@ -26,7 +35,9 @@ export default function CollarSurveyForm({
   onSurveysChange,
   existingTaladrosNames = [],
   checkNameExists,
-  availableCampanas = ["Campaña 2020", "Campaña 2021", "Campaña 2022", "Campaña 2023", "Campaña 2024", "Campaña 2025", "Campaña 2026"]
+  availableCampanas = ["Campaña 2020", "Campaña 2021", "Campaña 2022", "Campaña 2023", "Campaña 2024", "Campaña 2025", "Campaña 2026"],
+  selectedProject = PROJECT_ALL_OPTION,
+  onSwitchProjectScope,
 }: CollarSurveyFormProps) {
 
   // --- Objetos de Respaldo Seguros ---
@@ -295,18 +306,38 @@ export default function CollarSurveyForm({
           <label className="text-xs font-bold text-slate-400 uppercase tracking-widest block">Proyecto</label>
           <select
             id="header-proyecto"
-            value={safeCollar.proyecto || 'Proyecto A'}
+            value={normalizeConcreteProject(safeCollar.proyecto) || safeCollar.proyecto || ''}
             onChange={(e) => onCollarChange({ ...safeCollar, proyecto: e.target.value })}
             className="w-full bg-navy-950 border border-navy-800 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 font-semibold cursor-pointer transition-all"
           >
-            {safeCollar.proyecto && safeCollar.proyecto !== 'Proyecto A' && safeCollar.proyecto !== 'Proyecto B' && (
+            {!safeCollar.proyecto && (
+              <option value="" className="py-1.5">Seleccione...</option>
+            )}
+            {safeCollar.proyecto && !PROJECT_OPTIONS.includes(safeCollar.proyecto as any) && (
               <option value={safeCollar.proyecto} className="py-1.5">
                 {safeCollar.proyecto}
               </option>
             )}
-            <option value="Proyecto A" className="py-1.5">Proyecto A</option>
-            <option value="Proyecto B" className="py-1.5">Proyecto B</option>
+            {PROJECT_OPTIONS.map((p) => (
+              <option key={p} value={p} className="py-1.5">{p}</option>
+            ))}
           </select>
+          {selectedProject !== PROJECT_ALL_OPTION &&
+            Boolean(safeCollar.proyecto) &&
+            !taladroMatchesProjectScope(safeCollar.proyecto, selectedProject) && (
+              <div className="text-xs text-amber-400 font-semibold flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span>Difiere del selector ({selectedProject}).</span>
+                {onSwitchProjectScope && normalizeConcreteProject(safeCollar.proyecto) && (
+                  <button
+                    type="button"
+                    onClick={() => onSwitchProjectScope(normalizeConcreteProject(safeCollar.proyecto) as ProjectScope)}
+                    className="underline hover:text-amber-300 cursor-pointer"
+                  >
+                    Cambiar a {normalizeConcreteProject(safeCollar.proyecto)}
+                  </button>
+                )}
+              </div>
+            )}
         </div>
 
         {/* Geólogo */}

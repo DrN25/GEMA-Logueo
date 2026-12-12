@@ -21,6 +21,11 @@ import {
   clearTaladroValidation as clearValidation,
   type TaladroValidationRecord,
 } from './storageManager.ts';
+import {
+  normalizeConcreteProject,
+  taladroMatchesProjectScope,
+  type ProjectScope,
+} from './projectScope.ts';
 
 // ---------------------------------------------------------------------------
 // Tipos
@@ -100,9 +105,14 @@ export function getPendingTaladroNames(): string[] {
  * Los taladros pendientes que YA existen en la base (modificaciones a existentes)
  * se muestran sobre su fila normal, NO como una fila BORRADOR aparte.
  */
-export function getLocalOnlyPendingSummaries(knownFromDb: string[]): PendingTaladroSummary[] {
+export function getLocalOnlyPendingSummaries(
+  knownFromDb: string[],
+  projectScope: ProjectScope = 'Todos'
+): PendingTaladroSummary[] {
   const dbSet = new Set((knownFromDb || []).map(n => n.trim().toUpperCase()));
-  return getPendingTaladroSummaries().filter(pt => !dbSet.has(pt.name.trim().toUpperCase()));
+  return getPendingTaladroSummaries().filter(
+    pt => !dbSet.has(pt.name.trim().toUpperCase()) && taladroMatchesProjectScope(pt.proyecto, projectScope)
+  );
 }
 
 /** Resúmenes de los borradores locales para el Dashboard. */
@@ -129,7 +139,7 @@ export function getPendingTaladroSummaries(): PendingTaladroSummary[] {
 
       summaries.push({
         name: data.name,
-        proyecto: data.proyecto || 'Proyecto A',
+        proyecto: normalizeConcreteProject(data.proyecto) || data.proyecto || '',
         geologo: data.geologo || 'RD/RB',
         diametro: data.diametro || 'HQ3',
         inclinacion: typeof data.inclinacion === 'number' ? data.inclinacion : -60.0,

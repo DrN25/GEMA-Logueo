@@ -12,17 +12,20 @@ import PltDistributionBreakdown from './components/PltDistributionBreakdown';
 import PltAnomaliesViewer from './components/PltAnomaliesViewer';
 import AuditYearSelector, { ALL_AUDIT_YEARS } from './components/AuditYearSelector';
 import SectionHeader from '../../components/ui/SectionHeader';
+import { PROJECT_ALL_OPTION, type ProjectScope } from '../../utils/projectScope';
 
 interface PltBulkAuditorProps {
     apiBase: string;
     selectedYears?: string[];
     onSelectedYearsChange?: (years: string[]) => void;
+    selectedProject?: ProjectScope;
 }
 
 export default function PltBulkAuditor({
     apiBase,
     selectedYears: propSelectedYears,
-    onSelectedYearsChange
+    onSelectedYearsChange,
+    selectedProject = PROJECT_ALL_OPTION
 }: PltBulkAuditorProps) {
     const [internalYears, setInternalYears] = useState<string[]>(() => {
         const saved = localStorage.getItem('gema_selected_audit_years');
@@ -188,6 +191,9 @@ export default function PltBulkAuditor({
         formData.append('file', file);
         if (lggFile) {
             formData.append('lgg_file', lggFile);
+        }
+        if (selectedProject && selectedProject !== PROJECT_ALL_OPTION) {
+            formData.append('proyecto', selectedProject);
         }
 
         try {

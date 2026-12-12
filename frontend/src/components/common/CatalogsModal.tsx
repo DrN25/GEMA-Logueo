@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   X, BookOpen, Layers, Hammer, ShieldAlert,
   Sparkles, Palette, FileSpreadsheet, Compass,
@@ -147,11 +147,22 @@ export default function CatalogsModal({
   darkMode,
   initialProject,
 }: CatalogsModalProps) {
+  const resolveCatalogProject = (raw?: string | null): 'ferrobamba' | 'chalco' => {
+    const low = String(raw || '').toLowerCase();
+    return low.includes('chalco') || low.includes('charcas') ? 'chalco' : 'ferrobamba';
+  };
+
   const [activeTab, setActiveTab] = useState<string>('lito_factor_k');
   const [selectedProject, setSelectedProject] = useState<'ferrobamba' | 'chalco'>(() =>
-    String(initialProject || '').toLowerCase().includes('chalco') ? 'chalco' : 'ferrobamba'
+    resolveCatalogProject(initialProject)
   );
   const [expandedImage, setExpandedImage] = useState<{ src: string; title: string } | null>(null);
+
+  useEffect(() => {
+    if (isOpen && initialProject) {
+      setSelectedProject(resolveCatalogProject(initialProject));
+    }
+  }, [isOpen, initialProject]);
 
   const isDark =
     typeof darkMode === 'boolean'

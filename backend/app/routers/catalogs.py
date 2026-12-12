@@ -4,6 +4,7 @@ from sqlalchemy import text
 
 from app.database import get_db
 from app import models
+from app.core.projects import CANONICAL_PROJECTS, normalize_concrete_project
 
 router = APIRouter(
     prefix="/api/catalogs",
@@ -112,6 +113,17 @@ def get_catalogs(db: Session = Depends(get_db)):
         if not campanas_list:
             campanas_list = ["Campaña 2020", "Campaña 2021", "Campaña 2022", "Campaña 2023", "Campaña 2024", "Campaña 2025", "Campaña 2026"]
 
+        # 14. Proyectos Registrados (orden canónico + cualquier extra en dbo.Sondajes)
+        proyectos_list = list(CANONICAL_PROJECTS)
+        try:
+            db_projects = db.query(models.Sondaje.Proyecto).distinct().all()
+            for (raw_p,) in db_projects:
+                cand = normalize_concrete_project(raw_p) or (str(raw_p).strip() if raw_p else "")
+                if cand and cand not in proyectos_list:
+                    proyectos_list.append(cand)
+        except Exception:
+            pass
+
         return {
             "resistencia": resistencia,
             "estructuras": estructuras,
@@ -125,7 +137,8 @@ def get_catalogs(db: Session = Depends(get_db)):
             "direccion_roturas": direccion_roturas,
             "tabla_litologia": tabla_litologia,
             "turnos": turnos_list,
-            "campanas": campanas_list
+            "campanas": campanas_list,
+            "proyectos": proyectos_list
         }
 
     except Exception as e:
@@ -168,6 +181,7 @@ def get_catalogs(db: Session = Depends(get_db)):
                 {"id": 2, "code": "N", "name": "Noche / Night Shift"}
             ],
             "campanas": ["Campaña 2020", "Campaña 2021", "Campaña 2022", "Campaña 2023", "Campaña 2024", "Campaña 2025", "Campaña 2026"],
+            "proyectos": list(CANONICAL_PROJECTS),
             "error_db": str(e)
         }
 

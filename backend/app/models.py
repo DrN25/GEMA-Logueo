@@ -148,6 +148,7 @@ class LogueoGeotecnicoGeneral(Base):
     PresenciaAgua = Column(String(50), nullable=True)
     GeotecnicoID = Column(Integer, ForeignKey("dbo.Geotecnicos.GeotecnicoID"), nullable=True)
     Comentarios = Column(String, nullable=True)
+    Proyecto = Column(String(100), nullable=True)
     CampañaID = Column(Integer, ForeignKey("dbo.Campañas.CampañaID"), nullable=False)
     FechaRegistro = Column(DateTime, nullable=False)
 
@@ -179,6 +180,7 @@ class LogueoEstructural(Base):
     PresenciaAgua = Column(String(50), nullable=True)
     GeotecnicoID = Column(Integer, ForeignKey("dbo.Geotecnicos.GeotecnicoID"), nullable=True)
     IntervaloComentario = Column(String, nullable=True)
+    Proyecto = Column(String(100), nullable=True)
     CampañaID = Column(Integer, ForeignKey("dbo.Campañas.CampañaID"), nullable=False)
     FechaRegistro = Column(DateTime, nullable=False)
 
@@ -241,6 +243,7 @@ class ValidacionRMR(Base):
     RMR89_Total = Column(Integer, nullable=True)
     RMR89_CalidadRoca = Column(String(50), nullable=True)
     LitologiaFinal = Column(String(100), nullable=True)
+    Proyecto = Column(String(100), nullable=True)
     CampañaID = Column(Integer, ForeignKey("dbo.Campañas.CampañaID"), nullable=False)
     FechaRegistro = Column(DateTime, nullable=False)
 

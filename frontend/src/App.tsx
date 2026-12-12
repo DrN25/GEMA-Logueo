@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import ConfigView from './features/config/ConfigView';
 import ImportModulePlaceholder from './features/import-export/ImportModulePlaceholder';
 
@@ -18,6 +18,19 @@ import FormulasModal from './components/common/FormulasModal';
 import SaveResultModal from './components/common/SaveResultModal';
 import DiscardModal from './components/common/DiscardModal';
 import SaveConfirmModal from './components/common/SaveConfirmModal';
+import ProjectMismatchModal from './components/common/ProjectMismatchModal';
+import ProjectSwitchConfirmModal from './components/common/ProjectSwitchConfirmModal';
+import {
+  PROJECT_ALL_OPTION,
+  buildProjectScopeHeaders,
+  getStoredProjectScope,
+  normalizeConcreteProject,
+  persistProjectScope,
+  resolveDefaultCreationProject,
+  taladroMatchesProjectScope,
+  type ConcreteProject,
+  type ProjectScope,
+} from './utils/projectScope';
 import PltView from './features/plt/PltView';
 import RqdDashboard from './features/dashboard/RqdDashboard';
 import ReportsPdf from './features/reports/ReportsPdf';
@@ -95,6 +108,10 @@ export default function App() {
 
   // Theme and UI States (modo claro por defecto, persistido en localStorage)
   const [darkMode, setDarkMode] = useState<boolean>(() => getStoredDarkMode());
+  const [selectedProject, setSelectedProject] = useState<ProjectScope>(() => getStoredProjectScope());
+  const [projectScopeNotice, setProjectScopeNotice] = useState<string | null>(null);
+  const [pendingProjectSwitch, setPendingProjectSwitch] = useState<ProjectScope | null>(null);
+  const [pendingSaveMismatchTarget, setPendingSaveMismatchTarget] = useState<ConcreteProject | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 1024 : false
   );
@@ -191,6 +208,12 @@ export default function App() {
   // Totales devueltos por el servidor (paginación server-side)
   const [serverTotalFiltered, setServerTotalFiltered] = useState<number>(0);
   const [serverTotalPages, setServerTotalPages] = useState<number>(1);
+  const [kpisLoading, setKpisLoading] = useState<boolean>(false);
+  const dashboardAbortRef = useRef<AbortController | null>(null);
+  const dashboardReqSeqRef = useRef<number>(0);
+  const projectSwitchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const selectTaladroAbortRef = useRef<AbortController | null>(null);
+  const selectTaladroReqSeqRef = useRef<number>(0);
 
   // Persistir parámetros de dashboard en localStorage
   useEffect(() => {
@@ -279,10 +302,10 @@ export default function App() {
     return getUnsavedTaladros().length;
   });
 
-  // Resúmenes de borradores locales puros (que NO existen en BD)
+  // Resúmenes de borradores locales puros (que NO existen en BD) filtrados por proyecto activo
   const pendingTaladroSummaries = useMemo(
-    () => getLocalOnlyPendingSummaries(taladros.map(t => t.name)),
-    [taladros, activeTaladro, syncStatus, unsavedTaladrosCount]
+    () => getLocalOnlyPendingSummaries(taladros.map(t => t.name), selectedProject),
+    [taladros, activeTaladro, syncStatus, unsavedTaladrosCount, selectedProject]
   );
 
   // Nombres de TODOS los taladros pendientes (para marcar badge BORRADOR en filas de BD)
@@ -307,13 +330,23 @@ export default function App() {
       }
     : undefined;
 
-  // Initialize & persist theme class
+  // Initialize & persist theme class + selectedProject
   useEffect(() => {
     persistTheme(darkMode);
   }, [darkMode]);
 
+  useEffect(() => {
+    persistProjectScope(selectedProject);
+  }, [selectedProject]);
+
   // Params de filtro compartidos entre el listado paginado y los KPIs (patrón Mapeo)
-  const buildDashboardQueryParams = (dr?: string, term?: string, globalSearch?: boolean, adv?: { proyecto: string; geologo: string; diametro: string }) => {
+  const buildDashboardQueryParams = (
+    dr?: string,
+    term?: string,
+    globalSearch?: boolean,
+    adv?: { proyecto: string; geologo: string; diametro: string },
+    projOverride?: ProjectScope,
+  ) => {
     const params = new URLSearchParams();
     const drActive = dr || activeDateRange;
     const now = new Date();
@@ -345,29 +378,59 @@ export default function App() {
     const termActive = term !== undefined ? term : searchTerm;
     if (termActive.trim()) params.set('q', termActive.trim());
     const advActive = adv || advancedFilters;
-    if (advActive.proyecto.trim()) params.set('proyecto', advActive.proyecto.trim());
+    const projActive = projOverride !== undefined ? projOverride : selectedProject;
+    if (projActive !== PROJECT_ALL_OPTION) {
+      params.set('proyecto', projActive);
+    } else if (advActive.proyecto.trim()) {
+      params.set('proyecto', advActive.proyecto.trim());
+    }
     if (advActive.geologo.trim()) params.set('geologo', advActive.geologo.trim());
     if (advActive.diametro.trim()) params.set('diametro', advActive.diametro.trim());
     return params;
   };
 
-  // Cargar estadísticas KPI del Dashboard desde el servidor (con los mismos filtros del listado)
-  const fetchDashboardStats = async (dr?: string, term?: string, globalSearch?: boolean, adv?: { proyecto: string; geologo: string; diametro: string }) => {
+  // Cargar estadísticas KPI del Dashboard desde el servidor (en paralelo y cancelable)
+  const fetchDashboardStats = async (
+    dr?: string,
+    term?: string,
+    globalSearch?: boolean,
+    adv?: { proyecto: string; geologo: string; diametro: string },
+    projOverride?: ProjectScope,
+    signal?: AbortSignal,
+    reqSeq?: number,
+  ) => {
+    setKpisLoading(true);
     try {
-      const params = buildDashboardQueryParams(dr, term, globalSearch, adv);
-      const res = await fetch(`${API_BASE}/api/taladros/dashboard-stats?${params}`);
+      const projActive = projOverride !== undefined ? projOverride : selectedProject;
+      const params = buildDashboardQueryParams(dr, term, globalSearch, adv, projActive);
+      const res = await fetch(`${API_BASE}/api/taladros/dashboard-stats?${params}`, {
+        headers: buildProjectScopeHeaders(projActive),
+        signal,
+      });
+      if (reqSeq !== undefined && reqSeq !== dashboardReqSeqRef.current) return;
       if (res.ok) {
         const data = await res.json();
+        if (reqSeq !== undefined && reqSeq !== dashboardReqSeqRef.current) return;
         setDashboardKpis(data);
       }
-    } catch (e) {
+    } catch (e: any) {
+      if (e?.name === 'AbortError') return;
       console.warn("No se pudieron cargar estadísticas KPI del servidor backend:", e);
+    } finally {
+      if (reqSeq === undefined || reqSeq === dashboardReqSeqRef.current) {
+        setKpisLoading(false);
+      }
     }
   };
 
-  // Fetch drillhole lists on mount
+  // Fetch drillhole lists on mount & cleanup timers/requests on unmount
   useEffect(() => {
-    fetchTaladros();
+    fetchTaladros(page, activeDateRange, searchTerm, isGlobalSearch, advancedFilters, selectedProject);
+    return () => {
+      if (projectSwitchTimerRef.current) clearTimeout(projectSwitchTimerRef.current);
+      dashboardAbortRef.current?.abort();
+      selectTaladroAbortRef.current?.abort();
+    };
   }, []);
 
   // Filtrado y paginación en memoria para resiliencia offline/online
@@ -416,6 +479,11 @@ export default function App() {
       }
     }
 
+    // 1b. Alcance global de proyecto
+    if (selectedProject !== PROJECT_ALL_OPTION) {
+      list = list.filter(t => taladroMatchesProjectScope(t.proyecto, selectedProject));
+    }
+
     // 2. Filtros avanzados (proyecto / geólogo / diámetro) — antes de paginar
     const advP = advancedFilters.proyecto.trim().toLowerCase();
     const advG = advancedFilters.geologo.trim().toLowerCase();
@@ -439,7 +507,7 @@ export default function App() {
     }
 
     return list;
-  }, [taladros, activeDateRange, searchTerm, isGlobalSearch, advancedFilters, isOfflineMode]);
+  }, [taladros, activeDateRange, searchTerm, isGlobalSearch, advancedFilters, isOfflineMode, selectedProject]);
 
   // ─── CÁLCULO DINÁMICO DE KPIS PARA EL DASHBOARD ───
   const computedDashboardKpis = useMemo(() => {
@@ -522,7 +590,7 @@ export default function App() {
       rqd_promedio: parseFloat(rqd_promedio.toFixed(1)),
       geologo_mas_reciente: geologo_mas_reciente || (activeTaladro?.geologo || 'RD/RB')
     };
-  }, [filteredTaladros, activeTaladro]);
+  }, [dashboardKpis, filteredTaladros, activeTaladro]);
 
   const totalFilteredTaladros = isOfflineMode ? filteredTaladros.length : serverTotalFiltered;
   const totalDashboardPages = isOfflineMode
@@ -595,7 +663,11 @@ export default function App() {
       if (savedTaladroName) {
         fetch(`${API_BASE}/api/taladros/existe?name=${encodeURIComponent(savedTaladroName)}`)
           .then(r => r.json())
-          .then(({ exists }) => {
+          .then(({ exists, proyecto }) => {
+            if (exists && !taladroMatchesProjectScope(proyecto, selectedProject)) {
+              localStorage.removeItem('geolog_active_taladro_name');
+              return;
+            }
             if (exists) handleSelectTaladro(savedTaladroName, false);
             else if (isTaladroPending(savedTaladroName)) handleSelectTaladro(savedTaladroName, false);
           })
@@ -607,7 +679,7 @@ export default function App() {
           });
       }
     }
-  }, [taladros, activeTaladro, currentView]);
+  }, [taladros, activeTaladro, currentView, selectedProject]);
 
   const fetchTaladros = async (
     p?: number,
@@ -615,11 +687,18 @@ export default function App() {
     term?: string,
     globalSearch?: boolean,
     adv?: { proyecto: string; geologo: string; diametro: string },
+    projOverride?: ProjectScope,
   ) => {
+    dashboardAbortRef.current?.abort();
+    const controller = new AbortController();
+    dashboardAbortRef.current = controller;
+    const reqSeq = ++dashboardReqSeqRef.current;
+
     setDashboardLoading(true);
     try {
-      // Patrón GEMA-Mapeo: la paginación y los filtros viven en el servidor.
-      const params = buildDashboardQueryParams(dr, term, globalSearch, adv);
+      // Patrón GEMA-Mapeo: paginación y KPIs en SQL Server (en paralelo y sin carreras entre proyectos).
+      const projActive = projOverride !== undefined ? projOverride : selectedProject;
+      const params = buildDashboardQueryParams(dr, term, globalSearch, adv, projActive);
       params.set('page', String(p || page));
       params.set('page_size', String(pageSize));
 
@@ -628,20 +707,27 @@ export default function App() {
       const gSearch = globalSearch !== undefined ? globalSearch : isGlobalSearch;
       const advActive = adv || advancedFilters;
 
-      const res = await fetch(`${API_BASE}/api/taladros?${params}`);
+      void fetchDashboardStats(drActive, termActive, gSearch, advActive, projActive, controller.signal, reqSeq);
+
+      const res = await fetch(`${API_BASE}/api/taladros?${params}`, {
+        headers: buildProjectScopeHeaders(projActive),
+        signal: controller.signal,
+      });
+      if (reqSeq !== dashboardReqSeqRef.current) return;
       if (res.ok) {
         const data = await res.json();
+        if (reqSeq !== dashboardReqSeqRef.current) return;
         setTaladros(data.items || []);
         setServerTotalFiltered(data.total_filtered ?? (data.items || []).length);
         setServerTotalPages(Math.max(1, data.total_pages || 1));
-        // KPIs filtrados (mismos filtros que la página)
-        fetchDashboardStats(drActive, termActive, gSearch, advActive);
         setSyncStatus('synced');
         setSyncMessage('Conectado al servidor de base de datos.');
       } else {
         throw new Error("HTTP error " + res.status);
       }
-    } catch (e) {
+    } catch (e: any) {
+      if (e?.name === 'AbortError') return;
+      if (reqSeq !== dashboardReqSeqRef.current) return;
       console.warn("Backend server not reachable. Loading cached storage local database.", e);
       setSyncStatus('offline');
       setSyncMessage("Servidor backend offline. Usando almacenamiento local temporal.");
@@ -655,7 +741,7 @@ export default function App() {
         const mockSummary: TaladroSummary[] = [
           {
             name: "FEGT25-001",
-            proyecto: "Proyecto A",
+            proyecto: "Ferrobamba",
             geologo: "RD/RB",
             diametro: "HQ3",
             inclinacion: -60.0,
@@ -668,8 +754,86 @@ export default function App() {
         localStorage.setItem('geolog_taladros_summaries', JSON.stringify(mockSummary));
       }
     } finally {
-      setDashboardLoading(false);
+      if (reqSeq === dashboardReqSeqRef.current) {
+        setDashboardLoading(false);
+      }
     }
+  };
+
+  const applyProjectScopeChange = (newScope: ProjectScope, options?: { immediate?: boolean }) => {
+    if (projectSwitchTimerRef.current) {
+      clearTimeout(projectSwitchTimerRef.current);
+      projectSwitchTimerRef.current = null;
+    }
+    dashboardAbortRef.current?.abort();
+    selectTaladroAbortRef.current?.abort();
+    selectTaladroReqSeqRef.current += 1;
+
+    setSelectedProject(newScope);
+    setPage(1);
+    const nextAdv =
+      newScope !== PROJECT_ALL_OPTION
+        ? { ...advancedFilters, proyecto: '' }
+        : advancedFilters;
+    if (newScope !== PROJECT_ALL_OPTION && advancedFilters.proyecto) {
+      setAdvancedFilters(nextAdv);
+    }
+    setProjectScopeNotice(null);
+    setDashboardLoading(true);
+    setKpisLoading(true);
+
+    if (options?.immediate) {
+      void fetchTaladros(1, activeDateRange, searchTerm, isGlobalSearch, nextAdv, newScope);
+      return;
+    }
+
+    // Pequeño debounce (120ms) para evitar solapamiento y colas en SQL Server ante clics rápidos
+    const expectedSeq = ++dashboardReqSeqRef.current;
+    projectSwitchTimerRef.current = setTimeout(() => {
+      projectSwitchTimerRef.current = null;
+      if (expectedSeq !== dashboardReqSeqRef.current) return;
+      void fetchTaladros(1, activeDateRange, searchTerm, isGlobalSearch, nextAdv, newScope);
+    }, 120);
+  };
+
+  const handleProjectScopeChange = (
+    newScope: ProjectScope,
+    options?: { skipActiveCheck?: boolean; immediate?: boolean }
+  ) => {
+    if (newScope === selectedProject && !pendingProjectSwitch) return;
+
+    if (
+      !options?.skipActiveCheck &&
+      activeTaladro &&
+      newScope !== PROJECT_ALL_OPTION &&
+      !taladroMatchesProjectScope(activeTaladro.proyecto, newScope)
+    ) {
+      setPendingProjectSwitch(newScope);
+      return;
+    }
+
+    applyProjectScopeChange(newScope, { immediate: options?.immediate });
+  };
+
+  const confirmPendingProjectSwitch = () => {
+    const target = pendingProjectSwitch;
+    setPendingProjectSwitch(null);
+    if (!target) return;
+
+    if (activeTaladro) {
+      setCachedTaladro(activeTaladro.name, activeTaladro);
+      if (syncStatus === 'unsaved') {
+        addPendingTaladro(activeTaladro.name);
+      }
+    }
+    setActiveTaladro(null);
+    setOriginalName(null);
+    setDbSnapshotHash(null);
+    setDbSnapshotData(null);
+    setUnsavedTaladrosCount(getUnsavedTaladros().length);
+    setCurrentView('dashboard');
+
+    applyProjectScopeChange(target, { immediate: true });
   };
 
   const hydrateLoadedTaladro = (raw: any): Taladro => {
@@ -692,11 +856,30 @@ export default function App() {
   };
 
   const handleSelectTaladro = async (name: string, shouldSwitchView: boolean = true) => {
+    selectTaladroAbortRef.current?.abort();
+    const controller = new AbortController();
+    selectTaladroAbortRef.current = controller;
+    const selectSeq = ++selectTaladroReqSeqRef.current;
+
     setIsLoadingTaladro(true);
     try {
-      const res = await fetch(`${API_BASE}/api/taladros/${encodeURIComponent(name)}`);
+      const scopeQuery =
+        selectedProject !== PROJECT_ALL_OPTION
+          ? `?proyecto=${encodeURIComponent(selectedProject)}`
+          : '';
+      const res = await fetch(`${API_BASE}/api/taladros/${encodeURIComponent(name)}${scopeQuery}`, {
+        headers: buildProjectScopeHeaders(selectedProject),
+        signal: controller.signal,
+      });
+      if (selectSeq !== selectTaladroReqSeqRef.current) return;
+      if (res.status === 403) {
+        const errData = await res.json().catch(() => ({}));
+        setProjectScopeNotice(errData.detail || `El sondaje '${name}' no pertenece al proyecto activo '${selectedProject}'.`);
+        return;
+      }
       if (res.ok) {
         const data = hydrateLoadedTaladro(await res.json());
+        if (selectSeq !== selectTaladroReqSeqRef.current) return;
 
         // Snapshot original de la BD (fuente de verdad para revisión y dirty detection)
         const dbSnapshot = JSON.parse(JSON.stringify(data));
@@ -744,7 +927,8 @@ export default function App() {
       } else {
         throw new Error("HTTP " + res.status);
       }
-    } catch (e) {
+    } catch (e: any) {
+      if (e?.name === 'AbortError' || selectSeq !== selectTaladroReqSeqRef.current) return;
       console.warn("Loading taladro offline for name: ", name);
       const cachedDraftStr = getCachedTaladroRaw(name);
       if (cachedDraftStr) {
@@ -794,7 +978,7 @@ export default function App() {
       } else {
         const defaultTal: Taladro = {
           name,
-          proyecto: "Proyecto A",
+          proyecto: resolveDefaultCreationProject(selectedProject),
           geologo: "RD/RB",
           diametro: "HQ3",
           inclinacion: -60.0,
@@ -829,22 +1013,33 @@ export default function App() {
       }
       setSelectedRowIndex(0);
     } finally {
-      setIsLoadingTaladro(false);
+      if (selectSeq === selectTaladroReqSeqRef.current) {
+        setIsLoadingTaladro(false);
+      }
     }
   };
 
+  const checkNameDetails = useCallback(
+    async (name: string): Promise<{ exists: boolean; proyecto?: string | null }> => {
+      const clean = name.trim().toUpperCase();
+      if (!clean) return { exists: false };
+      try {
+        const res = await fetch(`${API_BASE}/api/taladros/existe?name=${encodeURIComponent(clean)}`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        return { exists: !!data.exists, proyecto: data.proyecto ?? null };
+      } catch (e) {
+        const localMatch = taladros.find(t => t.name.toUpperCase() === clean);
+        return { exists: Boolean(localMatch), proyecto: localMatch?.proyecto ?? null };
+      }
+    },
+    [taladros]
+  );
+
   const checkNameExists = useCallback(async (name: string): Promise<boolean> => {
-    const clean = name.trim().toUpperCase();
-    if (!clean) return false;
-    try {
-      const res = await fetch(`${API_BASE}/api/taladros/existe?name=${encodeURIComponent(clean)}`);
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const data = await res.json();
-      return !!data.exists;
-    } catch (e) {
-      return taladros.some(t => t.name.toUpperCase() === clean);
-    }
-  }, [taladros]);
+    const info = await checkNameDetails(name);
+    return info.exists;
+  }, [checkNameDetails]);
 
   const handleCreateTaladro = (newTaladro: Taladro, targetView: string = 'collar') => {
     const cleanName = newTaladro.name.trim().toUpperCase();
@@ -859,6 +1054,7 @@ export default function App() {
     setDbSnapshotData(null);
     setSyncStatus('unsaved');
     setUnsavedTaladrosCount(getUnsavedTaladros().length);
+    setProjectScopeNotice(null);
     setCurrentView(targetView);
   };
 
@@ -891,7 +1087,7 @@ export default function App() {
     if (createNewWithName) {
       const newTal: Taladro = {
         name: createNewWithName.trim().toUpperCase(),
-        proyecto: activeTaladro?.proyecto || "Proyecto A",
+        proyecto: resolveDefaultCreationProject(selectedProject, activeTaladro?.proyecto),
         geologo: activeTaladro?.geologo || "RD/RB",
         diametro: activeTaladro?.diametro || "HQ3",
         inclinacion: activeTaladro?.inclinacion || -60.0,
@@ -931,7 +1127,7 @@ export default function App() {
       if (item.isNew) {
         const newTal: Taladro = {
           name: trimmedName,
-          proyecto: activeTaladro?.proyecto || "Proyecto A",
+          proyecto: resolveDefaultCreationProject(selectedProject, activeTaladro?.proyecto),
           geologo: activeTaladro?.geologo || "RD/RB",
           diametro: activeTaladro?.diametro || "HQ3",
           inclinacion: activeTaladro?.inclinacion || -60.0,
@@ -1146,7 +1342,8 @@ export default function App() {
 
     try {
       const res = await fetch(`${API_BASE}/api/taladros/${encodeURIComponent(name)}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: buildProjectScopeHeaders(selectedProject),
       });
       if (res.ok) {
         setSyncStatus('synced');
@@ -1168,8 +1365,16 @@ export default function App() {
     fetchTaladros(page, activeDateRange, searchTerm, isGlobalSearch, advancedFilters);
   };
 
-  const handleSaveActive = async () => {
+  const handleSaveActive = async (scopeOverride?: ProjectScope) => {
     if (!activeTaladro) return;
+    const effectiveScope = scopeOverride ?? selectedProject;
+
+    // 0. Validar coincidencia con selector de proyecto activo antes de guardar
+    const normProj = normalizeConcreteProject(activeTaladro.proyecto);
+    if (effectiveScope !== PROJECT_ALL_OPTION && normProj && !taladroMatchesProjectScope(normProj, effectiveScope)) {
+      setPendingSaveMismatchTarget(normProj);
+      return;
+    }
 
     // 1. Revalidación síncrona contra backend SSOT antes de intentar persistir
     const ssotFresh = await ssotValidation.revalidateNow();
@@ -1225,10 +1430,13 @@ export default function App() {
     }
 
     try {
-      // 3. POST atómico al backend (todo o nada)
+      // 3. POST atómico al backend (todo o nada) con alcance de proyecto
       const res = await fetch(`${API_BASE}/api/taladros`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...buildProjectScopeHeaders(effectiveScope),
+        },
         body: JSON.stringify(activeTaladro)
       });
 
@@ -1236,7 +1444,10 @@ export default function App() {
         // 4. Si hubo rename, borrar el viejo en BD y en localStorage
         if (originalName && originalName !== activeTaladro.name) {
           try {
-            await fetch(`${API_BASE}/api/taladros/${encodeURIComponent(originalName)}`, { method: 'DELETE' });
+            await fetch(`${API_BASE}/api/taladros/${encodeURIComponent(originalName)}`, {
+              method: 'DELETE',
+              headers: buildProjectScopeHeaders(effectiveScope),
+            });
           } catch (delErr) {
             console.error("Failed to delete old taladro after rename:", delErr);
           }
@@ -1249,7 +1460,9 @@ export default function App() {
         // 5b. Rehidratar el estado canónico devuelto por el backend (incluyendo IDs y tipos normalizados)
         let canonicalTaladro: Taladro = activeTaladro;
         try {
-          const reloadRes = await fetch(`${API_BASE}/api/taladros/${encodeURIComponent(activeTaladro.name)}`);
+          const reloadRes = await fetch(`${API_BASE}/api/taladros/${encodeURIComponent(activeTaladro.name)}`, {
+            headers: buildProjectScopeHeaders(effectiveScope),
+          });
           if (reloadRes.ok) {
             canonicalTaladro = hydrateLoadedTaladro(await reloadRes.json());
             setActiveTaladro(canonicalTaladro);
@@ -1356,6 +1569,10 @@ export default function App() {
             }
           }
 
+          if (taladroData && !taladroMatchesProjectScope(taladroData.proyecto, selectedProject)) {
+            continue;
+          }
+
           if (taladroData) {
             // Compuerta SSOT backend antes de intentar guardar
             try {
@@ -1378,7 +1595,10 @@ export default function App() {
             try {
               const res = await fetch(`${API_BASE}/api/taladros`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                  'Content-Type': 'application/json',
+                  ...buildProjectScopeHeaders(selectedProject),
+                },
                 body: JSON.stringify(taladroData)
               });
               if (res.ok) {
@@ -1777,6 +1997,8 @@ export default function App() {
             setActiveTaladro(null);
             setCurrentView('dashboard');
           }}
+          selectedProject={selectedProject}
+          onProjectChange={handleProjectScopeChange}
         />
       </div>
 
@@ -1800,6 +2022,19 @@ export default function App() {
 
         {/* Screen Content Wrapper - Fluido sin paddings excesivos en tablet/móvil */}
         <div className={`flex-1 ${currentView === 'revision' ? 'p-0' : 'p-2.5 sm:p-4 lg:p-5'} relative flex flex-col overflow-hidden min-w-0`}>
+
+          {projectScopeNotice && (
+            <div className="mb-3 px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/35 text-xs font-semibold text-amber-300 flex items-center justify-between gap-3 shrink-0">
+              <span>{projectScopeNotice}</span>
+              <button
+                type="button"
+                onClick={() => setProjectScopeNotice(null)}
+                className="px-2 py-0.5 rounded bg-navy-950/60 hover:bg-navy-900 text-slate-200 cursor-pointer shrink-0"
+              >
+                Cerrar
+              </button>
+            </div>
+          )}
 
           {/* Empty state si el usuario navega a una pestaña sin taladro activo */}
           {!activeTaladro && currentView !== 'dashboard' && currentView !== 'revision' && (
@@ -1830,6 +2065,7 @@ export default function App() {
                 totalFiltered={totalFilteredTaladros}
                 totalPages={totalDashboardPages}
                 loading={dashboardLoading}
+                kpisLoading={kpisLoading}
                 searchTerm={searchTerm}
                 isGlobalSearch={isGlobalSearch}
                 activeDateRange={activeDateRange}
@@ -1840,6 +2076,9 @@ export default function App() {
                 onFilterChange={handleFilterChange}
                 onAdvancedFiltersChange={handleAdvancedFiltersChange}
                 advancedFilters={advancedFilters}
+                selectedProject={selectedProject}
+                onSwitchProjectScope={handleProjectScopeChange}
+                checkNameExists={checkNameDetails}
                 onSelectTaladro={handleSelectTaladro}
                 onCreateTaladro={handleCreateTaladro}
                 onDeleteTaladro={handleDeleteTaladro}
@@ -1864,6 +2103,8 @@ export default function App() {
                   existingTaladrosNames={taladros.map(t => t.name)}
                   checkNameExists={checkNameExists}
                   availableCampanas={availableCampanas}
+                  selectedProject={selectedProject}
+                  onSwitchProjectScope={(newScope) => handleProjectScopeChange(newScope, { skipActiveCheck: true })}
                 />
               </div>
 
@@ -1950,6 +2191,7 @@ export default function App() {
               <RqdDashboard
                 activeTaladro={activeTaladro}
                 taladros={taladros}
+                selectedProject={selectedProject}
                 onSelectTaladro={(name) => handleSelectTaladro(name, false)}
               />
             </div>
@@ -1976,7 +2218,7 @@ export default function App() {
 
           {currentView === 'revision' && (
             <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-              <AuditoriaHub apiBase={API_BASE} />
+              <AuditoriaHub apiBase={API_BASE} selectedProject={selectedProject} />
             </div>
           )}
 
@@ -2002,7 +2244,46 @@ export default function App() {
         isOpen={showCatalogsModal}
         onClose={() => setShowCatalogsModal(false)}
         darkMode={darkMode}
-        initialProject={activeTaladro?.proyecto}
+        initialProject={
+          selectedProject !== PROJECT_ALL_OPTION
+            ? selectedProject
+            : activeTaladro?.proyecto
+        }
+      />
+
+      {/* Modal de conflicto de proyecto al guardar */}
+      <ProjectMismatchModal
+        isOpen={Boolean(pendingSaveMismatchTarget)}
+        currentScope={selectedProject}
+        targetProject={pendingSaveMismatchTarget || 'Ferrobamba'}
+        taladroName={activeTaladro?.name}
+        actionVerb="guardar"
+          onSwitchToTargetAndProceed={() => {
+          const target = pendingSaveMismatchTarget;
+          setPendingSaveMismatchTarget(null);
+          if (target) {
+            handleProjectScopeChange(target, { skipActiveCheck: true, immediate: true });
+            void handleSaveActive(target);
+          }
+        }}
+        onSwitchToTodosAndProceed={() => {
+          setPendingSaveMismatchTarget(null);
+          handleProjectScopeChange(PROJECT_ALL_OPTION, { skipActiveCheck: true, immediate: true });
+          void handleSaveActive(PROJECT_ALL_OPTION);
+        }}
+        onCancel={() => setPendingSaveMismatchTarget(null)}
+      />
+
+      {/* Modal de confirmación al cambiar proyecto con taladro abierto */}
+      <ProjectSwitchConfirmModal
+        isOpen={Boolean(pendingProjectSwitch)}
+        currentScope={selectedProject}
+        targetScope={pendingProjectSwitch || PROJECT_ALL_OPTION}
+        activeTaladroName={activeTaladro?.name || ''}
+        activeTaladroProject={activeTaladro?.proyecto || ''}
+        hasUnsavedChanges={syncStatus === 'unsaved'}
+        onConfirm={confirmPendingProjectSwitch}
+        onCancel={() => setPendingProjectSwitch(null)}
       />
 
       {/* Formulas Modal Overlay */}
