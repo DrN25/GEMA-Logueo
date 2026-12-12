@@ -1,5 +1,6 @@
 import { Trash2, Copy, Check, X } from 'lucide-react';
 import type { GridColumn } from '../../components/common/BaseEditableGrid';
+import { GRID_HEADER_TONE } from '../../components/common/grid/gridTheme';
 import { FormulaTooltipTrigger } from '../../components/common/FormulaTooltip';
 import type { EnsayoPlt } from '../../App';
 import {
@@ -65,7 +66,7 @@ export function getPltColumns({
       type: 'readonly',
       isSticky: true,
       stickyLeft: 0,
-      headerBgClass: 'bg-navy-900 text-center',
+      headerBgClass: GRID_HEADER_TONE.sticky,
       renderCell: (_, idx) => (
         <div className="text-center font-bold text-blue-600 dark:text-cyan-400 py-1.5">
           {idx + 1}
@@ -79,7 +80,7 @@ export function getPltColumns({
       type: 'readonly',
       isSticky: true,
       stickyLeft: 48,
-      headerBgClass: 'bg-navy-900 text-center',
+      headerBgClass: GRID_HEADER_TONE.sticky,
       renderCell: () => {
         const campaignVal = collar.name ? collar.name.match(/\d+/)?.[0] || '2026' : '2026';
         return (
@@ -96,7 +97,7 @@ export function getPltColumns({
       type: 'date',
       isSticky: true,
       stickyLeft: 128,
-      headerBgClass: 'bg-navy-900',
+      headerBgClass: GRID_HEADER_TONE.sticky,
       getDisplayValue: (row) => (
         <span className="text-slate-300 font-semibold">{row.fecha || ''}</span>
       ),
@@ -108,7 +109,7 @@ export function getPltColumns({
       type: 'readonly',
       isSticky: true,
       stickyLeft: 238,
-      headerBgClass: 'bg-navy-900 text-center',
+      headerBgClass: GRID_HEADER_TONE.sticky,
       renderCell: () => (
         <div className="text-center text-slate-400 font-bold py-1.5 truncate px-1 select-all">
           {collar.name || 'TALADRO'}
@@ -122,7 +123,7 @@ export function getPltColumns({
       type: 'text',
       isSticky: true,
       stickyLeft: 334,
-      headerBgClass: 'bg-navy-900 text-center',
+      headerBgClass: GRID_HEADER_TONE.sticky,
       getDisplayValue: (row) => (
         <span className="text-slate-100 font-bold">{row.nro_muestra || ''}</span>
       ),
@@ -150,7 +151,7 @@ export function getPltColumns({
       label: 'From',
       width: 'w-20',
       type: 'number',
-      headerBgClass: 'bg-blue-500/10 text-blue-600 dark:text-cyan-400 border-blue-500/20',
+      headerBgClass: GRID_HEADER_TONE.blue,
       cellClassName: getCellSectionClass('from_m')
     },
     {
@@ -158,7 +159,7 @@ export function getPltColumns({
       label: 'To',
       width: 'w-20',
       type: 'number',
-      headerBgClass: 'bg-blue-500/10 text-blue-600 dark:text-cyan-400 border-blue-500/20',
+      headerBgClass: GRID_HEADER_TONE.blue,
       cellClassName: getCellSectionClass('to_m')
     },
     {
@@ -166,7 +167,7 @@ export function getPltColumns({
       label: 'Verif. corrida',
       width: 'w-24',
       type: 'readonly',
-      headerBgClass: 'bg-blue-500/10 text-blue-600 dark:text-cyan-400 border-blue-500/20',
+      headerBgClass: GRID_HEADER_TONE.blue,
       cellClassName: getCellSectionClass('verif_corrida'),
       renderCell: (row) => (
         <FormulaTooltipTrigger formulaId="plt_verif_corrida" params={{ from: row.from_m, to: row.to_m, valid: row.verif_corrida === 'OK' }} position="bottom">
@@ -218,7 +219,7 @@ export function getPltColumns({
       label: 'Long. Muestra (mm)',
       width: 'w-36',
       type: 'readonly',
-      headerBgClass: 'bg-blue-500/10 text-blue-600 dark:text-cyan-400 border-blue-500/20',
+      headerBgClass: GRID_HEADER_TONE.blue,
       cellClassName: getCellSectionClass('long_de_muestra_mm'),
       renderCell: (row) => (
         <FormulaTooltipTrigger formulaId="plt_long_muestra" params={{ from: row.from_m, to: row.to_m, val: row.long_de_muestra_mm }} position="bottom">
@@ -232,7 +233,7 @@ export function getPltColumns({
       width: 'w-32',
       type: 'select',
       options: ['', 'D', 'A', 'B', 'I'],
-      headerBgClass: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+      headerBgClass: GRID_HEADER_TONE.amber,
       cellClassName: getCellSectionClass('tipo_de_ensayo')
     },
     {
@@ -241,7 +242,7 @@ export function getPltColumns({
       width: 'w-28',
       type: 'select',
       options: ['', 'BQ', 'NQ', 'HQ', 'HQ3', 'PQ'],
-      headerBgClass: 'bg-blue-500/10 text-blue-600 dark:text-cyan-400 border-blue-500/20',
+      headerBgClass: GRID_HEADER_TONE.blue,
       cellClassName: getCellSectionClass('diametro_taladro_nominacion')
     },
     {
@@ -250,7 +251,7 @@ export function getPltColumns({
       width: 'w-32',
       type: 'select',
       options: LITO1_OPTIONS,
-      headerBgClass: 'bg-purple-500/10 text-purple-600 dark:text-purple-300 border-purple-500/20',
+      headerBgClass: GRID_HEADER_TONE.purple,
       cellClassName: getCellSectionClass('litologia_1'),
       getCellStyle: (row) => getLithologyStyle(row.litologia_1 || '', isDark),
       getDisplayValue: (row) => <span className="font-bold">{row.litologia_1 || '-'}</span>,
@@ -261,7 +262,7 @@ export function getPltColumns({
       width: 'w-32',
       type: 'select',
       options: LITO2_OPTIONS,
-      headerBgClass: 'bg-purple-500/10 text-purple-600 dark:text-purple-300 border-purple-500/20',
+      headerBgClass: GRID_HEADER_TONE.purple,
       cellClassName: getCellSectionClass('litologia_2'),
       getCellStyle: (row) => getLithologyStyle(row.litologia_2 || '', isDark),
       getDisplayValue: (row) => (
@@ -276,7 +277,7 @@ export function getPltColumns({
       width: 'w-32',
       type: 'select',
       options: LITO3_OPTIONS,
-      headerBgClass: 'bg-purple-500/10 text-purple-600 dark:text-purple-300 border-purple-500/20',
+      headerBgClass: GRID_HEADER_TONE.purple,
       cellClassName: getCellSectionClass('litologia_3'),
       getCellStyle: (row) => getLithologyStyle(row.litologia_3 || '', isDark),
       getDisplayValue: (row) => (
@@ -290,7 +291,7 @@ export function getPltColumns({
       label: 'Tipo litológico',
       width: 'w-32',
       type: 'readonly',
-      headerBgClass: 'bg-purple-500/10 text-purple-600 dark:text-purple-300 border-purple-500/20',
+      headerBgClass: GRID_HEADER_TONE.purple,
       cellClassName: getCellSectionClass('tipo_litologico'),
       renderCell: (row) => (
         <FormulaTooltipTrigger formulaId="plt_tipo_litologico" params={{ lito1: row.litologia_1, lito2: row.litologia_2, lito3: row.litologia_3, val: row.tipo_litologico }} position="bottom">
@@ -303,7 +304,7 @@ export function getPltColumns({
       label: 'D (mm)',
       width: 'w-24',
       type: 'number',
-      headerBgClass: 'bg-blue-500/10 text-blue-600 dark:text-cyan-400 border-blue-500/20',
+      headerBgClass: GRID_HEADER_TONE.blue,
       cellClassName: getCellSectionClass('d_mm')
     },
     {
@@ -311,7 +312,7 @@ export function getPltColumns({
       label: 'Verif. longitud',
       width: 'w-28',
       type: 'readonly',
-      headerBgClass: 'bg-blue-500/10 text-blue-600 dark:text-cyan-400 border-blue-500/20',
+      headerBgClass: GRID_HEADER_TONE.blue,
       cellClassName: getCellSectionClass('verif_de_longitud'),
       renderCell: (row) => (
         <FormulaTooltipTrigger formulaId="plt_verif_longitud" params={{ from: row.from_m, to: row.to_m, d: row.d_mm, valid: row.verif_de_longitud === 'OK' }} position="bottom">
@@ -334,7 +335,7 @@ export function getPltColumns({
       label: 'P instr (kN)',
       width: 'w-28',
       type: 'number',
-      headerBgClass: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+      headerBgClass: GRID_HEADER_TONE.amber,
       cellClassName: getCellSectionClass('p_instr_kn')
     },
     {
@@ -343,7 +344,7 @@ export function getPltColumns({
       width: 'w-28',
       type: 'select',
       options: ['', 'M', 'E', 'C'],
-      headerBgClass: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+      headerBgClass: GRID_HEADER_TONE.amber,
       cellClassName: getCellSectionClass('tipo_rotura_code')
     },
     {
@@ -352,7 +353,7 @@ export function getPltColumns({
       width: 'w-32',
       type: 'select',
       options: ['', 'Pa', 'Pe', 'NA'],
-      headerBgClass: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+      headerBgClass: GRID_HEADER_TONE.amber,
       cellClassName: getCellSectionClass('direccion_rotura_code')
     },
     {
@@ -366,7 +367,7 @@ export function getPltColumns({
       label: 'Is (Mpa)',
       width: 'w-24',
       type: 'readonly',
-      headerBgClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border-emerald-500/20',
+      headerBgClass: GRID_HEADER_TONE.emerald,
       cellClassName: getCellSectionClass('is_mpa'),
       renderCell: (row) => (
         <FormulaTooltipTrigger formulaId="plt_is_mpa" params={{ p: row.p_instr_kn, d: row.d_mm, val: row.is_mpa }} position="bottom">
@@ -381,7 +382,7 @@ export function getPltColumns({
       label: 'Fact. Corr',
       width: 'w-24',
       type: 'readonly',
-      headerBgClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border-emerald-500/20',
+      headerBgClass: GRID_HEADER_TONE.emerald,
       cellClassName: getCellSectionClass('fact_corr'),
       renderCell: (row) => (
         <FormulaTooltipTrigger formulaId="plt_fact_corr" params={{ d: row.d_mm, val: row.fact_corr }} position="bottom">
@@ -396,7 +397,7 @@ export function getPltColumns({
       label: 'Is(50) (Mpa)',
       width: 'w-28',
       type: 'readonly',
-      headerBgClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border-emerald-500/20',
+      headerBgClass: GRID_HEADER_TONE.emerald,
       cellClassName: getCellSectionClass('is_50_mpa'),
       renderCell: (row) => (
         <FormulaTooltipTrigger formulaId="plt_is50" params={{ is: row.is_mpa, f: row.fact_corr, val: row.is_50_mpa }} position="bottom">
@@ -411,7 +412,7 @@ export function getPltColumns({
       label: 'Factor K',
       width: 'w-24',
       type: 'readonly',
-      headerBgClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border-emerald-500/20',
+      headerBgClass: GRID_HEADER_TONE.emerald,
       cellClassName: getCellSectionClass('factor_k'),
       renderCell: (row) => (
         <FormulaTooltipTrigger formulaId="plt_factor_k" params={{ lito1: row.litologia_1, lito2: row.litologia_2, lito3: row.litologia_3, val: row.factor_k }} position="bottom">
@@ -426,7 +427,7 @@ export function getPltColumns({
       label: 'UCS',
       width: 'w-24',
       type: 'readonly',
-      headerBgClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border-emerald-500/20',
+      headerBgClass: GRID_HEADER_TONE.emerald,
       cellClassName: getCellSectionClass('ucs'),
       renderCell: (row) => (
         <FormulaTooltipTrigger formulaId="plt_ucs" params={{ is50: row.is_50_mpa, k: row.factor_k, val: row.ucs }} position="bottom">
@@ -441,7 +442,7 @@ export function getPltColumns({
       label: 'ISRM Indice R',
       width: 'w-28',
       type: 'readonly',
-      headerBgClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border-emerald-500/20',
+      headerBgClass: GRID_HEADER_TONE.emerald,
       cellClassName: getCellSectionClass('isrm_indice_r'),
       renderCell: (row) => {
         const val = row.isrm_indice_r;
@@ -468,7 +469,7 @@ export function getPltColumns({
       type: 'readonly',
       isStickyRight: true,
       stickyRight: 0,
-      headerBgClass: 'bg-navy-900 text-center',
+      headerBgClass: GRID_HEADER_TONE.sticky,
       renderCell: (_, idx, isSelected) => {
         if (!isSelected) {
           return null; // Oculta botones de acción en filas inactivas para máxima ligereza

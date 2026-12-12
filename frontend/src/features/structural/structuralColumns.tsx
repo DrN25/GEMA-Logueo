@@ -1,5 +1,6 @@
 import { Trash2, Copy, ShieldAlert } from 'lucide-react';
 import type { GridColumn } from '../../components/common/BaseEditableGrid';
+import { GRID_HEADER_TONE } from '../../components/common/grid/gridTheme';
 import { FormulaTooltipTrigger } from '../../components/common/FormulaTooltip';
 import { LITHOLOGY_CATALOG } from '../../utils/catalogData';
 import {
@@ -121,6 +122,7 @@ export function getStructuralColumns({
       type: 'readonly',
       isSticky: true,
       stickyLeft: 0,
+      headerBgClass: GRID_HEADER_TONE.sticky,
       getValue: (row) => row.disc.id,
       renderCell: (row) => (
         <div className="text-center font-bold text-slate-400 py-1.5">{row.disc.id}</div>
@@ -133,6 +135,7 @@ export function getStructuralColumns({
       type: 'readonly',
       isSticky: true,
       stickyLeft: 64,
+      headerBgClass: GRID_HEADER_TONE.sticky,
       getValue: () => activeTaladroName,
       renderCell: () => (
         <div className="text-center text-slate-400 py-1.5 truncate">{activeTaladroName}</div>
@@ -145,6 +148,7 @@ export function getStructuralColumns({
       type: 'readonly',
       isSticky: true,
       stickyLeft: 160,
+      headerBgClass: GRID_HEADER_TONE.sticky,
       getValue: (row) => row.disc.de,
       renderCell: (row) => (
         <FormulaTooltipTrigger
@@ -165,6 +169,7 @@ export function getStructuralColumns({
       type: 'readonly',
       isSticky: true,
       stickyLeft: 224,
+      headerBgClass: GRID_HEADER_TONE.sticky,
       getValue: (row) => row.disc.a,
       renderCell: (row) => (
         <FormulaTooltipTrigger
@@ -188,6 +193,7 @@ export function getStructuralColumns({
       policyField: 'profundidad',
       isSticky: true,
       stickyLeft: 288,
+      headerBgClass: GRID_HEADER_TONE.sticky,
       getValue: (row) => row.disc.profundidad,
       getDisplayValue: (row) => {
         const profVal = row.disc.profundidad;
@@ -215,7 +221,7 @@ export function getStructuralColumns({
       label: 'Lito 1',
       width: 'w-24',
       type: 'readonly',
-      headerBgClass: 'text-purple-300',
+      headerBgClass: GRID_HEADER_TONE.purple,
       getCellStyle: (row) => {
         const depthNum = Number(row.disc.profundidad);
         const matchingCorrida =
@@ -255,7 +261,7 @@ export function getStructuralColumns({
       label: 'Lito 2',
       width: 'w-24',
       type: 'readonly',
-      headerBgClass: 'text-purple-300',
+      headerBgClass: GRID_HEADER_TONE.purple,
       getCellStyle: (row) => getLithologyStyleNullable((row.disc as any).lito2 ?? '', darkMode),
       getDisplayValue: (row) => (
         <span className="font-bold">{formatEstValueDisplay((row.disc as any).lito2 ?? '')}</span>
@@ -266,7 +272,7 @@ export function getStructuralColumns({
       label: 'Lito 3',
       width: 'w-24',
       type: 'readonly',
-      headerBgClass: 'text-purple-300',
+      headerBgClass: GRID_HEADER_TONE.purple,
       getCellStyle: (row) => getLithologyStyleNullable((row.disc as any).lito3 ?? '', darkMode),
       getDisplayValue: (row) => (
         <span className="font-bold">{formatEstValueDisplay((row.disc as any).lito3 ?? '')}</span>
@@ -278,7 +284,7 @@ export function getStructuralColumns({
       width: 'w-24',
       type: 'select',
       options: EST_STRUCTURE_OPTIONS,
-      headerBgClass: 'text-purple-300',
+      headerBgClass: GRID_HEADER_TONE.purple,
       getValue: (row) => row.disc.tipo_estructura ?? '',
       getDisplayValue: (row) => (
         <span className="font-bold text-slate-200">{formatEstValueDisplay(row.disc.tipo_estructura)}</span>
@@ -292,7 +298,7 @@ export function getStructuralColumns({
       step: '1',
       policyModule: 'est',
       policyField: 'alfa',
-      headerBgClass: 'text-purple-300',
+      headerBgClass: GRID_HEADER_TONE.purple,
       getValue: (row) => row.disc.alfa,
       getDisplayValue: (row) => formatEstValueDisplay(row.disc.alfa, '°'),
     },
@@ -304,7 +310,7 @@ export function getStructuralColumns({
       step: '1',
       policyModule: 'est',
       policyField: 'beta',
-      headerBgClass: 'text-purple-300',
+      headerBgClass: GRID_HEADER_TONE.purple,
       getValue: (row) => row.disc.beta,
       getDisplayValue: (row) => formatEstValueDisplay(row.disc.beta, '°'),
     },
@@ -316,7 +322,7 @@ export function getStructuralColumns({
       step: '0.01',
       policyModule: 'est',
       policyField: 'dip',
-      headerBgClass: 'text-purple-300',
+      headerBgClass: GRID_HEADER_TONE.purple,
       getValue: (row) => row.disc.dip,
       getDisplayValue: (row) => formatEstValueDisplay(row.disc.dip, '°'),
     },
@@ -328,7 +334,7 @@ export function getStructuralColumns({
       step: '0.01',
       policyModule: 'est',
       policyField: 'azimuth',
-      headerBgClass: 'text-purple-300',
+      headerBgClass: GRID_HEADER_TONE.purple,
       getValue: (row) => row.disc.azimuth,
       getDisplayValue: (row) => formatEstValueDisplay(row.disc.azimuth, '°'),
     },
@@ -338,7 +344,7 @@ export function getStructuralColumns({
       width: 'w-36',
       type: 'select',
       options: EST_FORMA_OPTIONS.map(String),
-      headerBgClass: 'text-indigo-300',
+      headerBgClass: GRID_HEADER_TONE.indigo,
       getValue: (row) =>
         row.disc.forma === undefined || row.disc.forma === null ? '' : String(row.disc.forma),
       formatOptionLabel: (opt) =>
@@ -356,7 +362,7 @@ export function getStructuralColumns({
       step: '1',
       policyModule: 'est',
       policyField: 'rugosidad',
-      headerBgClass: 'text-indigo-300',
+      headerBgClass: GRID_HEADER_TONE.indigo,
       getValue: (row) => row.disc.rugosidad,
       getDisplayValue: (row) => formatEstValueDisplay(row.disc.rugosidad),
     },
@@ -368,7 +374,7 @@ export function getStructuralColumns({
       step: '1',
       policyModule: 'est',
       policyField: 'jrc10',
-      headerBgClass: 'text-indigo-300',
+      headerBgClass: GRID_HEADER_TONE.indigo,
       getValue: (row) => row.disc.jrc10,
       getDisplayValue: (row) => <span className="font-bold">{formatEstValueDisplay(row.disc.jrc10)}</span>,
     },
@@ -380,7 +386,7 @@ export function getStructuralColumns({
       step: '0.01',
       policyModule: 'est',
       policyField: 'abertura',
-      headerBgClass: 'text-amber-300',
+      headerBgClass: GRID_HEADER_TONE.amber,
       getValue: (row) => row.disc.abertura,
       getDisplayValue: (row) => formatEstValueDisplay(row.disc.abertura, ' mm'),
     },
@@ -390,7 +396,7 @@ export function getStructuralColumns({
       width: 'w-36',
       type: 'select',
       options: EST_WEATHERING_OPTIONS,
-      headerBgClass: 'text-amber-300',
+      headerBgClass: GRID_HEADER_TONE.amber,
       getValue: (row) => row.disc.weathering ?? '',
       getDisplayValue: (row) => (
         <span className="font-bold text-slate-300">{formatEstValueDisplay(row.disc.weathering)}</span>
@@ -404,7 +410,7 @@ export function getStructuralColumns({
       step: '0.01',
       policyModule: 'est',
       policyField: 'espesor',
-      headerBgClass: 'text-amber-300',
+      headerBgClass: GRID_HEADER_TONE.amber,
       getValue: (row) => row.disc.espesor,
       getDisplayValue: (row) => formatEstValueDisplay(row.disc.espesor, ' mm'),
     },
@@ -414,7 +420,7 @@ export function getStructuralColumns({
       width: 'w-32',
       type: 'select',
       options: EST_RELLENO1_OPTIONS,
-      headerBgClass: 'text-amber-300',
+      headerBgClass: GRID_HEADER_TONE.amber,
       getValue: (row) => row.disc.relleno1 ?? '',
       getDisplayValue: (row) => (
         <span className="font-bold text-slate-300">{formatEstValueDisplay(row.disc.relleno1)}</span>
@@ -426,7 +432,7 @@ export function getStructuralColumns({
       width: 'w-32',
       type: 'select',
       options: EST_RELLENO2_OPTIONS,
-      headerBgClass: 'text-amber-300',
+      headerBgClass: GRID_HEADER_TONE.amber,
       getValue: (row) => row.disc.relleno2 ?? '',
       getDisplayValue: (row) => (
         <span className="font-bold text-slate-300">{formatEstValueDisplay(row.disc.relleno2)}</span>
@@ -438,7 +444,7 @@ export function getStructuralColumns({
       width: 'w-48',
       type: 'select',
       options: EST_STRENGTH_OPTIONS,
-      headerBgClass: 'text-emerald-300',
+      headerBgClass: GRID_HEADER_TONE.emerald,
       getValue: (row) => normalizeEstStrengthOrKeep(row.disc.dureza_pared),
       getDisplayValue: (row) => (
         <span className="font-bold text-slate-300">
@@ -452,7 +458,7 @@ export function getStructuralColumns({
       width: 'w-44',
       type: 'select',
       options: EST_WATER_OPTIONS,
-      headerBgClass: 'text-emerald-300',
+      headerBgClass: GRID_HEADER_TONE.emerald,
       getValue: (row) => row.disc.agua ?? '',
       getDisplayValue: (row) => (
         <span className="font-bold text-slate-300">{formatEstValueDisplay(row.disc.agua)}</span>
@@ -463,7 +469,7 @@ export function getStructuralColumns({
       label: 'Geotécnico',
       width: 'w-36',
       type: 'text',
-      headerBgClass: 'text-emerald-300',
+      headerBgClass: GRID_HEADER_TONE.emerald,
       getValue: (row) => row.disc.geotecnico ?? '',
       getDisplayValue: (row) => formatEstValueDisplay(row.disc.geotecnico),
     },
@@ -472,7 +478,7 @@ export function getStructuralColumns({
       label: 'Comentario',
       width: 'w-56',
       type: 'text',
-      headerBgClass: 'text-emerald-300',
+      headerBgClass: GRID_HEADER_TONE.emerald,
       getValue: (row) => row.disc.comentario ?? '',
       getDisplayValue: (row) => (
         <span className="block text-left truncate px-1 font-medium">
@@ -485,7 +491,7 @@ export function getStructuralColumns({
       label: 'Corrida',
       width: 'w-24',
       type: 'readonly',
-      headerBgClass: 'text-emerald-300',
+      headerBgClass: GRID_HEADER_TONE.emerald,
       getValue: (row) => row.disc.corrida,
       renderCell: (row) => (
         <div className="text-center font-bold text-slate-400 py-1.5">
@@ -500,6 +506,7 @@ export function getStructuralColumns({
       type: 'readonly',
       isStickyRight: true,
       stickyRight: 0,
+      headerBgClass: GRID_HEADER_TONE.sticky,
       renderCell: (row, _idx, isSelected) => {
         if (!isSelected) return null;
         return (

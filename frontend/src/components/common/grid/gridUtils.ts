@@ -53,30 +53,41 @@ export interface StickyOffsets {
   rightByCol: Record<string, number>;
 }
 
+export interface StickyLayoutOptions {
+  maxLeftSticky?: number;
+  disableRightSticky?: boolean;
+}
+
 export function computeStickyLayout<T>(
   columns: GridColumn<T>[],
-  customWidths?: Record<string, number>
+  customWidths?: Record<string, number>,
+  options?: StickyLayoutOptions
 ): StickyOffsets {
   const leftByCol: Record<string, number> = {};
   const rightByCol: Record<string, number> = {};
 
   let leftAcc = 0;
+  let leftCount = 0;
+  const maxLeft = options?.maxLeftSticky ?? Infinity;
   for (const col of columns) {
-    if (col.isSticky) {
+    if (col.isSticky && leftCount < maxLeft) {
       const k = String(col.key);
       leftByCol[k] = leftAcc;
       leftAcc += resolveColumnWidthPx(col, customWidths);
+      leftCount += 1;
     }
   }
 
-  let rightAcc = 0;
-  for (let i = columns.length - 1; i >= 0; i--) {
-    const col = columns[i];
-    const k = String(col.key);
-    const isRight = Boolean(col.isStickyRight) || k === 'accion';
-    if (isRight) {
-      rightByCol[k] = rightAcc;
-      rightAcc += resolveColumnWidthPx(col, customWidths);
+  if (!options?.disableRightSticky) {
+    let rightAcc = 0;
+    for (let i = columns.length - 1; i >= 0; i--) {
+      const col = columns[i];
+      const k = String(col.key);
+      const isRight = Boolean(col.isStickyRight) || k === 'accion';
+      if (isRight) {
+        rightByCol[k] = rightAcc;
+        rightAcc += resolveColumnWidthPx(col, customWidths);
+      }
     }
   }
 

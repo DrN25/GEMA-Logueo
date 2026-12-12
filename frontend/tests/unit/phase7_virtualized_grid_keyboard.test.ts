@@ -164,4 +164,48 @@ describe('Phase 7 Virtualized Grid, FloatingEditor & Unified Keyboard Controller
     expect(gridSrc).not.toContain('renderLimit');
     expect(existsSync(path.resolve(__dirname, '../../src/components/common/grid/FloatingEditor.tsx'))).toBe(true);
   });
+
+  it('enforces 100% opaque header tokens across LGG, Structural, PLT, and RMR without 100vw layout hacks', () => {
+    const lggCols = getLggColumns({
+      darkMode: true,
+      lastRowGeologo: () => 'TA',
+      lastRowFecha: () => '2026-03-01',
+      lastRowTaladroName: () => 'FEGT26-001',
+      deleteCorridaRow: () => {},
+      insertCorridaRow: () => {},
+      proyecto: 'Ferrobamba',
+    });
+    const estCols = getStructuralColumns({
+      darkMode: true,
+      activeTaladroName: 'FEGT26-001',
+      corridas: [],
+    });
+    const pltCols = getPltColumns({
+      darkMode: true,
+      collar: { name: 'FEGT26-001' },
+      deleteRow: () => {},
+    });
+
+    for (const c of [...lggCols, ...estCols]) {
+      expect(c.headerBgClass).toMatch(/th-grid-/);
+    }
+    for (const c of pltCols.filter((col) => Boolean(col.headerBgClass))) {
+      expect(c.headerBgClass).toMatch(/th-grid-/);
+    }
+
+    const rmrSrc = readFileSync(
+      path.resolve(__dirname, '../../src/features/rmr/components/RmrGrid.tsx'),
+      'utf-8'
+    );
+    expect(rmrSrc).toContain('GRID_HEADER_TONE');
+    expect(rmrSrc).not.toContain('bg-purple-950/20');
+    expect(rmrSrc).not.toContain('bg-amber-500/20');
+    expect(rmrSrc).not.toContain('bg-fuchsia-500/20');
+
+    const layoutSrc = readFileSync(
+      path.resolve(__dirname, '../../src/components/layout/GeotechModuleLayout.tsx'),
+      'utf-8'
+    );
+    expect(layoutSrc).not.toContain('100vw');
+  });
 });

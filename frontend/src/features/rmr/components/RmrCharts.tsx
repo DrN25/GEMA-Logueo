@@ -108,15 +108,15 @@ export default function RmrCharts({
   }, []);
 
   return (
-    <div className="glass-panel p-5 rounded-xl border border-navy-800 space-y-4 shadow-2xl relative overflow-hidden animate-fade-in flex flex-col min-h-[300px]">
-      <div className="flex justify-between items-center border-b border-navy-800 pb-3">
-        <div>
-          <h3 className="text-sm font-bold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-            Gráficos de Consistencia y Control de Calidad
-            <span className="text-[10px] font-normal text-slate-400 lowercase italic">({activeTaladroName})</span>
+    <div className="glass-panel p-3.5 sm:p-4 rounded-xl border border-navy-800/80 space-y-3 shadow-lg bg-navy-900/40 relative overflow-hidden animate-fade-in flex flex-col min-h-[210px] xl:min-h-[240px]">
+      <div className="flex justify-between items-center gap-2 border-b border-navy-800/80 pb-2">
+        <div className="min-w-0 flex-1">
+          <h3 className="text-xs sm:text-sm font-bold text-slate-100 tracking-wide flex items-center gap-1.5 min-w-0">
+            <span className="truncate">Gráficos de Consistencia y Control de Calidad</span>
+            <span className="text-[11px] font-normal text-slate-400 italic shrink-0">({activeTaladroName})</span>
           </h3>
         </div>
-        <span className="text-[9px] bg-navy-900 border border-navy-800 rounded px-1.5 py-0.5 text-slate-400 uppercase font-semibold">QA/QC</span>
+        <span className="text-[10px] bg-navy-900 border border-navy-700 rounded px-2 py-0.5 text-slate-300 uppercase font-bold shrink-0">QA/QC</span>
       </div>
 
       {/* Grid de gráficos lado a lado */}

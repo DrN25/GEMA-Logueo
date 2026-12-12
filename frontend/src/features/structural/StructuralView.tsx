@@ -157,7 +157,7 @@ export default function StructuralView({
   };
 
   const filterPanelContent = (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 bg-navy-950/40 p-4 border border-navy-800/40 rounded-xl">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-navy-950/40 p-3.5 sm:p-4 border border-navy-800/60 rounded-xl">
       <div className="space-y-1">
         <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Tipo Estructura</label>
         <select

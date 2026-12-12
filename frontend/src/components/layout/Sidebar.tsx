@@ -12,7 +12,8 @@ import {
   ShieldCheck,
   CheckCircle2,
   AlertCircle,
-  ChevronRight
+  ChevronRight,
+  X
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -21,9 +22,15 @@ interface SidebarProps {
   darkMode: boolean;
   onToggleDarkMode: () => void;
   selectedTaladro: string | null;
-  activeTaladroObj?: any;
+  activeTaladroObj?: {
+    name?: string;
+    campana?: unknown;
+    proyecto?: string;
+    geologo?: string;
+  } | null;
   hasUnsavedChanges?: boolean;
   onClearActiveTaladro?: () => void;
+  onCloseMobile?: () => void;
 }
 
 export default function Sidebar({
@@ -34,6 +41,7 @@ export default function Sidebar({
   selectedTaladro,
   activeTaladroObj,
   hasUnsavedChanges = false,
+  onCloseMobile,
 }: SidebarProps) {
   // Mantener 100% de los nombres de secciones y categorías originales
   const menuItems = [
@@ -63,7 +71,7 @@ export default function Sidebar({
   const activeName = activeTaladroObj?.name || selectedTaladro;
 
   // Extraer únicamente el año de la campaña (ej. "Campaña 2026" -> "2026")
-  const getYearOnly = (campanaVal: any): string => {
+  const getYearOnly = (campanaVal: unknown): string => {
     if (!campanaVal) return '';
     const str = String(campanaVal).trim();
     const match = str.match(/\d{4}/);
@@ -87,13 +95,26 @@ export default function Sidebar({
             </p>
           </div>
         </div>
-        <button
-          onClick={onToggleDarkMode}
-          className="p-1.5 rounded-lg bg-navy-900 hover:bg-navy-850 border border-navy-800 text-cyan-400 hover:text-cyan-300 transition-all active:scale-95"
-          title="Alternar Modo Claro/Oscuro"
-        >
-          {darkMode ? <Sun size={14} className="text-cyan-400" /> : <Moon size={14} className="text-cyan-400" />}
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onToggleDarkMode}
+            className="p-1.5 rounded-lg bg-navy-900 hover:bg-navy-850 border border-navy-800 text-cyan-400 hover:text-cyan-300 transition-all active:scale-95"
+            title="Alternar Modo Claro/Oscuro"
+          >
+            {darkMode ? <Sun size={14} className="text-cyan-400" /> : <Moon size={14} className="text-cyan-400" />}
+          </button>
+          {onCloseMobile && (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              className="lg:hidden p-1.5 rounded-lg bg-navy-900 hover:bg-navy-850 border border-navy-800 text-slate-300 hover:text-white transition-all active:scale-95"
+              title="Cerrar menú"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Tarjeta Destacada de Sondaje Activo */}

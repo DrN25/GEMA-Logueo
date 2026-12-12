@@ -46,34 +46,31 @@ function getHeaderStyle<T>(
   stickyLayout: StickyOffsets
 ): React.CSSProperties {
   const k = String(col.key);
-  const isRight = Boolean(col.isStickyRight) || k === 'accion';
-  const isStickyAny = Boolean(col.isSticky) || isRight;
+  const isStickyLeft = k in stickyLayout.leftByCol;
+  const isStickyRight = k in stickyLayout.rightByCol;
 
   const style: React.CSSProperties = {
     width: `${widthPx}px`,
     minWidth: `${widthPx}px`,
     maxWidth: `${widthPx}px`,
+    position: 'sticky',
+    top: 0,
+    backgroundColor: 'rgb(var(--navy-900))',
+    zIndex: isStickyLeft || isStickyRight ? 40 : 25,
     boxShadow:
-      'inset -1px 0 0 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 0 rgba(255, 255, 255, 0.08)',
+      'inset -1px 0 0 0 rgba(148, 163, 184, 0.16), inset 0 -1px 0 0 rgba(148, 163, 184, 0.18)',
   };
 
-  if (col.isSticky) {
-    Object.assign(style, {
-      position: 'sticky',
-      left: stickyLayout.leftByCol[k] ?? 0,
-      zIndex: 30,
-    });
-  } else if (isRight) {
-    Object.assign(style, {
-      position: 'sticky',
-      right: stickyLayout.rightByCol[k] ?? 0,
-      zIndex: 30,
-    });
+  if (isStickyLeft) {
+    style.left = stickyLayout.leftByCol[k];
+    style.boxShadow =
+      'inset -1px 0 0 0 rgba(148, 163, 184, 0.22), inset 0 -1px 0 0 rgba(148, 163, 184, 0.22), 2px 0 6px -2px rgba(0, 0, 0, 0.35)';
+  } else if (isStickyRight) {
+    style.right = stickyLayout.rightByCol[k];
+    style.boxShadow =
+      'inset 1px 0 0 0 rgba(148, 163, 184, 0.22), inset 0 -1px 0 0 rgba(148, 163, 184, 0.22), -2px 0 6px -2px rgba(0, 0, 0, 0.35)';
   }
 
-  if (isStickyAny && !col.headerBgClass) {
-    style.backgroundColor = 'rgb(var(--navy-900))';
-  }
   return style;
 }
 
@@ -87,42 +84,45 @@ function getCellTdStyle<T>(
   cellAlert?: ValidationAlert
 ): React.CSSProperties {
   const k = String(col.key);
-  const isStickyRight = Boolean(col.isStickyRight) || k === 'accion';
-  const isStickyLeft = Boolean(col.isSticky);
+  const isStickyLeft = k in stickyLayout.leftByCol;
+  const isStickyRight = k in stickyLayout.rightByCol;
   const isStickyAny = isStickyLeft || isStickyRight;
 
   const style: React.CSSProperties = {};
   let borderShadow =
-    'inset -1px 0 0 0 rgba(255, 255, 255, 0.04), inset 0 -1px 0 0 rgba(255, 255, 255, 0.04)';
+    'inset -1px 0 0 0 rgba(148, 163, 184, 0.08), inset 0 -1px 0 0 rgba(148, 163, 184, 0.08)';
 
   if (isStickyLeft) {
     borderShadow =
-      'inset -1px 0 0 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 0 rgba(255, 255, 255, 0.04), 1px 0 0 0 rgba(255, 255, 255, 0.08)';
+      'inset -1px 0 0 0 rgba(148, 163, 184, 0.14), inset 0 -1px 0 0 rgba(148, 163, 184, 0.08), 1px 0 0 0 rgba(148, 163, 184, 0.14)';
     style.position = 'sticky';
-    style.left = stickyLayout.leftByCol[k] ?? 0;
-    style.zIndex = isActiveCell ? 20 : 10;
+    style.left = stickyLayout.leftByCol[k];
+    style.zIndex = isActiveCell ? 15 : 10;
   } else if (isStickyRight) {
     borderShadow =
-      'inset 1px 0 0 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 0 rgba(255, 255, 255, 0.04), -1px 0 0 0 rgba(255, 255, 255, 0.08)';
+      'inset 1px 0 0 0 rgba(148, 163, 184, 0.14), inset 0 -1px 0 0 rgba(148, 163, 184, 0.08), -1px 0 0 0 rgba(148, 163, 184, 0.14)';
     style.position = 'sticky';
-    style.right = stickyLayout.rightByCol[k] ?? 0;
-    style.zIndex = isActiveCell ? 20 : 10;
+    style.right = stickyLayout.rightByCol[k];
+    style.zIndex = isActiveCell ? 15 : 10;
   }
 
   const customCellStyle = col.getCellStyle ? col.getCellStyle(row, rowIndex) : undefined;
-  let baseBg: string | undefined = customCellStyle?.backgroundColor
-    ? customCellStyle.backgroundColor
-    : isStickyAny
-      ? 'rgb(var(--navy-950))'
-      : undefined;
+  let baseBg: string | undefined;
+  if (customCellStyle?.backgroundColor) {
+    baseBg = isStickyAny
+      ? `linear-gradient(${customCellStyle.backgroundColor}, ${customCellStyle.backgroundColor}), rgb(var(--navy-950))`
+      : customCellStyle.backgroundColor;
+  } else if (isStickyAny) {
+    baseBg = 'rgb(var(--navy-950))';
+  }
 
   if (!customCellStyle?.backgroundColor && col.cellClassName && isStickyAny) {
     if (col.cellClassName.includes('bg-amber') || col.cellClassName.includes('bg-yellow')) {
       baseBg =
-        'linear-gradient(rgba(245, 158, 11, 0.08), rgba(245, 158, 11, 0.08)), rgb(var(--navy-950))';
+        'linear-gradient(rgba(245, 158, 11, 0.09), rgba(245, 158, 11, 0.09)), rgb(var(--navy-950))';
     } else if (col.cellClassName.includes('bg-fuchsia') || col.cellClassName.includes('bg-purple')) {
       baseBg =
-        'linear-gradient(rgba(217, 70, 239, 0.08), rgba(217, 70, 239, 0.08)), rgb(var(--navy-950))';
+        'linear-gradient(rgba(217, 70, 239, 0.09), rgba(217, 70, 239, 0.09)), rgb(var(--navy-950))';
     }
   }
 
@@ -141,19 +141,17 @@ function getCellTdStyle<T>(
     const isCritical = t === 'CRITICA' || t === 'CRITICAL' || t === 'ALERTA' || t === 'VACIO';
     const alertColor = isCritical ? 'rgba(239, 68, 68, 0.85)' : 'rgba(245, 158, 11, 0.78)';
     const alertBg = isCritical ? 'rgba(239, 68, 68, 0.16)' : 'rgba(245, 158, 11, 0.13)';
-    style.outline = `2px solid ${alertColor}`;
-    style.outlineOffset = '-2px';
+    style.boxShadow = `inset 0 0 0 2px ${alertColor}, ${borderShadow}`;
     style.background = baseBg ? `linear-gradient(${alertBg}, ${alertBg}), ${baseBg}` : alertBg;
-  } else if (baseBg) {
-    style.background = baseBg;
+  } else {
+    if (baseBg) style.background = baseBg;
+    style.boxShadow = borderShadow;
   }
 
   if (isActiveCell) {
-    style.outline = '2px solid rgb(34, 211, 238)';
-    style.outlineOffset = '-2px';
+    style.boxShadow = `inset 0 0 0 2px rgb(34, 211, 238), ${borderShadow}`;
   }
 
-  style.boxShadow = borderShadow;
   return style;
 }
 
@@ -226,7 +224,7 @@ const GridHeaderInner = <T,>({
   );
 
   return (
-    <thead className="sticky top-0 z-30 text-slate-400 dark:text-slate-300 font-bold uppercase tracking-wider text-center select-none text-xxs">
+    <thead className="sticky top-0 z-30 font-bold uppercase tracking-wider text-center select-none text-[11px]">
       <tr>
         {columns.map((col) => {
           const colKey = String(col.key);
@@ -235,7 +233,7 @@ const GridHeaderInner = <T,>({
             <th
               key={colKey}
               data-col-id={colKey}
-              className={`relative align-middle ${col.headerBgClass || 'bg-navy-900'}`}
+              className={`relative align-middle ${col.headerBgClass || 'th-grid-neutral'}`}
               style={getHeaderStyle(col, widthPx, stickyLayout)}
             >
               <div className="px-1.5 h-12 flex items-center justify-center text-center leading-tight whitespace-normal break-words line-clamp-3">
@@ -397,6 +395,7 @@ export default function BaseEditableGrid<T>({
   const containerRef = useRef<HTMLDivElement>(null);
 
   const [colWidths, setColWidths] = useState<Record<string, number>>({});
+  const [containerWidth, setContainerWidth] = useState<number>(1200);
   const [activeCell, setActiveCell] = useState<CellCoordinate | null>(null);
   const [editingState, setEditingState] = useState<{
     coord: CellCoordinate;
@@ -418,9 +417,15 @@ export default function BaseEditableGrid<T>({
     };
   }, []);
 
+  const isNarrowViewport = containerWidth > 0 && containerWidth < 840;
+
   const stickyLayout = useMemo(
-    () => computeStickyLayout(columns, colWidths),
-    [columns, colWidths]
+    () =>
+      computeStickyLayout(columns, colWidths, {
+        maxLeftSticky: isNarrowViewport ? 1 : undefined,
+        disableRightSticky: isNarrowViewport,
+      }),
+    [columns, colWidths, isNarrowViewport]
   );
 
   const totalTableWidth = useMemo(
@@ -430,15 +435,15 @@ export default function BaseEditableGrid<T>({
 
   const leftStickyTotal = useMemo(() => {
     return columns
-      .filter((c) => c.isSticky)
+      .filter((c) => String(c.key) in stickyLayout.leftByCol)
       .reduce((sum, c) => sum + resolveColumnWidthPx(c, colWidths), 0);
-  }, [columns, colWidths]);
+  }, [columns, colWidths, stickyLayout.leftByCol]);
 
   const rightStickyTotal = useMemo(() => {
     return columns
-      .filter((c) => Boolean(c.isStickyRight) || String(c.key) === 'accion')
+      .filter((c) => String(c.key) in stickyLayout.rightByCol)
       .reduce((sum, c) => sum + resolveColumnWidthPx(c, colWidths), 0);
-  }, [columns, colWidths]);
+  }, [columns, colWidths, stickyLayout.rightByCol]);
 
   const colByKey = useMemo(
     () => new Map(columns.map((c) => [String(c.key), c])),
@@ -474,13 +479,17 @@ export default function BaseEditableGrid<T>({
     overscan: 8,
   });
 
-  // Re-measure when switching between hidden tabs (display: none -> visible)
+  // Re-measure when switching between hidden tabs (display: none -> visible) or resizing width
   useEffect(() => {
     const el = containerRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     let wasZero = el.clientHeight === 0;
+    if (el.clientWidth > 0) setContainerWidth(el.clientWidth);
     const obs = new ResizeObserver((entries) => {
-      const h = entries[0]?.contentRect.height ?? 0;
+      const rect = entries[0]?.contentRect;
+      const h = rect?.height ?? 0;
+      const w = rect?.width ?? 0;
+      if (w > 0) setContainerWidth(w);
       if (wasZero && h > 0) {
         rowVirtualizer.measure();
       }
@@ -766,7 +775,7 @@ export default function BaseEditableGrid<T>({
       tabIndex={0}
       onKeyDown={handleContainerKeyDown}
       data-testid={`${idPrefix}-grid`}
-      className="flex-1 overflow-auto border border-navy-800/80 rounded-xl bg-navy-950/65 shadow-2xl relative min-h-[350px] focus:outline-none"
+      className="flex-1 overflow-auto border border-navy-800/80 rounded-xl bg-navy-950 shadow-2xl relative min-h-[260px] focus:outline-none"
     >
       {rejectionBanner && (
         <div

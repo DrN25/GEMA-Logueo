@@ -233,7 +233,20 @@ export default function App() {
 
   // Theme and UI States
   const [darkMode, setDarkMode] = useState<boolean>(true);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 1024 : false
+  );
+
+  // Auto-collapse sidebar when crossing below lg breakpoint so drawer never blocks workspace on resize
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const handleChange = (e: MediaQueryListEvent) => {
+      if (e.matches) setSidebarCollapsed(true);
+    };
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
   const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null);
   const [showCatalogsModal, setShowCatalogsModal] = useState<boolean>(false);
   const [showFormulasModal, setShowFormulasModal] = useState<boolean>(false);
@@ -1871,8 +1884,20 @@ export default function App() {
   return (
     <div className="flex h-screen overflow-hidden text-slate-200 bg-navy-950 font-sans">
 
-      {/* Sidebar Panel */}
-      <div className={`transition-all duration-300 ${sidebarCollapsed ? 'w-0 overflow-hidden' : 'w-64'}`}>
+      {/* Responsive Sidebar Panel (Overlay drawer on < lg, inline collapsible on >= lg) */}
+      {!sidebarCollapsed && (
+        <div
+          onClick={() => setSidebarCollapsed(true)}
+          className="fixed inset-0 bg-black/50 backdrop-blur-[1px] z-40 lg:hidden"
+        />
+      )}
+      <div
+        className={`fixed inset-y-0 left-0 z-50 lg:static lg:z-auto transition-all duration-300 shrink-0 ${
+          sidebarCollapsed
+            ? '-translate-x-full lg:translate-x-0 lg:w-0 overflow-hidden'
+            : 'translate-x-0 w-64'
+        }`}
+      >
         <Sidebar
           currentView={currentView}
           onViewChange={(view) => {
@@ -1883,12 +1908,16 @@ export default function App() {
             } else {
               setCurrentView(view);
             }
+            if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+              setSidebarCollapsed(true);
+            }
           }}
           darkMode={darkMode}
           onToggleDarkMode={() => setDarkMode(!darkMode)}
           selectedTaladro={activeTaladro ? activeTaladro.name : null}
           activeTaladroObj={activeTaladro}
           hasUnsavedChanges={syncStatus === 'unsaved'}
+          onCloseMobile={() => setSidebarCollapsed(true)}
           onClearActiveTaladro={() => {
             setActiveTaladro(null);
             setCurrentView('dashboard');
@@ -1914,8 +1943,8 @@ export default function App() {
           onOpenCatalogs={() => setShowCatalogsModal(true)}
         />
 
-        {/* Screen Content Wrapper - Cambiado a overflow-hidden porque los scrolls se manejan internamente */}
-        <div className={`flex-1 ${currentView === 'revision' ? 'p-0' : 'p-6'} relative flex flex-col overflow-hidden`}>
+        {/* Screen Content Wrapper - Fluido sin paddings excesivos en tablet/móvil */}
+        <div className={`flex-1 ${currentView === 'revision' ? 'p-0' : 'p-2.5 sm:p-4 lg:p-5'} relative flex flex-col overflow-hidden min-w-0`}>
 
           {/* 1. Dashboard Principal (Solo se muestra en 'dashboard' o si no hay taladro activo y no es 'revision') */}
           {((!activeTaladro && currentView !== 'revision') || currentView === 'dashboard') && (
@@ -2038,6 +2067,7 @@ export default function App() {
                 activeTaladroName={activeTaladro.name}
                 geologo={activeTaladro.geologo}
                 fecha={activeTaladro.fecha_registro}
+                darkMode={darkMode}
               />
             </div>
           )}

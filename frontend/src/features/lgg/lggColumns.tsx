@@ -1,6 +1,7 @@
 import { Trash2, Check, X, Copy } from 'lucide-react';
 import { FormulaTooltipTrigger } from '../../components/common/FormulaTooltip';
 import type { GridColumn } from '../../components/common/BaseEditableGrid';
+import { GRID_HEADER_TONE } from '../../components/common/grid/gridTheme';
 import type { CorridaEnriquecida } from './useLggState';
 import { calculateRowRmr } from '../../utils/formulaEngine';
 import {
@@ -143,13 +144,13 @@ export function getLggColumns({
 }: LggColumnBuilderProps): GridColumn<CorridaEnriquecida>[] {
   const isDark = darkMode;
 
-  // Clases de fondo sólidas e inalterables por opacidad para prevenir transparencias
-  const defaultHeader = 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold';
-  const stickyHeader = 'bg-slate-300 dark:bg-navy-900 text-slate-800 dark:text-slate-200 font-bold';
-  const blueGroupHeader = 'bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 font-semibold';
-  const purpleGroupHeader = 'bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300 font-semibold';
-  const amberGroupHeader = 'bg-amber-200 dark:bg-amber-950 text-amber-900 dark:text-amber-300 font-bold border-b border-amber-500/30';
-  const fuchsiaGroupHeader = 'bg-fuchsia-200 dark:bg-fuchsia-950 text-fuchsia-900 dark:text-fuchsia-300 font-bold border-b border-fuchsia-500/30';
+  // Clases opacas unificadas (oscuras/claras) compartidas entre módulos
+  const defaultHeader = GRID_HEADER_TONE.neutral;
+  const stickyHeader = GRID_HEADER_TONE.sticky;
+  const blueGroupHeader = GRID_HEADER_TONE.blue;
+  const purpleGroupHeader = GRID_HEADER_TONE.purple;
+  const amberGroupHeader = GRID_HEADER_TONE.amber;
+  const fuchsiaGroupHeader = GRID_HEADER_TONE.fuchsia;
 
   return [
     {

@@ -176,10 +176,99 @@ input[type=number] {
   border-bottom-color: rgb(var(--navy-900));
 }
 
-/* RMR Table Opaque Sticky Headers */
+/* Unified 100% Opaque Table Header Tokens (LGG, Estructural, PLT, RMR) */
+.th-grid-sticky {
+  background-color: #0b1629 !important;
+  color: #e2e8f0 !important;
+  border-bottom-color: #1e3a5f !important;
+}
+.light .th-grid-sticky {
+  background-color: #e2e8f0 !important;
+  color: #0f172a !important;
+  border-bottom-color: #cbd5e1 !important;
+}
+
+.th-grid-neutral {
+  background-color: #111f38 !important;
+  color: #e2e8f0 !important;
+  border-bottom-color: #1e3354 !important;
+}
+.light .th-grid-neutral {
+  background-color: #f1f5f9 !important;
+  color: #1e293b !important;
+  border-bottom-color: #cbd5e1 !important;
+}
+
+.th-grid-blue {
+  background-color: #0d2240 !important;
+  color: #93c5fd !important;
+  border-bottom-color: rgba(59, 130, 246, 0.45) !important;
+}
+.light .th-grid-blue {
+  background-color: #dbeafe !important;
+  color: #1e40af !important;
+  border-bottom-color: #93c5fd !important;
+}
+
+.th-grid-purple {
+  background-color: #1c1336 !important;
+  color: #d8b4fe !important;
+  border-bottom-color: rgba(168, 85, 247, 0.45) !important;
+}
+.light .th-grid-purple {
+  background-color: #f3e8ff !important;
+  color: #6b21a8 !important;
+  border-bottom-color: #d8b4fe !important;
+}
+
+.th-grid-indigo {
+  background-color: #151b3d !important;
+  color: #a5b4fc !important;
+  border-bottom-color: rgba(99, 102, 241, 0.45) !important;
+}
+.light .th-grid-indigo {
+  background-color: #e0e7ff !important;
+  color: #3730a3 !important;
+  border-bottom-color: #a5b4fc !important;
+}
+
+.th-grid-amber {
+  background-color: #291c09 !important;
+  color: #fcd34d !important;
+  border-bottom-color: rgba(245, 158, 11, 0.5) !important;
+}
+.light .th-grid-amber {
+  background-color: #fef3c7 !important;
+  color: #92400e !important;
+  border-bottom-color: #fcd34d !important;
+}
+
+.th-grid-fuchsia {
+  background-color: #2b1133 !important;
+  color: #f0abfc !important;
+  border-bottom-color: rgba(217, 70, 239, 0.5) !important;
+}
+.light .th-grid-fuchsia {
+  background-color: #fae8ff !important;
+  color: #86198f !important;
+  border-bottom-color: #f0abfc !important;
+}
+
+.th-grid-emerald {
+  background-color: #09261d !important;
+  color: #6ee7b7 !important;
+  border-bottom-color: rgba(16, 185, 129, 0.45) !important;
+}
+.light .th-grid-emerald {
+  background-color: #d1fae5 !important;
+  color: #065f46 !important;
+  border-bottom-color: #6ee7b7 !important;
+}
+
+/* RMR Table Opaque Sticky Headers (legacy alias support) */
 .th-rmr-purple {
-  background-color: #160f26 !important;
-  color: #c084fc !important;
+  background-color: #1c1336 !important;
+  color: #d8b4fe !important;
 }
 .light .th-rmr-purple {
   background-color: #f5f0ff !important;
