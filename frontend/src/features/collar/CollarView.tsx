@@ -4,13 +4,14 @@ import ExcelImportModal from '../../components/common/ExcelImportModal';
 import SectionHeader from '../../components/ui/SectionHeader';
 import SurveyTableSection from './components/SurveyTableSection';
 import RenameTaladroModal from './components/RenameTaladroModal';
+import ProjectMismatchModal from '../../components/common/ProjectMismatchModal';
 import type { ValidationAlert } from '../../types/validation';
 import type { Survey, Collar } from '../../types/taladro';
 import {
   PROJECT_ALL_OPTION,
   PROJECT_OPTIONS,
   normalizeConcreteProject,
-  taladroMatchesProjectScope,
+  type ConcreteProject,
   type ProjectScope,
 } from '../../utils/projectScope';
 
@@ -67,8 +68,9 @@ export default function CollarSurveyForm({
   const safeSurveys = surveys || [];
   const safeAlerts = alerts || [];
 
-  // --- Modal de Renombrado & Validaciones ---
+  // --- Modal de Renombrado & Conflicto de Proyecto ---
   const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
+  const [pendingProjectChange, setPendingProjectChange] = useState<ConcreteProject | null>(null);
   const [tempName, setTempName] = useState(safeCollar.name || '');
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [renameNotification, setRenameNotification] = useState<{ oldName: string; newName: string } | null>(null);
@@ -307,7 +309,19 @@ export default function CollarSurveyForm({
           <select
             id="header-proyecto"
             value={normalizeConcreteProject(safeCollar.proyecto) || safeCollar.proyecto || ''}
-            onChange={(e) => onCollarChange({ ...safeCollar, proyecto: e.target.value })}
+            onChange={(e) => {
+              const nextRaw = e.target.value;
+              const nextProj = normalizeConcreteProject(nextRaw);
+              if (
+                selectedProject !== PROJECT_ALL_OPTION &&
+                nextProj &&
+                nextProj !== selectedProject
+              ) {
+                setPendingProjectChange(nextProj);
+                return;
+              }
+              onCollarChange({ ...safeCollar, proyecto: nextProj || nextRaw });
+            }}
             className="w-full bg-navy-950 border border-navy-800 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 font-semibold cursor-pointer transition-all"
           >
             {!safeCollar.proyecto && (
@@ -322,22 +336,6 @@ export default function CollarSurveyForm({
               <option key={p} value={p} className="py-1.5">{p}</option>
             ))}
           </select>
-          {selectedProject !== PROJECT_ALL_OPTION &&
-            Boolean(safeCollar.proyecto) &&
-            !taladroMatchesProjectScope(safeCollar.proyecto, selectedProject) && (
-              <div className="text-xs text-amber-400 font-semibold flex flex-wrap items-center gap-1.5 pt-0.5">
-                <span>Difiere del selector ({selectedProject}).</span>
-                {onSwitchProjectScope && normalizeConcreteProject(safeCollar.proyecto) && (
-                  <button
-                    type="button"
-                    onClick={() => onSwitchProjectScope(normalizeConcreteProject(safeCollar.proyecto) as ProjectScope)}
-                    className="underline hover:text-amber-300 cursor-pointer"
-                  >
-                    Cambiar a {normalizeConcreteProject(safeCollar.proyecto)}
-                  </button>
-                )}
-              </div>
-            )}
         </div>
 
         {/* Geólogo */}
@@ -646,6 +644,29 @@ export default function CollarSurveyForm({
         isValidNewName={isValidNewName}
         onSubmit={handleApplyRename}
         onClose={() => setIsRenameModalOpen(false)}
+      />
+
+      <ProjectMismatchModal
+        isOpen={Boolean(pendingProjectChange)}
+        currentScope={selectedProject}
+        targetProject={pendingProjectChange || 'Ferrobamba'}
+        taladroName={safeCollar.name}
+        actionVerb="asignar"
+        onSwitchToTargetAndProceed={() => {
+          const target = pendingProjectChange;
+          setPendingProjectChange(null);
+          if (!target) return;
+          onSwitchProjectScope?.(target);
+          onCollarChange({ ...safeCollar, proyecto: target });
+        }}
+        onSwitchToTodosAndProceed={() => {
+          const target = pendingProjectChange;
+          setPendingProjectChange(null);
+          if (!target) return;
+          onSwitchProjectScope?.(PROJECT_ALL_OPTION);
+          onCollarChange({ ...safeCollar, proyecto: target });
+        }}
+        onCancel={() => setPendingProjectChange(null)}
       />
     </div>
   );

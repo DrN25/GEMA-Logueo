@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 import type { Taladro } from '../../../types/taladro';
 import ProjectMismatchModal from '../../../components/common/ProjectMismatchModal';
@@ -52,13 +52,17 @@ export default function CreateTaladroModal({
   const [remoteDupInfo, setRemoteDupInfo] = useState<{ name: string; proyecto?: string | null } | null>(null);
   const [isCheckingDup, setIsCheckingDup] = useState(false);
   const [pendingMismatchTaladro, setPendingMismatchTaladro] = useState<Taladro | null>(null);
+  const [pendingProjectChange, setPendingProjectChange] = useState<ConcreteProject | null>(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !wasOpenRef.current) {
       setProyecto(resolveDefaultCreationProject(selectedProject));
       setRemoteDupInfo(null);
       setPendingMismatchTaladro(null);
+      setPendingProjectChange(null);
     }
+    wasOpenRef.current = isOpen;
   }, [isOpen, selectedProject]);
 
   if (!isOpen) return null;
@@ -204,8 +208,16 @@ export default function CreateTaladroModal({
                   Proyecto
                 </label>
                 <select
+                  id="create-taladro-proyecto"
                   value={proyecto}
-                  onChange={(e) => setProyecto(normalizeConcreteProject(e.target.value) || PROJECT_OPTIONS[0])}
+                  onChange={(e) => {
+                    const nextProj = normalizeConcreteProject(e.target.value) || PROJECT_OPTIONS[0];
+                    if (selectedProject !== PROJECT_ALL_OPTION && nextProj !== selectedProject) {
+                      setPendingProjectChange(nextProj);
+                      return;
+                    }
+                    setProyecto(nextProj);
+                  }}
                   className="w-full bg-navy-950 border border-navy-800 rounded-lg px-2 py-2 text-slate-100 text-xs focus:outline-none focus:ring-1 focus:ring-cyan-500 font-semibold"
                 >
                   {PROJECT_OPTIONS.map((p) => (
@@ -214,11 +226,6 @@ export default function CreateTaladroModal({
                     </option>
                   ))}
                 </select>
-                {isProjectMismatch && (
-                  <p className="text-xs font-semibold text-amber-400 leading-snug">
-                    Difiere del filtro actual ({selectedProject}); se pedirá cambiar a {proyecto} o Todos.
-                  </p>
-                )}
               </div>
               <div className="space-y-1">
                 <label className="text-xs font-black text-slate-400 uppercase tracking-wider block">
@@ -323,18 +330,35 @@ export default function CreateTaladroModal({
       </div>
 
       <ProjectMismatchModal
-        isOpen={Boolean(pendingMismatchTaladro)}
+        isOpen={Boolean(pendingProjectChange || pendingMismatchTaladro)}
         currentScope={selectedProject}
-        targetProject={proyecto}
+        targetProject={pendingProjectChange ?? proyecto}
         taladroName={cleanName}
-        actionVerb="crear"
+        actionVerb={pendingProjectChange ? 'asignar' : 'crear'}
         onSwitchToTargetAndProceed={() => {
+          if (pendingProjectChange) {
+            const target = pendingProjectChange;
+            setPendingProjectChange(null);
+            onSwitchProjectScope?.(target);
+            setProyecto(target);
+            return;
+          }
           if (pendingMismatchTaladro) finalizeCreate(pendingMismatchTaladro, proyecto);
         }}
         onSwitchToTodosAndProceed={() => {
+          if (pendingProjectChange) {
+            const target = pendingProjectChange;
+            setPendingProjectChange(null);
+            onSwitchProjectScope?.(PROJECT_ALL_OPTION);
+            setProyecto(target);
+            return;
+          }
           if (pendingMismatchTaladro) finalizeCreate(pendingMismatchTaladro, PROJECT_ALL_OPTION);
         }}
-        onCancel={() => setPendingMismatchTaladro(null)}
+        onCancel={() => {
+          setPendingProjectChange(null);
+          setPendingMismatchTaladro(null);
+        }}
       />
     </>
   );

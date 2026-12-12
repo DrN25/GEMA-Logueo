@@ -6,7 +6,7 @@ interface ProjectMismatchModalProps {
   currentScope: ProjectScope;
   targetProject: ConcreteProject;
   taladroName?: string;
-  actionVerb?: 'crear' | 'guardar';
+  actionVerb?: 'crear' | 'guardar' | 'asignar';
   onSwitchToTargetAndProceed: () => void;
   onSwitchToTodosAndProceed: () => void;
   onCancel: () => void;
@@ -28,7 +28,8 @@ export default function ProjectMismatchModal({
 }: ProjectMismatchModalProps) {
   if (!isOpen) return null;
 
-  const verbLabel = actionVerb === 'guardar' ? 'guardar' : 'crear';
+  const isAssign = actionVerb === 'asignar';
+  const verbLabel = actionVerb === 'guardar' ? 'guardar' : isAssign ? 'asignar' : 'crear';
   const subjectText = taladroName ? `el taladro "${taladroName}"` : 'este taladro';
 
   return (
@@ -68,10 +69,20 @@ export default function ProjectMismatchModal({
         </div>
 
         <p className="text-xs text-slate-300 leading-relaxed font-medium">
-          Para {verbLabel} {subjectText} en <strong className="text-slate-100">{targetProject}</strong>, debes
-          cambiar la selección del proyecto en la barra lateral a{' '}
-          <strong className="text-amber-400">{targetProject}</strong> o a{' '}
-          <strong className="text-cyan-400">Todos</strong>.
+          {isAssign ? (
+            <>
+              Para asignar {subjectText} a <strong className="text-slate-100">{targetProject}</strong>, debes cambiar la
+              selección del proyecto en la barra lateral a <strong className="text-amber-400">{targetProject}</strong>{' '}
+              o a <strong className="text-cyan-400">Todos</strong>.
+            </>
+          ) : (
+            <>
+              Para {verbLabel} {subjectText} en <strong className="text-slate-100">{targetProject}</strong>, debes
+              cambiar la selección del proyecto en la barra lateral a{' '}
+              <strong className="text-amber-400">{targetProject}</strong> o a{' '}
+              <strong className="text-cyan-400">Todos</strong>.
+            </>
+          )}
         </p>
 
         <div className="flex flex-col gap-2 pt-2">
@@ -81,9 +92,7 @@ export default function ProjectMismatchModal({
             className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold bg-amber-500/15 border border-amber-500/40 text-amber-300 hover:bg-amber-500/25 transition-all active:scale-[0.99] cursor-pointer"
           >
             <Layers size={14} />
-            <span>
-              Cambiar a {targetProject} y {verbLabel}
-            </span>
+            <span>{isAssign ? `Cambiar a ${targetProject}` : `Cambiar a ${targetProject} y ${verbLabel}`}</span>
           </button>
 
           <button
@@ -92,9 +101,7 @@ export default function ProjectMismatchModal({
             className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/25 transition-all active:scale-[0.99] cursor-pointer"
           >
             <Layers size={14} />
-            <span>
-              Cambiar a Todos y {verbLabel}
-            </span>
+            <span>{isAssign ? 'Cambiar a Todos' : `Cambiar a Todos y ${verbLabel}`}</span>
           </button>
 
           <button
@@ -102,7 +109,7 @@ export default function ProjectMismatchModal({
             onClick={onCancel}
             className="w-full px-4 py-2 rounded-lg text-xs font-semibold bg-navy-950 border border-navy-800 text-slate-300 hover:bg-navy-850 transition-all cursor-pointer mt-1"
           >
-            Volver y corregir
+            {isAssign ? 'Cancelar' : 'Volver y corregir'}
           </button>
         </div>
       </div>

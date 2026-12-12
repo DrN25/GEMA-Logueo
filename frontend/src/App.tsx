@@ -214,6 +214,7 @@ export default function App() {
   const projectSwitchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selectTaladroAbortRef = useRef<AbortController | null>(null);
   const selectTaladroReqSeqRef = useRef<number>(0);
+  const originProjectBeforeEditRef = useRef<ProjectScope | null>(null);
 
   // Persistir parámetros de dashboard en localStorage
   useEffect(() => {
@@ -798,7 +799,7 @@ export default function App() {
 
   const handleProjectScopeChange = (
     newScope: ProjectScope,
-    options?: { skipActiveCheck?: boolean; immediate?: boolean }
+    options?: { skipActiveCheck?: boolean; immediate?: boolean; preserveOriginForDiscard?: boolean }
   ) => {
     if (newScope === selectedProject && !pendingProjectSwitch) return;
 
@@ -812,6 +813,14 @@ export default function App() {
       return;
     }
 
+    if (options?.preserveOriginForDiscard) {
+      if (originProjectBeforeEditRef.current === null) {
+        originProjectBeforeEditRef.current = selectedProject;
+      }
+    } else {
+      originProjectBeforeEditRef.current = null;
+    }
+
     applyProjectScopeChange(newScope, { immediate: options?.immediate });
   };
 
@@ -819,6 +828,8 @@ export default function App() {
     const target = pendingProjectSwitch;
     setPendingProjectSwitch(null);
     if (!target) return;
+
+    originProjectBeforeEditRef.current = null;
 
     if (activeTaladro) {
       setCachedTaladro(activeTaladro.name, activeTaladro);
@@ -856,6 +867,7 @@ export default function App() {
   };
 
   const handleSelectTaladro = async (name: string, shouldSwitchView: boolean = true) => {
+    originProjectBeforeEditRef.current = null;
     selectTaladroAbortRef.current?.abort();
     const controller = new AbortController();
     selectTaladroAbortRef.current = controller;
@@ -1480,6 +1492,7 @@ export default function App() {
         setCachedSnapshotData(canonicalTaladro.name, newSnapshot);
         setCachedSnapshotHash(canonicalTaladro.name, newHash);
         setOriginalName(canonicalTaladro.name);
+        originProjectBeforeEditRef.current = null;
         setSyncStatus('synced');
         removePendingTaladro(canonicalTaladro.name);
         setUnsavedTaladrosCount(getUnsavedTaladros().length);
@@ -1644,8 +1657,13 @@ export default function App() {
   // ─── DESCARTAR CAMBIOS NO GUARDADOS (REVERT A BASELINE DE BD) ────────────────
   const handleConfirmDiscard = (scope: 'active' | 'all' = 'active') => {
     setShowDiscardModal(false);
+    const recordedOrigin = originProjectBeforeEditRef.current;
+
     if (scope === 'all') {
       const unsavedNames = getUnsavedTaladros();
+      let restoredActiveProject: string | null = null;
+      let discardedActiveDraft = false;
+
       for (const name of unsavedNames) {
         const snapRaw = localStorage.getItem(getSnapshotStorageKey(name));
         if (snapRaw) {
@@ -1661,6 +1679,7 @@ export default function App() {
               setActiveTaladro(parsedSnap);
               setDbSnapshotData(parsedSnap);
               setDbSnapshotHash(snapHash);
+              restoredActiveProject = parsedSnap.proyecto || null;
             }
           } catch (e) {
             discardLocalTaladro(name);
@@ -1672,13 +1691,34 @@ export default function App() {
             setDbSnapshotHash(null);
             setDbSnapshotData(null);
             setCurrentView('dashboard');
+            discardedActiveDraft = true;
           }
         }
       }
       setUnsavedTaladrosCount(0);
       setSyncStatus('synced');
       setSyncMessage("Todos los cambios no guardados han sido descartados.");
-      fetchTaladros(page, activeDateRange, searchTerm, isGlobalSearch, advancedFilters);
+      originProjectBeforeEditRef.current = null;
+
+      let scopeToFetch: ProjectScope = selectedProject;
+      if (recordedOrigin && recordedOrigin !== selectedProject) {
+        if (discardedActiveDraft || (restoredActiveProject && taladroMatchesProjectScope(restoredActiveProject, recordedOrigin))) {
+          scopeToFetch = recordedOrigin;
+          applyProjectScopeChange(recordedOrigin, { immediate: true });
+          return;
+        }
+      }
+      if (
+        restoredActiveProject &&
+        selectedProject !== PROJECT_ALL_OPTION &&
+        !taladroMatchesProjectScope(restoredActiveProject, selectedProject)
+      ) {
+        const fallbackProj = normalizeConcreteProject(restoredActiveProject) || PROJECT_ALL_OPTION;
+        applyProjectScopeChange(fallbackProj, { immediate: true });
+        return;
+      }
+
+      fetchTaladros(page, activeDateRange, searchTerm, isGlobalSearch, advancedFilters, scopeToFetch);
     } else {
       if (!activeTaladro) return;
       const name = activeTaladro.name;
@@ -1693,10 +1733,13 @@ export default function App() {
 
       const isFromDb = taladros.some(t => t.name.trim().toUpperCase() === name.trim().toUpperCase());
       if (isFromDb && !snap) {
+        originProjectBeforeEditRef.current = null;
         // Fallback para taladros de BD: recargar versión original sin deseleccionar
         handleSelectTaladro(name, false);
         return;
       }
+
+      originProjectBeforeEditRef.current = null;
 
       if (snap) {
         const restored = JSON.parse(JSON.stringify(snap));
@@ -1711,6 +1754,12 @@ export default function App() {
         clearTaladroValidation(name);
         setSyncStatus('synced');
         setSyncMessage(`Cambios descartados. Se restauró la versión de la base de datos para ${name}.`);
+
+        if (recordedOrigin && recordedOrigin !== selectedProject && taladroMatchesProjectScope(restored.proyecto, recordedOrigin)) {
+          applyProjectScopeChange(recordedOrigin, { immediate: true });
+        } else if (selectedProject !== PROJECT_ALL_OPTION && !taladroMatchesProjectScope(restored.proyecto, selectedProject)) {
+          applyProjectScopeChange(normalizeConcreteProject(restored.proyecto) || PROJECT_ALL_OPTION, { immediate: true });
+        }
       } else {
         discardLocalTaladro(name);
         setActiveTaladro(null);
@@ -1718,6 +1767,10 @@ export default function App() {
         setDbSnapshotData(null);
         setCurrentView('dashboard');
         setSyncMessage(`Taladro borrador ${name} descartado.`);
+
+        if (recordedOrigin && recordedOrigin !== selectedProject) {
+          applyProjectScopeChange(recordedOrigin, { immediate: true });
+        }
       }
       setUnsavedTaladrosCount(getUnsavedTaladros().length);
     }
@@ -2077,7 +2130,13 @@ export default function App() {
                 onAdvancedFiltersChange={handleAdvancedFiltersChange}
                 advancedFilters={advancedFilters}
                 selectedProject={selectedProject}
-                onSwitchProjectScope={handleProjectScopeChange}
+                onSwitchProjectScope={(newScope) =>
+                  handleProjectScopeChange(newScope, {
+                    skipActiveCheck: true,
+                    immediate: true,
+                    preserveOriginForDiscard: true,
+                  })
+                }
                 checkNameExists={checkNameDetails}
                 onSelectTaladro={handleSelectTaladro}
                 onCreateTaladro={handleCreateTaladro}
@@ -2104,7 +2163,13 @@ export default function App() {
                   checkNameExists={checkNameExists}
                   availableCampanas={availableCampanas}
                   selectedProject={selectedProject}
-                  onSwitchProjectScope={(newScope) => handleProjectScopeChange(newScope, { skipActiveCheck: true })}
+                  onSwitchProjectScope={(newScope) =>
+                    handleProjectScopeChange(newScope, {
+                      skipActiveCheck: true,
+                      immediate: true,
+                      preserveOriginForDiscard: true,
+                    })
+                  }
                 />
               </div>
 
