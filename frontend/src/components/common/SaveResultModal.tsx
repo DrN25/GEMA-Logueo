@@ -1,4 +1,4 @@
-import { CheckCircle2, XCircle, AlertTriangle, X, Edit3, PlusCircle, Trash2, Database, Activity } from 'lucide-react';
+import { CheckCircle2, XCircle, AlertTriangle, X, Edit3, PlusCircle, Trash2, Database, Activity, Pin, ArrowRight, Layers, Share2, Compass } from 'lucide-react';
 import type { TaladroDiffSummary } from '../../utils/diffUtils';
 
 interface SaveResultModalProps {
@@ -172,13 +172,15 @@ export default function SaveResultModal({
                     {/* 1. Collar */}
                     {diffSummary.collar.changed && (
                       <div className="text-xs border-b border-navy-800/60 pb-2 space-y-1">
-                        <span className="font-bold text-cyan-400 flex items-center gap-1">
-                          📌 Metadata & Collar:
+                        <span className="font-bold text-cyan-400 flex items-center gap-1.5">
+                          <Pin size={13} className="shrink-0" />
+                          <span>Metadata &amp; Collar:</span>
                         </span>
                         {diffSummary.collar.changes.map((ch, idx) => (
-                          <div key={idx} className="text-slate-300 pl-3">
-                            • <span className="font-semibold text-slate-200">{ch.label}:</span>{' '}
-                            <span className="line-through text-slate-500">{ch.from}</span> ➔{' '}
+                          <div key={idx} className="text-slate-300 pl-3 flex flex-wrap items-center gap-1">
+                            <span>• <span className="font-semibold text-slate-200">{ch.label}:</span></span>
+                            <span className="line-through text-slate-500">{ch.from}</span>
+                            <ArrowRight size={12} className="text-slate-400 shrink-0" />
                             <span className="font-bold text-emerald-400">{ch.to}</span>
                           </div>
                         ))}
@@ -188,8 +190,9 @@ export default function SaveResultModal({
                     {/* 2. LGG */}
                     {(diffSummary.corridas.fieldsChanged > 0 || diffSummary.corridas.added > 0 || diffSummary.corridas.deleted > 0) && (
                       <div className="text-xs border-b border-navy-800/60 pb-2 space-y-1">
-                        <span className="font-bold text-slate-200 flex items-center gap-1">
-                          ⛏️ Logueo Geotécnico General (LGG):
+                        <span className="font-bold text-slate-200 flex items-center gap-1.5">
+                          <Layers size={13} className="text-cyan-400 shrink-0" />
+                          <span>Logueo Geotécnico General (LGG):</span>
                         </span>
                         <div className="text-slate-300 pl-3 space-y-0.5">
                           {diffSummary.corridas.fieldsChanged > 0 && (
@@ -208,8 +211,9 @@ export default function SaveResultModal({
                     {/* 3. Estructural */}
                     {(diffSummary.discontinuidades.fieldsChanged > 0 || diffSummary.discontinuidades.added > 0 || diffSummary.discontinuidades.deleted > 0) && (
                       <div className="text-xs border-b border-navy-800/60 pb-2 space-y-1">
-                        <span className="font-bold text-slate-200 flex items-center gap-1">
-                          🧬 Logueo Estructural (EST):
+                        <span className="font-bold text-slate-200 flex items-center gap-1.5">
+                          <Share2 size={13} className="text-cyan-400 shrink-0" />
+                          <span>Logueo Estructural (EST):</span>
                         </span>
                         <div className="text-slate-300 pl-3 space-y-0.5">
                           {diffSummary.discontinuidades.fieldsChanged > 0 && (
@@ -228,8 +232,9 @@ export default function SaveResultModal({
                     {/* 4. PLT */}
                     {(diffSummary.ensayosPlt.fieldsChanged > 0 || diffSummary.ensayosPlt.added > 0 || diffSummary.ensayosPlt.deleted > 0) && (
                       <div className="text-xs border-b border-navy-800/60 pb-2 space-y-1">
-                        <span className="font-bold text-slate-200 flex items-center gap-1">
-                          💥 Ensayos PLT:
+                        <span className="font-bold text-slate-200 flex items-center gap-1.5">
+                          <Activity size={13} className="text-cyan-400 shrink-0" />
+                          <span>Ensayos PLT:</span>
                         </span>
                         <div className="text-slate-300 pl-3 space-y-0.5">
                           {diffSummary.ensayosPlt.fieldsChanged > 0 && (
@@ -248,8 +253,9 @@ export default function SaveResultModal({
                     {/* 5. Surveys */}
                     {(diffSummary.surveys.fieldsChanged > 0 || diffSummary.surveys.added > 0 || diffSummary.surveys.deleted > 0) && (
                       <div className="text-xs space-y-1">
-                        <span className="font-bold text-slate-200 flex items-center gap-1">
-                          📐 Trayectorias (Survey):
+                        <span className="font-bold text-slate-200 flex items-center gap-1.5">
+                          <Compass size={13} className="text-cyan-400 shrink-0" />
+                          <span>Trayectorias (Survey):</span>
                         </span>
                         <div className="text-slate-300 pl-3 space-y-0.5">
                           {diffSummary.surveys.fieldsChanged > 0 && (

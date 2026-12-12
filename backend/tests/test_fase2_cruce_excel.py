@@ -13,8 +13,7 @@ if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
 from app.services.ddh_excel_exporter import generar_excel_reporte_core
-from app.core.engine.rules.eoh_rules import CrossModule_EOHRule
-from app.core.engine.context import ValidationContext
+from app.validation.adapters.excel_adapter import evaluate_excel_eoh_cruce
 
 
 class TestFase2CruceExcel(unittest.TestCase):
@@ -239,40 +238,33 @@ class TestFase2CruceExcel(unittest.TestCase):
 
     def test_eoh_rules_inventory_d8_sin_emitir_r30x(self):
         """
-        D8 en eoh_rules.py:
+        D8 en eoh.py (SSOT):
         Taladros solo presentes en Collar/Survey se agregan al cruce con
         estado 'SOLO EN COLLAR/SURVEY', campaña None, lgg_max None,
         y NO emiten ninguna anomalía R30x.
         """
-        rule = CrossModule_EOHRule()
         collar_data = {
             "DH-01": 100.0,
-            "DH-SOLO-COLLAR": 250.0
+            "DH-SOLO-COLLAR": 250.0,
         }
         survey_data = {
             "DH-01": 100.0,
-            "DH-SOLO-SURVEY": 300.0
+            "DH-SOLO-SURVEY": 300.0,
         }
         lgg_by_taladro = {
             "DH-01": [{"HoleID": "DH-01", "Campania": 2024, "De": 0.0, "Hasta": 100.0}]
         }
-        metadata = {
-            "max_lgg": {"DH-01": 100.0},
-            "max_est": {"DH-01": 100.0},
-            "has_collar": True,
-            "has_survey": True,
-            "collar_meta": {"status": "ok", "total_taladros": 2},
-            "survey_meta": {"status": "ok", "total_taladros": 2}
-        }
-        ctx = ValidationContext(
+        anomalies, cruce = evaluate_excel_eoh_cruce(
             collar_data=collar_data,
             survey_data=survey_data,
             lgg_by_taladro=lgg_by_taladro,
-            metadata=metadata
+            max_lgg={"DH-01": 100.0},
+            max_est={"DH-01": 100.0},
+            has_collar=True,
+            has_survey=True,
+            collar_meta={"status": "ok", "total_taladros": 2},
+            survey_meta={"status": "ok", "total_taladros": 2},
         )
-        anomalies = rule.evaluate(ctx)
-
-        cruce = ctx.metadata.get("cruce_collar_survey", {})
         taladros = cruce.get("taladros", {})
 
         # 1. Los taladros de inventario están en cruce
@@ -296,7 +288,7 @@ class TestFase2CruceExcel(unittest.TestCase):
         self.assertEqual(item_sur["survey_max"], 300.0)
 
         # 2. NO hay anomalías para DH-SOLO-COLLAR ni DH-SOLO-SURVEY
-        anom_holes = [a.celda_padre for a in anomalies]
+        anom_holes = [a["celda_padre"] for a in anomalies]
         self.assertNotIn("DH-SOLO-COLLAR", anom_holes)
         self.assertNotIn("DH-SOLO-SURVEY", anom_holes)
 

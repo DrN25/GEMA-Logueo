@@ -1,6 +1,10 @@
 import { useState, useMemo, useCallback, useRef } from 'react';
 import { calculateRowRmr } from '../../utils/formulaEngine';
-import { resolveLithologyCascade } from '../../utils/catalogData';
+import {
+  applyLggCascadeOnCellChange,
+  computeFrfFromLrf,
+  resolveNextRunDe,
+} from './lggUiHelpers';
 
 export interface Corrida {
   id?: number;           // LogueoGeneralID (para UPSERT backend)
@@ -16,7 +20,7 @@ export interface Corrida {
   lito2?: string;
   lito3?: string;
   resistencia: string;
-  orientacion: string;
+  orientacion?: string;
   offset?: number;
   tipo_est1: string;
   tipo_est2?: string;
@@ -51,13 +55,15 @@ interface UseLggStateProps {
   onCorridasChange: (corridas: Corrida[]) => void;
   waterTableM: number;
   defaultTurno?: string;
+  proyecto?: string;
 }
 
 export function useLggState({
   corridas,
   onCorridasChange,
   waterTableM,
-  defaultTurno = 'D'
+  defaultTurno = 'D',
+  proyecto = '',
 }: UseLggStateProps) {
   // 1. Estados de Filtros Locales de Búsqueda
   const [filterLito, setFilterLito] = useState<string>('');
@@ -122,7 +128,7 @@ export function useLggState({
       }
 
       // Clave rápida de cálculo geomecánico que abarca todos los campos reactivos de la corrida
-      const cacheKey = `${row.corrida}|${row.de}|${row.a}|${row.rec_m}|${row.rqd_m}|${row.lrf_m}|${row.frf}|${row.small_frag_m}|${row.lito1}|${row.lito2}|${row.lito3}|${row.resistencia}|${row.orientacion}|${row.offset}|${row.tipo_est1}|${row.tipo_est2}|${row.frac_nat}|${row.frac_buz30}|${row.frac_buz60}|${row.frac_buz90}|${row.abertura}|${row.rugosidad}|${row.jrc10}|${row.intemperismo}|${row.relleno1}|${row.relleno2}|${row.espesor}|${row.agua_obs}|${row.comentarios}|${waterTableM}`;
+      const cacheKey = `${row.corrida}|${row.de}|${row.a}|${row.rec_m}|${row.rqd_m}|${row.lrf_m}|${row.frf}|${row.small_frag_m}|${row.lito1}|${row.lito2}|${row.lito3}|${row.resistencia}|${row.tipo_est1}|${row.tipo_est2}|${row.frac_nat}|${row.frac_buz30}|${row.frac_buz60}|${row.frac_buz90}|${row.abertura}|${row.rugosidad}|${row.jrc10}|${row.intemperismo}|${row.relleno1}|${row.relleno2}|${row.espesor}|${row.agua_obs}|${row.comentarios}|${waterTableM}`;
 
       const cached = rmrCache.current.get(cacheKey);
       if (cached) {
@@ -143,12 +149,11 @@ export function useLggState({
               rmrRes.rmr_89 >= 21 ? 'Mala' : 'Muy Mala';
       }
 
-      const calcFrf = row.lrf_m > 0 ? Math.floor(Math.round(row.lrf_m * 100) / 5) + 1 : 0;
-      const frfVal = rmrRes.frf !== undefined ? rmrRes.frf : (row.frf !== undefined ? row.frf : calcFrf);
+      const frfVal = computeFrfFromLrf(row.lrf_m);
 
       const enrichedRow: CorridaEnriquecida = {
         ...row,
-        frf: frfVal,
+        frf: frfVal as unknown as number,
         rmr76Score: isErr || rmrRes.rmr_76 === undefined ? 'ERR' : rmrRes.rmr_76,
         rmr89Score: isErr || rmrRes.rmr_89 === undefined ? 'ERR' : rmrRes.rmr_89,
         rmr76Class: isErr ? 'ERROR' : rmrRes.class_76 || '',
@@ -226,39 +231,37 @@ export function useLggState({
   // Número interno: max existente + 1 (los históricos de GEMA pueden ser 24941+).
   const addCorridaRow = useCallback(() => {
     const lastRow = corridas[corridas.length - 1];
-    const newDe = lastRow ? lastRow.a : 0.0;
-    const newA = lastRow ? parseFloat((newDe + 1.5).toFixed(2)) : 1.5;
+    const newDe = resolveNextRunDe(lastRow);
     const maxCorrida = corridas.reduce((m, r) => Math.max(m, Number(r.corrida) || 0), 0);
 
     const newRow: Corrida = {
       id: undefined,
       corrida: maxCorrida + 1,
-      de: newDe,
-      a: newA,
-      rec_m: -1,         // <-- Vacío
-      rqd_m: -1,         // <-- Vacío
-      lrf_m: -1,         // <-- Vacío
-      small_frag_m: -1,  // <-- Vacío
-      lito1: '-1',       // <-- Vacío (Sin litología inicial)
-      lito2: '-1',
-      lito3: '-1',
-      resistencia: '-1', // <-- Vacío
-      orientacion: 'X',
-      offset: -1,        // <-- Vacío
-      tipo_est1: '-1',   // <-- Vacío
-      tipo_est2: '-1',
-      frac_nat: -1,      // <-- Vacío
-      frac_buz30: -1,    // <-- Vacío
-      frac_buz60: -1,    // <-- Vacío
-      frac_buz90: -1,    // <-- Vacío
-      abertura: -1,      // <-- Vacío
-      rugosidad: -1,     // <-- Vacío
-      jrc10: -1,         // <-- Vacío
-      intemperismo: '-1',// <-- Vacío
-      relleno1: '-1',    // <-- Vacío
-      relleno2: '-1',
-      espesor: -1,       // <-- Vacío
-      agua_obs: '-1',    // <-- Vacío
+      de: newDe as unknown as number,
+      a: '' as unknown as number,
+      rec_m: '' as unknown as number,
+      rqd_m: '' as unknown as number,
+      lrf_m: '' as unknown as number,
+      frf: '' as unknown as number,
+      small_frag_m: '' as unknown as number,
+      lito1: '',
+      lito2: '',
+      lito3: '',
+      resistencia: '',
+      tipo_est1: '',
+      tipo_est2: '',
+      frac_nat: '' as unknown as number,
+      frac_buz30: '' as unknown as number,
+      frac_buz60: '' as unknown as number,
+      frac_buz90: '' as unknown as number,
+      abertura: '' as unknown as number,
+      rugosidad: '' as unknown as number,
+      jrc10: '' as unknown as number,
+      intemperismo: '',
+      relleno1: '',
+      relleno2: '',
+      espesor: '' as unknown as number,
+      agua_obs: '',
       comentarios: ''
     };
 
@@ -277,12 +280,13 @@ export function useLggState({
     if (!original) return;
 
     const maxCorrida = corridas.reduce((m, r) => Math.max(m, Number(r.corrida) || 0), 0);
+    const { orientacion: _o, offset: _off, ...rest } = original;
     const cloned: Corrida = {
-      ...original,
+      ...rest,
       id: undefined,
       corrida: maxCorrida + 1,
-      de: original.a,
-      a: parseFloat((original.a + 1.5).toFixed(2))
+      de: resolveNextRunDe(original) as unknown as number,
+      a: '' as unknown as number,
     };
 
     const updated = [...corridas];
@@ -290,90 +294,36 @@ export function useLggState({
     onCorridasChange(updated);
   }, [corridas, onCorridasChange]);
 
-  // 8. Modificación de Celda con Validaciones Geomecánicas Síncronas
+  // 8. Modificación de Celda con Cascadas SSOT (sin defaults ficticios ni clamping)
   const handleCellChange = useCallback((index: number, field: keyof Corrida, value: any) => {
-    const updated = [...corridas];
-    let row = { ...updated[index] };
-
-    if (field === 'lito1' || field === 'lito2' || field === 'lito3') {
-      const resCascade = resolveLithologyCascade(
-        field === 'lito1' ? value : (row.lito1 || 'LMT'),
-        field === 'lito2' ? value : (row.lito2 || '-1'),
-        field === 'lito3' ? value : (row.lito3 || '-1'),
-        field,
-        value
-      );
-      row.lito1 = resCascade.lito1;
-      row.lito2 = resCascade.lito2 === '-' ? '-1' : resCascade.lito2;
-      row.lito3 = resCascade.lito3 === '-' ? '-1' : resCascade.lito3;
-    } else {
-      let validatedValue = value;
-
-      if (field === 'jrc10') {
-        const parsed = parseInt(value, 10);
-        if (!isNaN(parsed)) {
-          if (parsed === -1) validatedValue = -1;
-          else if (parsed < 0) validatedValue = 0;
-          else if (parsed > 20) validatedValue = 20;
-          else validatedValue = parsed;
-        } else {
-          validatedValue = -1;
-        }
-      } else if (field === 'rugosidad') {
-        const parsed = parseInt(value, 10);
-        if (!isNaN(parsed)) {
-          if (parsed === -1) validatedValue = -1;
-          else if (parsed < 0) validatedValue = 0;
-          else if (parsed > 9) validatedValue = 9;
-          else validatedValue = parsed;
-        } else {
-          validatedValue = -1;
-        }
+    let nextValue = value;
+    const numericFields: (keyof Corrida)[] = [
+      'jrc10',
+      'rugosidad',
+      'de',
+      'a',
+      'rec_m',
+      'rqd_m',
+      'lrf_m',
+      'small_frag_m',
+      'frac_nat',
+      'frac_buz30',
+      'frac_buz60',
+      'frac_buz90',
+      'abertura',
+      'espesor',
+    ];
+    if (numericFields.includes(field)) {
+      if (value === '' || value === null || value === undefined) {
+        nextValue = '';
       } else {
-        const camposMinimoCero: (keyof Corrida)[] = ['de', 'a'];
-        const camposMinimoMenosUno: (keyof Corrida)[] = [
-          'rec_m', 'rqd_m', 'lrf_m', 'small_frag_m', 'frac_nat',
-          'frac_buz30', 'frac_buz60', 'frac_buz90', 'abertura', 'espesor', 'offset'
-        ];
-
-        if (field === 'offset') {
-          const parsed = parseFloat(value);
-          if (!isNaN(parsed)) {
-            if (parsed === -1) {
-              validatedValue = -1;
-            } else if (parsed < 0) {
-              validatedValue = 0;
-            } else if (parsed > 360) {
-              validatedValue = 360;
-            } else {
-              validatedValue = parsed;
-            }
-          } else {
-            validatedValue = 0;
-          }
-        } else if (camposMinimoCero.includes(field)) {
-          const parsed = parseFloat(value);
-          if (!isNaN(parsed)) {
-            validatedValue = parsed < 0 ? 0 : parsed;
-          } else {
-            validatedValue = 0;
-          }
-        } else if (camposMinimoMenosUno.includes(field)) {
-          const parsed = parseFloat(value);
-          if (!isNaN(parsed)) {
-            validatedValue = parsed < -1 ? -1 : parsed;
-          } else {
-            validatedValue = -1;
-          }
-        }
+        const parsed = Number(String(value).trim());
+        nextValue = Number.isFinite(parsed) ? parsed : String(value).trim();
       }
-
-      row = { ...row, [field]: validatedValue };
     }
-
-    updated[index] = row;
+    const updated = applyLggCascadeOnCellChange(corridas, index, String(field), nextValue, proyecto);
     onCorridasChange(updated);
-  }, [corridas, onCorridasChange]);
+  }, [corridas, onCorridasChange, proyecto]);
 
   return {
     corridasEnriquecidas,

@@ -1,16 +1,28 @@
 import math
 import re
 from datetime import date, datetime, timedelta
-from fastapi import APIRouter, HTTPException, Depends, Query
+from fastapi import APIRouter, Body, HTTPException, Depends, Query
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import func, case
 from sqlalchemy.exc import IntegrityError
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from app.schemas import TaladroSchema, CorridaSchema, SurveySchema, DiscontinuidadSchema, EnsayoPltSchema
 from app.database import get_db
 from app import models
+from app.core.campana_service import current_calendar_year
 from app.core.migration_service import GemaMigrationEngine
+from app.core.projects import (
+    CANONICAL_PROJECTS,
+    apply_project_filter,
+    normalize_concrete_project,
+    projects_match,
+    resolve_request_project_scope,
+)
+from app.validation.adapters.payload_adapter import snapshot_from_payload
+from app.validation.contracts import Operation
+from app.validation.service import ValidationService, get_validation_service
 
 router = APIRouter(
     prefix="/api/taladros",
@@ -46,19 +58,26 @@ def normalize_strength(val) -> str:
         return val_str
     return "-1"
 
-def to_m(val) -> float:
+def to_m(val) -> Optional[float]:
+    """Convierte valor numérico a float finito sin mutar negativos ni vacíos a 0.0."""
+    if val is None or isinstance(val, bool):
+        return None
     try:
-        v = float(val) if val is not None else 0.0
+        f = float(val)
     except (ValueError, TypeError):
-        return 0.0
-    return 0.0 if v < 0 else round(v, 4)
+        return None
+    if not math.isfinite(f):
+        return None
+    return round(f, 4)
 
-def to_int0(val) -> int:
+def to_int0(val) -> Optional[int]:
+    if val is None or isinstance(val, bool):
+        return None
     try:
-        v = int(val) if val is not None else 0
+        v = int(val)
     except (ValueError, TypeError):
-        return 0
-    return 0 if v < 0 else v
+        return None
+    return v
 
 def calc_frf(lrf_val) -> int:
     """Calcula el número de fragmentos de roca fracturada (FRF) a partir de LRF (m)."""
@@ -85,7 +104,7 @@ def get_dashboard_stats(
     fecha_hasta: Optional[str] = Query(None, description="YYYY-MM-DD"),
     q: Optional[str] = Query(None, description="Buscar por código de sondaje"),
     search_global: bool = Query(False, description="Ignorar filtro de fecha"),
-    proyecto: Optional[str] = Query(None),
+    project_scope: Optional[str] = Depends(resolve_request_project_scope),
     geologo: Optional[str] = Query(None),
     diametro: Optional[str] = Query(None),
     db: Session = Depends(get_db),
@@ -115,8 +134,7 @@ def get_dashboard_stats(
 
         if q and q.strip():
             sondaje_q = sondaje_q.filter(models.Sondaje.CodigoSondaje.ilike(f"%{q.strip()}%"))
-        if proyecto and proyecto.strip():
-            sondaje_q = sondaje_q.filter(models.Sondaje.Proyecto.ilike(f"%{proyecto.strip()}%"))
+        sondaje_q = apply_project_filter(sondaje_q, models.Sondaje.Proyecto, project_scope)
         if geologo and geologo.strip():
             sondaje_q = sondaje_q.filter(models.Sondaje.Geotecnico.ilike(f"%{geologo.strip()}%"))
         if diametro and diametro.strip():
@@ -124,29 +142,30 @@ def get_dashboard_stats(
 
         total_sondajes = sondaje_q.count()
 
-        lgg_q = db.query(models.LogueoGeotecnicoGeneral).filter(
-            models.LogueoGeotecnicoGeneral.SondajeID.in_(sondaje_q)
-        )
-
-        # Perforación acumulada total y perforación de HOY (del subconjunto filtrado)
-        perf_total_raw = db.query(
-            func.sum(models.LogueoGeotecnicoGeneral.IntervaloA - models.LogueoGeotecnicoGeneral.IntervaloDe)
-        ).filter(
-            models.LogueoGeotecnicoGeneral.SondajeID.in_(sondaje_q)
-        ).scalar()
-        perf_total = float(perf_total_raw) if perf_total_raw is not None else 0.0
-
         today_start = datetime.combine(date.today(), datetime.min.time())
         today_end = datetime.combine(date.today(), datetime.max.time())
 
-        perf_hoy_raw = db.query(
-            func.sum(models.LogueoGeotecnicoGeneral.IntervaloA - models.LogueoGeotecnicoGeneral.IntervaloDe)
+        # Agregado único LGG (reduce 3 roundtrips SQL a 1 consulta)
+        lgg_agg_row = db.query(
+            func.sum(models.LogueoGeotecnicoGeneral.IntervaloA - models.LogueoGeotecnicoGeneral.IntervaloDe),
+            func.sum(
+                case(
+                    (
+                        (models.LogueoGeotecnicoGeneral.FechaRegistro >= today_start)
+                        & (models.LogueoGeotecnicoGeneral.FechaRegistro <= today_end),
+                        models.LogueoGeotecnicoGeneral.IntervaloA - models.LogueoGeotecnicoGeneral.IntervaloDe,
+                    ),
+                    else_=0.0,
+                )
+            ),
+            func.sum(models.LogueoGeotecnicoGeneral.SumaFragmentos10cm),
         ).filter(
-            models.LogueoGeotecnicoGeneral.SondajeID.in_(sondaje_q),
-            models.LogueoGeotecnicoGeneral.FechaRegistro >= today_start,
-            models.LogueoGeotecnicoGeneral.FechaRegistro <= today_end
-        ).scalar()
-        perf_hoy = float(perf_hoy_raw) if perf_hoy_raw is not None else 0.0
+            models.LogueoGeotecnicoGeneral.SondajeID.in_(sondaje_q)
+        ).one()
+
+        perf_total = float(lgg_agg_row[0]) if lgg_agg_row[0] is not None else 0.0
+        perf_hoy = float(lgg_agg_row[1]) if lgg_agg_row[1] is not None else 0.0
+        tot_rqd_m = float(lgg_agg_row[2]) if lgg_agg_row[2] is not None else 0.0
 
         # RMR89 Promedio (del subconjunto filtrado)
         rmr_avg_raw = db.query(func.avg(models.ValidacionRMR.RMR89_Total)).filter(
@@ -156,18 +175,14 @@ def get_dashboard_stats(
 
         # RQD % Promedio: Suma(Fragmentos>=10cm) / Suma(Avance) * 100
         rqd_avg = 0.0
-        tot_rqd_m_raw = db.query(func.sum(models.LogueoGeotecnicoGeneral.SumaFragmentos10cm)).filter(
-            models.LogueoGeotecnicoGeneral.SondajeID.in_(sondaje_q)
-        ).scalar()
-        tot_rqd_m = float(tot_rqd_m_raw) if tot_rqd_m_raw is not None else 0.0
         if perf_total > 0.0:
             rqd_avg = min(100.0, max(0.0, (tot_rqd_m / perf_total) * 100.0))
 
         # Geólogo / Mapeador más reciente (del subconjunto filtrado)
-        last_sondaje = db.query(models.Sondaje).filter(
-            models.Sondaje.SondajeID.in_(sondaje_q)
-        ).order_by(models.Sondaje.FechaRegistro.desc()).first()
-        last_geologo = last_sondaje.Geotecnico if last_sondaje and last_sondaje.Geotecnico else "RD/RB"
+        last_geo_row = sondaje_q.with_entities(models.Sondaje.Geotecnico).order_by(
+            models.Sondaje.FechaRegistro.desc()
+        ).first()
+        last_geologo = last_geo_row[0] if last_geo_row and last_geo_row[0] else "RD/RB"
 
         return {
             "total_taladros": total_sondajes,
@@ -196,7 +211,7 @@ def list_taladros(
     fecha_hasta: Optional[str] = Query(None, description="YYYY-MM-DD"),
     q: Optional[str] = Query(None, description="Buscar por código de sondaje"),
     search_global: bool = Query(False, description="Ignorar filtro de fecha y buscar en todo el historial"),
-    proyecto: Optional[str] = Query(None),
+    project_scope: Optional[str] = Depends(resolve_request_project_scope),
     geologo: Optional[str] = Query(None),
     diametro: Optional[str] = Query(None),
     db: Session = Depends(get_db),
@@ -251,8 +266,7 @@ def list_taladros(
         if q and q.strip():
             query = query.filter(models.Sondaje.CodigoSondaje.ilike(f"%{q.strip()}%"))
 
-        if proyecto and proyecto.strip():
-            query = query.filter(models.Sondaje.Proyecto.ilike(f"%{proyecto.strip()}%"))
+        query = apply_project_filter(query, models.Sondaje.Proyecto, project_scope)
         if geologo and geologo.strip():
             query = query.filter(models.Sondaje.Geotecnico.ilike(f"%{geologo.strip()}%"))
         if diametro and diametro.strip():
@@ -273,7 +287,7 @@ def list_taladros(
         for s, perf_total, corridas_count, surveys_count in items:
             results.append({
                 "name": s.CodigoSondaje,
-                "proyecto": s.Proyecto or "Proyecto A",
+                "proyecto": normalize_concrete_project(s.Proyecto) or (s.Proyecto or ""),
                 "geologo": s.Geotecnico or "RD/RB",
                 "diametro": s.DiametroPerfora or "HQ3",
                 "inclinacion": float(s.InclinacionTaladro) if s.InclinacionTaladro is not None else -60.0,
@@ -302,22 +316,33 @@ def list_taladros(
 
 @router.get("/existe")
 def check_taladro_existe(name: str = Query(..., description="Código de sondaje a verificar"), db: Session = Depends(get_db)):
-    """Verifica si un código de sondaje ya existe (COUNT ligero, patrón Mapeo /ventanas-check)."""
-    exists = db.query(models.Sondaje).filter(models.Sondaje.CodigoSondaje == name.strip()).first() is not None
-    return {"name": name.strip(), "exists": exists}
+    """Verifica si un código de sondaje ya existe y retorna su proyecto dueño."""
+    clean = name.strip()
+    s = db.query(models.Sondaje).filter(models.Sondaje.CodigoSondaje == clean).first()
+    proj = (normalize_concrete_project(s.Proyecto) or s.Proyecto) if s else None
+    return {"name": clean, "exists": s is not None, "proyecto": proj}
 
 @router.get("/{name}", response_model=TaladroSchema)
-def get_taladro(name: str, db: Session = Depends(get_db)):
-    """Obtiene toda la información de un sondaje por su código, traduciendo IDs a texto."""
+def get_taladro(
+    name: str,
+    project_scope: Optional[str] = Depends(resolve_request_project_scope),
+    db: Session = Depends(get_db),
+):
+    """Obtiene toda la información de un sondaje por su código, respetando el proyecto activo."""
     s = db.query(models.Sondaje).filter_by(CodigoSondaje=name).first()
     if not s:
         raise HTTPException(status_code=404, detail="Sondaje no encontrado en GEMA")
+    if not projects_match(s.Proyecto, project_scope):
+        raise HTTPException(
+            status_code=403,
+            detail=f"El sondaje '{name}' pertenece al proyecto '{s.Proyecto or 'Sin proyecto'}', distinto al proyecto activo '{project_scope}'.",
+        )
         
     collar = s.collar
-    geologo = s.Geotecnico or "RD/RB"  # ─── DECLARACIÓN INTEGRADA DE VARIABLE GEOLOGO ───
-    
+    geologo = s.Geotecnico if s.Geotecnico is not None else ""
+
     campana_obj = db.query(models.Campaña).filter_by(CampañaID=s.CampañaID).first()
-    campana_str = campana_obj.NombreCampaña if campana_obj else "Campaña 2020"
+    campana_str = campana_obj.NombreCampaña if campana_obj else ""
 
     turno_global = "D"
     if s.TurnoID:
@@ -334,6 +359,8 @@ def get_taladro(name: str, db: Session = Depends(get_db)):
     geotecnico_map = {g.GeotecnicoID: g.NombreCompleto.strip() for g in db.query(models.Geotecnico).all()}
     tipo_ensayo_map = {t.TipoEnsayoPLT_ID: t.Codigo.strip() for t in db.query(models.TipoEnsayoPLT).all()}
     diametro_map = {d.DiametroID: d.Codigo.strip() for d in db.query(models.DiametroPerfora).all()}
+    factor_k_map = {fk.FactorK_ID: float(fk.FactorK) for fk in db.query(models.FactorK_PLT).all()}
+    camp_map = {c.CampañaID: c.NombreCampaña.strip() for c in db.query(models.Campaña).all()}
 
     # 1. Recuperar Trayectorias (Surveys)
     surveys_list = []
@@ -341,20 +368,25 @@ def get_taladro(name: str, db: Session = Depends(get_db)):
     for srv in db_surveys:
         surveys_list.append(SurveySchema(
             id=srv.SurveyID,
-            depth=float(srv.Profundidad),
-            dip=float(srv.Inclinacion),
-            azimuth=float(srv.Azimut)
+            depth=float(srv.Profundidad) if srv.Profundidad is not None else None,
+            dip=float(srv.Inclinacion) if srv.Inclinacion is not None else None,
+            azimuth=float(srv.Azimut) if srv.Azimut is not None else None,
         ))
 
-    # 2. Recuperar Corridas (LGG)
+    # 2. Recuperar Corridas (LGG) — Opción A: NULL -> -1 solo donde allow_m1=True; NULL -> None/"" donde allow_m1=False
     corridas_list = []
     db_corridas = db.query(models.LogueoGeotecnicoGeneral).filter_by(SondajeID=s.SondajeID).order_by(models.LogueoGeotecnicoGeneral.IntervaloDe).all()
-    for idx, c in enumerate(db_corridas):
-        # Conversión segura a punto flotante
-        rec_val = float(c.LongitudRecuperada) if c.LongitudRecuperada is not None else 0.0
-        rqd_val = float(c.SumaFragmentos10cm) if c.SumaFragmentos10cm is not None else 0.0
-        lrf_val = float(c.LongitudRocaFracturada) if c.LongitudRocaFracturada is not None else 0.0
-        frf_val = int(c.FRF) if c.FRF is not None else calc_frf(lrf_val)
+    for c in db_corridas:
+        rec_val = float(c.LongitudRecuperada) if c.LongitudRecuperada is not None else None
+        rqd_val = float(c.SumaFragmentos10cm) if c.SumaFragmentos10cm is not None else -1.0
+        lrf_val = float(c.LongitudRocaFracturada) if c.LongitudRocaFracturada is not None else -1.0
+        if c.FRF is not None:
+            frf_val = int(c.FRF)
+        elif c.LongitudRocaFracturada is None:
+            frf_val = -1
+        else:
+            frf_val = calc_frf(float(c.LongitudRocaFracturada))
+        sf_val = float(c.SmallFrag_m) if c.SmallFrag_m is not None else -1.0
 
         corridas_list.append(CorridaSchema(
             id=c.LogueoGeneralID,
@@ -365,13 +397,13 @@ def get_taladro(name: str, db: Session = Depends(get_db)):
             rqd_m=rqd_val,
             lrf_m=lrf_val,
             frf=frf_val,
-            small_frag_m=-1.0,
-            lito1=lito_map.get(c.Litologia1ID) or "-1",
-            lito2=lito_map.get(c.Litologia2ID) or "-1",
-            lito3=lito_map.get(c.Litologia3ID) or "-1",
+            small_frag_m=sf_val,
+            lito1=lito_map.get(c.Litologia1ID, ""),
+            lito2=lito_map.get(c.Litologia2ID, ""),
+            lito3=lito_map.get(c.Litologia3ID, ""),
             resistencia=normalize_strength(c.ResistenciaEstimada),
-            orientacion="X",                    # Campo opcional por defecto
-            offset=0.0,                         # Campo opcional por defecto
+            orientacion=None,
+            offset=None,
             tipo_est1=est_map.get(c.TipoEstructura1ID) or "-1",
             tipo_est2=est_map.get(c.TipoEstructura2ID) or "-1",
             frac_nat=c.NumFracturasNaturales if c.NumFracturasNaturales is not None else -1,
@@ -380,18 +412,29 @@ def get_taladro(name: str, db: Session = Depends(get_db)):
             frac_buz90=c.NumFracBuz60 if c.NumFracBuz60 is not None else -1,
             abertura=float(c.Abertura) if c.Abertura is not None else -1.0,
             rugosidad=safe_int(c.Rugosidad, -1),
-            jrc10=int(round(float(c.JRC10))) if c.JRC10 is not None else -1,
+            jrc10=round(float(c.JRC10), 2) if c.JRC10 is not None else -1.0,
             intemperismo=c.GradoIntemperismo or "-1",
             relleno1=c.TipoRelleno1 or "-1",
             relleno2=c.TipoRelleno2 or "-1",
             espesor=float(c.EspesorRelleno) if c.EspesorRelleno is not None else -1.0,
             agua_obs=c.PresenciaAgua or "-1",
-            comentarios=c.Comentarios or ""
+            geologo=geotecnico_map.get(c.GeotecnicoID) or None,
+            campana=camp_map.get(c.CampañaID) or (campana_str or None),
+            comentarios=c.Comentarios if c.Comentarios is not None else "",
         ))
 
     # 3. Recuperar Discontinuidades Estructurales (EST)
     discontinuidades_list = []
-    db_discs = db.query(models.LogueoEstructural).filter_by(SondajeID=s.SondajeID).order_by(models.LogueoEstructural.Profundidad).all()
+    db_discs = (
+        db.query(models.LogueoEstructural)
+        .filter_by(SondajeID=s.SondajeID)
+        .order_by(
+            models.LogueoEstructural.IntervaloDe,
+            models.LogueoEstructural.Profundidad,
+            models.LogueoEstructural.LogueoEstructuralID,
+        )
+        .all()
+    )
 
     # Precomputar corridas en floats + mapa de intervalos para derivar el número
     # de corrida de cada discontinuidad sin O(n*m) sobre Decimal (perf: 631x257).
@@ -415,20 +458,28 @@ def get_taladro(name: str, db: Session = Depends(get_db)):
             corrida_num = interval_map.get(
                 (round(float(d.IntervaloDe), 2), round(float(d.IntervaloA), 2)), 1)
 
+        l1_code = lito_map.get(d.Litologia1ID, "")
+        l2_code = lito_map.get(d.Litologia2ID, "")
+        l3_code = lito_map.get(d.Litologia3ID, "")
         discontinuidades_list.append(DiscontinuidadSchema(
             id=d.LogueoEstructuralID,
             de=float(d.IntervaloDe),
             a=float(d.IntervaloA),
-            profundidad=float(d.Profundidad) if d.Profundidad is not None else float(d.IntervaloDe),
-            litologia=lito_map.get(d.Litologia1ID) or "-1",
-            litologia2=lito_map.get(d.Litologia2ID) or "-1",
-            litologia3=lito_map.get(d.Litologia3ID) or "-1",
+            profundidad=float(d.Profundidad) if d.Profundidad is not None else -1.0,
+            litologia=l1_code,
+            lito1=l1_code,
+            lito2=l2_code,
+            litologia2=l2_code,
+            lito3=l3_code,
+            litologia3=l3_code,
             tipo_estructura=est_map.get(d.TipoEstructuraID) or "-1",
             alfa=float(d.Alpha) if d.Alpha is not None else -1.0,
             beta=float(d.Beta) if d.Beta is not None else -1.0,
+            dip=float(d.Dip) if d.Dip is not None else None,
+            azimuth=float(d.Azimuth) if d.Azimuth is not None else None,
             forma=safe_int(d.Forma, -1),
             rugosidad=safe_int(d.Rugosidad, -1),
-            jrc10=int(round(float(d.JRC10))) if d.JRC10 is not None else -1,
+            jrc10=round(float(d.JRC10), 2) if d.JRC10 is not None else -1.0,
             abertura=float(d.Abertura) if d.Abertura is not None else -1.0,
             weathering=d.GradoIntemperismo or "-1",
             espesor=float(d.EspesorRelleno) if d.EspesorRelleno is not None else -1.0,
@@ -436,70 +487,86 @@ def get_taladro(name: str, db: Session = Depends(get_db)):
             relleno2=d.TipoRelleno2 or "-1",
             dureza_pared=normalize_strength(d.DurezaParedEstructura),
             agua=d.PresenciaAgua or "-1",
-            geotecnico=geotecnico_map.get(d.GeotecnicoID) or "-1",
-            comentario=d.IntervaloComentario or "",
+            geotecnico=geotecnico_map.get(d.GeotecnicoID, ""),
+            comentario=d.IntervaloComentario if d.IntervaloComentario is not None else "",
+            campana=camp_map.get(d.CampañaID) or (campana_str or None),
             corrida=corrida_num
         ))
 
-    # 4. Recuperar Ensayos PLT
+    # 4. Recuperar Ensayos PLT (sin valores inventados cuando BD tiene NULL)
     ensayos_plt_list = []
     db_plts = db.query(models.EnsayoPLT).filter_by(SondajeID=s.SondajeID).order_by(models.EnsayoPLT.From_m).all()
     for plt in db_plts:
-        espesor_mm = float(plt.Espesor_D_cm * 10) if plt.Espesor_D_cm else 0.0
+        espesor_mm = round(float(plt.Espesor_D_cm * 10), 2) if plt.Espesor_D_cm is not None else None
+        cd_val = float(plt.CorridaDesde_m) if plt.CorridaDesde_m is not None else None
+        ch_val = float(plt.CorridaHasta_m) if plt.CorridaHasta_m is not None else None
+        from_val = float(plt.From_m) if plt.From_m is not None else None
+        to_val = float(plt.To_m) if plt.To_m is not None else None
+        verif_corr = ""
+        if cd_val is not None and ch_val is not None and from_val is not None and to_val is not None:
+            verif_corr = "OK" if (cd_val <= from_val <= to_val <= ch_val) else "Error"
+        verif_long = "OK" if plt.MuestraValidaLong is True else ("Error" if plt.MuestraValidaLong is False else "")
+        s_caja = str(plt.NroCaja).strip() if plt.NroCaja is not None else ""
+        nro_caja_val = int(s_caja) if (s_caja and s_caja.lstrip("-").isdigit()) else None
+        raw_dir = dir_map.get(plt.DireccionID, "")
+        dir_code = "NA" if raw_dir.upper() == "NA" else raw_dir
+
         ensayos_plt_list.append(EnsayoPltSchema(
             id=plt.EnsayoPLT_ID,
-            fecha=plt.FechaEnsayo.strftime("%Y-%m-%d") if plt.FechaEnsayo else "2020-08-20",
-            nro_muestra=plt.NroMuestra or "",
-            nro_caja=int(plt.NroCaja) if (plt.NroCaja and plt.NroCaja.isdigit()) else 0,
-            from_m=float(plt.From_m) if plt.From_m else 0.0,
-            to_m=float(plt.To_m) if plt.To_m else 0.0,
-            verif_corrida="OK",
-            long_de_corrida_m=float(plt.LongCorrida_m) if plt.LongCorrida_m else 0.0,
-            este_m=float(plt.CoordenadaEste) if plt.CoordenadaEste else 0.0,
-            norte_m=float(plt.CoordenadaNorte) if plt.CoordenadaNorte else 0.0,
-            elevacion_msnm=float(plt.Elevacion) if plt.Elevacion else 0.0,
-            long_de_muestra_mm=float(plt.LongMuestra_mm) if plt.LongMuestra_mm else 0.0,
-            tipo_de_ensayo=tipo_ensayo_map.get(plt.TipoEnsayoPLT_ID, "D"),
-            diametro_taladro_nominacion=diametro_map.get(plt.DiametroID, "HQ"),
-            litologia_1=lito_map.get(plt.LitologiaID_1, "LMT"),
-            litologia_2=lito_map.get(plt.LitologiaID_2, "-"),
-            litologia_3=lito_map.get(plt.LitologiaID_3, "-"),
-            tipo_litologico=plt.TipoLitologico or "",
+            fecha=plt.FechaEnsayo.strftime("%Y-%m-%d") if plt.FechaEnsayo else "",
+            nro_muestra=plt.NroMuestra if plt.NroMuestra is not None else "",
+            nro_caja=nro_caja_val,
+            corrida_desde=cd_val,
+            corrida_hasta=ch_val,
+            from_m=from_val,
+            to_m=to_val,
+            verif_corrida=verif_corr,
+            long_de_corrida_m=float(plt.LongCorrida_m) if plt.LongCorrida_m is not None else None,
+            este_m=float(plt.CoordenadaEste) if plt.CoordenadaEste is not None else None,
+            norte_m=float(plt.CoordenadaNorte) if plt.CoordenadaNorte is not None else None,
+            elevacion_msnm=float(plt.Elevacion) if plt.Elevacion is not None else None,
+            long_de_muestra_mm=float(plt.LongMuestra_mm) if plt.LongMuestra_mm is not None else None,
+            tipo_de_ensayo=tipo_ensayo_map.get(plt.TipoEnsayoPLT_ID, ""),
+            diametro_taladro_nominacion=diametro_map.get(plt.DiametroID, ""),
+            litologia_1=lito_map.get(plt.LitologiaID_1, ""),
+            litologia_2=lito_map.get(plt.LitologiaID_2, ""),
+            litologia_3=lito_map.get(plt.LitologiaID_3, ""),
+            tipo_litologico=plt.TipoLitologico if plt.TipoLitologico is not None else "",
             d_mm=espesor_mm,
-            verif_de_longitud="OK" if plt.MuestraValidaLong else "Error",
-            p_instr_kn=float(plt.FuerzaP_kN) if plt.FuerzaP_kN else 0.0,
-            tipo_rotura_code=rotura_map.get(plt.TipoFracturaPLT_ID, "M"),
-            direccion_rotura_code=dir_map.get(plt.DireccionID, "Na"),
-            ejecutadoPor=plt.EjecutadoPor or "",
-            is_mpa=float(plt.Is_MPa) if plt.Is_MPa else 0.0,
-            fact_corr=float(plt.FactorCorr) if plt.FactorCorr else 1.0,
-            is_50_mpa=float(plt.Is50_MPa) if plt.Is50_MPa else 0.0,
-            factor_k=10.0,
-            ucs=float(plt.UCS_MPa) if plt.UCS_MPa else 0.0,
-            isrm_indice_r=isrm_map.get(plt.ResistenciaISRM_ID, "R4"),
-            observaciones=plt.Observaciones or ""
+            verif_de_longitud=verif_long,
+            p_instr_kn=float(plt.FuerzaP_kN) if plt.FuerzaP_kN is not None else None,
+            tipo_rotura_code=rotura_map.get(plt.TipoFracturaPLT_ID, ""),
+            direccion_rotura_code=dir_code,
+            ejecutadoPor=plt.EjecutadoPor if plt.EjecutadoPor is not None else "",
+            is_mpa=float(plt.Is_MPa) if plt.Is_MPa is not None else None,
+            fact_corr=float(plt.FactorCorr) if plt.FactorCorr is not None else None,
+            is_50_mpa=float(plt.Is50_MPa) if plt.Is50_MPa is not None else None,
+            factor_k=factor_k_map.get(plt.FactorK_ID),
+            ucs=float(plt.UCS_MPa) if plt.UCS_MPa is not None else None,
+            isrm_indice_r=isrm_map.get(plt.ResistenciaISRM_ID, ""),
+            observaciones=plt.Observaciones if plt.Observaciones is not None else ""
         ))
 
     return TaladroSchema(
         name=name,
-        proyecto=s.Proyecto or "Proyecto A",
+        proyecto=normalize_concrete_project(s.Proyecto) or (s.Proyecto if s.Proyecto is not None else ""),
         geologo=geologo,
-        diametro=s.DiametroPerfora or "HQ",
-        inclinacion=float(s.InclinacionTaladro) if s.InclinacionTaladro else -60.0,
+        diametro=s.DiametroPerfora if s.DiametroPerfora is not None else "",
+        inclinacion=float(s.InclinacionTaladro) if s.InclinacionTaladro is not None else None,
         campana=campana_str,
-        fecha_registro=s.FechaRegistro.strftime("%Y-%m-%d") if s.FechaRegistro else "2020-08-20",
-        
+        fecha_registro=s.FechaRegistro.strftime("%Y-%m-%d") if s.FechaRegistro else "",
+
         # --- COLUMNAS CONECTADAS (Traducción Relacional -> Frontend) ---
-        collar_este_proyectado=float(collar.CoordenadaEsteProyectado) if (collar and collar.CoordenadaEsteProyectado is not None) else 0.0,
-        collar_norte_proyectado=float(collar.CoordenadaNorteProyectado) if (collar and collar.CoordenadaNorteProyectado is not None) else 0.0,
-        collar_cota_proyectado=float(collar.ElevacionProyectado) if (collar and collar.ElevacionProyectado is not None) else 0.0,
-        prof_final_eoh_proyectada=float(collar.ProfundidadTotalProyectada) if (collar and collar.ProfundidadTotalProyectada is not None) else -1.0,
+        collar_este_proyectado=float(collar.CoordenadaEsteProyectado) if (collar and collar.CoordenadaEsteProyectado is not None) else None,
+        collar_norte_proyectado=float(collar.CoordenadaNorteProyectado) if (collar and collar.CoordenadaNorteProyectado is not None) else None,
+        collar_cota_proyectado=float(collar.ElevacionProyectado) if (collar and collar.ElevacionProyectado is not None) else None,
+        prof_final_eoh_proyectada=float(collar.ProfundidadTotalProyectada) if (collar and collar.ProfundidadTotalProyectada is not None) else None,
         comentarios_proyectado=collar.ComentariosProyectado if (collar and collar.ComentariosProyectado is not None) else "",
-        
-        collar_este=float(collar.CoordenadaEste) if collar else 0.0,
-        collar_norte=float(collar.CoordenadaNorte) if collar else 0.0,
-        collar_cota=float(collar.Elevacion) if collar else 0.0,
-        prof_final_eoh=float(collar.ProfundidadTotal) if collar else -1.0,
+
+        collar_este=float(collar.CoordenadaEste) if (collar and collar.CoordenadaEste is not None) else None,
+        collar_norte=float(collar.CoordenadaNorte) if (collar and collar.CoordenadaNorte is not None) else None,
+        collar_cota=float(collar.Elevacion) if (collar and collar.Elevacion is not None) else None,
+        prof_final_eoh=float(collar.ProfundidadTotal) if (collar and collar.ProfundidadTotal is not None) else None,
         comentarios=collar.Comentarios if (collar and collar.Comentarios is not None) else "",
         turno=turno_global,
         surveys=surveys_list,
@@ -508,41 +575,93 @@ def get_taladro(name: str, db: Session = Depends(get_db)):
         ensayos_plt=ensayos_plt_list
     )
 
+def validate_and_parse_taladro_payload(
+    raw_payload: Dict[str, Any],
+    service: ValidationService,
+) -> TaladroSchema:
+    """Evalúa el sondaje en la compuerta SSOT Operation.SAVE antes de tocar Pydantic o BD."""
+    snapshot = snapshot_from_payload(raw_payload)
+    val_result = service.evaluate_taladro(snapshot, Operation.SAVE)
+    if not val_result.can_save:
+        blocking_issues = [f.to_front_dict() for f in val_result.findings if f.blocking]
+        warnings = [f.to_front_dict() for f in val_result.findings if not f.blocking]
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "El sondaje tiene errores críticos o campos obligatorios vacíos (SSOT).",
+                "summary": val_result.summary,
+                "issues": blocking_issues,
+                "warnings": warnings,
+                "ruleset_version": val_result.ruleset_version,
+            },
+        )
+    try:
+        return TaladroSchema.model_validate(raw_payload)
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=exc.errors()) from exc
+
+
 @router.post("")
-def save_taladro(taladro: TaladroSchema, db: Session = Depends(get_db)):
-    """Crea o actualiza un taladro migrándolo de forma directa al esquema físico de GEMA.
+def save_taladro(
+    raw_payload: Dict[str, Any] = Body(...),
+    project_scope: Optional[str] = Depends(resolve_request_project_scope),
+    db: Session = Depends(get_db),
+    service: ValidationService = Depends(get_validation_service),
+):
+    """Crea o actualiza un taladro verificando reglas SSOT y proyecto antes de migrar a SQL Server.
 
     Retry automático: si el INSERT de un sondaje NUEVO colisiona por PK (dos guardados
     simultáneos leyendo el mismo MAX(SondajeID), ya que la tabla no es IDENTITY), se
     reintenta 1 vez — el segundo intento calcula el MAX actualizado y no vuelve a colisionar.
     """
+    taladro = validate_and_parse_taladro_payload(raw_payload, service)
+    canonical_proj = normalize_concrete_project(taladro.proyecto)
+    if not canonical_proj:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": f"Proyecto '{taladro.proyecto}' inválido. Seleccione uno de: {', '.join(CANONICAL_PROJECTS)}.",
+            },
+        )
+    if project_scope and not projects_match(canonical_proj, project_scope):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": f"No se puede guardar '{taladro.name}' en el proyecto '{canonical_proj}' mientras el selector activo está en '{project_scope}'. Cambia el proyecto a '{canonical_proj}' o a 'Todos'.",
+            },
+        )
+    taladro.proyecto = canonical_proj
     for attempt in range(2):
         try:
             engine = GemaMigrationEngine(db)
 
             # 1. Guardar Sondaje y Collar (Soporta fallback de proyectados internos)
             sondaje_id = engine.migrate_sondaje_collar(taladro.dict())
-            campana_id = engine.resolve_campana(taladro.campana or "2020")
+            campana_id = engine.resolve_campana(taladro.campana or str(current_calendar_year()))
             geotecnico_id = engine.resolve_geotecnico(taladro.geologo or "RD/RB")
 
             # 2. Guardar Surveys / Trayectorias
             surveys_list = [s.dict() for s in taladro.surveys]
             engine.migrate_surveys(sondaje_id, surveys_list)
 
-            # 3. Guardar Corridas y calcular RMR en ValidaciónRMR
+            # 3. Guardar Corridas y calcular RMR en ValidaciónRMR (propagando Proyecto)
             corridas_list = [c.dict() for c in taladro.corridas]
-            engine.migrate_corridas_and_calculate_rmr(sondaje_id, campana_id, geotecnico_id, corridas_list)
+            engine.migrate_corridas_and_calculate_rmr(
+                sondaje_id, campana_id, geotecnico_id, corridas_list, proyecto=canonical_proj
+            )
 
-            # 4. Guardar Discontinuidades Estructurales
+            # 4. Guardar Discontinuidades Estructurales (propagando Proyecto)
             discontinuidades_list = [d.dict() for d in taladro.discontinuidades]
-            engine.migrate_discontinuidades(sondaje_id, campana_id, geotecnico_id, discontinuidades_list)
+            engine.migrate_discontinuidades(
+                sondaje_id, campana_id, geotecnico_id, discontinuidades_list, proyecto=canonical_proj
+            )
 
             # 5. Guardar Ensayos PLT
             plt_list = [p.dict() for p in taladro.ensayos_plt]
             engine.migrate_ensayos_plt(sondaje_id, campana_id, plt_list)
 
             db.commit()
-            return {"status": "success", "message": f"Taladro {taladro.name} migrado y guardado con éxito en GEMA"}
+            return {"status": "success", "message": f"Taladro {taladro.name} migrado y guardado con éxito en GEMA ({canonical_proj})"}
 
         except IntegrityError as ie:
             db.rollback()
@@ -560,11 +679,20 @@ def save_taladro(taladro: TaladroSchema, db: Session = Depends(get_db)):
             raise HTTPException(status_code=500, detail=f"Fallo en migración de guardado: {str(e)}")
 
 @router.delete("/{name}")
-def delete_taladro(name: str, db: Session = Depends(get_db)):
-    """Elimina un sondaje de GEMA, limpiando previamente dependencias manuales."""
+def delete_taladro(
+    name: str,
+    project_scope: Optional[str] = Depends(resolve_request_project_scope),
+    db: Session = Depends(get_db),
+):
+    """Elimina un sondaje de GEMA, validando que pertenezca al proyecto activo."""
     s = db.query(models.Sondaje).filter_by(CodigoSondaje=name).first()
     if not s:
         raise HTTPException(status_code=404, detail="Sondaje no encontrado en GEMA")
+    if not projects_match(s.Proyecto, project_scope):
+        raise HTTPException(
+            status_code=403,
+            detail=f"No se puede eliminar '{name}' porque pertenece al proyecto '{s.Proyecto}', distinto al proyecto activo '{project_scope}'.",
+        )
         
     try:
         db.delete(s)

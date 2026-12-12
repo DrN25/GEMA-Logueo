@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import taladros, catalogs, calculations, auditoria, auditoria_plt
+from app.routers import taladros, catalogs, calculations, auditoria, auditoria_plt, validation, reports
 
 app = FastAPI(
     title="Geolog Pro API",
@@ -24,6 +24,8 @@ app.include_router(catalogs.router)
 app.include_router(calculations.router)
 app.include_router(auditoria.router)
 app.include_router(auditoria_plt.router)
+app.include_router(validation.router)
+app.include_router(reports.router)
 
 @app.get("/")
 def read_root():

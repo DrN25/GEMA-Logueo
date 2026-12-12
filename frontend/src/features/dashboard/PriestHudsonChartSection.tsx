@@ -1,23 +1,29 @@
 import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
+import { MapPin, BarChart2 } from 'lucide-react';
 import {
   ComposedChart, Scatter, Line, XAxis, YAxis, ZAxis, CartesianGrid,
   ResponsiveContainer, Label, Cell, ReferenceArea
 } from 'recharts';
+import FloatingTooltip from '../../components/ui/FloatingTooltip';
+import { LithologyTag } from '../../components/ui/LithologyTag';
 import {
   type DashPoint,
   LITHOLOGY_COLORS,
-  getDrillColor,
+  getDrillChartColor,
+  ensureChartContrast,
+  getChartTheme,
   getRqdColorClass,
   interpolateY,
   LAMBDA_CTRL_MIN,
   LAMBDA_CTRL_MAX
 } from './rqdDashboardHelpers';
 import { getLithologyClass } from './RqdPorLitologiaTab';
+import { useIsDarkMode } from '../../hooks/useIsDarkMode';
 
-const PhTooltip = ({ hoveredPoint }: { hoveredPoint: any }) => {
+const PhTooltip = ({ hoveredPoint, darkMode }: { hoveredPoint: any; darkMode: boolean }) => {
   if (!hoveredPoint) return null;
   const d = hoveredPoint;
+  const theme = getChartTheme(darkMode);
 
   const ff = d.ff_per_m;
   const minRqd = interpolateY(LAMBDA_CTRL_MIN, ff, false);
@@ -28,17 +34,23 @@ const PhTooltip = ({ hoveredPoint }: { hoveredPoint: any }) => {
   const l3 = d.lito3 && d.lito3 !== '-1' && d.lito3 !== '-' ? d.lito3.trim().toUpperCase() : '';
   const mainLito = l3 || l1 || 'S/D';
   const litoClass = getLithologyClass(mainLito);
-  const litoCombo = [l1, l2, l3].filter(Boolean).join('\t');
 
   return (
-    <div className="bg-navy-950/95 border border-navy-700 rounded-xl p-3 text-xs shadow-2xl backdrop-blur-sm space-y-1 w-[340px] text-left pointer-events-none whitespace-pre-line">
-      <p className="font-extrabold border-b border-navy-800 pb-1.5 mb-1 text-[11px] tracking-wide flex flex-wrap gap-x-1 items-center">
-        <span className="text-cyan-400">📍 {d.taladro}</span>
-        <span className="text-slate-500">-</span>
-        <span className="text-orange-400">Corrida de {d.corrida}</span>
-        <span className="text-slate-500">-</span>
-        <span className="text-fuchsia-400">{litoCombo} (<span style={{ color: LITHOLOGY_COLORS[litoClass]?.solid }}>{litoClass}</span>)</span>
-      </p>
+    <div className="space-y-1.5 w-[310px] text-left">
+      <div className="font-extrabold border-b pb-1.5 mb-1 text-xs tracking-wide flex flex-wrap gap-1.5 items-center" style={{ borderColor: theme.gridStroke }}>
+        <span className="text-cyan-400 inline-flex items-center gap-1">
+          <MapPin size={12} className="shrink-0" />
+          <span>{d.taladro}</span>
+        </span>
+        <span className="text-slate-500">·</span>
+        <span className="text-orange-400">Corrida {d.corrida}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-1 pb-1">
+        {l1 && <LithologyTag code={l1} />}
+        {l2 && l2 !== l1 && <LithologyTag code={l2} />}
+        {l3 && l3 !== l2 && l3 !== l1 && <LithologyTag code={l3} />}
+        <LithologyTag code={litoClass} />
+      </div>
       <p className="text-slate-100 font-extrabold text-xs mb-1">
         FF = <span className="text-cyan-300 font-black">{ff.toFixed(2)} fract/m</span>
       </p>
@@ -71,6 +83,7 @@ interface PriestHudsonChartSectionProps {
   showBgBands: boolean;
   showDensityRibbon: boolean;
   colorByLithology: boolean;
+  chartHeight?: number;
 }
 
 const PriestHudsonChartSection = React.memo(({
@@ -80,23 +93,26 @@ const PriestHudsonChartSection = React.memo(({
   rqdBinsData,
   showBgBands,
   showDensityRibbon,
-  colorByLithology
+  colorByLithology,
+  chartHeight = 380,
 }: PriestHudsonChartSectionProps) => {
+  const darkMode = useIsDarkMode();
+  const theme = getChartTheme(darkMode);
   const [hoveredPointPh, setHoveredPointPh] = useState<any | null>(null);
   const [hoveredBin, setHoveredBin] = useState<{ bin: any; x: number; y: number } | null>(null);
 
   return (
-    <div className="w-full overflow-auto scrollbar-thin rounded-lg border border-navy-900/60 p-2 bg-navy-950/40 mt-2 relative" onMouseLeave={() => setHoveredPointPh(null)}>
-      <div style={{ minWidth: 600, height: 380 }} className="flex gap-4 items-stretch p-1">
+    <div className="w-full overflow-x-auto overflow-y-hidden scrollbar-thin rounded-lg border border-navy-900/60 p-2 bg-navy-950/40 mt-2 relative" onMouseLeave={() => setHoveredPointPh(null)}>
+      <div style={{ minWidth: 600, height: chartHeight }} className="flex gap-4 items-stretch p-1">
         <div className="flex-1 h-full min-w-0">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart margin={{ top: 10, right: 10, bottom: 20, left: -20 }} onMouseLeave={() => setHoveredPointPh(null)}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b/30" />
-              <XAxis type="number" dataKey="x" domain={[-0.5, 40.5]} ticks={[0, 5, 10, 15, 20, 25, 30, 35, 40]} tick={{ fill: '#64748b', fontSize: 10 }}>
-                <Label value="Frecuencia de Fracturas (fract/m)" position="insideBottom" offset={-15} fill="#64748b" fontSize={11} fontWeight="bold" />
+            <ComposedChart margin={{ top: 12, right: 16, bottom: 30, left: 10 }} onMouseLeave={() => setHoveredPointPh(null)}>
+              <CartesianGrid strokeDasharray="3 3" stroke={theme.gridStroke} />
+              <XAxis type="number" dataKey="x" domain={[-0.5, 40.5]} ticks={[0, 5, 10, 15, 20, 25, 30, 35, 40]} tick={{ fill: theme.tickFill, fontSize: 12 }} stroke={theme.axisStroke}>
+                <Label value="Frecuencia de Fracturas (fract/m)" position="bottom" offset={12} fill={theme.labelFill} fontSize={12} fontWeight="bold" />
               </XAxis>
-              <YAxis dataKey="y" domain={[-2, 102]} ticks={[0, 20, 40, 60, 80, 100]} tick={{ fill: '#64748b', fontSize: 10 }}>
-                <Label value="RQD (%)" angle={-90} position="insideLeft" offset={15} fill="#64748b" fontSize={11} fontWeight="bold" />
+              <YAxis dataKey="y" domain={[-2, 102]} ticks={[0, 20, 40, 60, 80, 100]} tick={{ fill: theme.tickFill, fontSize: 12 }} stroke={theme.axisStroke}>
+                <Label value="RQD (%)" angle={-90} position="insideLeft" style={{ textAnchor: 'middle', fill: theme.labelFill, fontSize: 12, fontWeight: 'bold' }} dx={-2} />
               </YAxis>
               <ZAxis type="number" range={[16, 16]} />
 
@@ -137,12 +153,14 @@ const PriestHudsonChartSection = React.memo(({
                   const mainLito = entry.lito3 && entry.lito3 !== '-1' && entry.lito3 !== '-' ? entry.lito3 : (entry.lito1 || 'S/D');
                   const litoClass = getLithologyClass(mainLito);
                   const cellColor = colorByLithology
-                    ? (LITHOLOGY_COLORS[litoClass]?.solid || LITHOLOGY_COLORS.DESCONOCIDO.solid)
-                    : getDrillColor(entry.taladro);
+                    ? ensureChartContrast(LITHOLOGY_COLORS[litoClass]?.solid || LITHOLOGY_COLORS.DESCONOCIDO.solid, darkMode)
+                    : getDrillChartColor(entry.taladro, darkMode);
                   return (
                     <Cell
                       key={`cell-ph-${index}`}
                       fill={cellColor}
+                      stroke={theme.pointOutline}
+                      strokeWidth={darkMode ? 0.5 : 0.8}
                       onMouseEnter={(e: any) => {
                         setHoveredPointPh({ data: entry, x: e.clientX, y: e.clientY });
                       }}
@@ -163,17 +181,21 @@ const PriestHudsonChartSection = React.memo(({
 
         {/* Columna Vertical de Densidad Litológica */}
         {showDensityRibbon && (
-          <div className="w-[18px] flex flex-col-reverse bg-navy-950/80 border border-navy-800/80 rounded-md p-[2px] relative h-[300px] mt-[10px] mb-[70px] select-none">
+          <div
+            style={{ height: Math.max(200, chartHeight - 80) }}
+            className="w-[18px] flex flex-col-reverse bg-navy-950/80 border border-navy-800/80 rounded-md p-[2px] relative mt-[12px] mb-[68px] select-none"
+          >
             {rqdBinsData.map((bin) => {
               const hasData = bin.dominantClass !== 'Ninguno';
               const isHovered = hoveredBin !== null && hoveredBin.bin.binIdx === bin.binIdx;
+              const binColor = hasData ? ensureChartContrast(bin.dominantColor, darkMode) : 'transparent';
               return (
                 <div
                   key={bin.binIdx}
                   className="flex-1 w-full rounded-sm transition-all duration-150 hover:scale-x-125 cursor-pointer relative"
                   style={{
-                    backgroundColor: hasData ? bin.dominantColor : 'transparent',
-                    border: hasData ? 'none' : '1px dashed #334155',
+                    backgroundColor: binColor,
+                    border: hasData ? 'none' : `1px dashed ${theme.gridStroke}`,
                     marginBottom: bin.binIdx < 9 ? '2px' : '0px',
                     opacity: isHovered ? 1.0 : 0.75
                   }}
@@ -193,60 +215,50 @@ const PriestHudsonChartSection = React.memo(({
         )}
       </div>
 
-      {hoveredPointPh && createPortal(
-        <div
-          className="fixed z-[9999] pointer-events-none animate-fade-in"
-          style={{
-            left: hoveredPointPh.x,
-            top: hoveredPointPh.y,
-            transform: 'translate(-50%, -100%)',
-            marginTop: '-12px',
-          }}
-        >
-          <PhTooltip hoveredPoint={hoveredPointPh.data} />
-        </div>,
-        document.body
-      )}
+      <FloatingTooltip
+        visible={Boolean(hoveredPointPh)}
+        clientX={hoveredPointPh?.x ?? 0}
+        clientY={hoveredPointPh?.y ?? 0}
+        maxWidth={340}
+        onAutoHide={() => setHoveredPointPh(null)}
+      >
+        {hoveredPointPh && <PhTooltip hoveredPoint={hoveredPointPh.data} darkMode={darkMode} />}
+      </FloatingTooltip>
 
-      {hoveredBin && createPortal(
-        <div
-          className="fixed z-[9999] pointer-events-none animate-fade-in bg-[#090f1d] border border-navy-700 rounded-xl p-3 text-xs shadow-2xl w-[220px] text-left text-slate-200 space-y-1.5"
-          style={{
-            left: hoveredBin.x,
-            top: hoveredBin.y,
-            transform: 'translate(-105%, -50%)',
-            marginLeft: '-12px',
-          }}
-        >
-          <p className="font-extrabold border-b border-navy-800 pb-1.5 mb-1 text-[11px] tracking-wide flex items-center justify-between">
-            <span className="text-cyan-400">📊 RQD {hoveredBin.bin.binIdx * 10}-{(hoveredBin.bin.binIdx + 1) * 10}%</span>
-            <span className="text-[9px] text-slate-500 font-bold uppercase">Densidad</span>
-          </p>
-          <p className="text-slate-300 font-bold text-[11px]">
-            Predominante:{' '}
-            <span className="font-black animate-pulse" style={{ color: hoveredBin.bin.dominantColor }}>
-              {LITHOLOGY_COLORS[hoveredBin.bin.dominantClass]?.label || hoveredBin.bin.dominantClass}
-            </span>
-          </p>
-          <div className="mt-1.5 space-y-1.5 border-t border-navy-800 pt-1.5">
-            {Object.entries(hoveredBin.bin.counts as Record<string, number>).map(([clase, count]) => {
-              if (count === 0) return null;
-              const col = LITHOLOGY_COLORS[clase]?.solid || LITHOLOGY_COLORS.DESCONOCIDO.solid;
-              const label = LITHOLOGY_COLORS[clase]?.label || clase;
-              return (
-                <p key={clase} className="flex justify-between font-bold text-[11px]">
-                  <span className="flex items-center gap-1.5" style={{ color: col }}>
-                    <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: col }} />
-                    {label}
-                  </span>
-                  <span className="text-slate-100 font-extrabold">{count}</span>
-                </p>
-              );
-            })}
+      <FloatingTooltip
+        visible={Boolean(hoveredBin)}
+        clientX={hoveredBin?.x ?? 0}
+        clientY={hoveredBin?.y ?? 0}
+        maxWidth={250}
+        onAutoHide={() => setHoveredBin(null)}
+      >
+        {hoveredBin && (
+          <div className="w-[215px] text-left space-y-1.5">
+            <p className="font-extrabold border-b pb-1.5 mb-1 text-xs tracking-wide flex items-center justify-between" style={{ borderColor: theme.gridStroke }}>
+              <span className="text-cyan-400 inline-flex items-center gap-1">
+                <BarChart2 size={12} className="shrink-0" />
+                <span>RQD {hoveredBin.bin.binIdx * 10}-{(hoveredBin.bin.binIdx + 1) * 10}%</span>
+              </span>
+              <span className="text-xs text-slate-500 font-bold uppercase">Densidad</span>
+            </p>
+            <div className="flex items-center justify-between gap-2 text-xs font-bold">
+              <span className="text-slate-400">Predominante:</span>
+              <LithologyTag code={hoveredBin.bin.dominantClass} />
+            </div>
+            <div className="mt-1.5 space-y-1.5 border-t pt-1.5" style={{ borderColor: theme.gridStroke }}>
+              {Object.entries(hoveredBin.bin.counts as Record<string, number>).map(([clase, count]) => {
+                if (count === 0) return null;
+                return (
+                  <div key={clase} className="flex justify-between items-center font-bold text-xs gap-2">
+                    <LithologyTag code={clase} />
+                    <span className="font-extrabold font-mono">{count}</span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
-        </div>,
-        document.body
-      )}
+        )}
+      </FloatingTooltip>
     </div>
   );
 });

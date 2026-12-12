@@ -1,25 +1,45 @@
 import React, { useState, useEffect, useMemo, useCallback, useDeferredValue } from 'react';
-import { BarChart2, ChevronLeft, ChevronRight, ListFilter } from 'lucide-react';
+import { BarChart2, ChevronLeft, ChevronRight, ListFilter, MapPin, X, Plus, Lightbulb, AlertTriangle, Search, CheckCircle2, Loader2 } from 'lucide-react';
 import RqdPorLitologiaTab, { getLithologyClass } from './RqdPorLitologiaTab';
 import RqdPorNivelTab from './RqdPorNivelTab';
 import {
-  type Corrida, type DashPoint, type TaladroSummary, LITHOLOGY_COLORS, getDrillColor,
+  type Corrida, type DashPoint, type TaladroSummary, LITHOLOGY_COLORS, getDrillChartColor,
   rqdClass, spacingClass, computePointsFromCorridas, bandStatus,
   downsampleScatterData, phTeoricoFn
 } from './rqdDashboardHelpers';
+import { useIsDarkMode } from '../../hooks/useIsDarkMode';
 import BieniawskiChartSection from './BieniawskiChartSection';
 import PriestHudsonChartSection from './PriestHudsonChartSection';
 import RqdSixChartsTab from './RqdSixChartsTab';
+import SectionHeader from '../../components/ui/SectionHeader';
+import SegmentedTabs from '../../components/ui/SegmentedTabs';
+import { FullscreenButton, FullscreenModal } from '../../components/ui/FullscreenModal';
+import { LithologyTag } from '../../components/ui/LithologyTag';
+import {
+  PROJECT_ALL_OPTION,
+  buildProjectScopeHeaders,
+  getProjectBadgeClass,
+  taladroMatchesProjectScope,
+  type ProjectScope,
+} from '../../utils/projectScope';
 
 interface Props {
-  activeTaladro: { name: string; corridas: Corrida[]; nivel_freatico?: number; [key: string]: any } | null;
+  activeTaladro: { name: string; proyecto?: string; corridas: Corrida[]; nivel_freatico?: number; [key: string]: any } | null;
   taladros: TaladroSummary[];
   onSelectTaladro: (name: string) => void;
+  selectedProject?: ProjectScope;
 }
 
-export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Props) {
+export default function RqdDashboard({
+  activeTaladro,
+  taladros: _taladros,
+  selectedProject = PROJECT_ALL_OPTION,
+}: Props) {
+  const darkMode = useIsDarkMode();
   // Pestaña activa por defecto: correlaciones (Priest & Bieniawski)
   const [activeTab, setActiveTab] = useState<'correlaciones' | 'propuesta' | 'lito_rqd' | 'nivel_rqd'>('correlaciones');
+  const [expandedChart, setExpandedChart] = useState<'bieniawski' | 'priest_hudson' | null>(null);
+  const [selectedLitos, setSelectedLitos] = useState<Set<string>>(new Set());
 
   const [selectedDrills, setSelectedDrills] = useState<Set<string>>(new Set());
   const deferredSelected = useDeferredValue(selectedDrills);
@@ -43,13 +63,28 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
   }, []);
 
   useEffect(() => {
+    hasInitialized.current = false;
+    setSelectedDrills(new Set());
+    setSelectedLitos(new Set());
+    const controller = new AbortController();
+    let cancelled = false;
+
     const fetchAllData = async () => {
       const API_BASE = (import.meta as any).env?.VITE_API_BASE || "";
       setLoadingAll(true);
       try {
-        const res = await fetch(`${API_BASE}/api/dashboard/rqd-summary`);
+        const query =
+          selectedProject !== PROJECT_ALL_OPTION
+            ? `?proyecto=${encodeURIComponent(selectedProject)}`
+            : '';
+        const res = await fetch(`${API_BASE}/api/dashboard/rqd-summary${query}`, {
+          headers: buildProjectScopeHeaders(selectedProject),
+          signal: controller.signal,
+        });
+        if (cancelled) return;
         if (res.ok) {
           const data = await res.json();
+          if (cancelled) return;
           const pts = data.points_rqd_esp || [];
           const list = data.taladros || [];
           setAllPoints(pts);
@@ -63,8 +98,10 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
         } else {
           throw new Error();
         }
-      } catch {
-        const summaries: TaladroSummary[] = JSON.parse(localStorage.getItem('geolog_taladros_summaries') || '[]');
+      } catch (e: any) {
+        if (e?.name === 'AbortError' || cancelled) return;
+        const summaries: TaladroSummary[] = JSON.parse(localStorage.getItem('geolog_taladros_summaries') || '[]')
+          .filter((s: TaladroSummary) => taladroMatchesProjectScope(s.proyecto, selectedProject));
         const pts: DashPoint[] = [];
         const infos: any[] = [];
         for (const s of summaries) {
@@ -93,12 +130,18 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
           hasInitialized.current = true;
         }
       } finally {
-        setLoadingAll(false);
+        if (!cancelled) setLoadingAll(false);
       }
     };
-    fetchAllData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const timer = setTimeout(() => {
+      if (!cancelled) void fetchAllData();
+    }, 120);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [selectedProject]);
 
   const toggleDrill = useCallback((name: string) => {
     setSelectedDrills(prev => {
@@ -120,19 +163,55 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
     setSelectedDrills(new Set([name]));
   }, []);
 
+  const activeTaladroInScope = useMemo(() => {
+    if (!activeTaladro) return null;
+    return taladroMatchesProjectScope(activeTaladro.proyecto, selectedProject) ? activeTaladro : null;
+  }, [activeTaladro, selectedProject]);
+
   const activePoints = useMemo(() => {
-    return activeTaladro ? computePointsFromCorridas(activeTaladro.corridas, activeTaladro.name) : [];
-  }, [activeTaladro]);
+    return activeTaladroInScope ? computePointsFromCorridas(activeTaladroInScope.corridas, activeTaladroInScope.name) : [];
+  }, [activeTaladroInScope]);
 
   const visiblePoints = useMemo(() => {
-    const merged = activeTaladro
-      ? [...allPoints.filter(p => p.taladro !== activeTaladro.name), ...activePoints]
+    const merged = activeTaladroInScope
+      ? [...allPoints.filter(p => p.taladro !== activeTaladroInScope.name), ...activePoints]
       : allPoints;
 
     return deferredSelected.size === 0
       ? merged
       : merged.filter(p => deferredSelected.has(p.taladro));
-  }, [allPoints, activePoints, deferredSelected, activeTaladro]);
+  }, [allPoints, activePoints, deferredSelected, activeTaladroInScope]);
+
+  const litoTagCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    visiblePoints.forEach((p) => {
+      const raw = (p.lito3 && p.lito3 !== '-1' && p.lito3 !== '-' ? p.lito3 : p.lito1 || '').trim().toUpperCase();
+      if (!raw || raw === '-1' || raw === '-' || raw === 'S/D') return;
+      counts[raw] = (counts[raw] || 0) + 1;
+    });
+    return Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  }, [visiblePoints]);
+
+  const toggleLito = useCallback((code: string) => {
+    setSelectedLitos((prev) => {
+      const next = new Set(prev);
+      if (next.has(code)) next.delete(code);
+      else next.add(code);
+      return next;
+    });
+  }, []);
+
+  const clearLitos = useCallback(() => {
+    setSelectedLitos(new Set());
+  }, []);
+
+  const filteredPoints = useMemo(() => {
+    if (selectedLitos.size === 0) return visiblePoints;
+    return visiblePoints.filter((p) => {
+      const raw = (p.lito3 && p.lito3 !== '-1' && p.lito3 !== '-' ? p.lito3 : p.lito1 || '').trim().toUpperCase();
+      return selectedLitos.has(raw);
+    });
+  }, [visiblePoints, selectedLitos]);
 
   const isSingleDrillActive = deferredSelected.size === 1;
 
@@ -266,19 +345,20 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
   }, [visiblePoints, deferredSelected]);
 
   const stats = useMemo(() => {
-    const pts = visiblePoints;
+    const pts = filteredPoints;
     if (pts.length === 0) return null;
     const n = pts.length;
     const rqdAvg = pts.reduce((a, b) => a + b.rqd_pct, 0) / n;
     const espAvg = pts.reduce((a, b) => a + b.spacing_mm, 0) / n;
     const dentro = pts.filter(p => bandStatus(p.rqd_pct, p.spacing_mm) === 'dentro').length;
     return { n, rqdAvg, espAvg, dentro };
-  }, [visiblePoints]);
+  }, [filteredPoints]);
 
   const lithologySummaryStats = useMemo(() => {
     const statsObj: Record<string, {
       name: string;
       color: string;
+      textClass: string;
       n: number;
       rqdSum: number;
       espSum: number;
@@ -290,6 +370,7 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
       statsObj[clase] = {
         name: LITHOLOGY_COLORS[clase].label,
         color: LITHOLOGY_COLORS[clase].solid,
+        textClass: LITHOLOGY_COLORS[clase].textClass,
         n: 0,
         rqdSum: 0,
         espSum: 0,
@@ -338,13 +419,17 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
           calidadColor = 'text-orange-500';
         }
 
+        let recomendacionNivel: 'warning' | 'search' | 'ok' = 'ok';
         let recomendacion = '';
         if (rqdAvg <= 40) {
-          recomendacion = '⚠️ Zona de alta debilidad. Monitorear e incrementar fortificación/soporte.';
+          recomendacionNivel = 'warning';
+          recomendacion = 'Zona de alta debilidad. Monitorear e incrementar fortificación/soporte.';
         } else if (pctDentro < 60) {
-          recomendacion = '🔍 Dispersión alta. Posible presencia de meteorización selectiva o fracturas mecánicas.';
+          recomendacionNivel = 'search';
+          recomendacion = 'Dispersión alta. Posible presencia de meteorización selectiva o fracturas mecánicas.';
         } else {
-          recomendacion = '✅ Comportamiento estructural estable y predecible. Roca competente.';
+          recomendacionNivel = 'ok';
+          recomendacion = 'Comportamiento estructural estable y predecible. Roca competente.';
         }
 
         return {
@@ -356,6 +441,7 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
           pctDentro,
           calidad,
           calidadColor,
+          recomendacionNivel,
           recomendacion
         };
       })
@@ -363,8 +449,8 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
   }, [visiblePoints]);
 
   const drillNames = useMemo(() => {
-    return Array.from(new Set([...allPoints.map(p => p.taladro), ...(activeTaladro ? [activeTaladro.name] : [])])).sort();
-  }, [allPoints, activeTaladro]);
+    return Array.from(new Set([...allPoints.map(p => p.taladro), ...(activeTaladroInScope ? [activeTaladroInScope.name] : [])])).sort();
+  }, [allPoints, activeTaladroInScope]);
 
   const isAllSelected = deferredSelected.size === 0;
 
@@ -398,69 +484,52 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
 
 
 
-  const scatterBien = useMemo(() => downsampleScatterData(visiblePoints, 'spacing_mm', 'rqd_pct'), [visiblePoints]);
-  const scatterPh = useMemo(() => downsampleScatterData(visiblePoints, 'ff_per_m', 'rqd_pct'), [visiblePoints]);
+  const scatterBien = useMemo(() => downsampleScatterData(filteredPoints, 'spacing_mm', 'rqd_pct'), [filteredPoints]);
+  const scatterPh = useMemo(() => downsampleScatterData(filteredPoints, 'ff_per_m', 'rqd_pct'), [filteredPoints]);
 
   return (
-    <div className="flex flex-col gap-5 pb-8 select-none">
-
-      {/* ── Topbar / Filtros Resumidos ── */}
-      <div className="glass-panel rounded-xl border border-navy-800 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-navy-950/40">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-cyan-500/10 rounded-lg text-cyan-400">
-            <BarChart2 size={20} />
-          </div>
-          <div>
-            <h1 className="text-md font-black text-slate-100 tracking-wide uppercase">Dashboard de Análisis RQD &amp; RMR</h1>
-            <p className="text-[10px] text-slate-400 font-semibold">Visualizaciones geomecánicas interactivas para validación de datos espaciales y clasificaciones.</p>
-          </div>
-        </div>
-
-        {/* Selector de Pestañas */}
-        <div className="flex bg-navy-900/60 p-1 rounded-lg border border-navy-800 self-start md:self-auto shrink-0">
-          <button
-            onClick={() => setActiveTab('correlaciones')}
-            className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${activeTab === 'correlaciones' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shadow-md' : 'text-slate-400 hover:text-slate-200'}`}
-          >
-            Correlaciones de Banda (Principal)
-          </button>
-          <button
-            onClick={() => setActiveTab('propuesta')}
-            className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${activeTab === 'propuesta' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shadow-md' : 'text-slate-400 hover:text-slate-200'}`}
-          >
-            Dashboard de 6 Gráficos
-          </button>
-          {/* NUEVA OPCIÓN ADAPTADA A NUESTROS ESTILOS Y DATA */}
-          <button
-            onClick={() => setActiveTab('lito_rqd')}
-            className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${activeTab === 'lito_rqd' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shadow-md' : 'text-slate-400 hover:text-slate-200'}`}
-          >
-            RQD por Litología
-          </button>
-          <button
-            onClick={() => setActiveTab('nivel_rqd')}
-            className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${activeTab === 'nivel_rqd' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shadow-md' : 'text-slate-400 hover:text-slate-200'}`}
-          >
-            RQD por Nivel / Sector
-          </button>
-        </div>
-      </div>
+    <div className="flex flex-col gap-4 pb-8 select-none">
+      <SectionHeader
+        icon={<BarChart2 size={18} />}
+        title="Validación de Espaciamiento RQD% - FF/1m"
+        subtitle="Visualizaciones geomecánicas interactivas para validación de datos espaciales y clasificaciones RMR"
+        badge={
+          <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${getProjectBadgeClass(selectedProject)}`}>
+            {selectedProject === PROJECT_ALL_OPTION ? 'Todos los proyectos' : selectedProject}
+          </span>
+        }
+        actions={
+          <SegmentedTabs
+            activeTab={activeTab}
+            onChange={setActiveTab}
+            tabs={[
+              { id: 'correlaciones', label: 'Correlaciones de Banda' },
+              { id: 'propuesta', label: 'Dashboard de 6 Gráficos' },
+              { id: 'lito_rqd', label: 'RQD por Litología' },
+              { id: 'nivel_rqd', label: 'RQD por Nivel / Sector' },
+            ]}
+          />
+        }
+      />
 
       {/* ── Multi-select de Taladros ── */}
       <div className="glass-panel rounded-xl border border-navy-800 p-4 bg-navy-950/20 space-y-3">
         <div className="flex items-center justify-between flex-wrap gap-2">
-          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+          <span className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
             <ListFilter size={13} className="text-cyan-400" /> Filtrado por Taladro
           </span>
           <div className="flex items-center gap-1.5">
             <button onClick={goPrev} className="p-1.5 rounded bg-navy-900 border border-navy-800 text-slate-400 hover:text-cyan-400 transition-colors">
               <ChevronLeft size={14} />
             </button>
-            <div className="px-3 py-1 rounded bg-navy-900 border border-navy-800 text-xs font-bold text-center min-w-[150px] truncate max-w-[220px]">
+            <div className="px-3 py-1 rounded bg-navy-900 border border-navy-800 text-xs font-bold text-center min-w-[160px] truncate max-w-[240px] flex items-center justify-center gap-1.5">
               {isAllSelected ? (
                 "Todos los Taladros"
               ) : singleSelected ? (
-                `📍 ${singleSelected} (${drillIndex + 1}/${drillNames.length})`
+                <>
+                  <MapPin size={13} className="text-cyan-400 shrink-0" />
+                  <span>{singleSelected} ({drillIndex + 1}/{drillNames.length})</span>
+                </>
               ) : (
                 `${deferredSelected.size} Seleccionados`
               )}
@@ -470,7 +539,7 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
             </button>
             <button
               onClick={selectAll}
-              className={`px-3 py-1 rounded text-xxs font-black uppercase tracking-wider border transition-all ${isAllSelected ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30' : 'bg-cyan-500/20 text-cyan-300 border-cyan-400 animate-pulse'}`}
+              className={`px-3 py-1 rounded text-xs font-black uppercase tracking-wider border transition-all ${isAllSelected ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30' : 'bg-cyan-500/20 text-cyan-300 border-cyan-400 animate-pulse'}`}
             >
               Mostrar Todos
             </button>
@@ -484,7 +553,7 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
             return (
               <div
                 key={name}
-                className={`flex items-center rounded-full text-[10px] font-bold border transition-all h-7 ${active ? 'bg-cyan-500/15 text-cyan-400 border-cyan-500/35' : 'bg-navy-900/60 text-slate-400 border-navy-800 hover:text-slate-200'}`}
+                className={`flex items-center rounded-full text-xs font-bold border transition-all h-7 ${active ? 'bg-cyan-500/15 text-cyan-400 border-cyan-500/35' : 'bg-navy-900/60 text-slate-400 border-navy-800 hover:text-slate-200'}`}
               >
                 <button
                   onClick={() => selectOnly(name)}
@@ -496,13 +565,46 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
                 <button
                   onClick={() => toggleDrill(name)}
                   className="pr-2.5 pl-1.5 h-full flex items-center hover:text-red-400 border-l border-navy-800 rounded-r-full hover:bg-red-500/10"
+                  aria-label={active ? `Quitar ${name}` : `Agregar ${name}`}
                 >
-                  {active ? "✕" : "＋"}
+                  {active ? <X size={12} /> : <Plus size={12} />}
                 </button>
               </div>
             );
           })}
         </div>
+
+        {/* Tags interactivos de Litología (patrón Visualización 3D) */}
+        {litoTagCounts.length > 0 && (
+          <div className="pt-2.5 border-t border-navy-800/70 flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-black text-slate-400 uppercase tracking-wider mr-1">
+              Litologías:
+            </span>
+            {selectedLitos.size > 0 && (
+              <button
+                type="button"
+                onClick={clearLitos}
+                className="px-2 py-0.5 rounded-md text-xs font-bold bg-cyan-500/15 border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/25 cursor-pointer"
+              >
+                Todas ({visiblePoints.length})
+              </button>
+            )}
+            {litoTagCounts.map(([code, count]) => {
+              const active = selectedLitos.has(code);
+              const dimmed = selectedLitos.size > 0 && !active;
+              return (
+                <LithologyTag
+                  key={code}
+                  code={code}
+                  count={count}
+                  active={active}
+                  dimmed={dimmed}
+                  onClick={() => toggleLito(code)}
+                />
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="relative min-h-[400px]">
@@ -510,7 +612,7 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
           <div className="absolute inset-0 bg-navy-950/20 backdrop-blur-[1px] z-50 flex items-center justify-center rounded-2xl">
             <div className="bg-navy-950/90 border border-navy-800 rounded-xl px-4 py-2.5 shadow-2xl flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
-              <span className="text-cyan-400 font-extrabold text-xxs tracking-wider uppercase animate-pulse">Procesando correlación geomecánica...</span>
+              <span className="text-cyan-400 font-extrabold text-xs tracking-wider uppercase animate-pulse">Procesando correlación geomecánica...</span>
             </div>
           </div>
         )}
@@ -520,28 +622,26 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
           <div className="flex flex-col gap-6 animate-fade-in">
             {/* KPI Stats Grid */}
             {loadingAll && visiblePoints.length === 0 ? (
-              <div className="glass-panel rounded-xl border border-navy-800 p-6 text-center text-slate-500 text-sm bg-navy-950">
-                <span className="animate-pulse text-cyan-400">⏳ Cargando datos geomecánicos de todos los taladros…</span>
+              <div className="glass-panel rounded-xl border border-navy-800 p-6 text-center text-slate-400 text-sm bg-navy-950 flex items-center justify-center gap-2">
+                <Loader2 size={16} className="animate-spin text-cyan-400" />
+                <span className="text-cyan-400">Cargando datos geomecánicos de todos los taladros...</span>
               </div>
             ) : stats ? (
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
                 {[
-                  { label: 'Muestras', value: stats.n, unit: '', sub: `${drillNames.length} taladros disponibles`, isDynamic: false },
-                  { label: 'RQD Promedio', value: stats.rqdAvg.toFixed(1), unit: '%', sub: rqdClass(stats.rqdAvg).label, color: rqdClass(stats.rqdAvg).color, isDynamic: true },
-                  { label: 'Espaciamiento Medio', value: Math.round(stats.espAvg), unit: 'mm', sub: spacingClass(stats.espAvg).label, color: spacingClass(stats.espAvg).color, isDynamic: true },
-                  { label: 'Dentro de Banda', value: stats.dentro, unit: '', sub: `${Math.round(stats.dentro / stats.n * 100)}% del total`, isDynamic: false },
-                  { label: 'Sobre Banda', value: stats.n - stats.dentro, unit: '', sub: 'Valores atípicos', isDynamic: false },
-                  { label: 'Metraje Calculado', value: (stats.n * 1.5).toFixed(1), unit: 'm', sub: 'Longitud equivalente', isDynamic: false },
+                  { label: 'Muestras', value: stats.n, unit: '', sub: `${drillNames.length} taladros disponibles`, textClass: 'text-slate-100' },
+                  { label: 'RQD Promedio', value: stats.rqdAvg.toFixed(1), unit: '%', sub: rqdClass(stats.rqdAvg).label, textClass: rqdClass(stats.rqdAvg).textClass },
+                  { label: 'Espaciamiento Medio', value: Math.round(stats.espAvg), unit: 'mm', sub: spacingClass(stats.espAvg).label, textClass: spacingClass(stats.espAvg).textClass },
+                  { label: 'Dentro de Banda', value: stats.dentro, unit: '', sub: `${Math.round(stats.dentro / stats.n * 100)}% del total`, textClass: 'text-slate-100' },
+                  { label: 'Sobre Banda', value: stats.n - stats.dentro, unit: '', sub: 'Valores atípicos', textClass: 'text-slate-100' },
+                  { label: 'Metraje Calculado', value: (stats.n * 1.5).toFixed(1), unit: 'm', sub: 'Longitud equivalente', textClass: 'text-slate-100' },
                 ].map((card, i) => (
                   <div key={i} className="glass-panel rounded-xl border border-navy-800 p-4 flex flex-col gap-1 bg-navy-950/40">
                     <span className="text-xs text-slate-500 font-semibold uppercase tracking-wider">{card.label}</span>
-                    <span
-                      className="text-2xl font-black"
-                      style={{ color: card.isDynamic ? (card.color as string) : undefined }}
-                    >
+                    <span className={`text-2xl font-black ${card.textClass}`}>
                       {card.value}{card.unit}
                     </span>
-                    <span className="text-[10px] text-slate-500 font-semibold">{(card as any).sub}</span>
+                    <span className="text-xs text-slate-500 font-semibold">{(card as any).sub}</span>
                   </div>
                 ))}
               </div>
@@ -550,15 +650,20 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
             {/* Control Panel for Lithology Zones */}
             <div className="glass-panel rounded-xl border border-navy-800 p-4 bg-[#090f1d]/85 flex flex-col lg:flex-row gap-4 items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse" />
+                <div className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse shrink-0" />
                 <div>
                   <h3 className="text-xs font-black text-slate-100 uppercase tracking-wider">
                     Análisis de Distribución Litológica{isSingleDrillActive && ` — ${singleSelected}`}
                   </h3>
-                  <p className="text-[10px] text-slate-500 font-semibold mt-0.5">
-                    {isSingleDrillActive
-                      ? 'Predominancia de clases litológicas en base a densidades reales de RQD'
-                      : '💡 Selecciona exactamente 1 taladro en el listado para activar el análisis de densidad y bandas de fondo'}
+                  <p className="text-xs text-slate-500 font-semibold mt-0.5 flex items-center gap-1.5">
+                    {isSingleDrillActive ? (
+                      'Predominancia de clases litológicas en base a densidades reales de RQD'
+                    ) : (
+                      <>
+                        <Lightbulb size={13} className="text-amber-400 shrink-0" />
+                        <span>Selecciona exactamente 1 taladro en el listado para activar el análisis de densidad y bandas de fondo</span>
+                      </>
+                    )}
                   </p>
                 </div>
               </div>
@@ -574,7 +679,7 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
                             : 'bg-navy-950/60 border-navy-800 text-slate-400 hover:border-navy-700 hover:text-slate-200'
                           }`}
                       >
-                        <span className={`w-2 h-2 rounded-full ${showBgBands ? 'bg-cyan-400 animate-pulse' : 'bg-slate-550'}`} />
+                        <span className={`w-2 h-2 rounded-full ${showBgBands ? 'bg-cyan-400 animate-pulse' : 'bg-slate-400'}`} />
                         Franjas de Fondo
                       </button>
                       <button
@@ -584,7 +689,7 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
                             : 'bg-navy-950/60 border-navy-800 text-slate-400 hover:border-navy-700 hover:text-slate-200'
                           }`}
                       >
-                        <span className={`w-2 h-2 rounded-full ${showDensityRibbon ? 'bg-cyan-400 animate-pulse' : 'bg-slate-550'}`} />
+                        <span className={`w-2 h-2 rounded-full ${showDensityRibbon ? 'bg-cyan-400 animate-pulse' : 'bg-slate-400'}`} />
                         Columna de Densidad
                       </button>
                     </>
@@ -596,20 +701,15 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
                         : 'bg-navy-950/60 border-navy-800 text-slate-400 hover:border-navy-700 hover:text-slate-200'
                       }`}
                   >
-                    <span className={`w-2 h-2 rounded-full ${colorByLithology ? 'bg-cyan-400 animate-pulse' : 'bg-slate-550'}`} />
+                    <span className={`w-2 h-2 rounded-full ${colorByLithology ? 'bg-cyan-400 animate-pulse' : 'bg-slate-400'}`} />
                     Color por Litología
                   </button>
                 </div>
                 {/* Legend */}
-                <div className="flex flex-wrap items-center gap-2.5 text-[10px] font-bold">
-                  {Object.entries(LITHOLOGY_COLORS).map(([key, cfg]) => {
-                    return (
-                      <div key={key} className="flex items-center gap-1.5 bg-navy-950/60 px-2 py-1 rounded border border-navy-900/40">
-                        <span className="w-2 h-2 rounded" style={{ backgroundColor: cfg.solid }} />
-                        <span className="text-slate-400">{cfg.label}</span>
-                      </div>
-                    );
-                  })}
+                <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                  {Object.keys(LITHOLOGY_COLORS).map((key) => (
+                    <LithologyTag key={key} code={key} />
+                  ))}
                 </div>
               </div>
             </div>
@@ -618,9 +718,12 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
               {/* Bieniawski */}
               <section className="glass-panel rounded-xl border border-navy-800 p-5 bg-[#090f1d]/90">
-                <div className="mb-4">
-                  <h2 className="text-sm font-black text-slate-100 uppercase tracking-wider">Bieniawski (1989) — RQD vs Espaciamiento</h2>
-                  <p className="text-xs text-slate-500 mt-1 font-semibold">Diagrama logarítmico para comprobar la correspondencia empírica de calidad.</p>
+                <div className="mb-4 flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-black text-slate-100 uppercase tracking-wider">Bieniawski (1989) — RQD vs Espaciamiento</h2>
+                    <p className="text-xs text-slate-500 mt-1 font-semibold">Diagrama logarítmico para comprobar la correspondencia empírica de calidad.</p>
+                  </div>
+                  <FullscreenButton onClick={() => setExpandedChart('bieniawski')} />
                 </div>
 
                 <BieniawskiChartSection
@@ -635,9 +738,12 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
 
               {/* Priest & Hudson */}
               <section className="glass-panel rounded-xl border border-navy-800 p-5 bg-[#090f1d]/90">
-                <div className="mb-4">
-                  <h2 className="text-sm font-black text-slate-100 uppercase tracking-wider">Priest &amp; Hudson (1976) — RQD vs FF/m</h2>
-                  <p className="text-xs text-slate-500 mt-1 font-semibold">Densidad lineal de fracturación empírica en matriz geomecánica.</p>
+                <div className="mb-4 flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-black text-slate-100 uppercase tracking-wider">Priest &amp; Hudson (1976) — RQD vs FF/m</h2>
+                    <p className="text-xs text-slate-500 mt-1 font-semibold">Densidad lineal de fracturación empírica en matriz geomecánica.</p>
+                  </div>
+                  <FullscreenButton onClick={() => setExpandedChart('priest_hudson')} />
                 </div>
 
                 <PriestHudsonChartSection
@@ -652,17 +758,58 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
               </section>
             </div>
 
+            <FullscreenModal
+              isOpen={expandedChart !== null}
+              onClose={() => setExpandedChart(null)}
+              title={
+                expandedChart === 'bieniawski'
+                  ? 'Bieniawski (1989) — RQD vs Espaciamiento'
+                  : 'Priest & Hudson (1976) — RQD vs FF/m'
+              }
+              subtitle={
+                expandedChart === 'bieniawski'
+                  ? 'Diagrama logarítmico para comprobar la correspondencia empírica de calidad.'
+                  : 'Densidad lineal de fracturación empírica en matriz geomecánica.'
+              }
+            >
+              {expandedChart === 'bieniawski' ? (
+                <BieniawskiChartSection
+                  scatterBien={scatterBien}
+                  lithologyZones={lithologyZones}
+                  rqdBinsData={rqdBinsData}
+                  showBgBands={showBgBands}
+                  showDensityRibbon={showDensityRibbon}
+                  colorByLithology={colorByLithology}
+                  chartHeight={540}
+                />
+              ) : (
+                <PriestHudsonChartSection
+                  scatterPh={scatterPh}
+                  phSuaveLine={phSuaveLine}
+                  lithologyZones={lithologyZones}
+                  rqdBinsData={rqdBinsData}
+                  showBgBands={showBgBands}
+                  showDensityRibbon={showDensityRibbon}
+                  colorByLithology={colorByLithology}
+                  chartHeight={540}
+                />
+              )}
+            </FullscreenModal>
+
             {/* Matriz de Síntesis Geomecánica por Clase Litológica */}
             {lithologySummaryStats.length > 0 && (
               <section className="glass-panel rounded-xl border border-navy-800 p-5 bg-navy-950/40">
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <h2 className="text-sm font-bold text-slate-100 uppercase tracking-wide">📊 Matriz de Síntesis Geomecánica por Clase Litológica</h2>
+                    <h2 className="text-sm font-bold text-slate-100 uppercase tracking-wide flex items-center gap-2">
+                      <BarChart2 size={16} className="text-cyan-400 shrink-0" />
+                      <span>Matriz de Síntesis Geomecánica por Clase Litológica</span>
+                    </h2>
                     <p className="text-xs text-slate-500 mt-0.5">Análisis cuantitativo por tipo de roca y concordancia con las bandas empíricas de control.</p>
                   </div>
                 </div>
                 <div className="overflow-x-auto rounded-lg border border-navy-850">
-                  <table className="w-full text-left border-collapse text-[11px]">
+                  <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="bg-navy-900/60 border-b border-navy-850 text-slate-400 font-bold uppercase tracking-wider">
                         <th className="p-3">Clase Litológica</th>
@@ -677,10 +824,22 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
                     </thead>
                     <tbody className="divide-y divide-navy-900/50">
                       {lithologySummaryStats.map((row: any) => (
-                        <tr key={row.key} className="hover:bg-navy-900/25 transition-colors font-semibold">
-                          <td className="p-3 flex items-center gap-2">
-                            <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: row.color }} />
-                            <span style={{ color: row.color }} className="font-extrabold">{row.name}</span>
+                        <tr
+                          key={row.key}
+                          onClick={() => {
+                            const matchingCodes = litoTagCounts
+                              .filter(([code]) => getLithologyClass(code) === row.key)
+                              .map(([code]) => code);
+                            if (matchingCodes.length > 0) {
+                              setSelectedLitos(new Set(matchingCodes));
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }
+                          }}
+                          title={`Clic para filtrar clase ${row.name} en los gráficos`}
+                          className="hover:bg-navy-900/35 cursor-pointer transition-colors font-semibold"
+                        >
+                          <td className="p-3">
+                            <LithologyTag code={row.key} />
                           </td>
                           <td className="p-3 text-center text-slate-300 font-bold">{row.n}</td>
                           <td className="p-3 text-center text-slate-100 font-extrabold">{row.rqdAvg.toFixed(1)}%</td>
@@ -694,7 +853,18 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
                               {row.pctDentro.toFixed(0)}%
                             </span>
                           </td>
-                          <td className="p-3 text-slate-300 italic text-xxs font-normal">{row.recomendacion}</td>
+                          <td className="p-3 text-slate-300 italic text-xs font-normal">
+                            <span className="inline-flex items-center gap-1.5">
+                              {row.recomendacionNivel === 'warning' ? (
+                                <AlertTriangle size={13} className="text-amber-400 shrink-0" />
+                              ) : row.recomendacionNivel === 'search' ? (
+                                <Search size={13} className="text-cyan-400 shrink-0" />
+                              ) : (
+                                <CheckCircle2 size={13} className="text-emerald-400 shrink-0" />
+                              )}
+                              <span>{row.recomendacion}</span>
+                            </span>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -732,12 +902,22 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
                       {allTaladrosInfo.map(t => {
                         const cls = rqdClass(t.rqd_avg);
                         return (
-                          <tr key={t.name} className="border-b border-navy-900/40 hover:bg-navy-900/20 transition-colors">
-                            <td className="px-4 py-2 font-bold text-sm" style={{ color: getDrillColor(t.name) }}>{t.name}</td>
+                          <tr
+                            key={t.name}
+                            onClick={() => {
+                              selectOnly(t.name);
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            title={`Clic para enfocar ${t.name} en los gráficos`}
+                            className={`border-b border-navy-900/40 hover:bg-navy-900/30 cursor-pointer transition-colors ${
+                              singleSelected === t.name ? 'bg-cyan-500/10' : ''
+                            }`}
+                          >
+                            <td className="px-4 py-2 font-bold text-sm" style={{ color: getDrillChartColor(t.name, darkMode) }}>{t.name}</td>
                             <td className="px-4 py-2 text-slate-300 font-mono">{t.count_rqd_esp}</td>
-                            <td className="px-4 py-2 font-bold font-mono" style={{ color: cls.color }}>{t.rqd_avg}%</td>
+                            <td className={`px-4 py-2 font-bold font-mono ${cls.textClass}`}>{t.rqd_avg}%</td>
                             <td className="px-4 py-2">
-                              <span className="px-2 py-0.5 rounded-md text-xs font-bold" style={{ background: cls.color + '20', color: cls.color }}>{cls.label}</span>
+                              <span className={`px-2 py-0.5 rounded-md text-xs font-bold ${cls.badgeClass}`}>{cls.label}</span>
                             </td>
                             <td className="px-4 py-2 text-slate-300 font-mono">{t.spacing_avg} mm</td>
                             <td className="px-4 py-2 text-slate-300 font-mono">{t.ff_avg} fract/m</td>
@@ -754,24 +934,20 @@ export default function RqdDashboard({ activeTaladro, taladros: _taladros }: Pro
 
         {/* ── PESTAÑA B: DASHBOARD DE 6 GRÁFICOS ── */}
         {activeTab === 'propuesta' && (
-          <RqdSixChartsTab visiblePoints={visiblePoints} />
+          <RqdSixChartsTab visiblePoints={filteredPoints} />
         )}
 
         {/* ── PESTAÑA C: NUEVO DASHBOARD INDEPENDIENTE "RQD POR LITOLOGÍA" ── */}
         {activeTab === 'lito_rqd' && (
-          <RqdPorLitologiaTab visiblePoints={visiblePoints} />
+          <RqdPorLitologiaTab visiblePoints={filteredPoints} />
         )}
 
         {/* ── PESTAÑA D: NUEVO DASHBOARD INDEPENDIENTE "RQD POR NIVEL / SECTOR" ── */}
         {activeTab === 'nivel_rqd' && (
-          <RqdPorNivelTab visiblePoints={visiblePoints} />
+          <RqdPorNivelTab visiblePoints={filteredPoints} />
         )}
 
       </div>
-
-      <footer className="text-center text-[10px] text-slate-500 mt-2 font-bold no-print uppercase tracking-widest">
-        Sistema de Mapeo Geomecánico Integrado • Geolog Pro 2.0
-      </footer>
     </div>
   );
 }

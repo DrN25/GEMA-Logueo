@@ -1,12 +1,16 @@
 from fastapi import APIRouter, Body, Depends
 from sqlalchemy.orm import Session
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 from sqlalchemy import text 
 import math
 
 from app.database import get_db
 from app.calculator import calculate_row_rmr
-from app.validator import validate_row_qaqc
+from app.core.campana_service import current_calendar_year
+from app.core.projects import normalize_concrete_project, resolve_request_project_scope
+from app.validation.adapters.payload_adapter import snapshot_from_payload
+from app.validation.contracts import Operation, Severity
+from app.validation.service import get_validation_service
 from app import models
 
 router = APIRouter(
@@ -26,18 +30,42 @@ def calculate_row(corrida: Dict[str, Any] = Body(...), water_table_m: float = 97
 
 @router.post("/validate-row")
 def validate_row(corrida: Dict[str, Any] = Body(...)):
-    """Ejecuta los controles de consistencia física QA/QC para una fila."""
-    alerts = validate_row_qaqc(corrida)
+    """Ejecuta los controles de consistencia física QA/QC SSOT para una fila LGG."""
+    payload = {
+        "name": corrida.get("taladro") or "",
+        "proyecto": corrida.get("proyecto") or "",
+        "geologo": corrida.get("geologo") or "",
+        "campana": corrida.get("campana") or "",
+        "corridas": [dict(corrida)],
+    }
+    res = get_validation_service().evaluate_taladro(
+        snapshot_from_payload(payload), Operation.PREVIEW
+    )
+    alerts = [
+        {
+            "type": "CRITICAL" if f.severity in (Severity.VACIO, Severity.ALERTA) else "WARNING",
+            "field": f.field,
+            "message": f.mensaje,
+            "rule_code": f.rule_code,
+        }
+        for f in res.findings
+        if f.module == "LGG"
+    ]
     return {
         "alerts": alerts,
-        "is_valid": len([a for a in alerts if a["type"] == "CRITICAL"]) == 0
+        "is_valid": len([a for a in alerts if a["type"] == "CRITICAL"]) == 0,
     }
 
 @router.get("/dashboard/rqd-summary")
-def get_dashboard_rqd_summary(db: Session = Depends(get_db)):
+def get_dashboard_rqd_summary(
+    project_scope: Optional[str] = Depends(resolve_request_project_scope),
+    db: Session = Depends(get_db),
+):
     try:
-        # Consulta avanzada con LEFT JOINs para recuperar litologías, RMR89 y elevación collar
-        rows = db.execute(text("""
+        where_clause = "WHERE LOWER(LTRIM(RTRIM(s.Proyecto))) = :proyecto" if project_scope else ""
+        sql_params = {"proyecto": project_scope.lower()} if project_scope else {}
+        # Consulta avanzada con LEFT JOINs para recuperar litologías, RMR89, elevación collar y proyecto
+        rows = db.execute(text(f"""
             SELECT
                 s.CodigoSondaje           AS codigo_sondaje,
                 c.NombreCampaña           AS campania,
@@ -53,7 +81,8 @@ def get_dashboard_rqd_summary(db: Session = Depends(get_db)):
                 lit3.CodigoLitologia      AS lito3,
                 vrmr.RMR89_Total          AS rmr89,
                 col.Elevacion             AS collar_elev,
-                s.InclinacionTaladro      AS inclinacion
+                s.InclinacionTaladro      AS inclinacion,
+                s.Proyecto                AS proyecto
             FROM dbo.Sondajes s
             LEFT JOIN dbo.Campañas c                 ON s.CampañaID = c.CampañaID
             JOIN dbo.LogueoGeotecnicoGeneral lgg     ON lgg.SondajeID = s.SondajeID
@@ -63,8 +92,9 @@ def get_dashboard_rqd_summary(db: Session = Depends(get_db)):
             LEFT JOIN dbo.ValidacionRMR vrmr         ON vrmr.SondajeID = s.SondajeID 
                                                     AND vrmr.NumeroCorrida = lgg.NumeroRegistro
             LEFT JOIN dbo.Collar col                 ON s.SondajeID = col.SondajeID
+            {where_clause}
             ORDER BY c.NombreCampaña, s.CodigoSondaje, lgg.IntervaloDe
-        """)).fetchall()
+        """), sql_params).fetchall()
     except Exception as e:
         print("Error en SQL Server RQD query adaptada a GEMA:", e)
         return {"points_rqd_esp": [], "points_ff_rqd": [], "taladros": []}
@@ -75,7 +105,7 @@ def get_dashboard_rqd_summary(db: Session = Depends(get_db)):
 
     for row in rows:
         name = row[0] or "TALADRO"
-        campania = str(row[1] or "2026")
+        campania = str(row[1] or current_calendar_year())
         de_m = float(row[2] or 0.0)
         a_m = float(row[3] or 0.0)
         rec_m = float(row[4] or 0.0)
@@ -91,6 +121,8 @@ def get_dashboard_rqd_summary(db: Session = Depends(get_db)):
         rmr89 = int(row[12]) if row[12] is not None else None
         collar_elev = float(row[13]) if row[13] is not None else 4000.0
         inclinacion = float(row[14]) if row[14] is not None else -90.0
+        raw_proj = str(row[15] or "").strip()
+        row_proyecto = normalize_concrete_project(raw_proj) or raw_proj
 
         perf = round(a_m - de_m, 4)
         if perf <= 0 or perf > 5.0:
@@ -129,14 +161,16 @@ def get_dashboard_rqd_summary(db: Session = Depends(get_db)):
             "lito2": lito2,
             "lito3": lito3,
             "rmr89": rmr89,
-            "elev_m": elev_run
+            "elev_m": elev_run,
+            "proyecto": row_proyecto
         }
         points_rqd_esp.append(point_esp)
         points_ff_rqd.append(point_esp)
 
         if name not in taladros_set:
             taladros_set[name] = {
-                "name": name, 
+                "name": name,
+                "proyecto": row_proyecto,
                 "count_rqd_esp": 0, 
                 "count_ff_rqd": 0,
                 "rqd_sum": 0.0, 
@@ -154,6 +188,7 @@ def get_dashboard_rqd_summary(db: Session = Depends(get_db)):
         n = t_data["count_rqd_esp"]
         taladros_list.append({
             "name": t_data["name"],
+            "proyecto": t_data["proyecto"],
             "count_rqd_esp": n,
             "count_ff_rqd": t_data["count_ff_rqd"],
             "rqd_avg": round(t_data["rqd_sum"] / n, 1) if n > 0 else 0,

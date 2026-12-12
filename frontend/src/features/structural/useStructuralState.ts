@@ -1,6 +1,10 @@
 import { useState, useMemo, useCallback, useRef } from 'react';
 import type { Discontinuidad, Corrida } from './structuralColumns';
-import { normalizeStrength } from '../../utils/catalogData';
+import {
+  findMatchingLggRunByDepth,
+  normalizeEstStrengthOrKeep,
+  syncStructuralRowOnDepthChange,
+} from './estUiHelpers';
 
 interface UseStructuralStateProps {
   discontinuidades: Discontinuidad[];
@@ -9,12 +13,6 @@ interface UseStructuralStateProps {
   geologo: string;
   onSelectRow: (index: number | null) => void;
 }
-
-const EDITABLE_COLS: (keyof Discontinuidad)[] = [
-  'profundidad', 'tipo_estructura', 'alfa', 'beta', 'forma', 'rugosidad',
-  'jrc10', 'abertura', 'weathering', 'espesor', 'relleno1', 'relleno2',
-  'dureza_pared', 'agua', 'geotecnico', 'comentario'
-];
 
 export function useStructuralState({
   discontinuidades,
@@ -89,108 +87,35 @@ export function useStructuralState({
     const updated = [...discontinuidades];
 
     if (field === 'profundidad') {
-      const depth = parseFloat(value);
-      if (isNaN(depth)) {
-        updated[index] = {
-          ...updated[index],
-          profundidad: value
-        };
-      } else {
-        const matchingCorrida = corridas.find(c => depth >= c.de && depth < c.a) || corridas.find(c => depth === c.a);
-
-        if (matchingCorrida) {
-          updated[index] = {
-            ...updated[index],
-            profundidad: depth,
-            de: matchingCorrida.de,
-            a: matchingCorrida.a,
-            corrida: matchingCorrida.corrida,
-            litologia: matchingCorrida.lito1,
-            lito1: matchingCorrida.lito1,
-            lito2: matchingCorrida.lito2 || '-1',
-            lito3: matchingCorrida.lito3 || '-1',
-            dureza_pared: normalizeStrength(matchingCorrida.resistencia)
-          };
-        } else {
-          updated[index] = {
-            ...updated[index],
-            profundidad: depth,
-            de: 0.0,
-            a: 0.0,
-            corrida: 0,
-            litologia: '',
-            lito1: '',
-            lito2: '-1',
-            lito3: '-1',
-            dureza_pared: '-1'
-          };
-        }
-      }
+      updated[index] = syncStructuralRowOnDepthChange(updated[index], value, corridas);
+    } else if (field === 'dureza_pared') {
+      updated[index] = {
+        ...updated[index],
+        dureza_pared: normalizeEstStrengthOrKeep(value),
+      };
     } else {
       let validatedValue = value;
-
-      if (field === 'alfa') {
-        const parsed = parseFloat(value);
-        if (!isNaN(parsed)) {
-          if (parsed === -1) {
-            validatedValue = -1;
-          } else if (parsed < 0) {
-            validatedValue = 0;
-          } else if (parsed > 90) {
-            validatedValue = 90;
+      const numericCols: (keyof Discontinuidad)[] = [
+        'alfa',
+        'beta',
+        'dip',
+        'azimuth',
+        'jrc10',
+        'rugosidad',
+        'abertura',
+        'espesor',
+        'forma',
+      ];
+      if (numericCols.includes(field)) {
+        if (value === '' || value === null || value === undefined) {
+          validatedValue = '';
+        } else {
+          const rawStr = String(value).trim();
+          if (rawStr === '-' || rawStr.endsWith('.')) {
+            validatedValue = rawStr;
           } else {
-            validatedValue = parsed;
-          }
-        } else {
-          validatedValue = -1;
-        }
-      }
-      else if (field === 'beta') {
-        const parsed = parseFloat(value);
-        if (!isNaN(parsed)) {
-          if (parsed === -1) {
-            validatedValue = -1;
-          } else if (parsed < 0) {
-            validatedValue = 0;
-          } else if (parsed > 360) {
-            validatedValue = 360;
-          } else {
-            validatedValue = parsed;
-          }
-        } else {
-          validatedValue = -1;
-        }
-      }
-      else if (field === 'jrc10') {
-        const parsed = parseInt(value, 10);
-        if (!isNaN(parsed)) {
-          if (parsed === -1) validatedValue = -1;
-          else if (parsed < 0) validatedValue = 0;
-          else if (parsed > 20) validatedValue = 20;
-          else validatedValue = parsed;
-        } else {
-          validatedValue = -1;
-        }
-      }
-      else if (field === 'rugosidad') {
-        const parsed = parseInt(value, 10);
-        if (!isNaN(parsed)) {
-          if (parsed === -1) validatedValue = -1;
-          else if (parsed < 0) validatedValue = 0;
-          else if (parsed > 9) validatedValue = 9;
-          else validatedValue = parsed;
-        } else {
-          validatedValue = -1;
-        }
-      }
-      else {
-        const camposNumericos: (keyof Discontinuidad)[] = ['abertura', 'espesor', 'forma'];
-        if (camposNumericos.includes(field)) {
-          const parsed = parseFloat(value);
-          if (!isNaN(parsed)) {
-            validatedValue = parsed < -1 ? -1 : parsed;
-          } else {
-            validatedValue = -1;
+            const parsed = Number(rawStr);
+            validatedValue = Number.isFinite(parsed) ? parsed : rawStr;
           }
         }
       }
@@ -205,41 +130,47 @@ export function useStructuralState({
   const addDiscontinuidadRow = useCallback(() => {
     const lastRow = discontinuidades[discontinuidades.length - 1];
     const newId = lastRow ? lastRow.id + 1 : 1;
-    let initialDepth = 0.0;
+    let initialDepth: number | string = '';
 
-    if (lastRow) {
+    if (lastRow && lastRow.profundidad !== undefined && lastRow.profundidad !== null && String(lastRow.profundidad).trim() !== '') {
       initialDepth = lastRow.profundidad;
     } else if (corridas.length > 0) {
       initialDepth = corridas[0].de;
     }
 
-    const matchingCorrida = corridas.find(c => initialDepth >= c.de && initialDepth < c.a) || corridas.find(c => initialDepth === c.a);
+    const numericDepth = typeof initialDepth === 'number' ? initialDepth : Number(initialDepth);
+    const matchingCorrida =
+      initialDepth !== '' && Number.isFinite(numericDepth) && numericDepth >= 0
+        ? findMatchingLggRunByDepth(numericDepth, corridas)
+        : null;
 
     const newRow: Discontinuidad = {
       id: newId,
-      de: matchingCorrida ? matchingCorrida.de : 0.0,
-      a: matchingCorrida ? matchingCorrida.a : 0.0,
+      de: matchingCorrida ? matchingCorrida.de : '',
+      a: matchingCorrida ? matchingCorrida.a : '',
       profundidad: initialDepth,
-      litologia: '-1',      // <-- Vacío
-      lito1: '-1',          // <-- Vacío
-      lito2: '-1',
-      lito3: '-1',
-      tipo_estructura: "-1",// <-- Vacío
-      alfa: -1,             // <-- Vacío
-      beta: -1,             // <-- Vacío
-      forma: -1,            // <-- Vacío
-      rugosidad: -1,        // <-- Vacío
-      jrc10: -1,            // <-- Vacío
-      abertura: -1,         // <-- Vacío
-      weathering: "-1",     // <-- Vacío
-      espesor: -1,          // <-- Vacío
-      relleno1: "-1",       // <-- Vacío
+      litologia: matchingCorrida ? String(matchingCorrida.lito1 || '') : '',
+      lito1: matchingCorrida ? String(matchingCorrida.lito1 || '') : '',
+      lito2: matchingCorrida ? String(matchingCorrida.lito2 ?? '') : '',
+      lito3: matchingCorrida ? String(matchingCorrida.lito3 ?? '') : '',
+      tipo_estructura: "-1",
+      alfa: -1,
+      beta: -1,
+      dip: '',
+      azimuth: '',
+      forma: -1,
+      rugosidad: -1,
+      jrc10: -1,
+      abertura: -1,
+      weathering: "-1",
+      espesor: -1,
+      relleno1: "-1",
       relleno2: "-1",
-      dureza_pared: "-1",   // <-- Vacío
-      agua: "-1",           // <-- Vacío
+      dureza_pared: matchingCorrida ? normalizeEstStrengthOrKeep(matchingCorrida.resistencia) : '',
+      agua: "-1",
       geotecnico: "",
       comentario: "",
-      corrida: matchingCorrida ? matchingCorrida.corrida : 0
+      corrida: matchingCorrida ? matchingCorrida.corrida : ''
     };
 
     onDiscontinuidadesChange([...discontinuidades, newRow]);
@@ -257,6 +188,9 @@ export function useStructuralState({
       a: prevRow.a,
       corrida: prevRow.corrida,
       litologia: prevRow.litologia,
+      lito1: prevRow.lito1 ?? prevRow.litologia,
+      lito2: prevRow.lito2 ?? '',
+      lito3: prevRow.lito3 ?? '',
       dureza_pared: prevRow.dureza_pared,
       geotecnico: prevRow.geotecnico,
       tipo_estructura: prevRow.tipo_estructura,
@@ -267,11 +201,13 @@ export function useStructuralState({
       forma: prevRow.forma,
       rugosidad: prevRow.rugosidad,
       profundidad: prevRow.profundidad,
-      alfa: -1,
-      beta: -1,
-      jrc10: -1,
-      abertura: -1,
-      espesor: 0.0,
+      alfa: '' as any,
+      beta: '' as any,
+      dip: '' as any,
+      azimuth: '' as any,
+      jrc10: '' as any,
+      abertura: '' as any,
+      espesor: '' as any,
       comentario: ""
     };
 
@@ -295,72 +231,6 @@ export function useStructuralState({
     onSelectRow(updated.length > 0 ? 0 : null);
   }, [discontinuidades, onDiscontinuidadesChange, onSelectRow]);
 
-  // --- Teclado / Navegación ---
-  const handleKeyDown = useCallback((
-    e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>,
-    rowIndex: number,
-    colName: keyof Discontinuidad
-  ) => {
-    const colIndex = EDITABLE_COLS.indexOf(colName);
-    if (colIndex === -1) return;
-
-    let targetRow = rowIndex;
-    let targetColIndex = colIndex;
-
-    if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      targetRow = Math.max(0, rowIndex - 1);
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      targetRow = Math.min(discontinuidades.length - 1, rowIndex + 1);
-    } else if (e.key === 'ArrowLeft') {
-      const target = e.target as HTMLInputElement;
-      if (e.currentTarget.tagName === 'SELECT' || target.selectionStart === 0) {
-        e.preventDefault();
-        targetColIndex = Math.max(0, colIndex - 1);
-      } else {
-        return;
-      }
-    } else if (e.key === 'ArrowRight') {
-      const target = e.target as HTMLInputElement;
-      if (e.currentTarget.tagName === 'SELECT' || target.selectionEnd === target.value.length) {
-        e.preventDefault();
-        targetColIndex = Math.min(EDITABLE_COLS.length - 1, colIndex + 1);
-      } else {
-        return;
-      }
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      if (colIndex === EDITABLE_COLS.length - 1) {
-        addDiscontinuidadRow();
-        setTimeout(() => {
-          const nextElement = document.getElementById(`struct-cell-${discontinuidades.length}-0`);
-          if (nextElement) {
-            nextElement.focus();
-          }
-        }, 100);
-        return;
-      } else {
-        targetColIndex = colIndex + 1;
-      }
-    } else {
-      return;
-    }
-
-    const nextElementId = `struct-cell-${targetRow}-${targetColIndex}`;
-    onSelectRow(targetRow);
-
-    setTimeout(() => {
-      const element = document.getElementById(nextElementId) as HTMLInputElement | HTMLSelectElement;
-      if (element) {
-        element.focus();
-        if (element.tagName === 'INPUT') {
-          (element as HTMLInputElement).select();
-        }
-      }
-    }, 10);
-  }, [discontinuidades.length, addDiscontinuidadRow, onSelectRow]);
-
   return {
     filteredDiscontinuidades,
     filterTipoEst,
@@ -373,6 +243,5 @@ export function useStructuralState({
     addDiscontinuidadRow,
     insertDiscontinuidadRow,
     deleteRow,
-    handleKeyDown
   };
 }

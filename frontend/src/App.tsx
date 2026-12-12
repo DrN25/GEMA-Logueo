@@ -1,10 +1,15 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import ImportModulePlaceholder from './features/import-export/ImportModulePlaceholder';
 import {
-  Construction,
-  Database
-} from 'lucide-react';
+  formatCampanaName,
+  getCurrentCalendarYear,
+  getDynamicFallbackCampanas,
+  mergeAndSortCampanas,
+} from './utils/campanaUtils';
 
 import Sidebar from './components/layout/Sidebar';
+import NoTaladroSelectedView from './components/layout/NoTaladroSelectedView';
+import { getStoredDarkMode, persistTheme } from './utils/theme';
 import Topbar from './components/layout/Topbar';
 import MainDashboard from './features/dashboard/MainDashboard';
 import CollarView from './features/collar/CollarView';
@@ -12,19 +17,36 @@ import LggView from './features/lgg/LggView';
 import StructuralView from './features/structural/StructuralView';
 import RmrAnalysis from './features/rmr/RmrAnalysis';
 import ValidationPanel from './components/common/ValidationPanel';
+import { dispatchFocusGridCell } from './components/common/grid/types';
 import CatalogsModal from './components/common/CatalogsModal';
 import FormulasModal from './components/common/FormulasModal';
 import SaveResultModal from './components/common/SaveResultModal';
 import DiscardModal from './components/common/DiscardModal';
 import SaveConfirmModal from './components/common/SaveConfirmModal';
+import ProjectMismatchModal from './components/common/ProjectMismatchModal';
+import ProjectSwitchConfirmModal from './components/common/ProjectSwitchConfirmModal';
+import {
+  PROJECT_ALL_OPTION,
+  buildProjectScopeHeaders,
+  getStoredProjectScope,
+  normalizeConcreteProject,
+  persistProjectScope,
+  resolveDefaultCreationProject,
+  taladroMatchesProjectScope,
+  type ConcreteProject,
+  type ProjectScope,
+} from './utils/projectScope';
 import PltView from './features/plt/PltView';
 import RqdDashboard from './features/dashboard/RqdDashboard';
 import ReportsPdf from './features/reports/ReportsPdf';
 import AuditoriaHub from './features/auditor/AuditoriaHub';
 
-import { validateLogueoQAQC, type QaQcAlert } from './utils/qaQcRules';
-import { validateLogueoMandatory, toVacioAlerts } from './utils/mandatoryRules';
-import { subscribeTouched, resetTouchedFields } from './utils/qaQcTouch';
+import type { QaQcAlert } from './types/validation';
+import { useTaladroValidation } from './hooks/useTaladroValidation';
+import { fetchTaladroPreview, type ValidationIssue } from './services/validationApi';
+import { normalizeImportedStructuralRows } from './utils/excelImportNormalizer';
+import { syncStructuralRowsWithCorridas } from './features/structural/estUiHelpers';
+import type { SsotValidationGate } from './components/common/SaveConfirmModal';
 import { resolveLithologyCascade } from './utils/catalogData';
 import { calculateRowRmr } from './utils/formulaEngine';
 import { computeTaladroHash } from './utils/hashUtils';
@@ -51,151 +73,16 @@ import {
   clearTaladroValidation
 } from './utils/taladroRegistry';
 
-interface Survey {
-  id?: number;   // SurveyID (para UPSERT backend)
-  depth: number;
-  dip: number;
-  azimuth: number;
-}
-
-interface Corrida {
-  corrida: number;
-  de: number;
-  a: number;
-  rec_m: number;
-  rqd_m: number;
-  lrf_m: number;
-  frf?: number;
-  small_frag_m: number;
-  lito1: string;
-  lito2?: string;
-  lito3?: string;
-  resistencia: string;
-  orientacion: string;
-  tipo_est1: string;
-  tipo_est2?: string;
-  frac_nat: number;
-  frac_buz30: number;
-  frac_buz60: number;
-  frac_buz90: number;
-  abertura: number;
-  rugosidad: number;
-  jrc10: number;
-  intemperismo: string;
-  relleno1: string;
-  relleno2?: string;
-  espesor: number;
-  agua_obs: string;
-  comentarios?: string;
-}
-
-interface Discontinuidad {
-  id: number;
-  de: number;
-  a: number;
-  profundidad: number;
-  litologia: string;
-  tipo_estructura: string;
-  alfa: number;
-  beta: number;
-  forma: number;
-  rugosidad: number;
-  jrc10: number;
-  abertura: number;
-  weathering: string;
-  espesor: number;
-  relleno1: string;
-  relleno2?: string;
-  dureza_pared: string;
-  agua: string;
-  geotecnico: string;
-  comentario?: string;
-  corrida: number;
-  lito1?: string;
-  lito2?: string;
-  lito3?: string;
-}
-
-interface Collar {
-  name: string;
-  proyecto: string;
-  geologo: string;
-  diametro: string;
-  inclinacion: number;
-  campana: string;
-  fecha_registro: string;
-  nivel_freatico?: number;
-  collar_eoh?: number;
-  // Proyectado
-  collar_este_proyectado?: number;
-  collar_norte_proyectado?: number;
-  collar_cota_proyectado?: number;
-  prof_final_eoh_proyectada?: number;
-  comentarios_proyectado?: string;
-  // Oficial
-  collar_este: number;
-  collar_norte: number;
-  collar_cota: number;
-  prof_final_eoh?: number;
-  comentarios?: string;
-  turno: string;
-}
-
-export interface EnsayoPlt {
-  id?: number;
-  taladro?: string;
-  fecha: string;
-  nro_muestra: string;
-  nro_caja: number;
-  from_m: number;
-  to_m: number;
-  verif_corrida: string;
-  long_de_corrida_m: number;
-  este_m: number;
-  norte_m: number;
-  elevacion_msnm: number;
-  long_de_muestra_mm: number;
-  tipo_de_ensayo: string;
-  diametro_taladro_nominacion: string;
-  litologia_1?: string;
-  litologia_2?: string;
-  litologia_3?: string;
-  tipo_litologico?: string;
-  d_mm: number;
-  verif_de_longitud: string;
-  p_instr_kn: number;
-  tipo_rotura_code: string;
-  direccion_rotura_code: string;
-  ejecutadoPor: string;
-  is_mpa: number;
-  fact_corr: number;
-  is_50_mpa: number;
-  factor_k?: number;
-  ucs: number;
-  isrm_indice_r: string;
-  observaciones?: string;
-  corrida_desde?: number;
-  corrida_hasta?: number;
-}
-
-interface Taladro extends Collar {
-  surveys: Survey[];
-  corridas: Corrida[];
-  discontinuidades: Discontinuidad[];
-  ensayos_plt: EnsayoPlt[];
-}
-
-interface TaladroSummary {
-  name: string;
-  proyecto: string;
-  geologo: string;
-  diametro: string;
-  inclinacion: number;
-  fecha_registro: string;
-  corridas_count: number;
-  surveys_count: number;
-  perf_total?: number;
-}
+import type {
+  Survey,
+  Corrida,
+  Discontinuidad,
+  Collar,
+  EnsayoPlt,
+  Taladro,
+  TaladroSummary,
+} from './types/taladro';
+export type { EnsayoPlt };
 
 const API_BASE = import.meta.env.VITE_API_BASE || "";
 
@@ -224,17 +111,34 @@ export default function App() {
     return localStorage.getItem('geolog_active_taladro_name') || null;
   });
 
-  // Theme and UI States
-  const [darkMode, setDarkMode] = useState<boolean>(true);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
+  // Theme and UI States (modo claro por defecto, persistido en localStorage)
+  const [darkMode, setDarkMode] = useState<boolean>(() => getStoredDarkMode());
+  const [selectedProject, setSelectedProject] = useState<ProjectScope>(() => getStoredProjectScope());
+  const [projectScopeNotice, setProjectScopeNotice] = useState<string | null>(null);
+  const [pendingProjectSwitch, setPendingProjectSwitch] = useState<ProjectScope | null>(null);
+  const [pendingSaveMismatchTarget, setPendingSaveMismatchTarget] = useState<ConcreteProject | null>(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 1024 : false
+  );
+
+  // Auto-collapse sidebar when crossing below lg breakpoint so drawer never blocks workspace on resize
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const handleChange = (e: MediaQueryListEvent) => {
+      if (e.matches) setSidebarCollapsed(true);
+    };
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
   const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null);
   const [showCatalogsModal, setShowCatalogsModal] = useState<boolean>(false);
   const [showFormulasModal, setShowFormulasModal] = useState<boolean>(false);
 
-  // Catálogo de Campañas dinámico desde la BD
-  const [availableCampanas, setAvailableCampanas] = useState<string[]>([
-    "Campaña 2020", "Campaña 2021", "Campaña 2022", "Campaña 2023", "Campaña 2024", "Campaña 2025", "Campaña 2026"
-  ]);
+  // Catálogo de Campañas dinámico desde la BD (con fallback dinámico al año actual)
+  const [availableCampanas, setAvailableCampanas] = useState<string[]>(() =>
+    getDynamicFallbackCampanas()
+  );
 
   useEffect(() => {
     fetchCampanas();
@@ -246,12 +150,38 @@ export default function App() {
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data) && data.length > 0) {
-          setAvailableCampanas(data);
+          setAvailableCampanas(mergeAndSortCampanas(data));
         }
       }
     } catch (e) {
       console.warn("Could not fetch campanas catalog from backend:", e);
     }
+  };
+
+  const handleRegisterCampana = async (yearOrName: string): Promise<string | null> => {
+    const formatted = formatCampanaName(yearOrName);
+    try {
+      const res = await fetch(`${API_BASE}/api/catalogs/campanas`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ campana: formatted }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const created = typeof data?.campana === 'string' && data.campana.trim()
+          ? data.campana.trim()
+          : formatted;
+        const nextList = Array.isArray(data?.campanas) && data.campanas.length > 0
+          ? mergeAndSortCampanas(data.campanas)
+          : mergeAndSortCampanas([...availableCampanas, created]);
+        setAvailableCampanas(nextList);
+        return created;
+      }
+    } catch (e) {
+      console.warn("Could not register campana in backend, updating local list:", e);
+    }
+    setAvailableCampanas((prev) => mergeAndSortCampanas([...prev, formatted]));
+    return formatted;
   };
 
   // Estados del Dashboard: KPIs, paginación, filtros de fecha y búsqueda por botón
@@ -309,6 +239,13 @@ export default function App() {
   // Totales devueltos por el servidor (paginación server-side)
   const [serverTotalFiltered, setServerTotalFiltered] = useState<number>(0);
   const [serverTotalPages, setServerTotalPages] = useState<number>(1);
+  const [kpisLoading, setKpisLoading] = useState<boolean>(false);
+  const dashboardAbortRef = useRef<AbortController | null>(null);
+  const dashboardReqSeqRef = useRef<number>(0);
+  const projectSwitchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const selectTaladroAbortRef = useRef<AbortController | null>(null);
+  const selectTaladroReqSeqRef = useRef<number>(0);
+  const originProjectBeforeEditRef = useRef<ProjectScope | null>(null);
 
   // Persistir parámetros de dashboard en localStorage
   useEffect(() => {
@@ -397,10 +334,10 @@ export default function App() {
     return getUnsavedTaladros().length;
   });
 
-  // Resúmenes de borradores locales puros (que NO existen en BD)
+  // Resúmenes de borradores locales puros (que NO existen en BD) filtrados por proyecto activo
   const pendingTaladroSummaries = useMemo(
-    () => getLocalOnlyPendingSummaries(taladros.map(t => t.name)),
-    [taladros, activeTaladro, syncStatus, unsavedTaladrosCount]
+    () => getLocalOnlyPendingSummaries(taladros.map(t => t.name), selectedProject),
+    [taladros, activeTaladro, syncStatus, unsavedTaladrosCount, selectedProject]
   );
 
   // Nombres de TODOS los taladros pendientes (para marcar badge BORRADOR en filas de BD)
@@ -409,20 +346,39 @@ export default function App() {
     [activeTaladro, syncStatus, unsavedTaladrosCount]
   );
 
-  // Initialize Dark Mode Class
+  // Motor SSOT en tiempo real (preview debounced + invalidación síncrona ante edición)
+  const ssotValidation = useTaladroValidation(
+    activeTaladro as unknown as Record<string, unknown> | null,
+    { debounceMs: 300, enabled: Boolean(activeTaladro) }
+  );
+
+  const ssotValidationGate: SsotValidationGate | undefined = activeTaladro
+    ? {
+        canSave: ssotValidation.result?.can_save ?? false,
+        isValidating: ssotValidation.isValidating,
+        isFresh: ssotValidation.isFresh,
+        error: ssotValidation.error,
+        issues: ssotValidation.result?.issues ?? [],
+      }
+    : undefined;
+
+  // Initialize & persist theme class + selectedProject
   useEffect(() => {
-    const root = window.document.documentElement;
-    if (darkMode) {
-      root.classList.add('dark');
-      root.classList.remove('light');
-    } else {
-      root.classList.add('light');
-      root.classList.remove('dark');
-    }
+    persistTheme(darkMode);
   }, [darkMode]);
 
+  useEffect(() => {
+    persistProjectScope(selectedProject);
+  }, [selectedProject]);
+
   // Params de filtro compartidos entre el listado paginado y los KPIs (patrón Mapeo)
-  const buildDashboardQueryParams = (dr?: string, term?: string, globalSearch?: boolean, adv?: { proyecto: string; geologo: string; diametro: string }) => {
+  const buildDashboardQueryParams = (
+    dr?: string,
+    term?: string,
+    globalSearch?: boolean,
+    adv?: { proyecto: string; geologo: string; diametro: string },
+    projOverride?: ProjectScope,
+  ) => {
     const params = new URLSearchParams();
     const drActive = dr || activeDateRange;
     const now = new Date();
@@ -454,29 +410,59 @@ export default function App() {
     const termActive = term !== undefined ? term : searchTerm;
     if (termActive.trim()) params.set('q', termActive.trim());
     const advActive = adv || advancedFilters;
-    if (advActive.proyecto.trim()) params.set('proyecto', advActive.proyecto.trim());
+    const projActive = projOverride !== undefined ? projOverride : selectedProject;
+    if (projActive !== PROJECT_ALL_OPTION) {
+      params.set('proyecto', projActive);
+    } else if (advActive.proyecto.trim()) {
+      params.set('proyecto', advActive.proyecto.trim());
+    }
     if (advActive.geologo.trim()) params.set('geologo', advActive.geologo.trim());
     if (advActive.diametro.trim()) params.set('diametro', advActive.diametro.trim());
     return params;
   };
 
-  // Cargar estadísticas KPI del Dashboard desde el servidor (con los mismos filtros del listado)
-  const fetchDashboardStats = async (dr?: string, term?: string, globalSearch?: boolean, adv?: { proyecto: string; geologo: string; diametro: string }) => {
+  // Cargar estadísticas KPI del Dashboard desde el servidor (en paralelo y cancelable)
+  const fetchDashboardStats = async (
+    dr?: string,
+    term?: string,
+    globalSearch?: boolean,
+    adv?: { proyecto: string; geologo: string; diametro: string },
+    projOverride?: ProjectScope,
+    signal?: AbortSignal,
+    reqSeq?: number,
+  ) => {
+    setKpisLoading(true);
     try {
-      const params = buildDashboardQueryParams(dr, term, globalSearch, adv);
-      const res = await fetch(`${API_BASE}/api/taladros/dashboard-stats?${params}`);
+      const projActive = projOverride !== undefined ? projOverride : selectedProject;
+      const params = buildDashboardQueryParams(dr, term, globalSearch, adv, projActive);
+      const res = await fetch(`${API_BASE}/api/taladros/dashboard-stats?${params}`, {
+        headers: buildProjectScopeHeaders(projActive),
+        signal,
+      });
+      if (reqSeq !== undefined && reqSeq !== dashboardReqSeqRef.current) return;
       if (res.ok) {
         const data = await res.json();
+        if (reqSeq !== undefined && reqSeq !== dashboardReqSeqRef.current) return;
         setDashboardKpis(data);
       }
-    } catch (e) {
+    } catch (e: any) {
+      if (e?.name === 'AbortError') return;
       console.warn("No se pudieron cargar estadísticas KPI del servidor backend:", e);
+    } finally {
+      if (reqSeq === undefined || reqSeq === dashboardReqSeqRef.current) {
+        setKpisLoading(false);
+      }
     }
   };
 
-  // Fetch drillhole lists on mount
+  // Fetch drillhole lists on mount & cleanup timers/requests on unmount
   useEffect(() => {
-    fetchTaladros();
+    fetchTaladros(page, activeDateRange, searchTerm, isGlobalSearch, advancedFilters, selectedProject);
+    return () => {
+      if (projectSwitchTimerRef.current) clearTimeout(projectSwitchTimerRef.current);
+      dashboardAbortRef.current?.abort();
+      selectTaladroAbortRef.current?.abort();
+    };
   }, []);
 
   // Filtrado y paginación en memoria para resiliencia offline/online
@@ -525,6 +511,11 @@ export default function App() {
       }
     }
 
+    // 1b. Alcance global de proyecto
+    if (selectedProject !== PROJECT_ALL_OPTION) {
+      list = list.filter(t => taladroMatchesProjectScope(t.proyecto, selectedProject));
+    }
+
     // 2. Filtros avanzados (proyecto / geólogo / diámetro) — antes de paginar
     const advP = advancedFilters.proyecto.trim().toLowerCase();
     const advG = advancedFilters.geologo.trim().toLowerCase();
@@ -548,7 +539,7 @@ export default function App() {
     }
 
     return list;
-  }, [taladros, activeDateRange, searchTerm, isGlobalSearch, advancedFilters, isOfflineMode]);
+  }, [taladros, activeDateRange, searchTerm, isGlobalSearch, advancedFilters, isOfflineMode, selectedProject]);
 
   // ─── CÁLCULO DINÁMICO DE KPIS PARA EL DASHBOARD ───
   const computedDashboardKpis = useMemo(() => {
@@ -631,7 +622,7 @@ export default function App() {
       rqd_promedio: parseFloat(rqd_promedio.toFixed(1)),
       geologo_mas_reciente: geologo_mas_reciente || (activeTaladro?.geologo || 'RD/RB')
     };
-  }, [filteredTaladros, activeTaladro]);
+  }, [dashboardKpis, filteredTaladros, activeTaladro]);
 
   const totalFilteredTaladros = isOfflineMode ? filteredTaladros.length : serverTotalFiltered;
   const totalDashboardPages = isOfflineMode
@@ -704,7 +695,11 @@ export default function App() {
       if (savedTaladroName) {
         fetch(`${API_BASE}/api/taladros/existe?name=${encodeURIComponent(savedTaladroName)}`)
           .then(r => r.json())
-          .then(({ exists }) => {
+          .then(({ exists, proyecto }) => {
+            if (exists && !taladroMatchesProjectScope(proyecto, selectedProject)) {
+              localStorage.removeItem('geolog_active_taladro_name');
+              return;
+            }
             if (exists) handleSelectTaladro(savedTaladroName, false);
             else if (isTaladroPending(savedTaladroName)) handleSelectTaladro(savedTaladroName, false);
           })
@@ -716,7 +711,7 @@ export default function App() {
           });
       }
     }
-  }, [taladros, activeTaladro, currentView]);
+  }, [taladros, activeTaladro, currentView, selectedProject]);
 
   const fetchTaladros = async (
     p?: number,
@@ -724,11 +719,18 @@ export default function App() {
     term?: string,
     globalSearch?: boolean,
     adv?: { proyecto: string; geologo: string; diametro: string },
+    projOverride?: ProjectScope,
   ) => {
+    dashboardAbortRef.current?.abort();
+    const controller = new AbortController();
+    dashboardAbortRef.current = controller;
+    const reqSeq = ++dashboardReqSeqRef.current;
+
     setDashboardLoading(true);
     try {
-      // Patrón GEMA-Mapeo: la paginación y los filtros viven en el servidor.
-      const params = buildDashboardQueryParams(dr, term, globalSearch, adv);
+      // Patrón GEMA-Mapeo: paginación y KPIs en SQL Server (en paralelo y sin carreras entre proyectos).
+      const projActive = projOverride !== undefined ? projOverride : selectedProject;
+      const params = buildDashboardQueryParams(dr, term, globalSearch, adv, projActive);
       params.set('page', String(p || page));
       params.set('page_size', String(pageSize));
 
@@ -737,20 +739,27 @@ export default function App() {
       const gSearch = globalSearch !== undefined ? globalSearch : isGlobalSearch;
       const advActive = adv || advancedFilters;
 
-      const res = await fetch(`${API_BASE}/api/taladros?${params}`);
+      void fetchDashboardStats(drActive, termActive, gSearch, advActive, projActive, controller.signal, reqSeq);
+
+      const res = await fetch(`${API_BASE}/api/taladros?${params}`, {
+        headers: buildProjectScopeHeaders(projActive),
+        signal: controller.signal,
+      });
+      if (reqSeq !== dashboardReqSeqRef.current) return;
       if (res.ok) {
         const data = await res.json();
+        if (reqSeq !== dashboardReqSeqRef.current) return;
         setTaladros(data.items || []);
         setServerTotalFiltered(data.total_filtered ?? (data.items || []).length);
         setServerTotalPages(Math.max(1, data.total_pages || 1));
-        // KPIs filtrados (mismos filtros que la página)
-        fetchDashboardStats(drActive, termActive, gSearch, advActive);
         setSyncStatus('synced');
         setSyncMessage('Conectado al servidor de base de datos.');
       } else {
         throw new Error("HTTP error " + res.status);
       }
-    } catch (e) {
+    } catch (e: any) {
+      if (e?.name === 'AbortError') return;
+      if (reqSeq !== dashboardReqSeqRef.current) return;
       console.warn("Backend server not reachable. Loading cached storage local database.", e);
       setSyncStatus('offline');
       setSyncMessage("Servidor backend offline. Usando almacenamiento local temporal.");
@@ -764,7 +773,7 @@ export default function App() {
         const mockSummary: TaladroSummary[] = [
           {
             name: "FEGT25-001",
-            proyecto: "Proyecto A",
+            proyecto: "Ferrobamba",
             geologo: "RD/RB",
             diametro: "HQ3",
             inclinacion: -60.0,
@@ -777,45 +786,143 @@ export default function App() {
         localStorage.setItem('geolog_taladros_summaries', JSON.stringify(mockSummary));
       }
     } finally {
-      setDashboardLoading(false);
+      if (reqSeq === dashboardReqSeqRef.current) {
+        setDashboardLoading(false);
+      }
     }
   };
 
+  const applyProjectScopeChange = (newScope: ProjectScope, options?: { immediate?: boolean }) => {
+    if (projectSwitchTimerRef.current) {
+      clearTimeout(projectSwitchTimerRef.current);
+      projectSwitchTimerRef.current = null;
+    }
+    dashboardAbortRef.current?.abort();
+    selectTaladroAbortRef.current?.abort();
+    selectTaladroReqSeqRef.current += 1;
+
+    setSelectedProject(newScope);
+    setPage(1);
+    const nextAdv =
+      newScope !== PROJECT_ALL_OPTION
+        ? { ...advancedFilters, proyecto: '' }
+        : advancedFilters;
+    if (newScope !== PROJECT_ALL_OPTION && advancedFilters.proyecto) {
+      setAdvancedFilters(nextAdv);
+    }
+    setProjectScopeNotice(null);
+    setDashboardLoading(true);
+    setKpisLoading(true);
+
+    if (options?.immediate) {
+      void fetchTaladros(1, activeDateRange, searchTerm, isGlobalSearch, nextAdv, newScope);
+      return;
+    }
+
+    // Pequeño debounce (120ms) para evitar solapamiento y colas en SQL Server ante clics rápidos
+    const expectedSeq = ++dashboardReqSeqRef.current;
+    projectSwitchTimerRef.current = setTimeout(() => {
+      projectSwitchTimerRef.current = null;
+      if (expectedSeq !== dashboardReqSeqRef.current) return;
+      void fetchTaladros(1, activeDateRange, searchTerm, isGlobalSearch, nextAdv, newScope);
+    }, 120);
+  };
+
+  const handleProjectScopeChange = (
+    newScope: ProjectScope,
+    options?: { skipActiveCheck?: boolean; immediate?: boolean; preserveOriginForDiscard?: boolean }
+  ) => {
+    if (newScope === selectedProject && !pendingProjectSwitch) return;
+
+    if (
+      !options?.skipActiveCheck &&
+      activeTaladro &&
+      newScope !== PROJECT_ALL_OPTION &&
+      !taladroMatchesProjectScope(activeTaladro.proyecto, newScope)
+    ) {
+      setPendingProjectSwitch(newScope);
+      return;
+    }
+
+    if (options?.preserveOriginForDiscard) {
+      if (originProjectBeforeEditRef.current === null) {
+        originProjectBeforeEditRef.current = selectedProject;
+      }
+    } else {
+      originProjectBeforeEditRef.current = null;
+    }
+
+    applyProjectScopeChange(newScope, { immediate: options?.immediate });
+  };
+
+  const confirmPendingProjectSwitch = () => {
+    const target = pendingProjectSwitch;
+    setPendingProjectSwitch(null);
+    if (!target) return;
+
+    originProjectBeforeEditRef.current = null;
+
+    if (activeTaladro) {
+      setCachedTaladro(activeTaladro.name, activeTaladro);
+      if (syncStatus === 'unsaved') {
+        addPendingTaladro(activeTaladro.name);
+      }
+    }
+    setActiveTaladro(null);
+    setOriginalName(null);
+    setDbSnapshotHash(null);
+    setDbSnapshotData(null);
+    setUnsavedTaladrosCount(getUnsavedTaladros().length);
+    setCurrentView('dashboard');
+
+    applyProjectScopeChange(target, { immediate: true });
+  };
+
+  const hydrateLoadedTaladro = (raw: any): Taladro => {
+    const data = { ...raw };
+    if (!data.ensayos_plt) data.ensayos_plt = [];
+
+    // Pre-sincronizar discontinuidades con corridas al cargar de BD
+    if (data.corridas && data.discontinuidades) {
+      data.discontinuidades = syncStructuralRowsWithCorridas(
+        data.discontinuidades.map((disc: any) => ({
+          ...disc,
+          lito1: disc.lito1 ?? disc.litologia ?? '',
+          lito2: disc.lito2 ?? disc.litologia2 ?? '',
+          lito3: disc.lito3 ?? disc.litologia3 ?? '',
+        })),
+        data.corridas
+      );
+    }
+    return data as Taladro;
+  };
+
   const handleSelectTaladro = async (name: string, shouldSwitchView: boolean = true) => {
+    originProjectBeforeEditRef.current = null;
+    selectTaladroAbortRef.current?.abort();
+    const controller = new AbortController();
+    selectTaladroAbortRef.current = controller;
+    const selectSeq = ++selectTaladroReqSeqRef.current;
+
     setIsLoadingTaladro(true);
     try {
-      const res = await fetch(`${API_BASE}/api/taladros/${encodeURIComponent(name)}`);
+      const scopeQuery =
+        selectedProject !== PROJECT_ALL_OPTION
+          ? `?proyecto=${encodeURIComponent(selectedProject)}`
+          : '';
+      const res = await fetch(`${API_BASE}/api/taladros/${encodeURIComponent(name)}${scopeQuery}`, {
+        headers: buildProjectScopeHeaders(selectedProject),
+        signal: controller.signal,
+      });
+      if (selectSeq !== selectTaladroReqSeqRef.current) return;
+      if (res.status === 403) {
+        const errData = await res.json().catch(() => ({}));
+        setProjectScopeNotice(errData.detail || `El sondaje '${name}' no pertenece al proyecto activo '${selectedProject}'.`);
+        return;
+      }
       if (res.ok) {
-        const data = await res.json();
-        if (!data.ensayos_plt) data.ensayos_plt = [];
-        
-        // Pre-sincronizar discontinuidades con corridas al cargar de BD
-        if (data.corridas && data.discontinuidades) {
-          data.discontinuidades = data.discontinuidades.map((disc: any) => {
-            const match = data.corridas.find((c: any) => disc.profundidad >= c.de && disc.profundidad <= c.a);
-            if (match) {
-              return {
-                ...disc,
-                de: match.de,
-                a: match.a,
-                corrida: match.corrida,
-                litologia: match.lito1,
-                lito1: match.lito1,
-                lito2: match.lito2 || '-1',
-                lito3: match.lito3 || '-1',
-                litologia2: match.lito2 || '-1',
-                litologia3: match.lito3 || '-1',
-                dureza_pared: match.resistencia
-              };
-            }
-            return {
-              ...disc,
-              lito1: disc.litologia ?? disc.lito1 ?? '-1',
-              lito2: disc.litologia2 ?? disc.lito2 ?? '-1',
-              lito3: disc.litologia3 ?? disc.lito3 ?? '-1'
-            };
-          });
-        }
+        const data = hydrateLoadedTaladro(await res.json());
+        if (selectSeq !== selectTaladroReqSeqRef.current) return;
 
         // Snapshot original de la BD (fuente de verdad para revisión y dirty detection)
         const dbSnapshot = JSON.parse(JSON.stringify(data));
@@ -863,7 +970,8 @@ export default function App() {
       } else {
         throw new Error("HTTP " + res.status);
       }
-    } catch (e) {
+    } catch (e: any) {
+      if (e?.name === 'AbortError' || selectSeq !== selectTaladroReqSeqRef.current) return;
       console.warn("Loading taladro offline for name: ", name);
       const cachedDraftStr = getCachedTaladroRaw(name);
       if (cachedDraftStr) {
@@ -871,30 +979,15 @@ export default function App() {
         if (!parsed.ensayos_plt) parsed.ensayos_plt = [];
 
         if (parsed.corridas && parsed.discontinuidades) {
-          parsed.discontinuidades = parsed.discontinuidades.map((disc: any) => {
-            const match = parsed.corridas.find((c: any) => disc.profundidad >= c.de && disc.profundidad <= c.a);
-            if (match) {
-              return {
-                ...disc,
-                de: match.de,
-                a: match.a,
-                corrida: match.corrida,
-                litologia: match.lito1,
-                lito1: match.lito1,
-                lito2: match.lito2 || '-1',
-                lito3: match.lito3 || '-1',
-                litologia2: match.lito2 || '-1',
-                litologia3: match.lito3 || '-1',
-                dureza_pared: match.resistencia
-              };
-            }
-            return {
+          parsed.discontinuidades = syncStructuralRowsWithCorridas(
+            parsed.discontinuidades.map((disc: any) => ({
               ...disc,
-              lito1: disc.litologia ?? disc.lito1 ?? '-1',
-              lito2: disc.litologia2 ?? disc.lito2 ?? '-1',
-              lito3: disc.litologia3 ?? disc.lito3 ?? '-1'
-            };
-          });
+              lito1: disc.lito1 ?? disc.litologia ?? '',
+              lito2: disc.lito2 ?? disc.litologia2 ?? '',
+              lito3: disc.lito3 ?? disc.litologia3 ?? '',
+            })),
+            parsed.corridas
+          );
         }
 
         // Buscar si existe un snapshot limpio previo guardado de BD
@@ -928,21 +1021,21 @@ export default function App() {
       } else {
         const defaultTal: Taladro = {
           name,
-          proyecto: "Proyecto A",
+          proyecto: resolveDefaultCreationProject(selectedProject),
           geologo: "RD/RB",
           diametro: "HQ3",
           inclinacion: -60.0,
-          campana: "2026",
+          campana: formatCampanaName(getCurrentCalendarYear()),
           fecha_registro: toLocalDateStr(new Date()),
-          collar_este_proyectado: 0,
-          collar_norte_proyectado: 0,
-          collar_cota_proyectado: 0,
-          prof_final_eoh_proyectada: 0,
+          collar_este_proyectado: '' as unknown as number,
+          collar_norte_proyectado: '' as unknown as number,
+          collar_cota_proyectado: '' as unknown as number,
+          prof_final_eoh_proyectada: '' as unknown as number,
           comentarios_proyectado: "",
-          collar_este: 0,
-          collar_norte: 0,
-          collar_cota: 0,
-          prof_final_eoh: 0,
+          collar_este: '' as unknown as number,
+          collar_norte: '' as unknown as number,
+          collar_cota: '' as unknown as number,
+          prof_final_eoh: '' as unknown as number,
           comentarios: "",
           turno: "D",
           surveys: [],
@@ -963,22 +1056,33 @@ export default function App() {
       }
       setSelectedRowIndex(0);
     } finally {
-      setIsLoadingTaladro(false);
+      if (selectSeq === selectTaladroReqSeqRef.current) {
+        setIsLoadingTaladro(false);
+      }
     }
   };
 
+  const checkNameDetails = useCallback(
+    async (name: string): Promise<{ exists: boolean; proyecto?: string | null }> => {
+      const clean = name.trim().toUpperCase();
+      if (!clean) return { exists: false };
+      try {
+        const res = await fetch(`${API_BASE}/api/taladros/existe?name=${encodeURIComponent(clean)}`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        return { exists: !!data.exists, proyecto: data.proyecto ?? null };
+      } catch (e) {
+        const localMatch = taladros.find(t => t.name.toUpperCase() === clean);
+        return { exists: Boolean(localMatch), proyecto: localMatch?.proyecto ?? null };
+      }
+    },
+    [taladros]
+  );
+
   const checkNameExists = useCallback(async (name: string): Promise<boolean> => {
-    const clean = name.trim().toUpperCase();
-    if (!clean) return false;
-    try {
-      const res = await fetch(`${API_BASE}/api/taladros/existe?name=${encodeURIComponent(clean)}`);
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const data = await res.json();
-      return !!data.exists;
-    } catch (e) {
-      return taladros.some(t => t.name.toUpperCase() === clean);
-    }
-  }, [taladros]);
+    const info = await checkNameDetails(name);
+    return info.exists;
+  }, [checkNameDetails]);
 
   const handleCreateTaladro = (newTaladro: Taladro, targetView: string = 'collar') => {
     const cleanName = newTaladro.name.trim().toUpperCase();
@@ -993,6 +1097,7 @@ export default function App() {
     setDbSnapshotData(null);
     setSyncStatus('unsaved');
     setUnsavedTaladrosCount(getUnsavedTaladros().length);
+    setProjectScopeNotice(null);
     setCurrentView(targetView);
   };
 
@@ -1004,7 +1109,7 @@ export default function App() {
 
     const isDuplicate = await checkNameExists(trimmedNewName);
     if (isDuplicate) {
-      alert(`⚠️ El código de taladro '${trimmedNewName}' ya pertenece a otro sondaje registrado en el proyecto. No se permiten nombres duplicados.`);
+      alert(`El código de taladro '${trimmedNewName}' ya pertenece a otro sondaje registrado en el proyecto. No se permiten nombres duplicados.`);
       return;
     }
 
@@ -1025,11 +1130,11 @@ export default function App() {
     if (createNewWithName) {
       const newTal: Taladro = {
         name: createNewWithName.trim().toUpperCase(),
-        proyecto: activeTaladro?.proyecto || "Proyecto A",
+        proyecto: resolveDefaultCreationProject(selectedProject, activeTaladro?.proyecto),
         geologo: activeTaladro?.geologo || "RD/RB",
         diametro: activeTaladro?.diametro || "HQ3",
         inclinacion: activeTaladro?.inclinacion || -60.0,
-        campana: activeTaladro?.campana || "2026",
+        campana: activeTaladro?.campana || formatCampanaName(getCurrentCalendarYear()),
         fecha_registro: toLocalDateStr(new Date()),
         collar_este_proyectado: 0.0,
         collar_norte_proyectado: 0.0,
@@ -1065,11 +1170,11 @@ export default function App() {
       if (item.isNew) {
         const newTal: Taladro = {
           name: trimmedName,
-          proyecto: activeTaladro?.proyecto || "Proyecto A",
+          proyecto: resolveDefaultCreationProject(selectedProject, activeTaladro?.proyecto),
           geologo: activeTaladro?.geologo || "RD/RB",
           diametro: activeTaladro?.diametro || "HQ3",
           inclinacion: activeTaladro?.inclinacion || -60.0,
-          campana: activeTaladro?.campana || "2026",
+          campana: activeTaladro?.campana || formatCampanaName(getCurrentCalendarYear()),
           fecha_registro: toLocalDateStr(new Date()),
           collar_este_proyectado: 0.0,
           collar_norte_proyectado: 0.0,
@@ -1116,52 +1221,7 @@ export default function App() {
 
   const handleImportStructExcelData = (importedRows: any[]) => {
     if (!activeTaladro) return;
-
-    const resolvedRows = importedRows.map((row, index) => {
-      const depth = parseFloat(row.profundidad) || 0;
-      const matchingCorrida = activeTaladro.corridas.find(c => depth >= c.de && depth < c.a) || activeTaladro.corridas.find(c => depth === c.a);
-
-      let de = 0;
-      let a = 0;
-      let corrida = 0;
-      let litologia = '';
-      let dureza_pared = row.dureza_pared || '-1';
-
-      if (matchingCorrida) {
-        de = matchingCorrida.de;
-        a = matchingCorrida.a;
-        corrida = matchingCorrida.corrida;
-        litologia = (matchingCorrida.lito3 && matchingCorrida.lito3 !== '-1' && matchingCorrida.lito3.trim() !== '')
-          ? matchingCorrida.lito3
-          : matchingCorrida.lito1;
-        dureza_pared = matchingCorrida.resistencia;
-      }
-
-      return {
-        id: index + 1,
-        de,
-        a,
-        profundidad: depth,
-        litologia,
-        tipo_estructura: row.tipo_estructura || 'JN',
-        alfa: parseFloat(row.alfa) || 0,
-        beta: parseFloat(row.beta) || -1,
-        forma: parseInt(row.forma) || 4,
-        rugosidad: parseInt(row.rugosidad) || 2,
-        jrc10: parseInt(row.jrc10) || 10,
-        abertura: parseFloat(row.abertura) || 0.1,
-        weathering: row.weathering || 'UWF',
-        espesor: parseFloat(row.espesor) || 0,
-        relleno1: row.relleno1 || 'cwf',
-        relleno2: row.relleno2 || '-1',
-        dureza_pared,
-        agua: row.agua || 'CDC',
-        geotecnico: row.geotecnico || activeTaladro.geologo || '',
-        comentario: row.comentario || '',
-        corrida,
-      };
-    });
-
+    const resolvedRows = normalizeImportedStructuralRows(importedRows, activeTaladro.corridas);
     handleDiscontinuidadesChange(resolvedRows);
   };
 
@@ -1325,7 +1385,8 @@ export default function App() {
 
     try {
       const res = await fetch(`${API_BASE}/api/taladros/${encodeURIComponent(name)}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: buildProjectScopeHeaders(selectedProject),
       });
       if (res.ok) {
         setSyncStatus('synced');
@@ -1347,17 +1408,35 @@ export default function App() {
     fetchTaladros(page, activeDateRange, searchTerm, isGlobalSearch, advancedFilters);
   };
 
-  const handleSaveActive = async () => {
+  const handleSaveActive = async (scopeOverride?: ProjectScope) => {
     if (!activeTaladro) return;
+    const effectiveScope = scopeOverride ?? selectedProject;
 
-    // QA/QC Validation check before saving
-    const mandatoryErrors = validateLogueoMandatory(activeTaladro);
-    if (mandatoryErrors.length > 0) {
+    // 0. Validar coincidencia con selector de proyecto activo antes de guardar
+    const normProj = normalizeConcreteProject(activeTaladro.proyecto);
+    if (effectiveScope !== PROJECT_ALL_OPTION && normProj && !taladroMatchesProjectScope(normProj, effectiveScope)) {
+      setPendingSaveMismatchTarget(normProj);
+      return;
+    }
+
+    // 1. Revalidación síncrona contra backend SSOT antes de intentar persistir
+    const ssotFresh = await ssotValidation.revalidateNow();
+    if (!ssotFresh) {
       setSaveResultModal({
         show: true,
         success: false,
-        message: `No se puede guardar ${activeTaladro.name}: existen ${mandatoryErrors.length} campos obligatorios vacíos.`,
-        details: mandatoryErrors.map(e => `${e.fieldLabel || e.fieldKey}: ${e.message}`).join('\n')
+        message: `No se puede guardar ${activeTaladro.name}: la validación del servidor no está disponible.`,
+        details: 'Verifique la conexión con el backend antes de sincronizar con SQL Server.'
+      });
+      return;
+    }
+    if (!ssotFresh.can_save) {
+      const blocking = ssotFresh.issues.filter(i => i.blocking);
+      setSaveResultModal({
+        show: true,
+        success: false,
+        message: `No se puede guardar ${activeTaladro.name}: ${blocking.length} error(es) bloqueante(s) SSOT.`,
+        details: blocking.map(i => `[${i.rule_id}] ${i.message}`).join('\n')
       });
       return;
     }
@@ -1394,10 +1473,13 @@ export default function App() {
     }
 
     try {
-      // 3. POST atómico al backend (todo o nada)
+      // 3. POST atómico al backend (todo o nada) con alcance de proyecto
       const res = await fetch(`${API_BASE}/api/taladros`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...buildProjectScopeHeaders(effectiveScope),
+        },
         body: JSON.stringify(activeTaladro)
       });
 
@@ -1405,7 +1487,10 @@ export default function App() {
         // 4. Si hubo rename, borrar el viejo en BD y en localStorage
         if (originalName && originalName !== activeTaladro.name) {
           try {
-            await fetch(`${API_BASE}/api/taladros/${encodeURIComponent(originalName)}`, { method: 'DELETE' });
+            await fetch(`${API_BASE}/api/taladros/${encodeURIComponent(originalName)}`, {
+              method: 'DELETE',
+              headers: buildProjectScopeHeaders(effectiveScope),
+            });
           } catch (delErr) {
             console.error("Failed to delete old taladro after rename:", delErr);
           }
@@ -1415,16 +1500,32 @@ export default function App() {
         // 5. Calcular revisión de cambios
         const diffSummary = computeTaladroDiff(dbSnapshotData, activeTaladro);
 
+        // 5b. Rehidratar el estado canónico devuelto por el backend (incluyendo IDs y tipos normalizados)
+        let canonicalTaladro: Taladro = activeTaladro;
+        try {
+          const reloadRes = await fetch(`${API_BASE}/api/taladros/${encodeURIComponent(activeTaladro.name)}`, {
+            headers: buildProjectScopeHeaders(effectiveScope),
+          });
+          if (reloadRes.ok) {
+            canonicalTaladro = hydrateLoadedTaladro(await reloadRes.json());
+            setActiveTaladro(canonicalTaladro);
+            setCachedTaladro(canonicalTaladro.name, canonicalTaladro);
+          }
+        } catch (reloadErr) {
+          console.warn("No se pudo rehidratar desde BD tras guardar; usando estado local:", reloadErr);
+        }
+
         // 6. Actualizar snapshot hash y snapshot data
-        const newSnapshot = JSON.parse(JSON.stringify(activeTaladro));
-        const newHash = computeTaladroHash(activeTaladro);
+        const newSnapshot = JSON.parse(JSON.stringify(canonicalTaladro));
+        const newHash = computeTaladroHash(canonicalTaladro);
         setDbSnapshotData(newSnapshot);
         setDbSnapshotHash(newHash);
-        setCachedSnapshotData(activeTaladro.name, newSnapshot);
-        setCachedSnapshotHash(activeTaladro.name, newHash);
-        setOriginalName(activeTaladro.name);
+        setCachedSnapshotData(canonicalTaladro.name, newSnapshot);
+        setCachedSnapshotHash(canonicalTaladro.name, newHash);
+        setOriginalName(canonicalTaladro.name);
+        originProjectBeforeEditRef.current = null;
         setSyncStatus('synced');
-        removePendingTaladro(activeTaladro.name);
+        removePendingTaladro(canonicalTaladro.name);
         setUnsavedTaladrosCount(getUnsavedTaladros().length);
         setSyncMessage("Cambios guardados y revisados con éxito en SQL Server.");
 
@@ -1442,14 +1543,28 @@ export default function App() {
         fetchTaladros(page, activeDateRange, searchTerm, isGlobalSearch, advancedFilters);
       } else {
         const errorData = await res.json().catch(() => ({ detail: "Error interno del servidor." }));
-        const detail = errorData.detail || "Error de consistencia o restricciones en la base de datos.";
+        const rawDetail = errorData.detail || "Error de consistencia o restricciones en la base de datos.";
+        let detailText: string;
+        if (typeof rawDetail === 'string') {
+          detailText = rawDetail;
+        } else if (Array.isArray(rawDetail)) {
+          detailText = rawDetail.map((d: any) => d?.msg || JSON.stringify(d)).join('\n');
+        } else if (rawDetail && typeof rawDetail === 'object') {
+          const msg = rawDetail.message || 'Error de validación del servidor';
+          const issues = Array.isArray(rawDetail.issues)
+            ? rawDetail.issues.map((i: any) => `[${i.rule_id || i.field}] ${i.message}`).join('\n')
+            : '';
+          detailText = issues ? `${msg}\n${issues}` : msg;
+        } else {
+          detailText = String(rawDetail);
+        }
         setSyncStatus('unsaved');
-        setSyncMessage(`Fallo al guardar: ${detail}`);
+        setSyncMessage(`Fallo al guardar: ${typeof rawDetail === 'object' && rawDetail?.message ? rawDetail.message : detailText}`);
         setSaveResultModal({
           show: true,
           success: false,
           message: `No se pudo guardar el taladro ${activeTaladro.name}. Ningún registro fue modificado en la base de datos.`,
-          details: detail
+          details: detailText
         });
       }
     } catch (e) {
@@ -1498,10 +1613,25 @@ export default function App() {
             }
           }
 
+          if (taladroData && !taladroMatchesProjectScope(taladroData.proyecto, selectedProject)) {
+            continue;
+          }
+
           if (taladroData) {
-            // Verificar obligatorios
-            const mandatory = validateLogueoMandatory(taladroData);
-            if (mandatory.length > 0) {
+            // Compuerta SSOT backend antes de intentar guardar
+            try {
+              const ssotCheck = await fetchTaladroPreview(
+                taladroData as unknown as Record<string, unknown>,
+                {
+                  requestId: `batch-save-${name}-${Date.now()}`,
+                  draftRevision: 1,
+                }
+              );
+              if (!ssotCheck.can_save) {
+                errorsCount++;
+                continue;
+              }
+            } catch (e) {
               errorsCount++;
               continue;
             }
@@ -1509,7 +1639,10 @@ export default function App() {
             try {
               const res = await fetch(`${API_BASE}/api/taladros`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                  'Content-Type': 'application/json',
+                  ...buildProjectScopeHeaders(selectedProject),
+                },
                 body: JSON.stringify(taladroData)
               });
               if (res.ok) {
@@ -1555,8 +1688,13 @@ export default function App() {
   // ─── DESCARTAR CAMBIOS NO GUARDADOS (REVERT A BASELINE DE BD) ────────────────
   const handleConfirmDiscard = (scope: 'active' | 'all' = 'active') => {
     setShowDiscardModal(false);
+    const recordedOrigin = originProjectBeforeEditRef.current;
+
     if (scope === 'all') {
       const unsavedNames = getUnsavedTaladros();
+      let restoredActiveProject: string | null = null;
+      let discardedActiveDraft = false;
+
       for (const name of unsavedNames) {
         const snapRaw = localStorage.getItem(getSnapshotStorageKey(name));
         if (snapRaw) {
@@ -1572,6 +1710,7 @@ export default function App() {
               setActiveTaladro(parsedSnap);
               setDbSnapshotData(parsedSnap);
               setDbSnapshotHash(snapHash);
+              restoredActiveProject = parsedSnap.proyecto || null;
             }
           } catch (e) {
             discardLocalTaladro(name);
@@ -1583,13 +1722,34 @@ export default function App() {
             setDbSnapshotHash(null);
             setDbSnapshotData(null);
             setCurrentView('dashboard');
+            discardedActiveDraft = true;
           }
         }
       }
       setUnsavedTaladrosCount(0);
       setSyncStatus('synced');
       setSyncMessage("Todos los cambios no guardados han sido descartados.");
-      fetchTaladros(page, activeDateRange, searchTerm, isGlobalSearch, advancedFilters);
+      originProjectBeforeEditRef.current = null;
+
+      let scopeToFetch: ProjectScope = selectedProject;
+      if (recordedOrigin && recordedOrigin !== selectedProject) {
+        if (discardedActiveDraft || (restoredActiveProject && taladroMatchesProjectScope(restoredActiveProject, recordedOrigin))) {
+          scopeToFetch = recordedOrigin;
+          applyProjectScopeChange(recordedOrigin, { immediate: true });
+          return;
+        }
+      }
+      if (
+        restoredActiveProject &&
+        selectedProject !== PROJECT_ALL_OPTION &&
+        !taladroMatchesProjectScope(restoredActiveProject, selectedProject)
+      ) {
+        const fallbackProj = normalizeConcreteProject(restoredActiveProject) || PROJECT_ALL_OPTION;
+        applyProjectScopeChange(fallbackProj, { immediate: true });
+        return;
+      }
+
+      fetchTaladros(page, activeDateRange, searchTerm, isGlobalSearch, advancedFilters, scopeToFetch);
     } else {
       if (!activeTaladro) return;
       const name = activeTaladro.name;
@@ -1604,10 +1764,13 @@ export default function App() {
 
       const isFromDb = taladros.some(t => t.name.trim().toUpperCase() === name.trim().toUpperCase());
       if (isFromDb && !snap) {
+        originProjectBeforeEditRef.current = null;
         // Fallback para taladros de BD: recargar versión original sin deseleccionar
         handleSelectTaladro(name, false);
         return;
       }
+
+      originProjectBeforeEditRef.current = null;
 
       if (snap) {
         const restored = JSON.parse(JSON.stringify(snap));
@@ -1622,6 +1785,12 @@ export default function App() {
         clearTaladroValidation(name);
         setSyncStatus('synced');
         setSyncMessage(`Cambios descartados. Se restauró la versión de la base de datos para ${name}.`);
+
+        if (recordedOrigin && recordedOrigin !== selectedProject && taladroMatchesProjectScope(restored.proyecto, recordedOrigin)) {
+          applyProjectScopeChange(recordedOrigin, { immediate: true });
+        } else if (selectedProject !== PROJECT_ALL_OPTION && !taladroMatchesProjectScope(restored.proyecto, selectedProject)) {
+          applyProjectScopeChange(normalizeConcreteProject(restored.proyecto) || PROJECT_ALL_OPTION, { immediate: true });
+        }
       } else {
         discardLocalTaladro(name);
         setActiveTaladro(null);
@@ -1629,6 +1798,10 @@ export default function App() {
         setDbSnapshotData(null);
         setCurrentView('dashboard');
         setSyncMessage(`Taladro borrador ${name} descartado.`);
+
+        if (recordedOrigin && recordedOrigin !== selectedProject) {
+          applyProjectScopeChange(recordedOrigin, { immediate: true });
+        }
       }
       setUnsavedTaladrosCount(getUnsavedTaladros().length);
     }
@@ -1692,33 +1865,22 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [activeTaladro]);
 
-  // Re-render de validaciones cuando se marca un campo como "tocado" (blur)
-  const [touchedTick, setTouchedTick] = useState(0);
-  useEffect(() => {
-    return subscribeTouched(() => setTouchedTick(t => t + 1));
-  }, []);
-
-  // Resetear el registro de campos "tocados" al cambiar de taladro activo
-  useEffect(() => {
-    resetTouchedFields();
-  }, [activeTaladro?.name]);
+  const mapSsotIssueToQaQcAlert = (issue: ValidationIssue): QaQcAlert => {
+    const mappedType: QaQcAlert['type'] =
+      issue.severity === 'ALERTA' ? 'CRITICA' : issue.severity;
+    return {
+      fieldId: issue.fieldId,
+      type: mappedType,
+      message: issue.message,
+      ruleId: issue.rule_id,
+      section: issue.module,
+    };
+  };
 
   const activeAlerts = useMemo((): QaQcAlert[] => {
     if (!validationSnapshot) return [];
-
-    // Motor QA/QC SSOT (misma arquitectura que GEMA-Mapeo)
-    const qaqc = validateLogueoQAQC(
-      validationSnapshot,
-      validationSnapshot.surveys || [],
-      validationSnapshot.corridas || [],
-      validationSnapshot.discontinuidades || [],
-      validationSnapshot.ensayos_plt || [],
-      true // evaluateAll: siempre evaluar todo (red de seguridad)
-    );
-    // Campos obligatorios (VACIO) — filas vacantes ignoradas
-    const vacios = toVacioAlerts(validateLogueoMandatory(validationSnapshot));
-    return [...qaqc, ...vacios];
-  }, [validationSnapshot, touchedTick]);
+    return (ssotValidation.result?.issues || []).map(mapSsotIssueToQaQcAlert);
+  }, [validationSnapshot, ssotValidation.result]);
 
   // Mapped field focusing logic from ValidationPanel
   const handleFocusField = (fieldId: string) => {
@@ -1753,10 +1915,12 @@ export default function App() {
 
       if (!isNaN(parsedIndex)) {
         index = parsedIndex;
-        if (isStruct || isPlt || fieldId.startsWith('survey-')) {
-          fieldName = parts[1]; // e.g. "profundidad", "from_m"
+        if (parts[1] === 'cell' && parts.length >= 4) {
+          fieldName = parts[2]; // SSOT: lgg-cell-<col>-<idx> / struct-cell-<col>-<idx> / plt-cell-<col>-<idx>
+        } else if (isStruct || isPlt || fieldId.startsWith('survey-')) {
+          fieldName = parts[1]; // Legacy: struct-<col>-<idx>
         } else {
-          fieldName = parts[0]; // e.g. "de", "rec_m" (LGG)
+          fieldName = parts[0]; // Legacy LGG: <col>-<idx>
         }
       }
     }
@@ -1764,11 +1928,23 @@ export default function App() {
     // Sincronizar la selección global de fila de inmediato para habilitar los inputs correspondientes
     if (index !== null) {
       setSelectedRowIndex(index);
+      if (fieldName && (idPrefix === 'lgg-cell' || idPrefix === 'struct-cell' || idPrefix === 'plt-cell')) {
+        setTimeout(() => {
+          dispatchFocusGridCell({
+            idPrefix,
+            rowIndex: index!,
+            colKey: fieldName,
+            openEditor: true,
+          });
+        }, 70);
+        return;
+      }
     }
 
     // 3. Esperar renderizado y enfocar el ID estandarizado
     setTimeout(() => {
-      let element = document.getElementById(`${idPrefix}-${index}-${fieldName}`)
+      let element = document.getElementById(`${idPrefix}-${fieldName}-${index}`)
+        || document.getElementById(`${idPrefix}-${index}-${fieldName}`)
         || document.getElementById(fieldId);
 
       if (element) {
@@ -1836,21 +2012,12 @@ export default function App() {
     if (!activeTaladro) return;
     if (activeTaladro.corridas === updatedCorridas) return; // Comparación por referencia O(1)
 
-    // Auto-update structural discontinuities on depth changes
-    const updatedDiscs = activeTaladro.discontinuidades.map(disc => {
-      const match = updatedCorridas.find(c => disc.profundidad >= c.de && disc.profundidad <= c.a);
-      if (match) {
-        return {
-          ...disc,
-          de: match.de,
-          a: match.a,
-          corrida: match.corrida,
-          litologia: match.lito1,
-          dureza_pared: match.resistencia
-        };
-      }
-      return disc;
-    });
+    // Auto-update structural discontinuities on LGG interval/lithology/strength changes
+    const updatedDiscs = syncStructuralRowsWithCorridas(
+      activeTaladro.discontinuidades,
+      updatedCorridas,
+      { clearOrphans: true }
+    );
 
     setActiveTaladro({
       ...activeTaladro,
@@ -1876,8 +2043,20 @@ export default function App() {
   return (
     <div className="flex h-screen overflow-hidden text-slate-200 bg-navy-950 font-sans">
 
-      {/* Sidebar Panel */}
-      <div className={`transition-all duration-300 ${sidebarCollapsed ? 'w-0 overflow-hidden' : 'w-64'}`}>
+      {/* Responsive Sidebar Panel (Overlay drawer on < lg, inline collapsible on >= lg) */}
+      {!sidebarCollapsed && (
+        <div
+          onClick={() => setSidebarCollapsed(true)}
+          className="fixed inset-0 bg-black/50 backdrop-blur-[1px] z-40 lg:hidden"
+        />
+      )}
+      <div
+        className={`fixed inset-y-0 left-0 z-50 lg:static lg:z-auto transition-all duration-300 shrink-0 ${
+          sidebarCollapsed
+            ? '-translate-x-full lg:translate-x-0 lg:w-0 overflow-hidden'
+            : 'translate-x-0 w-64'
+        }`}
+      >
         <Sidebar
           currentView={currentView}
           onViewChange={(view) => {
@@ -1888,16 +2067,22 @@ export default function App() {
             } else {
               setCurrentView(view);
             }
+            if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+              setSidebarCollapsed(true);
+            }
           }}
           darkMode={darkMode}
           onToggleDarkMode={() => setDarkMode(!darkMode)}
           selectedTaladro={activeTaladro ? activeTaladro.name : null}
           activeTaladroObj={activeTaladro}
           hasUnsavedChanges={syncStatus === 'unsaved'}
+          onCloseMobile={() => setSidebarCollapsed(true)}
           onClearActiveTaladro={() => {
             setActiveTaladro(null);
             setCurrentView('dashboard');
           }}
+          selectedProject={selectedProject}
+          onProjectChange={handleProjectScopeChange}
         />
       </div>
 
@@ -1919,11 +2104,41 @@ export default function App() {
           onOpenCatalogs={() => setShowCatalogsModal(true)}
         />
 
-        {/* Screen Content Wrapper - Cambiado a overflow-hidden porque los scrolls se manejan internamente */}
-        <div className={`flex-1 ${currentView === 'revision' ? 'p-0' : 'p-6'} relative flex flex-col overflow-hidden`}>
+        {/* Screen Content Wrapper - Fluido sin paddings excesivos en tablet/móvil */}
+        <div className={`flex-1 ${currentView === 'revision' ? 'p-0' : 'p-2.5 sm:p-4 lg:p-5'} relative flex flex-col overflow-hidden min-w-0`}>
 
-          {/* 1. Dashboard Principal (Solo se muestra en 'dashboard' o si no hay taladro activo y no es 'revision') */}
-          {((!activeTaladro && currentView !== 'revision') || currentView === 'dashboard') && (
+          {projectScopeNotice && (
+            <div className="mb-3 px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/35 text-xs font-semibold text-amber-300 flex items-center justify-between gap-3 shrink-0">
+              <span>{projectScopeNotice}</span>
+              <button
+                type="button"
+                onClick={() => setProjectScopeNotice(null)}
+                className="px-2 py-0.5 rounded bg-navy-950/60 hover:bg-navy-900 text-slate-200 cursor-pointer shrink-0"
+              >
+                Cerrar
+              </button>
+            </div>
+          )}
+
+          {/* Empty state si el usuario navega a una pestaña sin taladro activo */}
+          {!activeTaladro && currentView !== 'dashboard' && currentView !== 'revision' && (
+            <NoTaladroSelectedView
+              sectionLabel={{
+                collar: 'Collar y Survey',
+                lgg: 'Logueo Geotécnico (LGG)',
+                lgest: 'Logueo Estructural (LG EST)',
+                rmr: 'Validación RMR (76 / 89)',
+                dashboard_rqd: 'Dashboard y Gráficos',
+                reports_pdf: 'Reportes PDF',
+                reports_plt: 'Ensayos PLT',
+                import: 'Importación',
+              }[currentView] || 'esta sección'}
+              onGoToDashboard={() => setCurrentView('dashboard')}
+            />
+          )}
+
+          {/* 1. Dashboard Principal */}
+          {currentView === 'dashboard' && (
             <div className="flex-1 flex flex-col min-h-0 overflow-y-auto">
               <MainDashboard
                 taladros={paginatedTaladros}
@@ -1933,6 +2148,7 @@ export default function App() {
                 totalFiltered={totalFilteredTaladros}
                 totalPages={totalDashboardPages}
                 loading={dashboardLoading}
+                kpisLoading={kpisLoading}
                 searchTerm={searchTerm}
                 isGlobalSearch={isGlobalSearch}
                 activeDateRange={activeDateRange}
@@ -1943,10 +2159,20 @@ export default function App() {
                 onFilterChange={handleFilterChange}
                 onAdvancedFiltersChange={handleAdvancedFiltersChange}
                 advancedFilters={advancedFilters}
+                selectedProject={selectedProject}
+                onSwitchProjectScope={(newScope) =>
+                  handleProjectScopeChange(newScope, {
+                    skipActiveCheck: true,
+                    immediate: true,
+                    preserveOriginForDiscard: true,
+                  })
+                }
+                checkNameExists={checkNameDetails}
                 onSelectTaladro={handleSelectTaladro}
                 onCreateTaladro={handleCreateTaladro}
                 onDeleteTaladro={handleDeleteTaladro}
                 availableCampanas={availableCampanas}
+                onRegisterCampana={handleRegisterCampana}
                 pendingTaladros={pendingTaladroSummaries}
                 pendingTaladroNames={pendingTaladroNames}
               />
@@ -1967,6 +2193,15 @@ export default function App() {
                   existingTaladrosNames={taladros.map(t => t.name)}
                   checkNameExists={checkNameExists}
                   availableCampanas={availableCampanas}
+                  onRegisterCampana={handleRegisterCampana}
+                  selectedProject={selectedProject}
+                  onSwitchProjectScope={(newScope) =>
+                    handleProjectScopeChange(newScope, {
+                      skipActiveCheck: true,
+                      immediate: true,
+                      preserveOriginForDiscard: true,
+                    })
+                  }
                 />
               </div>
 
@@ -1978,12 +2213,13 @@ export default function App() {
                   onCorridasChange={handleCorridasChange}
                   selectedRowIndex={selectedRowIndex}
                   onSelectRow={setSelectedRowIndex}
-                  waterTableM={97.0}
+                  waterTableM={activeTaladro.nivel_freatico ?? 97.0}
                   darkMode={darkMode}
                   activeTaladroName={activeTaladro.name}
                   existingTaladrosNames={taladros.map(t => t.name)}
                   checkNameExists={checkNameExists}
                   activeTaladroGeologo={activeTaladro.geologo}
+                  activeTaladroProyecto={activeTaladro.proyecto}
                   activeTaladroFecha={activeTaladro.fecha_registro}
                   sidebarCollapsed={sidebarCollapsed}
                   onFocusField={handleFocusField}
@@ -2038,10 +2274,11 @@ export default function App() {
             <div className={currentView === 'rmr' ? "flex-1 flex flex-col min-h-0" : "hidden"}>
               <RmrAnalysis
                 corridas={activeTaladro.corridas}
-                waterTableM={97.0}
+                waterTableM={activeTaladro.nivel_freatico ?? 97.0}
                 activeTaladroName={activeTaladro.name}
                 geologo={activeTaladro.geologo}
                 fecha={activeTaladro.fecha_registro}
+                darkMode={darkMode}
               />
             </div>
           )}
@@ -2051,6 +2288,7 @@ export default function App() {
               <RqdDashboard
                 activeTaladro={activeTaladro}
                 taladros={taladros}
+                selectedProject={selectedProject}
                 onSelectTaladro={(name) => handleSelectTaladro(name, false)}
               />
             </div>
@@ -2062,85 +2300,20 @@ export default function App() {
                 activeTaladro={activeTaladro}
                 taladros={taladros}
                 onSelectTaladro={(name) => handleSelectTaladro(name, false)}
+                apiBase={API_BASE}
               />
-            </div>
-          )}
-
-          {activeTaladro && currentView === 'config' && (
-            <div className="flex-1 overflow-y-auto">
-              <div className="glass-panel p-6 rounded-xl border border-navy-800 space-y-4 max-w-xl mx-auto text-slate-300">
-                <h2 className="text-lg font-bold text-slate-100 uppercase tracking-wide border-b border-navy-800 pb-2">
-                  Configuración de Parámetros
-                </h2>
-                <div className="space-y-3 text-sm">
-                  <div className="flex justify-between items-center py-2 border-b border-navy-900/60">
-                    <span>Campaña</span>
-                    <input
-                      type="text"
-                      value={activeTaladro.campana}
-                      onChange={(e) => handleCollarChange({ ...activeTaladro, campana: e.target.value })}
-                      className="bg-navy-900 border border-navy-700 rounded px-2.5 py-1 text-center w-32 text-slate-100 focus:outline-none"
-                    />
-                  </div>
-                  <div className="flex justify-between items-center py-2 border-b border-navy-900/60">
-                    <span>Turno Predeterminado</span>
-                    <select
-                      value={activeTaladro.turno}
-                      onChange={(e) => handleCollarChange({ ...activeTaladro, turno: e.target.value })}
-                      className="bg-navy-900 border border-navy-700 rounded px-2 py-1 text-slate-200 focus:outline-none"
-                    >
-                      <option value="D">Día</option>
-                      <option value="N">Noche</option>
-                    </select>
-                  </div>
-                  <div className="flex justify-between items-center py-2">
-                    <span>Diámetro Predeterminado</span>
-                    <select
-                      value={activeTaladro.diametro}
-                      onChange={(e) => handleCollarChange({ ...activeTaladro, diametro: e.target.value })}
-                      className="bg-navy-900 border border-navy-700 rounded px-2 py-1 text-slate-200 focus:outline-none"
-                    >
-                      <option value="HQ3">HQ3</option>
-                      <option value="NQ3">NQ3</option>
-                      <option value="PQ3">PQ3</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
             </div>
           )}
 
           {currentView === 'revision' && (
             <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-              <AuditoriaHub apiBase={API_BASE} />
+              <AuditoriaHub apiBase={API_BASE} selectedProject={selectedProject} />
             </div>
           )}
 
           {activeTaladro && currentView === 'import' && (
             <div className="flex-1 overflow-y-auto">
-              <div className="glass-panel p-8 rounded-xl border border-navy-800 space-y-6 max-w-2xl mx-auto text-center text-slate-300 shadow-2xl relative overflow-hidden backdrop-blur-md">
-                <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-blue-500 via-cyan-400 to-emerald-500" />
-                <div className="w-16 h-16 rounded-full bg-blue-500/10 text-blue-500 dark:text-cyan-400 flex items-center justify-center mx-auto ring-4 ring-blue-500/5 animate-pulse">
-                  <Database size={32} />
-                </div>
-                <div className="space-y-2">
-                  <h2 className="text-xl font-bold text-slate-100 uppercase tracking-wider">
-                    Importación y Exportación de Datos
-                  </h2>
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-500 dark:text-cyan-400 text-xs font-bold uppercase tracking-wider">
-                    <Construction size={12} className="animate-spin" />
-                    Módulo En Progreso / In Progress
-                  </div>
-                </div>
-                <p className="text-sm text-slate-400 max-w-md mx-auto leading-relaxed">
-                  Este módulo facilitará la importación directa de datos históricos en formato BCP y la exportación unificada de registros a plantillas estructuradas de geotecnia minera para software especializado como <span className="text-slate-200 font-semibold">Leapfrog</span>, <span className="text-slate-200 font-semibold">gINT</span> y <span className="text-slate-200 font-semibold">Vulcan</span>.
-                </p>
-                <div className="pt-4 border-t border-navy-800/60 max-w-md mx-auto">
-                  <p className="text-xs text-slate-500">
-                    La conexión duplicada con SQL Server local se encuentra activa. Las rutinas de persistencia normalizadas ya están preparadas en el backend API.
-                  </p>
-                </div>
-              </div>
+              <ImportModulePlaceholder />
             </div>
           )}
         </div>
@@ -2159,6 +2332,47 @@ export default function App() {
       <CatalogsModal
         isOpen={showCatalogsModal}
         onClose={() => setShowCatalogsModal(false)}
+        darkMode={darkMode}
+        initialProject={
+          selectedProject !== PROJECT_ALL_OPTION
+            ? selectedProject
+            : activeTaladro?.proyecto
+        }
+      />
+
+      {/* Modal de conflicto de proyecto al guardar */}
+      <ProjectMismatchModal
+        isOpen={Boolean(pendingSaveMismatchTarget)}
+        currentScope={selectedProject}
+        targetProject={pendingSaveMismatchTarget || 'Ferrobamba'}
+        taladroName={activeTaladro?.name}
+        actionVerb="guardar"
+          onSwitchToTargetAndProceed={() => {
+          const target = pendingSaveMismatchTarget;
+          setPendingSaveMismatchTarget(null);
+          if (target) {
+            handleProjectScopeChange(target, { skipActiveCheck: true, immediate: true });
+            void handleSaveActive(target);
+          }
+        }}
+        onSwitchToTodosAndProceed={() => {
+          setPendingSaveMismatchTarget(null);
+          handleProjectScopeChange(PROJECT_ALL_OPTION, { skipActiveCheck: true, immediate: true });
+          void handleSaveActive(PROJECT_ALL_OPTION);
+        }}
+        onCancel={() => setPendingSaveMismatchTarget(null)}
+      />
+
+      {/* Modal de confirmación al cambiar proyecto con taladro abierto */}
+      <ProjectSwitchConfirmModal
+        isOpen={Boolean(pendingProjectSwitch)}
+        currentScope={selectedProject}
+        targetScope={pendingProjectSwitch || PROJECT_ALL_OPTION}
+        activeTaladroName={activeTaladro?.name || ''}
+        activeTaladroProject={activeTaladro?.proyecto || ''}
+        hasUnsavedChanges={syncStatus === 'unsaved'}
+        onConfirm={confirmPendingProjectSwitch}
+        onCancel={() => setPendingProjectSwitch(null)}
       />
 
       {/* Formulas Modal Overlay */}
@@ -2195,6 +2409,7 @@ export default function App() {
         activeTaladro={showSaveConfirmModal ? activeTaladro : null}
         activeDiffSummary={showSaveConfirmModal && activeTaladro ? computeTaladroDiff(dbSnapshotData, activeTaladro) : null}
         allDiffSummary={showSaveConfirmModal ? computeAllTaladrosDiff(activeTaladro, dbSnapshotData) : null}
+        ssotValidation={ssotValidationGate}
         onConfirm={handleConfirmSave}
         onClose={() => setShowSaveConfirmModal(false)}
       />

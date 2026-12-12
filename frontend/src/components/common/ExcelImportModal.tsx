@@ -25,14 +25,9 @@ import {
   type ImportSummary
 } from '../../utils/excelMapper';
 import {
-  LITHOLOGY_CATALOG,
-  STRENGTH_CATALOG,
-  GROUNDWATER_CATALOG,
-  RELLENO_CATALOG,
-  STRUCTURE_CATALOG,
-  resolveLithologyCascade,
-  normalizeStrength
-} from '../../utils/catalogData';
+  normalizeImportedLggRows,
+  normalizeImportedStructuralRows,
+} from '../../utils/excelImportNormalizer';
 
 interface InfoBannerProps {
   title: string;
@@ -370,111 +365,7 @@ export default function ExcelImportModal({
   };
 
   const processExcelRowsToCorridas = (rawRows: any[]): any[] => {
-    const findCatalogKey = (val: any, catalog: Record<string, any>, fallback: string): string => {
-      const cleaned = String(val || '').trim();
-      if (!cleaned || cleaned === '-1' || cleaned.toUpperCase() === 'NONE') return fallback;
-      if (catalog === STRENGTH_CATALOG) {
-        const norm = normalizeStrength(cleaned);
-        if (norm !== '-1') return norm;
-      }
-      const matched = Object.keys(catalog).find(k => k.toLowerCase() === cleaned.toLowerCase());
-      return matched || fallback;
-    };
-
-    const findOption = (val: any, options: string[], fallback: string): string => {
-      const cleaned = String(val || '').trim();
-      if (!cleaned || cleaned === '-1' || cleaned.toUpperCase() === 'NONE') return fallback;
-      const matched = options.find(o => o.toLowerCase() === cleaned.toLowerCase());
-      return matched || fallback;
-    };
-
-    const parseRound = (val: any, fallback: number = 0, decimals: number = 2): number => {
-      if (val === undefined || val === null || val === '') return fallback;
-      const num = parseFloat(val);
-      if (isNaN(num)) return fallback;
-      if (num === -1) return -1;
-      const factor = Math.pow(10, decimals);
-      return Math.round((num + Number.EPSILON) * factor) / factor;
-    };
-
-    return rawRows.map((r, index) => {
-      const de = parseRound(r.de, 0);
-      const a = parseRound(r.a, 0);
-      const rec = parseRound(r.rec_m, 0);
-      const rqd = parseRound(r.rqd_m, 0);
-      const lrf = parseRound(r.lrf_m, 0);
-      const small = parseRound(r.small_frag_m, 0);
-
-      const fn = parseInt(r.frac_nat) || 0;
-      const f30 = parseInt(r.frac_buz30) || 0;
-      const f60 = parseInt(r.frac_buz60) || 0;
-      const f90 = parseInt(r.frac_buz90) || 0;
-
-      const rawLito1 = findCatalogKey(r.lito1, LITHOLOGY_CATALOG, 'LMT');
-      const rawLito2 = findCatalogKey(r.lito2, LITHOLOGY_CATALOG, '-1');
-      const rawLito3 = findCatalogKey(r.lito3, LITHOLOGY_CATALOG, '-1');
-
-      const resCascade = resolveLithologyCascade(
-        rawLito1,
-        rawLito2 === "-1" ? "-" : rawLito2,
-        rawLito3 === "-1" ? "-" : rawLito3,
-        'lito1',
-        rawLito1
-      );
-      const lito1 = resCascade.lito1;
-      const lito2 = resCascade.lito2 === "-" ? "-1" : resCascade.lito2;
-      const lito3 = resCascade.lito3 === "-" ? "-1" : resCascade.lito3;
-      const resist = findCatalogKey(r.resistencia, STRENGTH_CATALOG, '-1');
-      const orient = findOption(r.orientacion, ["N", "S", "X"], 'X');
-      const est1 = findCatalogKey(r.tipo_est1, STRUCTURE_CATALOG, '-1');
-      const est2 = findCatalogKey(r.tipo_est2, STRUCTURE_CATALOG, '-1');
-      const weathering = findOption(r.intemperismo, ["UWF", "SWD", "MWM", "HWA", "CWC", "RS", "-1"], '-1');
-      const rel1 = findCatalogKey(r.relleno1, RELLENO_CATALOG, '-1');
-      const rel2 = findCatalogKey(r.relleno2, RELLENO_CATALOG, '-1');
-
-      const abertura = parseRound(r.abertura, 0);
-      const rugosidad = parseInt(r.rugosidad) || 1;
-      const jrc = parseInt(r.jrc10) || 10;
-      const espesor = parseRound(r.espesor, 0);
-      const agua = findCatalogKey(r.agua_obs, GROUNDWATER_CATALOG, 'CDC');
-
-      const rawTurno = String(r.turno || '').trim().toUpperCase();
-      const turno = (rawTurno === 'DIA' || rawTurno === 'D' || rawTurno === 'DAY') ? 'D' : (rawTurno === 'NOCHE' || rawTurno === 'N' || rawTurno === 'NIGHT') ? 'N' : 'D';
-
-      const comentarios = String(r.comentarios || '').trim();
-
-      return {
-        corrida: index + 1,
-        de,
-        a,
-        rec_m: rec,
-        rqd_m: rqd,
-        lrf_m: lrf,
-        small_frag_m: small,
-        lito1,
-        lito2,
-        lito3,
-        resistencia: resist,
-        orientacion: orient,
-        offset: parseRound(r.offset, 0),
-        tipo_est1: est1,
-        tipo_est2: est2,
-        frac_nat: fn,
-        frac_buz30: f30,
-        frac_buz60: f60,
-        frac_buz90: f90,
-        abertura,
-        rugosidad,
-        jrc10: jrc,
-        intemperismo: weathering,
-        relleno1: rel1,
-        relleno2: rel2,
-        espesor,
-        agua_obs: agua,
-        turno,
-        comentarios: (comentarios === 'None' || comentarios === 'null') ? '' : comentarios
-      };
-    });
+    return normalizeImportedLggRows(rawRows, 1);
   };
 
   const getFilteredRowsToImport = (): any[] => {
@@ -627,18 +518,6 @@ export default function ExcelImportModal({
   };
 
   const executeImport = (rows: any[], targetCreateNewWithName?: string) => {
-    // Case-insensitive catalog matchers
-    const findCatalogKey = (val: any, catalog: Record<string, any>, fallback: string): string => {
-      const cleaned = String(val || '').trim();
-      if (!cleaned || cleaned === '-1' || cleaned.toUpperCase() === 'NONE') return fallback;
-      if (catalog === STRENGTH_CATALOG) {
-        const norm = normalizeStrength(cleaned);
-        if (norm !== '-1') return norm;
-      }
-      const matched = Object.keys(catalog).find(k => k.toLowerCase() === cleaned.toLowerCase());
-      return matched || fallback;
-    };
-
     const findOption = (val: any, options: string[], fallback: string): string => {
       const cleaned = String(val || '').trim();
       if (!cleaned || cleaned === '-1' || cleaned.toUpperCase() === 'NONE') return fallback;
@@ -720,45 +599,8 @@ export default function ExcelImportModal({
     };
 
     if (currentImportType === 'STRUCT') {
-      const standardRows = rows.map((r, index) => {
-        const profundidad = parseRound(r.profundidad, 0);
-        const alfa = parseRound(r.alfa, 45.0);
-        const beta = parseRound(r.beta, -1);
-        const forma = parseInt(r.forma) || 4;
-        const rugosidad = parseInt(r.rugosidad) || 2;
-        const jrc = parseInt(r.jrc10) || 10;
-        const abertura = parseRound(r.abertura, 0.1);
-        const weathering = findOption(r.weathering, ["UWF", "SWD", "MWM", "HWA", "CWC", "RS", "-1"], 'UWF');
-        const espesor = parseRound(r.espesor, 0);
-        const rel1 = findCatalogKey(r.relleno1, RELLENO_CATALOG, 'cwf');
-        const rel2 = findCatalogKey(r.relleno2, RELLENO_CATALOG, '-1');
-        const dureza = findCatalogKey(r.dureza_pared, STRENGTH_CATALOG, 'R4');
-        const agua = findCatalogKey(r.agua, GROUNDWATER_CATALOG, 'CDC');
-        const geotecnico = String(r.geotecnico || '').trim();
-        const comentario = String(r.comentario || '').trim();
-        const tipo = findOption(r.tipo, ["Natural", "Mecánica"], 'Natural');
-        const tipo_est = findCatalogKey(r.tipo_estructura, STRUCTURE_CATALOG, 'JN');
-
-        return {
-          id: index + 1,
-          profundidad,
-          tipo_estructura: tipo_est,
-          alfa,
-          beta,
-          forma,
-          rugosidad,
-          jrc10: jrc,
-          abertura,
-          weathering,
-          espesor,
-          relleno1: rel1,
-          relleno2: rel2,
-          dureza_pared: dureza,
-          agua,
-          geotecnico,
-          comentario: (comentario === 'None' || comentario === 'null') ? '' : comentario,
-          tipo
-        };
+      const standardRows = normalizeImportedStructuralRows(rows, [], {
+        preserveUnmappedUndefined: true,
       });
       onImport(standardRows);
       onClose();
@@ -828,88 +670,8 @@ export default function ExcelImportModal({
       return;
     }
 
-    // Convert imported raw records to standard frontend Corrida objects (LGG)
-    const standardRows = rows.map((r, index) => {
-      // Parse values or fallback to default geotech values
-      const de = parseRound(r.de, 0);
-      const a = parseRound(r.a, 0);
-      const rec = parseRound(r.rec_m, 0);
-      const rqd = parseRound(r.rqd_m, 0);
-      const lrf = parseRound(r.lrf_m, 0);
-      const small = parseRound(r.small_frag_m, 0);
-
-      // Natural fractures and bins
-      const fn = parseInt(r.frac_nat) || 0;
-      const f30 = parseInt(r.frac_buz30) || 0;
-      const f60 = parseInt(r.frac_buz60) || 0;
-      const f90 = parseInt(r.frac_buz90) || 0;
-
-      // Clean text lists/codes using case-insensitive dictionary lookup
-      const rawLito1 = findCatalogKey(r.lito1, LITHOLOGY_CATALOG, 'LMT');
-      const rawLito2 = findCatalogKey(r.lito2, LITHOLOGY_CATALOG, '-1');
-      const rawLito3 = findCatalogKey(r.lito3, LITHOLOGY_CATALOG, '-1');
-
-      const resCascade = resolveLithologyCascade(
-        rawLito1,
-        rawLito2 === "-1" ? "-" : rawLito2,
-        rawLito3 === "-1" ? "-" : rawLito3,
-        'lito1',
-        rawLito1
-      );
-      const lito1 = resCascade.lito1;
-      const lito2 = resCascade.lito2 === "-" ? "-1" : resCascade.lito2;
-      const lito3 = resCascade.lito3 === "-" ? "-1" : resCascade.lito3;
-      const resist = findCatalogKey(r.resistencia, STRENGTH_CATALOG, '-1');
-      const orient = findOption(r.orientacion, ["N", "S", "X"], 'X');
-      const est1 = findCatalogKey(r.tipo_est1, STRUCTURE_CATALOG, '-1');
-      const est2 = findCatalogKey(r.tipo_est2, STRUCTURE_CATALOG, '-1');
-      const weathering = findOption(r.intemperismo, ["UWF", "SWD", "MWM", "HWA", "CWC", "RS", "-1"], '-1');
-      const rel1 = findCatalogKey(r.relleno1, RELLENO_CATALOG, '-1');
-      const rel2 = findCatalogKey(r.relleno2, RELLENO_CATALOG, '-1');
-
-      const abertura = parseRound(r.abertura, 0);
-      const rugosidad = parseInt(r.rugosidad) || 1;
-      const jrc = parseInt(r.jrc10) || 10;
-      const espesor = parseRound(r.espesor, 0);
-      const agua = findCatalogKey(r.agua_obs, GROUNDWATER_CATALOG, 'CDC');
-
-      const rawTurno = String(r.turno || '').trim().toUpperCase();
-      const turno = (rawTurno === 'DIA' || rawTurno === 'D' || rawTurno === 'DAY') ? 'D' : (rawTurno === 'NOCHE' || rawTurno === 'N' || rawTurno === 'NIGHT') ? 'N' : 'D';
-
-      const comentarios = String(r.comentarios || '').trim();
-
-      return {
-        corrida: index + 1,
-        de,
-        a,
-        rec_m: rec,
-        rqd_m: rqd,
-        lrf_m: lrf,
-        small_frag_m: small,
-        lito1,
-        lito2,
-        lito3,
-        resistencia: resist,
-        orientacion: orient,
-        offset: parseRound(r.offset, 0),
-        tipo_est1: est1,
-        tipo_est2: est2,
-        frac_nat: fn,
-        frac_buz30: f30,
-        frac_buz60: f60,
-        frac_buz90: f90,
-        abertura,
-        rugosidad,
-        jrc10: jrc,
-        intemperismo: weathering,
-        relleno1: rel1,
-        relleno2: rel2,
-        espesor,
-        agua_obs: agua,
-        turno,
-        comentarios: (comentarios === 'None' || comentarios === 'null') ? '' : comentarios
-      };
-    });
+    // Convert imported raw records to standard frontend Corrida objects (LGG) without fabricated defaults
+    const standardRows = normalizeImportedLggRows(rows, 1);
 
     onImport(standardRows, targetCreateNewWithName !== undefined ? targetCreateNewWithName : (importDestination === 'new' ? excelTaladroFilter : undefined));
   };
@@ -1024,7 +786,7 @@ export default function ExcelImportModal({
               <div className="flex items-center gap-2">
                 {sheets.length > 1 && (
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Hoja:</span>
+                    <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Hoja:</span>
                     <select
                       value={selectedSheet}
                       onChange={(e) => {
@@ -1099,7 +861,7 @@ export default function ExcelImportModal({
                         />
                         <span>Seleccionar Todos ({summary.uniqueTaladros.length} taladros)</span>
                       </label>
-                      <span className="text-slate-400 text-[11px]">
+                      <span className="text-slate-400 text-xs">
                         Taladro Activo: <strong className="text-cyan-400">{activeTaladroName}</strong>
                       </span>
                     </div>
@@ -1126,13 +888,13 @@ export default function ExcelImportModal({
                               />
                               <div className="min-w-0">
                                 <span className="font-bold text-slate-200 block truncate">{excelName}</span>
-                                <span className="text-[10px] text-slate-500 font-semibold">{rowCount} corridas en Excel</span>
+                                <span className="text-xs text-slate-500 font-semibold">{rowCount} corridas en Excel</span>
                               </div>
                             </div>
 
                             <div className="flex items-center gap-3 w-full sm:w-auto">
                               <div className="flex items-center gap-1.5 flex-1 sm:w-56">
-                                <span className="text-[10px] text-slate-400 font-bold uppercase shrink-0">BD:</span>
+                                <span className="text-xs text-slate-400 font-bold uppercase shrink-0">BD:</span>
                                 <input
                                   type="text"
                                   value={config.targetName}
@@ -1149,7 +911,7 @@ export default function ExcelImportModal({
                                 />
                               </div>
 
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase border shrink-0 ${status.bg}`}>
+                              <span className={`px-2 py-0.5 rounded text-xs font-extrabold uppercase border shrink-0 ${status.bg}`}>
                                 {status.text}
                               </span>
                             </div>
@@ -1164,7 +926,7 @@ export default function ExcelImportModal({
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Select Taladro from Excel */}
                     <div className="space-y-2">
-                      <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                      <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
                         Seleccionar Taladro del Excel a extraer:
                       </label>
                       <select
@@ -1261,10 +1023,10 @@ export default function ExcelImportModal({
                         <div className="flex items-center gap-1.5">
                           <span className="font-bold text-slate-200 truncate">{field.label}</span>
                           {field.required && (
-                            <span className="text-[10px] text-red-500 font-bold bg-red-500/10 px-1 py-0.2 rounded">REQUERIDO</span>
+                            <span className="text-xs text-red-500 font-bold bg-red-500/10 px-1 py-0.2 rounded">REQUERIDO</span>
                           )}
                         </div>
-                        <span className="text-[10px] text-slate-500 block truncate">Campo BD: {field.key}</span>
+                        <span className="text-xs text-slate-500 block truncate">Campo BD: {field.key}</span>
                       </div>
 
                       <select
@@ -1299,7 +1061,7 @@ export default function ExcelImportModal({
                   <Check size={14} className="text-emerald-400" />
                   <span>3. Vista Previa de Datos Importados (Primeras 5 filas)</span>
                 </span>
-                <span className="text-[10px] text-slate-500 font-semibold italic">Mapeado en tiempo real</span>
+                <span className="text-xs text-slate-500 font-semibold italic">Mapeado en tiempo real</span>
               </div>
 
               <InfoBanner
@@ -1308,7 +1070,7 @@ export default function ExcelImportModal({
               />
 
               <div className="overflow-x-auto border border-navy-850 rounded-xl bg-navy-950/45">
-                <table className="w-full border-collapse text-left text-[11px]">
+                <table className="w-full border-collapse text-left text-xs">
                   <thead>
                     <tr className="bg-navy-900 text-slate-400 uppercase tracking-wide border-b border-navy-800">
                       <th className="py-2 px-3">Fila</th>
@@ -1479,14 +1241,14 @@ export default function ExcelImportModal({
                       <AlertTriangle size={14} />
                       <span>Campos sin Mapear Detectados</span>
                     </div>
-                    <p className="text-[11px] text-slate-400 leading-relaxed">
+                    <p className="text-xs text-slate-400 leading-relaxed">
                       Los siguientes parámetros se importarán con sus valores por defecto (vacíos) porque no están asociados a ninguna columna del Excel. Por favor, asegúrate de que no existan en el archivo o de que no sean necesarios:
                     </p>
                     <div className="flex flex-wrap gap-2 pt-1">
                       {missingFieldsToWarn.map(fieldName => (
                         <span
                           key={fieldName}
-                          className="px-2.5 py-1 bg-red-500/10 border border-red-500/25 text-red-400 rounded-lg text-[10px] font-extrabold uppercase tracking-wide shadow-sm"
+                          className="px-2.5 py-1 bg-red-500/10 border border-red-500/25 text-red-400 rounded-lg text-xs font-extrabold uppercase tracking-wide shadow-sm"
                         >
                           {fieldName}
                         </span>
@@ -1502,7 +1264,7 @@ export default function ExcelImportModal({
                       <RefreshCw size={14} className="animate-spin duration-1000" />
                       <span>Advertencia de Rendimiento (Alta Densidad)</span>
                     </div>
-                    <p className="text-[11px] text-slate-400 leading-relaxed">
+                    <p className="text-xs text-slate-400 leading-relaxed">
                       Vas a inyectar <span className="text-amber-400 font-bold">{pendingRows.length} corridas</span> directamente en el navegador. Las validaciones de consistencia física QA/QC y el motor RMR76/89 se ejecutarán de forma local en tiempo real, lo que podría generar una breve demora de procesamiento en equipos menos potentes.
                     </p>
                   </div>
@@ -1544,7 +1306,7 @@ export default function ExcelImportModal({
                   onClick={() => setShowWarningOverlay(false)}
                   className="flex-1 bg-navy-950 hover:bg-navy-900 border border-navy-800 hover:border-navy-750 text-slate-300 py-2.5 rounded-lg text-xs font-bold transition-all active:scale-95"
                 >
-                  Cancelar e Ir a Mapeo
+                  Volver a Columnas
                 </button>
                 <button
                   onClick={() => {
@@ -1579,11 +1341,11 @@ export default function ExcelImportModal({
               {/* Highlights grid */}
               <div className="grid grid-cols-2 gap-3 shrink-0">
                 <div className="bg-navy-950/60 border border-navy-800 p-3 rounded-xl text-center">
-                  <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider block">Taladros a Procesar</span>
+                  <span className="text-xs text-slate-400 uppercase font-bold tracking-wider block">Taladros a Procesar</span>
                   <span className="text-lg font-black text-cyan-400">{importSummaryDetails.taladrosCount}</span>
                 </div>
                 <div className="bg-navy-950/60 border border-navy-800 p-3 rounded-xl text-center">
-                  <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider block">Total Registros / Corridas</span>
+                  <span className="text-xs text-slate-400 uppercase font-bold tracking-wider block">Total Registros / Corridas</span>
                   <span className="text-lg font-black text-emerald-400">{importSummaryDetails.rowsCount}</span>
                 </div>
               </div>
@@ -1600,11 +1362,11 @@ export default function ExcelImportModal({
                       <div className="flex flex-col">
                         <span className="font-bold text-slate-200">{item.targetName}</span>
                         {item.excelName && item.excelName !== item.targetName && (
-                          <span className="text-[10px] text-slate-400">Orig: {item.excelName}</span>
+                          <span className="text-xs text-slate-400">Orig: {item.excelName}</span>
                         )}
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${item.isNew ? 'bg-cyan-500/10 border border-cyan-500/30 text-cyan-400' : 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400'}`}>
+                        <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${item.isNew ? 'bg-cyan-500/10 border border-cyan-500/30 text-cyan-400' : 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400'}`}>
                           {item.isNew ? 'Nuevo Sondaje' : 'Actualiza Activo'}
                         </span>
                         <span className="font-extrabold text-slate-300">{item.rows} filas</span>
@@ -1620,7 +1382,7 @@ export default function ExcelImportModal({
                   onClick={() => setShowConfirmOverlay(false)}
                   className="flex-1 bg-navy-950 hover:bg-navy-900 border border-navy-800 text-slate-300 py-2.5 rounded-lg text-xs font-bold transition-all active:scale-95"
                 >
-                  Cancelar / Revisar Mapeo
+                  Volver a Columnas
                 </button>
                 <button
                   onClick={executeFinalImport}
@@ -1654,7 +1416,7 @@ export default function ExcelImportModal({
                 {importSummaryDetails.details.map((item, idx) => (
                   <div key={idx} className="py-2 flex items-center justify-between">
                     <span className="font-bold text-slate-200">{item.targetName}</span>
-                    <span className="text-[11px] text-emerald-400 font-extrabold">{item.rows} registros ✔</span>
+                    <span className="text-xs text-emerald-400 font-extrabold">{item.rows} registros</span>
                   </div>
                 ))}
               </div>

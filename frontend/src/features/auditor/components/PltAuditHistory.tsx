@@ -35,7 +35,7 @@ export default function PltAuditHistory({
                 {history.length > 0 && (
                     <button
                         onClick={onClearHistory}
-                        className="text-[11px] text-red-400 hover:text-red-300 flex items-center gap-1 hover:underline"
+                        className="text-xs text-red-400 hover:text-red-300 flex items-center gap-1 hover:underline"
                     >
                         <Trash2 size={12} />
                         <span>Limpiar historial</span>
@@ -65,10 +65,10 @@ export default function PltAuditHistory({
                                         {audit.nombre_archivo}
                                     </span>
                                 </div>
-                                <div className="text-[10px] text-slate-500 mb-2">
+                                <div className="text-xs text-slate-500 mb-2">
                                     {audit.fecha_auditoria}
                                 </div>
-                                <div className="flex items-center justify-between text-[11px] pt-1 border-t border-navy-850">
+                                <div className="flex items-center justify-between text-xs pt-1 border-t border-navy-850">
                                     <span className="font-bold text-slate-300">
                                         {audit.total_registros?.toLocaleString()} regs
                                     </span>

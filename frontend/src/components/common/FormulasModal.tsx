@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Calculator, ShieldAlert, BookOpen, AlertCircle } from 'lucide-react';
+import { X, Calculator, ShieldAlert, BookOpen, AlertCircle, Ruler, ShieldCheck, Layers, Info } from 'lucide-react';
 
 interface FormulasModalProps {
   isOpen: boolean;
@@ -20,71 +20,61 @@ export default function FormulasModal({ isOpen, onClose }: FormulasModalProps) {
   const formulas = [
     {
       t: "1. Perforación (Perf.)",
-      bg: "#1a2040",
-      bc: "#3b5298",
+      cardClass: "bg-blue-500/10 border-blue-500/40",
       f: "Perf. = A − De",
       n: "Longitud total perforada en el tramo."
     },
     {
       t: "2. QA/QC — Perf./LR",
-      bg: "#1e1e0a",
-      bc: "#92750a",
+      cardClass: "bg-yellow-500/10 border-yellow-500/40",
       f: '=SI(LR > Perf.; "CHECK"; "")',
-      n: "Si Long. Recuperada supera la Perforación → muestra ⚠ CHECK. Condición: LR no puede ser mayor que Perf."
+      n: "Si Long. Recuperada supera la Perforación → muestra alerta CHECK. Condición: LR no puede ser mayor que Perf."
     },
     {
-      t: "3. ∑ Frag\'s < 10 cm — CALCULADO",
-      bg: "#1e0f2a",
-      bc: "#7c3aed",
-      f: "Frag\'s<10 = LR − Frag\'s≥10 − LRF",
+      t: "3. ∑ Frag's < 10 cm — CALCULADO",
+      cardClass: "bg-purple-500/10 border-purple-500/40",
+      f: "Frag's<10 = LR − Frag's≥10 − LRF",
       n: "Fragmentos de testigo que NO aportan al RQD. Se calcula automáticamente como el residuo entre LR y las otras dos medidas."
     },
     {
-      t: "4. ∑ RQD+LRF+∑ Frag\'s<10 cm",
-      bg: "#0a1e20",
-      bc: "#0e7490",
+      t: "4. ∑ RQD+LRF+∑ Frag's<10 cm",
+      cardClass: "bg-cyan-500/10 border-cyan-500/40",
       f: 'SI(O([Frag≥10]="";[LRF]="";[Frag<10]="");"";[Frag≥10]+[LRF]+[Frag<10])',
-      n: "Si alguno de los tres campos está vacío → vacío. Resultado = ∑ RQD + LRF + Frag\'s<10 cm. Debe ser IGUAL a LR."
+      n: "Si alguno de los tres campos está vacío → vacío. Resultado = ∑ RQD + LRF + Frag's<10 cm. Debe ser IGUAL a LR."
     },
     {
       t: "5. QA/QC — LR/(RQD+LRF)",
-      bg: "#1e1400",
-      bc: "#92400e",
+      cardClass: "bg-amber-500/10 border-amber-500/40",
       f: 'SI([LR]=""; ""; SI([∑RQD+LRF+Frag<10] ≤ [Perf.]; ""; "CHECK"))',
-      n: "Si la suma reconstruida del testigo (∑ RQD + LRF + Frag<10) supera la longitud perforada → muestra ⚠ CHECK. Si LR está vacío → vacío. No hay valor numérico: es solo una alerta de validación."
+      n: "Si la suma reconstruida del testigo (∑ RQD + LRF + Frag<10) supera la longitud perforada → muestra alerta CHECK. Si LR está vacío → vacío. No hay valor numérico: es solo una alerta de validación."
     },
     {
       t: "6. RQD% — Rock Quality Designation",
-      bg: "#0a1f0f",
-      bc: "#166534",
+      cardClass: "bg-emerald-500/10 border-emerald-500/40",
       f: "RQD% = (Frag≥10 ÷ LR) × 100",
       n: "Porcentaje de la longitud recuperada compuesto por fragmentos ≥10 cm. Si LR = 0, RQD% = 0."
     },
     {
       t: "7. Clasificación RQD",
-      bg: "#0f1f0f",
-      bc: "#15803d",
+      cardClass: "bg-green-500/10 border-green-500/40",
       f: "≥90% → Excelente  |  ≥75% → Buena  |  ≥50% → Regular  |  ≥25% → Mala  |  <25% → Muy mala",
       n: "Clasificación cualitativa de la calidad de la roca según el valor de RQD%."
     },
     {
       t: "8. N° Fracturas mecánicas — DATO DE ENTRADA",
-      bg: "#1a2040",
-      bc: "#3b5298",
+      cardClass: "bg-indigo-500/10 border-indigo-500/40",
       f: "INPUT — digitado por el usuario durante el logueo",
       n: "Número de fracturas mecánicas (inducidas por la perforación). Campo de entrada libre."
     },
     {
       t: "9. FRF — Frecuencia de Roca Fracturada",
-      bg: "#1e1800",
-      bc: "#92750a",
+      cardClass: "bg-amber-500/10 border-amber-500/40",
       f: "FRF = PISO( REDOND(LRF×100) ÷ 5 ) + 1   (si LRF > 0, sino FRF = 0)",
       n: "Equivale a REDONDEAR.MAS(COCIENTE(LRF×100; 5)+1; 0) en Excel. Ej: LRF=0.40 m → PISO(40/5)+1 = 8+1 = 9."
     },
     {
       t: "10. N° de Frac. Naturales — DATO DE ENTRADA",
-      bg: "#0a1f0f",
-      bc: "#166534",
+      cardClass: "bg-emerald-500/10 border-emerald-500/40",
       f: "INPUT — digitado por el usuario durante el logueo",
       n: "Número de fracturas naturales contadas en el testigo. Campo de entrada libre."
     }
@@ -225,24 +215,24 @@ export default function FormulasModal({ isOpen, onClose }: FormulasModalProps) {
           {/* FÓRMULAS */}
           {activeTab === 'formulas' && (
             <div className="space-y-6">
-              <h3 className="text-xs font-black text-blue-500 dark:text-cyan-400 uppercase tracking-widest border-b border-navy-800 pb-2">
-                📐 Fórmulas — Logueo General
+              <h3 className="text-xs font-black text-blue-500 dark:text-cyan-400 uppercase tracking-widest border-b border-navy-800 pb-2 flex items-center gap-2">
+                <Ruler size={15} className="shrink-0" />
+                <span>Fórmulas — Logueo General</span>
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {formulas.map(k => (
-                  <div 
-                    key={k.t} 
-                    style={{ background: k.bg, borderColor: k.bc }} 
-                    className="border-2 rounded-xl p-4 flex flex-col justify-between shadow-md text-slate-100"
+                  <div
+                    key={k.t}
+                    className={`border-2 rounded-xl p-4 flex flex-col justify-between shadow-sm text-slate-100 ${k.cardClass}`}
                   >
                     <div>
-                      <div className="fontWeight-700 text-xs font-bold text-slate-100 mb-2">{k.t}</div>
-                      <div className="bg-black/35 rounded px-3 py-2 font-mono text-xs font-bold text-yellow-300 mb-3 break-words">
+                      <div className="text-xs font-black text-slate-100 mb-2">{k.t}</div>
+                      <div className="bg-slate-900 text-amber-300 dark:bg-black/40 dark:text-yellow-300 rounded px-3 py-2 font-mono text-xs font-bold mb-3 break-words border border-slate-700/60 dark:border-white/10">
                         {k.f}
                       </div>
                     </div>
-                    <div className="text-[11px] text-slate-400 italic flex items-start gap-1">
-                      <span className="shrink-0 mt-0.5">ℹ</span>
+                    <div className="text-xs text-slate-300 flex items-start gap-1.5 font-medium">
+                      <Info size={14} className="shrink-0 mt-0.5 text-cyan-400" />
                       <span>{k.n}</span>
                     </div>
                   </div>
@@ -254,9 +244,12 @@ export default function FormulasModal({ isOpen, onClose }: FormulasModalProps) {
           {/* VALIDACIONES */}
           {activeTab === 'validation' && (
             <div className="space-y-6">
-              <h3 className="text-xs font-black text-red-500 dark:text-red-400 uppercase tracking-widest border-b border-navy-800 pb-2 flex justify-between">
-                <span>🛡 Reglas de Validación QA/QC Activas en el Sistema</span>
-                <span className="text-xxs text-slate-500 font-semibold lowercase">real-time engine</span>
+              <h3 className="text-xs font-black text-red-500 dark:text-red-400 uppercase tracking-widest border-b border-navy-800 pb-2 flex justify-between items-center">
+                <span className="inline-flex items-center gap-2">
+                  <ShieldCheck size={15} className="shrink-0" />
+                  <span>Reglas de Validación QA/QC Activas en el Sistema</span>
+                </span>
+                <span className="text-xs text-slate-500 font-semibold lowercase">real-time engine</span>
               </h3>
 
               <div className="space-y-6">
@@ -270,20 +263,20 @@ export default function FormulasModal({ isOpen, onClose }: FormulasModalProps) {
                         <div key={idx} className="flex flex-col sm:flex-row gap-3 py-2 border-b border-navy-900/60 last:border-b-0 text-xs">
                           <div className="flex items-center gap-2 shrink-0">
                             {rule.type === 'CRITICAL' ? (
-                              <span className="flex items-center gap-1 bg-red-950/60 border border-red-500/30 text-red-400 px-2 py-0.5 rounded font-black text-[10px]">
+                              <span className="flex items-center gap-1 bg-red-950/60 border border-red-500/30 text-red-400 px-2 py-0.5 rounded font-black text-xs">
                                 <AlertCircle size={10} className="text-red-400" />
                                 CRÍTICO
                               </span>
                             ) : (
-                              <span className="flex items-center gap-1 bg-amber-950/60 border border-amber-500/30 text-amber-400 px-2 py-0.5 rounded font-black text-[10px]">
+                              <span className="flex items-center gap-1 bg-amber-950/60 border border-amber-500/30 text-amber-400 px-2 py-0.5 rounded font-black text-xs">
                                 <AlertCircle size={10} className="text-amber-400" />
                                 AVISO
                               </span>
                             )}
                           </div>
                           <div className="flex-1 space-y-1">
-                            <div className="font-mono font-bold text-yellow-300/90 dark:text-cyan-400">{rule.expr}</div>
-                            <div className="text-slate-400 font-medium text-[11px] leading-relaxed">{rule.msg}</div>
+                            <div className="font-mono font-bold text-amber-700 dark:text-cyan-400">{rule.expr}</div>
+                            <div className="text-slate-300 dark:text-slate-400 font-medium text-xs leading-relaxed">{rule.msg}</div>
                           </div>
                         </div>
                       ))}
@@ -296,7 +289,7 @@ export default function FormulasModal({ isOpen, onClose }: FormulasModalProps) {
                   <h4 className="text-xs font-bold text-amber-500 dark:text-amber-400 uppercase tracking-wider border-b border-navy-850 pb-1.5">
                     Matriz de Compatibilidad: Resistencia vs Intemperismo
                   </h4>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-xs text-slate-500">
                     El sistema lanza advertencias si la meteorización no es físicamente compatible con la resistencia intacta medida de la roca.
                   </p>
                   <table className="w-full text-left border-collapse text-xs">
@@ -310,13 +303,13 @@ export default function FormulasModal({ isOpen, onClose }: FormulasModalProps) {
                       {compatibilityMatrix.map(m => (
                         <tr key={m.res} className="border-b border-navy-900 last:border-b-0 hover:bg-navy-900/10">
                           <td className="py-2.5 px-2 font-bold text-slate-200">
-                            <span className="bg-navy-900 px-2 py-0.5 rounded border border-navy-800 text-[11px] mr-1.5 font-bold text-cyan-400">{m.res}</span>
+                            <span className="bg-navy-900 px-2 py-0.5 rounded border border-navy-800 text-xs mr-1.5 font-bold text-cyan-400">{m.res}</span>
                             {m.name}
                           </td>
                           <td className="py-2.5 px-2">
                             <div className="flex flex-wrap gap-1">
                               {m.allowed.map(w => (
-                                <span key={w} className="bg-blue-600/5 dark:bg-cyan-500/5 text-blue-500 dark:text-cyan-400 px-2 py-0.5 rounded text-[10px] border border-blue-500/10 dark:border-cyan-500/10 font-semibold">
+                                <span key={w} className="bg-blue-600/5 dark:bg-cyan-500/5 text-blue-500 dark:text-cyan-400 px-2 py-0.5 rounded text-xs border border-blue-500/10 dark:border-cyan-500/10 font-semibold">
                                   {w}
                                 </span>
                               ))}
@@ -334,8 +327,9 @@ export default function FormulasModal({ isOpen, onClose }: FormulasModalProps) {
           {/* RMR TABLAS */}
           {activeTab === 'rmr' && (
             <div className="space-y-6">
-              <h3 className="text-xs font-black text-amber-500 dark:text-amber-400 uppercase tracking-widest border-b border-navy-800 pb-2">
-                🪨 Parámetros RMR76 / RMR89 — Rangos de Puntuación
+              <h3 className="text-xs font-black text-amber-500 dark:text-amber-400 uppercase tracking-widest border-b border-navy-800 pb-2 flex items-center gap-2">
+                <Layers size={15} className="shrink-0" />
+                <span>Parámetros RMR76 / RMR89 — Rangos de Puntuación</span>
               </h3>
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -446,11 +440,11 @@ export default function FormulasModal({ isOpen, onClose }: FormulasModalProps) {
                     </thead>
                     <tbody>
                       {[
-                        ["W1 (Fresca)", 9, 6],
-                        ["W2 (Ligeramente)", 7, 5],
-                        ["W3 (Moderado)", 5, 3],
-                        ["W4 (Altamente)", 3, 1],
-                        ["W5 (Completamente)", 1, 0]
+                        ["UWF (Fresca)", 5, 6],
+                        ["SWD (Ligeramente)", 4, 5],
+                        ["MWM (Moderado)", 3, 3],
+                        ["HWA (Altamente)", 1, 1],
+                        ["CWC / RS (Descompuesta)", 0, 0]
                       ].map(([k, q, ve]) => (
                         <tr key={k as string} className="border-b border-navy-900 hover:bg-navy-900/10">
                           <td className="py-1.5 px-2 text-slate-300 font-semibold">{k}</td>
@@ -477,11 +471,11 @@ export default function FormulasModal({ isOpen, onClose }: FormulasModalProps) {
                     </thead>
                     <tbody>
                       {[
-                        ["Seca", 10, 15],
-                        ["Húmeda", 7, 10],
-                        ["Mojada", 4, 7],
-                        ["Goteo", 4, 4],
-                        ["Flujo libre", 0, 0]
+                        ["CDC (Seca)", 10, 15],
+                        ["DPH (Húmeda)", 7, 10],
+                        ["WTM (Mojada)", 7, 7],
+                        ["DGE (Goteo)", 4, 4],
+                        ["FGF (Flujo libre)", 0, 0]
                       ].map(([k, q, ve]) => (
                         <tr key={k as string} className="border-b border-navy-900 hover:bg-navy-900/10">
                           <td className="py-1.5 px-2 text-slate-300 font-semibold">{k}</td>
@@ -518,7 +512,7 @@ export default function FormulasModal({ isOpen, onClose }: FormulasModalProps) {
                           <td className="py-1.5 px-2 text-slate-300 font-semibold">{k}</td>
                           <td className="py-1.5 px-2 text-center font-bold text-slate-400">{q}</td>
                           <td className="py-1.5 px-2">
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${col}`}>{ve}</span>
+                            <span className={`px-2 py-0.5 rounded text-xs font-bold ${col}`}>{ve}</span>
                           </td>
                         </tr>
                       ))}

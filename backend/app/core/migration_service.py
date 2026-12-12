@@ -4,7 +4,13 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func
 from fastapi import HTTPException
 from app import models
-from app.calculator import calculate_row_rmr, FILLING_CLASSES, _norm_code
+from app.calculator import calculate_row_rmr, resolve_filling_class, round_half_up
+from app.core.campana_service import (
+    current_calendar_year,
+    ensure_campana_in_db,
+    format_campana_name,
+)
+from app.core.projects import normalize_concrete_project
 
 class GemaMigrationEngine:
     def __init__(self, db: Session):
@@ -49,19 +55,16 @@ class GemaMigrationEngine:
         return None
 
     def resolve_campana(self, name_str: str) -> int:
-        clean_name = str(name_str).strip().upper()
-        if "CAMPAÑA" not in clean_name and len(clean_name) == 4:
-            clean_name = f"CAMPAÑA {clean_name}"
-        
-        if clean_name in self.campana_cache:
-            return self.campana_cache[clean_name]
-        
-        # Crear en caliente si no existe para evitar fallo de FK
-        nueva = models.Campaña(NombreCampaña=clean_name, FechaRegistro=datetime.datetime.now())
-        self.db.add(nueva)
-        self.db.flush()
-        self.campana_cache[clean_name] = nueva.CampañaID
-        return nueva.CampañaID
+        clean_name = format_campana_name(name_str)
+        cache_key = clean_name.strip().upper()
+        if cache_key in self.campana_cache:
+            return self.campana_cache[cache_key]
+
+        campana_row = ensure_campana_in_db(self.db, clean_name)
+        if campana_row.NombreCampaña:
+            self.campana_cache[campana_row.NombreCampaña.strip().upper()] = campana_row.CampañaID
+        self.campana_cache[cache_key] = campana_row.CampañaID
+        return campana_row.CampañaID
 
     def resolve_turno(self, code_str: str) -> int:
         """Resuelve dinámicamente el TurnoID a partir de cadenas del Excel o JSON."""
@@ -102,86 +105,95 @@ class GemaMigrationEngine:
         return self.estructura_cache.get(clean_code)
 
     def resolve_factor_k_and_id(self, l1: str, l2: str, l3: str):
-        """Busca dinámicamente en cat.FactorK_PLT la relación geotécnica y extrae el factor K."""
-        query = self.db.query(models.FactorK_PLT).filter(models.FactorK_PLT.Lito1 == l1)
-        if l2 and l2 != "-1":
-            query = query.filter(models.FactorK_PLT.Lito2 == l2)
-        else:
-            query = query.filter(models.FactorK_PLT.Lito2 == None)
-            
-        if l3 and l3 != "-1":
-            query = query.filter(models.FactorK_PLT.Lito3 == l3)
-        else:
-            query = query.filter(models.FactorK_PLT.Lito3 == None)
-            
-        res = query.first()
-        if res:
-            return res.FactorK_ID, float(res.FactorK)
-        return None, 10.0 # Default factor K = 10
+        """Busca dinámicamente en cat.FactorK_PLT con fallback (L1,L2,L3) -> (L1,L2,None) -> (L1,None,None)."""
+        clean = lambda v: str(v).strip() if v is not None and str(v).strip() not in ("", "-", "-1", "None") else None
+        c1, c2, c3 = clean(l1), clean(l2), clean(l3)
+        if not c1:
+            return None, 10.0
+
+        for k1, k2, k3 in ((c1, c2, c3), (c1, c2, None), (c1, None, None)):
+            query = self.db.query(models.FactorK_PLT).filter(models.FactorK_PLT.Lito1 == k1)
+            query = query.filter(models.FactorK_PLT.Lito2 == k2 if k2 is not None else models.FactorK_PLT.Lito2.is_(None))
+            query = query.filter(models.FactorK_PLT.Lito3 == k3 if k3 is not None else models.FactorK_PLT.Lito3.is_(None))
+            res = query.first()
+            if res:
+                return res.FactorK_ID, float(res.FactorK)
+        return None, 10.0  # Default factor K = 10
 
     def migrate_sondaje_collar(self, data: dict) -> int:
         """Migra la metadata y coordenadas del pozo a GEMA."""
         sondaje_code = str(data.get("name")).strip()
-        camp_id = self.resolve_campana(data.get("campana", "2020"))
+        camp_id = self.resolve_campana(data.get("campana") or str(current_calendar_year()))
         
         sondaje = self.db.query(models.Sondaje).filter_by(CodigoSondaje=sondaje_code).first()
 
         resolved_turno_id = self.resolve_turno(data.get("turno", "D"))
+        raw_proj = str(data.get("proyecto") or "").strip()
+        resolved_project = normalize_concrete_project(raw_proj) or raw_proj
         if not sondaje:
             # La tabla dbo.Sondajes de GEMA NO tiene SondajeID como IDENTITY:
             # el ID debe generarse explícitamente (MAX + 1), igual que el sistema
             # original de GEMA. (Evidencia: DDL real + error 515 en INSERT.)
             max_id = self.db.query(func.max(models.Sondaje.SondajeID)).scalar() or 0
+            incl_val = self.sanitize_val(data.get("inclinacion"))
             sondaje = models.Sondaje(
                 SondajeID=int(max_id) + 1,
                 CodigoSondaje=sondaje_code,
                 CampañaID=camp_id,
-                DiametroPerfora=data.get("diametro", "HQ"),
-                InclinacionTaladro=data.get("inclinacion", -60.0),
-                Proyecto=data.get("proyecto", "Proyecto A"),
-                Geotecnico=data.get("geologo", "RD/RB"),
+                DiametroPerfora=data.get("diametro") or "",
+                InclinacionTaladro=incl_val,
+                Proyecto=resolved_project,
+                Geotecnico=data.get("geologo") or "",
                 TurnoID=resolved_turno_id,
                 FechaRegistro=datetime.datetime.now()
             )
             self.db.add(sondaje)
             self.db.flush()
         else:
+            incl_val = self.sanitize_val(data.get("inclinacion"))
             sondaje.CampañaID = camp_id
-            sondaje.DiametroPerfora = data.get("diametro", "HQ")
-            sondaje.InclinacionTaladro = data.get("inclinacion", -60.0)
-            sondaje.Proyecto = data.get("proyecto", "Proyecto A")
-            sondaje.Geotecnico = data.get("geologo", "RD/RB")
+            sondaje.DiametroPerfora = data.get("diametro") or ""
+            sondaje.InclinacionTaladro = incl_val
+            sondaje.Proyecto = resolved_project
+            sondaje.Geotecnico = data.get("geologo") or ""
             sondaje.TurnoID = resolved_turno_id
 
-        # Guardar Collar (Oficial y Proyectado)
+        # Guardar Collar (Oficial y Proyectado — sin mutar 0.0 a fallback ni -1 a 0)
+        este_of = self.sanitize_val(data.get("collar_este"))
+        norte_of = self.sanitize_val(data.get("collar_norte"))
+        cota_of = self.sanitize_val(data.get("collar_cota"))
+        eoh_of = self.sanitize_val(data.get("prof_final_eoh"))
+        com_of = "" if data.get("comentarios") is None else str(data.get("comentarios"))
+        com_proy = "" if data.get("comentarios_proyectado") is None else str(data.get("comentarios_proyectado"))
+
         collar = self.db.query(models.Collar).filter_by(SondajeID=sondaje.SondajeID).first()
         if not collar:
             collar = models.Collar(
                 SondajeID=sondaje.SondajeID,
-                CoordenadaEste=self.sanitize_val(data.get("collar_este", 794000.0)) or 0.0,
-                CoordenadaNorte=self.sanitize_val(data.get("collar_norte", 8441000.0)) or 0.0,
-                Elevacion=self.sanitize_val(data.get("collar_cota", 4000.0)) or 0.0,
-                ProfundidadTotal=self.sanitize_val(data.get("prof_final_eoh", 100.0)) or 0.0,
-                Comentarios=data.get("comentarios", ""),
+                CoordenadaEste=este_of if este_of is not None else 0.0,
+                CoordenadaNorte=norte_of if norte_of is not None else 0.0,
+                Elevacion=cota_of if cota_of is not None else 0.0,
+                ProfundidadTotal=eoh_of if eoh_of is not None else 0.0,
+                Comentarios=com_of,
                 CoordenadaEsteProyectado=self.sanitize_val(data.get("collar_este_proyectado")),
                 CoordenadaNorteProyectado=self.sanitize_val(data.get("collar_norte_proyectado")),
                 ElevacionProyectado=self.sanitize_val(data.get("collar_cota_proyectado")),
                 ProfundidadTotalProyectada=self.sanitize_val(data.get("prof_final_eoh_proyectada")),
-                ComentariosProyectado=data.get("comentarios_proyectado", ""),
+                ComentariosProyectado=com_proy,
                 FechaRegistro=datetime.datetime.now()
             )
             self.db.add(collar)
         else:
-            collar.CoordenadaEste = self.sanitize_val(data.get("collar_este", 794000.0)) or 0.0
-            collar.CoordenadaNorte = self.sanitize_val(data.get("collar_norte", 8441000.0)) or 0.0
-            collar.Elevacion = self.sanitize_val(data.get("collar_cota", 4000.0)) or 0.0
-            collar.ProfundidadTotal = self.sanitize_val(data.get("prof_final_eoh", 100.0)) or 0.0
-            collar.Comentarios = data.get("comentarios", "")
+            collar.CoordenadaEste = este_of if este_of is not None else 0.0
+            collar.CoordenadaNorte = norte_of if norte_of is not None else 0.0
+            collar.Elevacion = cota_of if cota_of is not None else 0.0
+            collar.ProfundidadTotal = eoh_of if eoh_of is not None else 0.0
+            collar.Comentarios = com_of
             collar.CoordenadaEsteProyectado = self.sanitize_val(data.get("collar_este_proyectado"))
             collar.CoordenadaNorteProyectado = self.sanitize_val(data.get("collar_norte_proyectado"))
             collar.ElevacionProyectado = self.sanitize_val(data.get("collar_cota_proyectado"))
             collar.ProfundidadTotalProyectada = self.sanitize_val(data.get("prof_final_eoh_proyectada"))
-            collar.ComentariosProyectado = data.get("comentarios_proyectado", "")
+            collar.ComentariosProyectado = com_proy
         
         self.db.flush()
         return sondaje.SondajeID
@@ -201,6 +213,12 @@ class GemaMigrationEngine:
         used_ids = set()
 
         for s in surveys:
+            depth_v = self.sanitize_val(s.get("depth"))
+            dip_v = self.sanitize_val(s.get("dip"))
+            az_v = self.sanitize_val(s.get("azimuth"))
+            # Omitir filas completamente vacantes para no materializar fantasmas (0.0, 0.0, 0.0)
+            if depth_v is None and dip_v is None and az_v is None:
+                continue
             target = None
             sid = s.get("id")
             if sid and sid in existing:
@@ -209,9 +227,9 @@ class GemaMigrationEngine:
             if target is None:
                 target = models.Survey(SondajeID=sondaje_id, FechaRegistro=now)
                 self.db.add(target)
-            target.Profundidad = self.sanitize_val(s.get("depth")) or 0.0
-            target.Inclinacion = self.sanitize_val(s.get("dip")) or 0.0
-            target.Azimut = self.sanitize_val(s.get("azimuth")) or 0.0
+            target.Profundidad = depth_v if depth_v is not None else 0.0
+            target.Inclinacion = dip_v if dip_v is not None else 0.0
+            target.Azimut = az_v if az_v is not None else 0.0
 
         # DELETE selectivo: solo los que el usuario quitó de la lista
         for sid, s in existing.items():
@@ -219,13 +237,25 @@ class GemaMigrationEngine:
                 self.db.delete(s)
         self.db.flush()
 
-    def migrate_corridas_and_calculate_rmr(self, sondaje_id: int, campana_id: int, geotecnico_id: int, corridas: list):
+    def migrate_corridas_and_calculate_rmr(
+        self,
+        sondaje_id: int,
+        campana_id: int,
+        geotecnico_id: int,
+        corridas: list,
+        proyecto: str | None = None,
+    ):
         """Guarda las corridas en dbo.LogueoGeotecnicoGeneral y procesa Validación RMR.
 
         UPSERT (ya NO delete+insert): los registros existentes se ACTUALIZAN por id
         (fallback por intervalo de/a) preservando columnas que otros sistemas llenan;
         solo se eliminan los que el usuario quitó de la lista.
         """
+        resolved_project = normalize_concrete_project(proyecto) or (proyecto.strip() if proyecto else None)
+        if not resolved_project:
+            s_obj = self.db.query(models.Sondaje.Proyecto).filter_by(SondajeID=sondaje_id).first()
+            if s_obj and s_obj[0]:
+                resolved_project = normalize_concrete_project(s_obj[0]) or str(s_obj[0]).strip()
         now = datetime.datetime.now()
         existing = {
             l.LogueoGeneralID: l
@@ -279,9 +309,13 @@ class GemaMigrationEngine:
             tipo_est2_id = self.resolve_estructura(c.get("tipo_est2"))
 
             lrf_val = self.sanitize_val(c.get("lrf_m"))
-            frf_val = c.get("frf")
-            if frf_val is None or frf_val == 0:
-                frf_val = math.floor(round((lrf_val or 0.0) * 100) / 5) + 1 if (lrf_val and lrf_val > 0) else 0
+            raw_frf = self.sanitize_val(c.get("frf"), int)
+            if lrf_val is None:
+                frf_val = None
+            elif raw_frf is None or (raw_frf == 0 and lrf_val > 0):
+                frf_val = math.floor(round(lrf_val * 100) / 5) + 1 if lrf_val > 0 else 0
+            else:
+                frf_val = raw_frf
 
             # 1. Grabar / actualizar Logueo Geotécnico General (LGG)
             target.NumeroRegistro = int(c.get("corrida"))
@@ -290,6 +324,7 @@ class GemaMigrationEngine:
             target.LongitudRecuperada = self.sanitize_val(c.get("rec_m"))
             target.SumaFragmentos10cm = self.sanitize_val(c.get("rqd_m"))
             target.LongitudRocaFracturada = lrf_val
+            target.SmallFrag_m = self.sanitize_val(c.get("small_frag_m"))
             target.FRF = frf_val
             target.NumFracturasNaturales = self.sanitize_val(c.get("frac_nat"), int)
             target.Litologia1ID = l1_id
@@ -309,9 +344,12 @@ class GemaMigrationEngine:
             target.TipoRelleno2 = self.sanitize_val(c.get("relleno2"), str)
             target.EspesorRelleno = self.sanitize_val(c.get("espesor"))
             target.PresenciaAgua = self.sanitize_val(c.get("agua_obs"), str)
-            target.GeotecnicoID = geotecnico_id
-            target.Comentarios = c.get("comentarios", "")
-            target.CampañaID = campana_id
+            row_geo_id = self.resolve_geotecnico(c.get("geologo")) if (c.get("geologo") and str(c.get("geologo")).strip()) else geotecnico_id
+            row_camp_id = self.resolve_campana(c.get("campana")) if (c.get("campana") and str(c.get("campana")).strip()) else campana_id
+            target.GeotecnicoID = row_geo_id
+            target.Comentarios = "" if c.get("comentarios") is None else str(c.get("comentarios"))
+            target.Proyecto = resolved_project
+            target.CampañaID = row_camp_id
 
             # 2. Computar RMR dinámicamente usando el calculador
             corrida_num = int(c.get("corrida"))
@@ -323,12 +361,14 @@ class GemaMigrationEngine:
                 if v_rmr is None:
                     v_rmr = models.ValidacionRMR(
                         SondajeID=sondaje_id,
-                        CampañaID=campana_id,
+                        CampañaID=row_camp_id,
                         FechaRegistro=now,
                     )
                     self.db.add(v_rmr)
+                else:
+                    v_rmr.CampañaID = row_camp_id
                 v_rmr.FechaValidacion = datetime.date.today()
-                v_rmr.LogueadorID = geotecnico_id
+                v_rmr.LogueadorID = row_geo_id
                 v_rmr.NumeroCorrida = corrida_num
                 v_rmr.Litologia1ID = l1_id
                 v_rmr.Litologia2ID = l2_id
@@ -344,15 +384,15 @@ class GemaMigrationEngine:
                 v_rmr.FRF = rmr_res.get("frf")
                 v_rmr.FracturasNaturales = self.sanitize_val(c.get("frac_nat"), int)
                 v_rmr.TotalFracturas = rmr_res.get("total_frac")
-                v_rmr.FF_1m = round(rmr_res.get("total_frac") / max(0.01, rmr_res.get("perf")))  # Solo enteros (Reglas.md)
+                v_rmr.FF_1m = round_half_up(rmr_res.get("total_frac") / max(0.01, rmr_res.get("perf")))
                 v_rmr.Espaciamiento = rmr_res.get("spacing_mm")
                 v_rmr.Resistencia = self.sanitize_val(c.get("resistencia"), str)
                 v_rmr.TipoEstructura = self.sanitize_val(c.get("tipo_est1"), str)
                 v_rmr.Abertura = self.sanitize_val(c.get("abertura"))
                 v_rmr.Rugosidad = self.sanitize_val(c.get("rugosidad"), str)
                 v_rmr.Relleno = self.sanitize_val(c.get("relleno1"), str)
-                f_code = _norm_code(c.get("relleno1"))
-                v_rmr.ClasificacionRelleno = str(FILLING_CLASSES.get(f_code, 1)) if f_code and f_code != "-1" else None
+                f_cls = resolve_filling_class(c.get("relleno1"))
+                v_rmr.ClasificacionRelleno = str(f_cls) if f_cls is not None else None
                 v_rmr.Intemperismo = self.sanitize_val(c.get("intemperismo"), str)
                 v_rmr.JRC10 = self.sanitize_val(c.get("jrc10"))
                 v_rmr.EspesorRelleno = self.sanitize_val(c.get("espesor"))
@@ -386,7 +426,8 @@ class GemaMigrationEngine:
                 v_rmr.RMR89_Total = rmr_res.get("rmr_89")
                 v_rmr.RMR89_CalidadRoca = rmr_res.get("class_89")
 
-                v_rmr.LitologiaFinal = c.get("lito1", "LMT")
+                v_rmr.LitologiaFinal = c.get("lito1") or ""
+                v_rmr.Proyecto = resolved_project
             elif v_rmr is not None:
                 # La corrida quedó incompleta -> su fila de ValidacionRMR no debe existir
                 self.db.delete(v_rmr)
@@ -401,8 +442,20 @@ class GemaMigrationEngine:
 
         self.db.flush()
 
-    def migrate_discontinuidades(self, sondaje_id: int, campana_id: int, geotecnico_id: int, discontinuidades: list):
+    def migrate_discontinuidades(
+        self,
+        sondaje_id: int,
+        campana_id: int,
+        geotecnico_id: int,
+        discontinuidades: list,
+        proyecto: str | None = None,
+    ):
         """Guarda las estructuras puntuales en dbo.LogueoEstructural (UPSERT por id)."""
+        resolved_project = normalize_concrete_project(proyecto) or (proyecto.strip() if proyecto else None)
+        if not resolved_project:
+            s_obj = self.db.query(models.Sondaje.Proyecto).filter_by(SondajeID=sondaje_id).first()
+            if s_obj and s_obj[0]:
+                resolved_project = normalize_concrete_project(s_obj[0]) or str(s_obj[0]).strip()
         now = datetime.datetime.now()
         existing = {
             d.LogueoEstructuralID: d
@@ -428,9 +481,9 @@ class GemaMigrationEngine:
                 target = models.LogueoEstructural(SondajeID=sondaje_id, FechaRegistro=now)
                 self.db.add(target)
 
-            l1_id = self.resolve_lito(d.get("litologia"))
-            l2_id = self.resolve_lito(d.get("litologia2")) # Mapeado de litología secundaria
-            l3_id = self.resolve_lito(d.get("litologia3")) # Mapeado de litología terciaria
+            l1_id = self.resolve_lito(d.get("lito1") or d.get("litologia"))
+            l2_id = self.resolve_lito(d.get("lito2") if d.get("lito2") is not None else d.get("litologia2"))
+            l3_id = self.resolve_lito(d.get("lito3") if d.get("lito3") is not None else d.get("litologia3"))
             tipo_est_id = self.resolve_estructura(d.get("tipo_estructura"))
 
             target.IntervaloDe = de_val
@@ -455,8 +508,10 @@ class GemaMigrationEngine:
             target.DurezaParedEstructura = self.normalize_strength(d.get("dureza_pared"))
             target.PresenciaAgua = self.sanitize_val(d.get("agua"), str)
             target.GeotecnicoID = self.resolve_geotecnico(d.get("geotecnico"))
-            target.IntervaloComentario = d.get("comentario", "")
-            target.CampañaID = campana_id
+            target.IntervaloComentario = "" if d.get("comentario") is None else str(d.get("comentario"))
+            row_camp_id = self.resolve_campana(d.get("campana")) if (d.get("campana") and str(d.get("campana")).strip()) else campana_id
+            target.Proyecto = resolved_project
+            target.CampañaID = row_camp_id
 
         # DELETE selectivo: solo los que el usuario quitó de la lista
         for lid, d in existing.items():
@@ -480,21 +535,21 @@ class GemaMigrationEngine:
         }
         used_ids = set()
 
-        for plt in ensayos_plt:
+        for idx_plt, plt in enumerate(ensayos_plt):
             l1_str = plt.get("litologia_1")
-            l2_str = plt.get("litologia_2") if plt.get("litologia_2") != "-" else None
-            l3_str = plt.get("litologia_3") if plt.get("litologia_3") != "-" else None
-            
+            l2_str = plt.get("litologia_2") if plt.get("litologia_2") not in ("-", "-1", "") else None
+            l3_str = plt.get("litologia_3") if plt.get("litologia_3") not in ("-", "-1", "") else None
+
             l1_id = self.resolve_lito(l1_str)
             l2_id = self.resolve_lito(l2_str)
             l3_id = self.resolve_lito(l3_str)
-            
+
             # Recuperar factor K dinámicamente del catálogo de GEMA
             factor_k_id, _factor_k_val = self.resolve_factor_k_and_id(l1_str, l2_str, l3_str)
-            
-            # Conversión de mm a cm de diámetro antes de grabar
+
+            # Conversión de mm a cm de diámetro antes de grabar (preservando 0.0 vs None)
             d_mm_val = self.sanitize_val(plt.get("d_mm"), float)
-            d_cm_val = (d_mm_val / 10.0) if d_mm_val else None
+            d_cm_val = (d_mm_val / 10.0) if d_mm_val is not None else None
 
             # ── Resolver registro destino (UPDATE por id; sin id -> INSERT) ──
             target = None
@@ -510,27 +565,59 @@ class GemaMigrationEngine:
                 )
                 self.db.add(target)
 
-            target.CodigoMuestra = f"{plt.get('nro_muestra')}"  # Autogenerado de forma interna
+            nro_muestra_str = "" if plt.get("nro_muestra") is None else str(plt.get("nro_muestra")).strip()
+            nro_caja_val = self.sanitize_val(plt.get("nro_caja"), int)
+
+            fecha_ensayo = None
+            fecha_raw = str(plt.get("fecha") or "").strip()
+            if fecha_raw and fecha_raw != "-1":
+                try:
+                    fecha_ensayo = datetime.date.fromisoformat(fecha_raw[:10])
+                except ValueError:
+                    fecha_ensayo = None
+
+            def _resolve_cache(cache: dict, val) -> int | None:
+                key = str(val or "").strip().upper()
+                if not key or key in ("-1", "-1.0", "N/A", "NONE", "NULL"):
+                    return None
+                return cache.get(key)
+
+            verif_long = str(plt.get("verif_de_longitud") or "").strip()
+            valida_long = True if verif_long == "OK" else (False if verif_long == "Error" else None)
+
+            target.CodigoMuestra = (nro_muestra_str or f"M{idx_plt + 1}")[:20]
             target.CampañaID = campana_id
+            target.FechaEnsayo = fecha_ensayo
             target.LitologiaID_1 = l1_id
             target.LitologiaID_2 = l2_id
             target.LitologiaID_3 = l3_id
-            target.NroMuestra = plt.get("nro_muestra")
-            target.NroCaja = plt.get("nro_caja")
+            target.TipoEnsayoPLT_ID = _resolve_cache(self.ensayo_plt_cache, plt.get("tipo_de_ensayo"))
+            target.DiametroID = _resolve_cache(self.diametro_cache, plt.get("diametro_taladro_nominacion"))
+            target.TipoFracturaPLT_ID = _resolve_cache(self.fractura_plt_cache, plt.get("tipo_rotura_code"))
+            target.DireccionID = _resolve_cache(self.direccion_ruptura_cache, plt.get("direccion_rotura_code"))
+            target.ResistenciaISRM_ID = _resolve_cache(self.resistencia_isrm_cache, plt.get("isrm_indice_r"))
+            target.NroMuestra = nro_muestra_str[:8] if nro_muestra_str else None
+            target.NroCaja = str(nro_caja_val) if nro_caja_val is not None else None
+            target.CorridaDesde_m = self.sanitize_val(plt.get("corrida_desde"))
+            target.CorridaHasta_m = self.sanitize_val(plt.get("corrida_hasta"))
             target.From_m = self.sanitize_val(plt.get("from_m"))
             target.To_m = self.sanitize_val(plt.get("to_m"))
             target.LongCorrida_m = self.sanitize_val(plt.get("long_de_corrida_m"))
+            target.CoordenadaEste = self.sanitize_val(plt.get("este_m"))
+            target.CoordenadaNorte = self.sanitize_val(plt.get("norte_m"))
+            target.Elevacion = self.sanitize_val(plt.get("elevacion_msnm"))
             target.LongMuestra_mm = self.sanitize_val(plt.get("long_de_muestra_mm"))
             target.Espesor_D_cm = d_cm_val
+            target.MuestraValidaLong = valida_long
             target.FuerzaP_kN = self.sanitize_val(plt.get("p_instr_kn"))
             target.Is_MPa = self.sanitize_val(plt.get("is_mpa"))
             target.FactorCorr = self.sanitize_val(plt.get("fact_corr"))
             target.Is50_MPa = self.sanitize_val(plt.get("is_50_mpa"))
             target.UCS_MPa = self.sanitize_val(plt.get("ucs"))
             target.FactorK_ID = factor_k_id
-            target.TipoLitologico = plt.get("tipo_litologico")
-            target.EjecutadoPor = plt.get("ejecutadoPor")
-            target.Observaciones = plt.get("observaciones")
+            target.TipoLitologico = "" if plt.get("tipo_litologico") is None else str(plt.get("tipo_litologico"))
+            target.EjecutadoPor = "" if plt.get("ejecutadoPor") is None else str(plt.get("ejecutadoPor"))
+            target.Observaciones = "" if plt.get("observaciones") is None else str(plt.get("observaciones"))
 
         # DELETE selectivo: solo los ensayos que el usuario quitó de la lista
         for pid, p in existing.items():

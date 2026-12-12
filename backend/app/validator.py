@@ -13,120 +13,14 @@ import openpyxl
 from collections import defaultdict
 from typing import List, Dict, Any, Optional
 
-from app.core.rules import WEATHERING_COMPATIBILITY, MASTER_ERROR_RULES
-from app.core.report_config import CAMPOS_EXTRA_A_CAPTURAR
-from app.core.engine.models import Anomaly, Severity
-from app.core.engine.context import ValidationContext
-from app.core.engine.rules.common import (
-    safe_float, safe_int, safe_str, sanitize_val, get_canonical_value,
-    VALID_STRUCTURES, VALID_STRENGTHS, VALID_RUGOSITY, VALID_WEATHERING,
-    VALID_RELLENO, VALID_AGUA, VALID_FORMA, VALID_ORIENTACION, VALID_TURNOS
-)
-from app.core.engine.rules.lgg_rules import (
-    LGG_MandatoryFieldsRule, LGG_CatalogsAndFormatsRule, LGG_PhysicalAndGeometricRule,
-    LGG_FracturesAndFRFRule, LGG_GeomechanicalCompatibilityRule
-)
-from app.core.engine.rules.est_rules import (
-    Estructural_MandatoryFieldsRule, Estructural_GeometryAndAnglesRule,
-    Estructural_SpatialContainmentRule, Estructural_CrossCheckWithLGGRule
-)
-from app.core.engine.rules.rmr_rules import (
-    RMR_MandatoryFieldsRule, RMR_CrossCheckWithLGGRule, RMR_FormulasAndRatingsRule
-)
-from app.core.engine.rules.eoh_rules import CrossModule_EOHRule
+from app.core.engine.rules.common import safe_float, safe_int, safe_str  # safe_* re-exported for app.routers.auditoria
 
 from app.core.adapters.excel import (
-    LGG_PATTERNS, EST_PATTERNS, RMR_PATTERNS, COLLAR_PATTERNS, SURVEY_PATTERNS,
-    FALLBACK_LGG_MAP, FALLBACK_LGG_MAP_2026, FALLBACK_EST_MAP, FALLBACK_EST_MAP_2026, FALLBACK_RMR_MAP,
-    normalize_text, get_sheet_safe, find_header_row_and_mapping, get_row_dict,
-    FaltantesCollector, capturar_faltantes_extra, find_rmr_sheet_name,
+    LGG_PATTERNS, EST_PATTERNS,
+    get_sheet_safe, find_header_row_and_mapping,
+    FaltantesCollector, find_rmr_sheet_name,
     read_lgg_sheet, read_est_sheet, read_rmr_sheet, read_collar_sheet, read_survey_sheet
 )
-
-
-def validate_row_qaqc(data: Dict[str, Any]) -> List[Dict[str, str]]:
-    """Ejecuta todos los controles de calidad geomecánicos QA/QC en una corrida de LGG en caliente."""
-    alerts = []
-    try:
-        de = float(data.get("de", 0.0))
-        a = float(data.get("a", 0.0))
-        perf = round(a - de, 2)
-        
-        rec_val = float(data.get("rec_m", 0.0))
-        rec_m = 0.0 if rec_val < 0 else rec_val
-        rqd_val = float(data.get("rqd_m", 0.0))
-        rqd_m = 0.0 if rqd_val < 0 else rqd_val
-        lrf_val = float(data.get("lrf_m", 0.0))
-        lrf_m = 0.0 if lrf_val < 0 else lrf_val
-        small_val = float(data.get("small_frag_m", 0.0))
-        small_frag_m = 0.0 if small_val < 0 else small_val
-        
-        fn_val = int(data.get("frac_nat", 0))
-        frac_nat = 0 if fn_val < 0 else fn_val
-        b30_val = int(data.get("frac_buz30", 0))
-        buz30 = 0 if b30_val < 0 else b30_val
-        buz60_val = int(data.get("frac_buz60", 0))
-        buz60 = 0 if buz60_val < 0 else buz60_val
-        buz90_val = int(data.get("frac_buz90", 0))
-        buz90 = 0 if buz90_val < 0 else buz90_val
-        
-        resistencia = data.get("resistencia", "R4")
-        weathering = data.get("intemperismo", "UWF")
-        aperture = float(data.get("abertura", 0.0))
-        thickness = float(data.get("espesor", 0.0))
-        tipo_est1 = data.get("tipo_est1", "JN")
-        tipo_est2 = data.get("tipo_est2", "")
-
-        if perf <= 0:
-            alerts.append({"type": "CRITICAL", "field": "a", "message": f"Profundidad final ({a}m) debe ser mayor a la inicial ({de}m)."})
-        elif perf > 1.6:
-            alerts.append({"type": "CRITICAL", "field": "a", "message": f"La longitud de corrida ({perf}m) excede el límite máximo de perforación de 1.6m."})
-        
-        if rec_m > perf:
-            alerts.append({"type": "CRITICAL", "field": "rec_m", "message": f"Longitud recuperada ({rec_m}m) es físicamente mayor que la perforada ({perf}m)."})
-        
-        if rqd_m > rec_m:
-            alerts.append({"type": "CRITICAL", "field": "rqd_m", "message": f"El metraje de RQD ({rqd_m}m) no puede ser mayor que la longitud recuperada ({rec_m}m)."})
-        
-        if lrf_m > rec_m:
-            alerts.append({"type": "CRITICAL", "field": "lrf_m", "message": f"La longitud de roca fracturada LRF ({lrf_m}m) no puede ser mayor que la longitud recuperada ({rec_m}m)."})
-            
-        sum_frags = round(rqd_m + lrf_m + small_frag_m, 2)
-        if sum_frags > perf:
-            alerts.append({"type": "CRITICAL", "field": "rqd_m", "message": f"La suma de fragmentos físicos ({sum_frags}m) supera el avance total de la corrida ({perf}m)."})
-            
-        sum_bins = buz30 + buz60 + buz90
-        if sum_bins != frac_nat:
-            alerts.append({"type": "WARNING", "field": "frac_nat", "message": f"La suma de fracturas naturales clasificadas por buzamiento ({sum_bins}) no coincide con el conteo general ({frac_nat})."})
-            
-        exceptions = {"F", "RF", "VN", "SZ", "F+10", "BED"}
-        if thickness > aperture and (tipo_est1 not in exceptions and tipo_est2 not in exceptions):
-            alerts.append({"type": "CRITICAL", "field": "espesor", "message": f"El espesor de relleno ({thickness}mm) no puede ser mayor que la abertura de junta ({aperture}mm) excepto en estructuras F, RF, VN, SZ, F+10 o BED."})
-
-        if thickness > 0 and aperture <= 0:
-            alerts.append({"type": "WARNING", "field": "abertura", "message": f"Se ha registrado un espesor de relleno de {thickness}mm, pero la abertura de junta es 0mm."})
-        elif thickness == 0 and aperture > 0:
-            alerts.append({"type": "WARNING", "field": "espesor", "message": f"La abertura de junta es {aperture}mm, pero no se ha registrado espesor de relleno."})
-            
-        valid_weatherings = WEATHERING_COMPATIBILITY.get(resistencia)
-        if valid_weatherings and weathering not in valid_weatherings:
-            alerts.append({"type": "WARNING", "field": "intemperismo", "message": f"Incompatibilidad geológica: Roca con resistencia {resistencia} no puede registrar intemperismo {weathering}. Permitidos: {', '.join(valid_weatherings)}."})
-
-        # R141: Incompatibilidad geomecánica en RQD
-        if rqd_m > 0.001:
-            res_str = str(resistencia).upper().strip()
-            wth_str = str(weathering).upper().strip()
-            is_w = res_str in ("R0", "R1")
-            is_m = wth_str in ("HWA", "CWC", "RS")
-            if is_w and is_m:
-                alerts.append({"type": "WARNING", "field": "rqd_m", "message": f"Incompatibilidad geomecánica en RQD: Tramos con baja resistencia ('{res_str}') y meteorización intensa ('{wth_str}') no deben aportar al cómputo de RQD por desmoronamiento y falta de competencia estructural (se registró RQD={rqd_m}m)."})
-            elif is_w:
-                alerts.append({"type": "WARNING", "field": "rqd_m", "message": f"Incompatibilidad geomecánica en RQD: Tramos con resistencia '{res_str}' (<= 5 MPa) no deben aportar al cómputo de RQD por tratarse de roca extremadamente blanda (se registró RQD={rqd_m}m)."})
-            elif is_m:
-                alerts.append({"type": "WARNING", "field": "rqd_m", "message": f"Incompatibilidad geomecánica en RQD: Tramos con grado de meteorización IV o superior ('{wth_str}') deben ser excluidos del cómputo de RQD por desmoronamiento o descomposición (se registró RQD={rqd_m}m)."})
-    except Exception as e:
-        alerts.append({"type": "CRITICAL", "field": "global", "message": f"Error al procesar reglas de consistencia: {str(e)}"})
-    return alerts
 
 
 def validate_lgg_sheet_data(
@@ -138,69 +32,44 @@ def validate_lgg_sheet_data(
     collector: Optional[FaltantesCollector] = None,
     filas_por_campana: Optional[dict] = None,
     filas_por_geotecnico: Optional[dict] = None,
-    max_lgg: Optional[dict] = None
+    max_lgg: Optional[dict] = None,
+    default_proyecto: str = "",
 ):
-    """
-    Escanea la hoja LGG mediante el adaptador y evalúa las reglas desacopladas de app.core.engine.rules.lgg_rules.
-    """
+    """Escanea la hoja LGG mediante el adaptador Excel y evalúa las reglas SSOT (02_01)."""
+    from app.validation.adapters.excel_adapter import evaluate_excel_lgg_runs
+
     total_lgg_filas, lgg_runs, lgg_runs_by_taladro, max_lgg, l_map = read_lgg_sheet(
         ws_lgg, is_2026, resumen_celdas, collector=collector,
         filas_por_campana=filas_por_campana, filas_por_geotecnico=filas_por_geotecnico, max_lgg=max_lgg
     )
 
-    ctx = ValidationContext(
-        lgg_runs=lgg_runs,
-        lgg_by_taladro=lgg_runs_by_taladro,
-        is_2026=is_2026,
-        metadata={"lgg_columns": set(l_map.keys()), "skip_lgg_max_advance": True}
+    ssot_incidencias, rows_with_alert = evaluate_excel_lgg_runs(
+        lgg_runs_by_taladro, l_map=l_map, default_proyecto=default_proyecto
     )
 
-    rows_with_alert = set()
-    lgg_rules = [
-        LGG_MandatoryFieldsRule(),
-        LGG_CatalogsAndFormatsRule(),
-        LGG_PhysicalAndGeometricRule(),
-        LGG_FracturesAndFRFRule(),
-        LGG_GeomechanicalCompatibilityRule()
-    ]
+    for back in ssot_incidencias:
+        incidencias.append(back)
+        sev_val = back.get("tipo_incidencia")
+        celda_padre = back.get("celda_padre", "")
+        if sev_val == "VACIO":
+            l_counters["total_vacios"] += 1
+            if celda_padre in resumen_celdas:
+                resumen_celdas[celda_padre]["vacios"] += 1
+        elif sev_val == "SIN_INFORMACION":
+            l_counters["total_sin_informacion"] += 1
+            if celda_padre in resumen_celdas:
+                resumen_celdas[celda_padre].setdefault("sin_informacion", 0)
+                resumen_celdas[celda_padre]["sin_informacion"] += 1
+        elif sev_val == "ADVERTENCIA":
+            l_counters["total_advertencias"] += 1
+            if celda_padre in resumen_celdas:
+                resumen_celdas[celda_padre]["advertencias"] += 1
+        elif sev_val == "ALERTA":
+            l_counters["total_alertas"] += 1
+            if celda_padre in resumen_celdas:
+                resumen_celdas[celda_padre]["alertas"] += 1
 
-    for rule in lgg_rules:
-        for anom in rule.evaluate(ctx):
-            incidencias.append({
-                "fila_excel": anom.row_excel,
-                "celda_padre": anom.celda_padre,
-                "celda_hija": anom.celda_hija,
-                "columna": anom.columna,
-                "valor_actual": anom.valor_actual,
-                "tipo_incidencia": anom.severity.value,
-                "mensaje": anom.mensaje,
-                "campania": safe_str(anom.campania) or "N/A",
-                "geotecnico": safe_str(anom.geotecnico) or "N/A",
-                "sector_geotecnico": safe_str(anom.sector_geotecnico) or "N/A",
-                "modulo": anom.modulo
-            })
-            sev_val = anom.severity.value
-            if sev_val == "VACIO":
-                l_counters["total_vacios"] += 1
-                if anom.celda_padre in resumen_celdas:
-                    resumen_celdas[anom.celda_padre]["vacios"] += 1
-            elif sev_val == "SIN_INFORMACION":
-                l_counters["total_sin_informacion"] += 1
-                if anom.celda_padre in resumen_celdas:
-                    resumen_celdas[anom.celda_padre].setdefault("sin_informacion", 0)
-                    resumen_celdas[anom.celda_padre]["sin_informacion"] += 1
-            elif sev_val == "ADVERTENCIA":
-                l_counters["total_advertencias"] += 1
-                if anom.celda_padre in resumen_celdas:
-                    resumen_celdas[anom.celda_padre]["advertencias"] += 1
-            elif sev_val == "ALERTA":
-                l_counters["total_alertas"] += 1
-                if anom.celda_padre in resumen_celdas:
-                    resumen_celdas[anom.celda_padre]["alertas"] += 1
-                if anom.row_excel > 0:
-                    rows_with_alert.add(anom.row_excel)
-
-    l_counters["total_ok"] += (total_lgg_filas - len(rows_with_alert))
+    l_counters["total_ok"] += max(0, total_lgg_filas - len(rows_with_alert))
 
     unique_lgg_runs = new_sequence()
     for run in lgg_runs:
@@ -238,69 +107,48 @@ def validate_est_sheet_data(
     incidencias: list,
     e_counters: dict,
     collector: Optional[FaltantesCollector] = None,
-    max_est: Optional[dict] = None
+    max_est: Optional[dict] = None,
+    default_proyecto: str = "",
+    est_by_taladro_out: Optional[dict] = None,
 ):
     """
-    Escanea la hoja Estructural mediante el adaptador y evalúa las reglas desacopladas de app.core.engine.rules.est_rules.
+    Escanea la hoja Estructural mediante el adaptador Excel y evalúa las reglas SSOT (03_01).
     """
+    from app.validation.adapters.excel_adapter import evaluate_excel_est_structures
+
     total_est_filas, est_structures, est_by_taladro, max_est, e_map = read_est_sheet(
         ws_est, is_2026, resumen_celdas, collector=collector, max_est=max_est
     )
+    if est_by_taladro_out is not None:
+        est_by_taladro_out.update(est_by_taladro)
 
-    ctx = ValidationContext(
-        lgg_runs=lgg_runs,
-        lgg_by_taladro=lgg_runs_by_taladro,
-        est_structures=est_structures,
-        est_by_taladro=est_by_taladro,
-        is_2026=is_2026,
-        metadata={"est_columns": set(e_map.keys()), "max_lgg": max_lgg}
+    ssot_incidencias, rows_with_alert = evaluate_excel_est_structures(
+        est_by_taladro, lgg_runs_by_taladro, default_proyecto=default_proyecto
     )
 
-    rows_with_alert = set()
-    est_rules = [
-        Estructural_MandatoryFieldsRule(),
-        Estructural_GeometryAndAnglesRule(),
-        Estructural_SpatialContainmentRule(),
-        Estructural_CrossCheckWithLGGRule()
-    ]
+    for back in ssot_incidencias:
+        incidencias.append(back)
+        sev_val = back.get("tipo_incidencia")
+        celda_padre = back.get("celda_padre", "")
+        if sev_val == "VACIO":
+            e_counters["total_vacios"] += 1
+            if celda_padre in resumen_celdas:
+                resumen_celdas[celda_padre]["vacios"] += 1
+        elif sev_val == "SIN_INFORMACION":
+            e_counters["total_sin_informacion"] += 1
+            if celda_padre in resumen_celdas:
+                resumen_celdas[celda_padre].setdefault("sin_informacion", 0)
+                resumen_celdas[celda_padre]["sin_informacion"] += 1
+        elif sev_val == "ADVERTENCIA":
+            e_counters["total_advertencias"] += 1
+            if celda_padre in resumen_celdas:
+                resumen_celdas[celda_padre]["advertencias"] += 1
+        elif sev_val == "ALERTA":
+            e_counters["total_alertas"] += 1
+            if celda_padre in resumen_celdas:
+                resumen_celdas[celda_padre]["alertas"] += 1
 
-    for rule in est_rules:
-        for anom in rule.evaluate(ctx):
-            incidencias.append({
-                "fila_excel": anom.row_excel,
-                "celda_padre": anom.celda_padre,
-                "celda_hija": anom.celda_hija,
-                "columna": anom.columna,
-                "valor_actual": anom.valor_actual,
-                "tipo_incidencia": anom.severity.value,
-                "mensaje": anom.mensaje,
-                "campania": safe_str(anom.campania) or "N/A",
-                "geotecnico": safe_str(anom.geotecnico) or "N/A",
-                "sector_geotecnico": safe_str(anom.sector_geotecnico) or "N/A",
-                "modulo": anom.modulo
-            })
-            sev_val = anom.severity.value
-            if sev_val == "VACIO":
-                e_counters["total_vacios"] += 1
-                if anom.celda_padre in resumen_celdas:
-                    resumen_celdas[anom.celda_padre]["vacios"] += 1
-            elif sev_val == "SIN_INFORMACION":
-                e_counters["total_sin_informacion"] += 1
-                if anom.celda_padre in resumen_celdas:
-                    resumen_celdas[anom.celda_padre].setdefault("sin_informacion", 0)
-                    resumen_celdas[anom.celda_padre]["sin_informacion"] += 1
-            elif sev_val == "ADVERTENCIA":
-                e_counters["total_advertencias"] += 1
-                if anom.celda_padre in resumen_celdas:
-                    resumen_celdas[anom.celda_padre]["advertencias"] += 1
-            elif sev_val == "ALERTA":
-                e_counters["total_alertas"] += 1
-                if anom.celda_padre in resumen_celdas:
-                    resumen_celdas[anom.celda_padre]["alertas"] += 1
-                if anom.row_excel > 0:
-                    rows_with_alert.add(anom.row_excel)
-
-    e_counters["total_ok"] += (total_est_filas - len(rows_with_alert))
+    e_counters["total_ok"] += max(0, total_est_filas - len(rows_with_alert))
 
     unique_est_structures = new_sequence()
     for s in est_structures:
@@ -340,72 +188,52 @@ def validate_rmr_sheet_data(
     incidencias: list,
     r_counters: dict,
     custom_map: Optional[dict] = None,
-    collector: Optional[FaltantesCollector] = None
+    collector: Optional[FaltantesCollector] = None,
+    rmr_by_taladro_out: Optional[dict] = None,
 ) -> int:
     """
-    Escanea la hoja Validación_RMR mediante el adaptador y evalúa las reglas desacopladas de app.core.engine.rules.rmr_rules.
+    Escanea la hoja Validación_RMR mediante el adaptador Excel y evalúa las reglas SSOT (04_01).
     """
+    from app.validation.adapters.excel_adapter import evaluate_excel_rmr_rows
+
     total_rmr_filas, all_rmr_runs, rmr_by_taladro, rmr_map, dry_thresh, nf_thresh = read_rmr_sheet(
         ws_rmr, resumen_celdas=resumen_celdas, collector=collector, custom_map=custom_map
     )
+    if rmr_by_taladro_out is not None:
+        rmr_by_taladro_out.update(rmr_by_taladro)
     if total_rmr_filas == 0:
         return 0
 
-    ctx = ValidationContext(
-        lgg_runs=lgg_runs,
-        rmr_runs=all_rmr_runs,
-        rmr_by_taladro=rmr_by_taladro,
-        metadata={
-            "rmr_columns": set(rmr_map.keys()),
-            "dry_threshold": dry_thresh,
-            "nf_threshold": nf_thresh
-        }
+    ssot_incidencias, rows_with_alert = evaluate_excel_rmr_rows(
+        rmr_by_taladro,
+        lgg_runs,
+        dry_threshold=dry_thresh,
+        nf_threshold=nf_thresh,
     )
 
-    rows_with_alert = set()
-    rmr_rules = [
-        RMR_MandatoryFieldsRule(),
-        RMR_CrossCheckWithLGGRule(),
-        RMR_FormulasAndRatingsRule()
-    ]
+    for back in ssot_incidencias:
+        incidencias.append(back)
+        sev_val = back.get("tipo_incidencia")
+        celda_padre = back.get("celda_padre", "")
+        if sev_val == "VACIO":
+            r_counters["total_vacios"] += 1
+            if isinstance(resumen_celdas, dict) and celda_padre in resumen_celdas:
+                resumen_celdas[celda_padre]["vacios"] += 1
+        elif sev_val == "SIN_INFORMACION":
+            r_counters["total_sin_informacion"] += 1
+            if isinstance(resumen_celdas, dict) and celda_padre in resumen_celdas:
+                resumen_celdas[celda_padre].setdefault("sin_informacion", 0)
+                resumen_celdas[celda_padre]["sin_informacion"] += 1
+        elif sev_val == "ADVERTENCIA":
+            r_counters["total_advertencias"] += 1
+            if isinstance(resumen_celdas, dict) and celda_padre in resumen_celdas:
+                resumen_celdas[celda_padre]["advertencias"] += 1
+        elif sev_val == "ALERTA":
+            r_counters["total_alertas"] += 1
+            if isinstance(resumen_celdas, dict) and celda_padre in resumen_celdas:
+                resumen_celdas[celda_padre]["alertas"] += 1
 
-    for rule in rmr_rules:
-        for anom in rule.evaluate(ctx):
-            incidencias.append({
-                "fila_excel": anom.row_excel,
-                "celda_padre": anom.celda_padre,
-                "celda_hija": anom.celda_hija,
-                "columna": anom.columna,
-                "valor_actual": anom.valor_actual,
-                "tipo_incidencia": anom.severity.value,
-                "mensaje": anom.mensaje,
-                "campania": safe_str(anom.campania) or "N/A",
-                "geotecnico": safe_str(anom.geotecnico) or "N/A",
-                "sector_geotecnico": safe_str(anom.sector_geotecnico) or "N/A",
-                "modulo": anom.modulo
-            })
-            sev_val = anom.severity.value
-            if sev_val == "VACIO":
-                r_counters["total_vacios"] += 1
-                if isinstance(resumen_celdas, dict) and anom.celda_padre in resumen_celdas:
-                    resumen_celdas[anom.celda_padre]["vacios"] += 1
-            elif sev_val == "SIN_INFORMACION":
-                r_counters["total_sin_informacion"] += 1
-                if isinstance(resumen_celdas, dict) and anom.celda_padre in resumen_celdas:
-                    resumen_celdas[anom.celda_padre].setdefault("sin_informacion", 0)
-                    resumen_celdas[anom.celda_padre]["sin_informacion"] += 1
-            elif sev_val == "ADVERTENCIA":
-                r_counters["total_advertencias"] += 1
-                if isinstance(resumen_celdas, dict) and anom.celda_padre in resumen_celdas:
-                    resumen_celdas[anom.celda_padre]["advertencias"] += 1
-            elif sev_val == "ALERTA":
-                r_counters["total_alertas"] += 1
-                if isinstance(resumen_celdas, dict) and anom.celda_padre in resumen_celdas:
-                    resumen_celdas[anom.celda_padre]["alertas"] += 1
-                if anom.row_excel > 0:
-                    rows_with_alert.add(anom.row_excel)
-
-    r_counters["total_ok"] += (total_rmr_filas - len(rows_with_alert))
+    r_counters["total_ok"] += max(0, total_rmr_filas - len(rows_with_alert))
     return total_rmr_filas
 
 
@@ -478,12 +306,15 @@ def _validate_revision_workbooks(wb_main, wb_col, wb_sur, config, output_json_pa
                 is_2026 = True
 
     # 1. PROCESAR HOJA LGG
+    base_proyecto = safe_str(config.get("proyecto") or "")
     ws_lgg = get_sheet_safe(wb_main, conf_lgg.get("sheet") if conf_lgg else None, ["lgg", "general"])
     if ws_lgg:
         l_counters = {"total_ok": 0, "total_vacios": 0, "total_sin_informacion": 0, "total_advertencias": 0, "total_alertas": 0}
+        default_proyecto = safe_str((conf_lgg.get("proyecto") if conf_lgg else "") or base_proyecto)
         total_lgg_filas, lgg_runs, lgg_runs_by_taladro, max_lgg, unique_lgg_runs = validate_lgg_sheet_data(
             ws_lgg, is_2026, resumen_celdas, incidencias, l_counters, collector=collector,
-            filas_por_campana=filas_por_campana, filas_por_geotecnico=filas_por_geotecnico, max_lgg=max_lgg
+            filas_por_campana=filas_por_campana, filas_por_geotecnico=filas_por_geotecnico, max_lgg=max_lgg,
+            default_proyecto=default_proyecto,
         )
         total_vacios += l_counters["total_vacios"]
         total_sin_informacion += l_counters["total_sin_informacion"]
@@ -492,12 +323,15 @@ def _validate_revision_workbooks(wb_main, wb_col, wb_sur, config, output_json_pa
         total_ok += l_counters["total_ok"]
 
     # 2. PROCESAR HOJA ESTRUCTURAL
+    est_by_taladro = {}
     ws_est = get_sheet_safe(wb_main, conf_est.get("sheet") if conf_est else None, ["est"])
     if ws_est:
         e_counters = {"total_ok": 0, "total_vacios": 0, "total_sin_informacion": 0, "total_advertencias": 0, "total_alertas": 0}
+        default_proyecto_est = safe_str((conf_est.get("proyecto") if conf_est else "") or (conf_lgg.get("proyecto") if conf_lgg else "") or base_proyecto)
         total_est_filas, unique_est_structures, max_est = validate_est_sheet_data(
             ws_est, is_2026, lgg_runs, lgg_runs_by_taladro, max_lgg, resumen_celdas, incidencias, e_counters,
-            collector=collector, max_est=max_est
+            collector=collector, max_est=max_est, default_proyecto=default_proyecto_est,
+            est_by_taladro_out=est_by_taladro,
         )
         total_vacios += e_counters["total_vacios"]
         total_sin_informacion += e_counters["total_sin_informacion"]
@@ -506,6 +340,7 @@ def _validate_revision_workbooks(wb_main, wb_col, wb_sur, config, output_json_pa
         total_ok += e_counters["total_ok"]
 
     # 3. PROCESAR HOJA RMR
+    rmr_by_taladro = {}
     conf_rmr = config.get("rmr")
     rmr_hint = conf_rmr.get("sheet") if conf_rmr else None
     ws_rmr = get_sheet_safe(wb_main, rmr_hint, ["rmr", "validacion"]) if (rmr_hint or find_rmr_sheet_name(wb_main.sheetnames)) else None
@@ -514,7 +349,8 @@ def _validate_revision_workbooks(wb_main, wb_col, wb_sur, config, output_json_pa
         r_counters = {"total_ok": 0, "total_vacios": 0, "total_sin_informacion": 0, "total_advertencias": 0, "total_alertas": 0}
         total_rmr_filas = validate_rmr_sheet_data(
             ws_rmr, lgg_runs, resumen_celdas, incidencias, r_counters,
-            custom_map=custom_rmr_map, collector=collector
+            custom_map=custom_rmr_map, collector=collector,
+            rmr_by_taladro_out=rmr_by_taladro,
         )
         total_vacios += r_counters["total_vacios"]
         total_sin_informacion += r_counters["total_sin_informacion"]
@@ -526,48 +362,38 @@ def _validate_revision_workbooks(wb_main, wb_col, wb_sur, config, output_json_pa
     eoh_collar, collar_meta = read_collar_sheet(wb_col, config.get("collar"))
     max_survey, survey_meta = read_survey_sheet(wb_sur, config.get("survey"))
 
-    # 5. REGLA DESACOPLADA DE CRUCE CUÁDRUPLE (EOH)
-    eoh_ctx = ValidationContext(
+    # 5. REGLA DESACOPLADA DE CRUCE CUÁDRUPLE (EOH - SSOT)
+    from app.validation.adapters.excel_adapter import evaluate_excel_eoh_cruce
+
+    eoh_incidencias, cruce_collar_survey = evaluate_excel_eoh_cruce(
         collar_data=eoh_collar,
         survey_data=max_survey,
         lgg_by_taladro=lgg_runs_by_taladro,
-        metadata={
-            "max_lgg": max_lgg,
-            "max_est": max_est,
-            "has_collar": bool(wb_col),
-            "has_survey": bool(wb_sur),
-            "collar_meta": collar_meta,
-            "survey_meta": survey_meta
-        }
+        est_by_taladro=est_by_taladro,
+        rmr_by_taladro=rmr_by_taladro,
+        max_lgg=max_lgg,
+        max_est=max_est,
+        has_collar=bool(wb_col),
+        has_survey=bool(wb_sur),
+        collar_meta=collar_meta,
+        survey_meta=survey_meta,
     )
-    eoh_rule = CrossModule_EOHRule()
-    for anom in eoh_rule.evaluate(eoh_ctx):
-        incidencias.append({
-            "fila_excel": anom.row_excel,
-            "celda_padre": anom.celda_padre,
-            "celda_hija": anom.celda_hija,
-            "columna": anom.columna,
-            "valor_actual": anom.valor_actual,
-            "tipo_incidencia": anom.severity.value,
-            "mensaje": anom.mensaje,
-            "campania": anom.campania,
-            "geotecnico": anom.geotecnico,
-            "sector_geotecnico": anom.sector_geotecnico,
-            "modulo": anom.modulo,
-            "rule_code": anom.rule_code
-        })
-        if anom.severity == Severity.ALERTA:
+    for back in eoh_incidencias:
+        incidencias.append(back)
+        sev_val = back.get("tipo_incidencia")
+        celda_padre = back.get("celda_padre", "")
+        if sev_val == "ALERTA":
             total_alertas += 1
-            if anom.celda_padre in resumen_celdas:
-                resumen_celdas[anom.celda_padre]["alertas"] += 1
-        elif anom.severity == Severity.ADVERTENCIA:
+            if celda_padre in resumen_celdas:
+                resumen_celdas[celda_padre]["alertas"] += 1
+        elif sev_val == "ADVERTENCIA":
             total_advertencias += 1
-            if anom.celda_padre in resumen_celdas:
-                resumen_celdas[anom.celda_padre]["advertencias"] += 1
-        elif anom.severity == Severity.VACIO:
+            if celda_padre in resumen_celdas:
+                resumen_celdas[celda_padre]["advertencias"] += 1
+        elif sev_val == "VACIO":
             total_vacios += 1
-            if anom.celda_padre in resumen_celdas:
-                resumen_celdas[anom.celda_padre]["vacios"] += 1
+            if celda_padre in resumen_celdas:
+                resumen_celdas[celda_padre]["vacios"] += 1
 
     # 6. RESOLUCIÓN DE ESTADOS POR CELDA PADRE
     total_celdas_ok = 0
@@ -584,7 +410,7 @@ def _validate_revision_workbooks(wb_main, wb_col, wb_sur, config, output_json_pa
     pct_ok = round((total_ok / total_filas) * 100, 2) if total_filas > 0 else 0.0
 
     diag = {
-        "cruce_collar_survey": eoh_ctx.metadata.get("cruce_collar_survey", {}),
+        "cruce_collar_survey": cruce_collar_survey,
         "resumen_celdas": resumen_celdas,
         "incidencias": incidencias,
         "faltantes_extra": collector.dump() if collector else [],

@@ -1,5 +1,5 @@
 import { calculateRowRmr } from '../../utils/formulaEngine';
-import { LITHOLOGY_CATALOG } from '../../utils/catalogData';
+import { LITHOLOGY_GROUP_COLORS, resolveLithologyStyleEntry } from '../../utils/catalogData';
 
 // ─── Control Points & Envelopes (Bieniawski Chart D) ───
 export const BIENIAWSKI_CTRL_MIN = [
@@ -55,6 +55,96 @@ export interface TaladroSummary {
   [key: string]: any;
 }
 
+function hexToRgb(hex: string): [number, number, number] | null {
+  const clean = (hex || '').replace('#', '').trim();
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+  ];
+}
+
+function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  let h = 0;
+  let s = 0;
+  const l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case rn: h = (gn - bn) / d + (gn < bn ? 6 : 0); break;
+      case gn: h = (bn - rn) / d + 2; break;
+      case bn: h = (rn - gn) / d + 4; break;
+    }
+    h /= 6;
+  }
+  return [h * 360, s * 100, l * 100];
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  const sn = s / 100;
+  const ln = l / 100;
+  const a = sn * Math.min(ln, 1 - ln);
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    const col = ln - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+    return Math.round(255 * col).toString(16).padStart(2, '0');
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
+}
+
+function relativeLuminance(r: number, g: number, b: number): number {
+  const chan = [r, g, b].map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * chan[0] + 0.7152 * chan[1] + 0.0722 * chan[2];
+}
+
+/**
+ * Ajusta cualquier color (especialmente los pasteles del Excel) para garantizar
+ * contraste >= 3.5:1 en gráficos sobre fondo blanco (Modo Claro) o fondo oscuro (Modo Oscuro).
+ */
+export function ensureChartContrast(hex: string, darkMode: boolean): string {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return darkMode ? '#38bdf8' : '#0284c7';
+  const [r, g, b] = rgb;
+  const lum = relativeLuminance(r, g, b);
+  const [h, s, l] = rgbToHsl(r, g, b);
+
+  if (!darkMode) {
+    // En fondo blanco (#FFFFFF), lum <= 0.21 garantiza contraste >= 3.5:1
+    if (lum > 0.21) {
+      const targetS = s < 25 ? Math.max(s, 35) : Math.min(92, Math.max(s, 68));
+      // Amarillos/cremas necesitan mayor oscurecimiento percibido
+      const maxL = h >= 42 && h <= 85 ? 36 : 42;
+      let nextL = Math.min(l, maxL);
+      let candidate = hslToHex(h, targetS, nextL);
+      let cRgb = hexToRgb(candidate);
+      while (cRgb && relativeLuminance(...cRgb) > 0.21 && nextL > 18) {
+        nextL -= 4;
+        candidate = hslToHex(h, targetS, nextL);
+        cRgb = hexToRgb(candidate);
+      }
+      return candidate;
+    }
+    return hex;
+  }
+
+  // En fondo oscuro (#090f1d), lum >= 0.16 garantiza buena visibilidad
+  if (lum < 0.16) {
+    const targetS = Math.min(92, Math.max(s, 65));
+    return hslToHex(h, targetS, Math.max(l, 56));
+  }
+  return hex;
+}
+
 export function getDrillColor(name: string): string {
   if (!name) return '#38bdf8';
   let hash = 0;
@@ -65,12 +155,42 @@ export function getDrillColor(name: string): string {
   return DRILL_COLORS[index];
 }
 
+export function getDrillChartColor(name: string, darkMode: boolean): string {
+  return ensureChartContrast(getDrillColor(name), darkMode);
+}
+
 export function getLitoColor(lito: string): string {
   const clean = (lito || '').trim().toUpperCase();
-  if (LITHOLOGY_CATALOG && LITHOLOGY_CATALOG[clean] && LITHOLOGY_CATALOG[clean].bg) {
-    return LITHOLOGY_CATALOG[clean].bg;
+  const entry = resolveLithologyStyleEntry(clean);
+  if (entry?.bg) {
+    return entry.bg;
   }
   return getDrillColor(clean);
+}
+
+export function getLitoChartColor(lito: string, darkMode: boolean): string {
+  return ensureChartContrast(getLitoColor(lito), darkMode);
+}
+
+export function getChartTheme(darkMode: boolean) {
+  return {
+    bgCard: darkMode ? '#090f1d' : '#ffffff',
+    bgSubtle: darkMode ? '#0f172a' : '#f1f5f9',
+    gridStroke: darkMode ? '#1e293b' : '#cbd5e1',
+    axisStroke: darkMode ? '#64748b' : '#475569',
+    tickFill: darkMode ? '#cbd5e1' : '#1e293b',
+    labelFill: darkMode ? '#cbd5e1' : '#0f172a',
+    tooltipBg: darkMode ? '#090f1d' : '#ffffff',
+    tooltipBorder: darkMode ? '#334155' : '#94a3b8',
+    tooltipText: darkMode ? '#f1f5f9' : '#0f172a',
+    tooltipMuted: darkMode ? '#94a3b8' : '#475569',
+    cursorStroke: darkMode ? '#475569' : '#64748b',
+    pointStroke: darkMode ? '#090f1d' : '#ffffff',
+    pointOutline: darkMode ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.45)',
+    boxFillOpacity: darkMode ? 0.58 : 0.72,
+    scatterOpacity: darkMode ? 0.88 : 0.92,
+    trendStroke: darkMode ? '#94a3b8' : '#475569',
+  };
 }
 
 export function phTeoricoFn(ff: number): number {
@@ -162,28 +282,28 @@ export function downsampleScatterData(points: DashPoint[], xKey: string, yKey: s
   return downsampled;
 }
 
-export function rqdClass(rqd: number): { label: string; color: string } {
-  if (rqd >= 90) return { label: 'Excelente (I)', color: '#10b981' };
-  if (rqd >= 75) return { label: 'Buena (II)', color: '#3b82f6' };
-  if (rqd >= 50) return { label: 'Regular (III)', color: '#eab308' };
-  if (rqd >= 25) return { label: 'Mala (IV)', color: '#f97316' };
-  return { label: 'Muy Mala (V)', color: '#ef4444' };
+export function rqdClass(rqd: number): { label: string; color: string; textClass: string; badgeClass: string } {
+  if (rqd >= 90) return { label: 'Excelente (I)', color: '#10b981', textClass: 'text-emerald-400', badgeClass: 'bg-emerald-500/15 text-emerald-400' };
+  if (rqd >= 75) return { label: 'Buena (II)', color: '#3b82f6', textClass: 'text-blue-400', badgeClass: 'bg-blue-500/15 text-blue-400' };
+  if (rqd >= 50) return { label: 'Regular (III)', color: '#eab308', textClass: 'text-amber-400', badgeClass: 'bg-amber-500/15 text-amber-400' };
+  if (rqd >= 25) return { label: 'Mala (IV)', color: '#f97316', textClass: 'text-orange-400', badgeClass: 'bg-orange-500/15 text-orange-400' };
+  return { label: 'Muy Mala (V)', color: '#ef4444', textClass: 'text-red-400', badgeClass: 'bg-red-500/15 text-red-400' };
 }
 
-export function spacingClass(s: number): { label: string; color: string } {
-  if (s > 500) return { label: 'Muy Amplio', color: '#10b981' };
-  if (s > 200) return { label: 'Amplio', color: '#3b82f6' };
-  if (s > 60) return { label: 'Moderado', color: '#eab308' };
-  return { label: 'Muy Cerrado', color: '#ef4444' };
+export function spacingClass(s: number): { label: string; color: string; textClass: string } {
+  if (s > 500) return { label: 'Muy Amplio', color: '#10b981', textClass: 'text-emerald-400' };
+  if (s > 200) return { label: 'Amplio', color: '#3b82f6', textClass: 'text-blue-400' };
+  if (s > 60) return { label: 'Moderado', color: '#eab308', textClass: 'text-amber-400' };
+  return { label: 'Muy Cerrado', color: '#ef4444', textClass: 'text-red-400' };
 }
 
-export const LITHOLOGY_COLORS: Record<string, { fill: string; solid: string; label: string }> = {
-  INTRUSIVOS: { fill: 'rgba(244, 114, 182, 0.22)', solid: '#f472b6', label: 'Intrusivos' },
-  SEDIMENTARIOS: { fill: 'rgba(56, 189, 248, 0.22)', solid: '#38bdf8', label: 'Sedimentarios' },
-  METAMORFICAS: { fill: 'rgba(52, 211, 153, 0.22)', solid: '#34d399', label: 'Metamórficas' },
-  BRECHAS: { fill: 'rgba(253, 224, 71, 0.22)', solid: '#fde047', label: 'Brechas' },
-  ENDOSKARN: { fill: 'rgba(167, 139, 250, 0.22)', solid: '#a78bfa', label: 'Endoskarn' },
-  DESCONOCIDO: { fill: 'rgba(148, 163, 184, 0.10)', solid: '#94a3b8', label: 'Otros/Desconocido' }
+export const LITHOLOGY_COLORS: Record<string, { fill: string; solid: string; textClass: string; label: string }> = {
+  INTRUSIVOS: LITHOLOGY_GROUP_COLORS.INTRUSIVOS,
+  SEDIMENTARIOS: LITHOLOGY_GROUP_COLORS.SEDIMENTARIOS,
+  METAMORFICAS: LITHOLOGY_GROUP_COLORS.METAMORFICAS,
+  BRECHAS: LITHOLOGY_GROUP_COLORS.BRECHAS,
+  ENDOSKARN: LITHOLOGY_GROUP_COLORS.ENDOSKARN,
+  DESCONOCIDO: LITHOLOGY_GROUP_COLORS.DESCONOCIDO,
 };
 
 export const getRqdColorClass = (pct: number): string => {
@@ -223,10 +343,10 @@ export function computePointsFromCorridas(corridas: Corrida[], taladroName: stri
 }
 
 export function getHeatmapBg(val: number): string {
-  if (val >= 80) return "bg-[#16a34a] text-white";
-  if (val >= 65) return "bg-[#22c55e] text-slate-900";
-  if (val >= 50) return "bg-[#eab308] text-slate-950";
-  if (val >= 40) return "bg-[#ea580c] text-white";
-  if (val >= 25) return "bg-[#b91c1c] text-white";
-  return "bg-[#4c1d95] text-purple-200";
+  if (val >= 80) return "bg-[#15803d] text-[#ffffff]";
+  if (val >= 65) return "bg-[#4ade80] text-[#0f172a]";
+  if (val >= 50) return "bg-[#facc15] text-[#0f172a]";
+  if (val >= 40) return "bg-[#ea580c] text-[#ffffff]";
+  if (val >= 25) return "bg-[#b91c1c] text-[#ffffff]";
+  return "bg-[#4c1d95] text-[#f3e8ff]";
 }

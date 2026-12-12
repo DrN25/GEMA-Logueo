@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useRef } from 'react';
 import { Database } from 'lucide-react';
-import type { ValidationAlert } from '../../utils/qaqcValidator';
+import type { ValidationAlert } from '../../types/validation';
 import { LITHOLOGY_CATALOG } from '../../utils/catalogData';
 import ExcelImportModal from '../../components/common/ExcelImportModal';
 import LggQaqcPanel from './components/LggQaqcPanel';
@@ -22,6 +22,7 @@ interface LggViewProps {
   existingTaladrosNames?: string[];
   checkNameExists?: (name: string) => Promise<boolean>;
   activeTaladroGeologo?: string;
+  activeTaladroProyecto?: string;
   activeTaladroFecha?: string;
   sidebarCollapsed?: boolean;
   onFocusField?: (fieldId: string) => void;
@@ -37,7 +38,7 @@ const LITO_OPTIONS = Object.keys(LITHOLOGY_CATALOG);
 
 const EDITABLE_COLS: (keyof Corrida)[] = [
   'de', 'a', 'rec_m', 'rqd_m', 'lrf_m', 'small_frag_m',
-  'frac_nat', 'lito1', 'lito2', 'lito3', 'resistencia', 'orientacion', 'offset',
+  'frac_nat', 'lito1', 'lito2', 'lito3', 'resistencia',
   'tipo_est1', 'tipo_est2', 'frac_buz30', 'frac_buz60', 'frac_buz90',
   'abertura', 'rugosidad', 'jrc10', 'intemperismo', 'relleno1', 'relleno2',
   'espesor', 'agua_obs', 'comentarios'
@@ -58,7 +59,8 @@ export default function LggView({
   darkMode = true,
   activeTaladroName,
   existingTaladrosNames = [],
-  activeTaladroGeologo = "RD/RB",
+  activeTaladroGeologo = "",
+  activeTaladroProyecto = "",
   activeTaladroFecha,
   sidebarCollapsed = false,
   onFocusField: _onFocusField,
@@ -90,10 +92,10 @@ export default function LggView({
     deleteCorridaRow,
     insertCorridaRow,
     handleCellChange
-  } = useLggState({ corridas, onCorridasChange, waterTableM, defaultTurno });
+  } = useLggState({ corridas, onCorridasChange, waterTableM, defaultTurno, proyecto: activeTaladroProyecto });
 
-  const lastRowTaladroName = useCallback(() => activeTaladroName || "FEGT25-001", [activeTaladroName]);
-  const lastRowGeologo = useCallback(() => activeTaladroGeologo || "RD/RB", [activeTaladroGeologo]);
+  const lastRowTaladroName = useCallback(() => activeTaladroName || "", [activeTaladroName]);
+  const lastRowGeologo = useCallback(() => activeTaladroGeologo || "", [activeTaladroGeologo]);
   const lastRowFecha = useCallback(() => activeTaladroFecha || new Date().toISOString().split('T')[0], [activeTaladroFecha]);
 
   const cellChangeRef = useRef(handleCellChange);
@@ -115,21 +117,22 @@ export default function LggView({
       lastRowTaladroName,
       handleCellChange: stableHandleCellChange,
       deleteCorridaRow: stableDeleteRow,
-      insertCorridaRow: stableInsertRow
+      insertCorridaRow: stableInsertRow,
+      proyecto: activeTaladroProyecto
     });
-  }, [darkMode, lastRowGeologo, lastRowFecha, lastRowTaladroName, stableHandleCellChange, stableDeleteRow, stableInsertRow]);
+  }, [darkMode, lastRowGeologo, lastRowFecha, lastRowTaladroName, stableHandleCellChange, stableDeleteRow, stableInsertRow, activeTaladroProyecto]);
 
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
 
   // Renderizado dinámico de la estructura de filtros
   const filterPanelContent = (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 bg-navy-950/40 p-4 border border-navy-800/40 rounded-xl">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-navy-950/40 p-3.5 sm:p-4 border border-navy-800/60 rounded-xl">
       <div className="space-y-1">
-        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Litología 1</label>
+        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Litología 1</label>
         <select
           value={filterLito}
           onChange={(e) => setFilterLito(e.target.value)}
-          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2 py-1.5 text-slate-200 text-xxs focus:outline-none"
+          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2 py-1.5 text-slate-200 text-xs focus:outline-none"
         >
           <option value="">TODAS</option>
           {LITO_OPTIONS.map(opt => (
@@ -139,11 +142,11 @@ export default function LggView({
       </div>
 
       <div className="space-y-1">
-        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Resistencia Máxima (ISRM)</label>
+        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Resistencia Máxima (ISRM)</label>
         <select
           value={filterResistencia}
           onChange={(e) => setFilterResistencia(e.target.value)}
-          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2 py-1.5 text-slate-200 text-xxs focus:outline-none"
+          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2 py-1.5 text-slate-200 text-xs focus:outline-none"
         >
           <option value="">TODAS</option>
           <option value="R0">R0 (Extremadamente Blanda)</option>
@@ -157,11 +160,11 @@ export default function LggView({
       </div>
 
       <div className="space-y-1">
-        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Clasificación RMR'89</label>
+        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Clasificación RMR'89</label>
         <select
           value={filterRmrClass}
           onChange={(e) => setFilterRmrClass(e.target.value)}
-          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2 py-1.5 text-slate-200 text-xxs focus:outline-none"
+          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2 py-1.5 text-slate-200 text-xs focus:outline-none"
         >
           <option value="">TODAS</option>
           <option value="Muy Buena">Muy Buena (81 - 100)</option>
@@ -173,13 +176,13 @@ export default function LggView({
       </div>
 
       <div className="space-y-1">
-        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Logueador / Geólogo</label>
+        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Logueador / Geólogo</label>
         <input
           type="text"
-          placeholder="ej. RD/RB"
+          placeholder="ej. J.PEREZ"
           value={filterGeotecnico}
           onChange={(e) => setFilterGeotecnico(e.target.value)}
-          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2 py-1.5 text-slate-200 text-xxs focus:outline-none"
+          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2 py-1.5 text-slate-200 text-xs focus:outline-none"
         />
       </div>
     </div>

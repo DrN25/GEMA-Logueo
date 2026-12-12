@@ -25,7 +25,7 @@ export default function DistributionBreakdown({
     <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
       {/* DISTRIBUCIÓN POR CAMPAÑA */}
       <div className="rounded-xl border border-cyan-500/10 bg-[#090f1d]/50 p-5 space-y-4 shadow-md shadow-[0_0_20px_rgba(6,182,212,0.01)]">
-        <h3 className="text-xs font-black uppercase tracking-wider text-slate-350 border-b border-navy-850 pb-2 flex items-center gap-2">
+        <h3 className="text-xs font-black uppercase tracking-wider text-slate-300 border-b border-navy-850 pb-2 flex items-center gap-2">
           <Calendar size={14} className="text-cyan-400" />
           <span>Distribución por Campaña de Perforación</span>
         </h3>
@@ -74,7 +74,7 @@ export default function DistributionBreakdown({
 
       {/* DISTRIBUCIÓN POR TALADROS MÁS COMPLEJOS */}
       <div className="rounded-xl border border-cyan-500/10 bg-[#090f1d]/50 p-5 space-y-4 shadow-md shadow-[0_0_20px_rgba(6,182,212,0.01)]">
-        <h3 className="text-xs font-black uppercase tracking-wider text-slate-350 border-b border-navy-850 pb-2 flex items-center gap-2">
+        <h3 className="text-xs font-black uppercase tracking-wider text-slate-300 border-b border-navy-850 pb-2 flex items-center gap-2">
           <BarChart3 size={14} className="text-cyan-400" />
           <span>Taladros con Más Incidencias Halladas</span>
         </h3>
@@ -117,7 +117,7 @@ export default function DistributionBreakdown({
 
       {/* RESPONSABLE / GEÓLOGOS */}
       <div className="rounded-xl border border-cyan-500/10 bg-[#090f1d]/50 p-5 space-y-4 shadow-md shadow-[0_0_20px_rgba(6,182,212,0.01)]">
-        <h3 className="text-xs font-black uppercase tracking-wider text-slate-350 border-b border-navy-850 pb-2 flex items-center gap-2">
+        <h3 className="text-xs font-black uppercase tracking-wider text-slate-300 border-b border-navy-850 pb-2 flex items-center gap-2">
           <User size={14} className="text-cyan-400" />
           <span>Anomalías Agrupadas por Geólogo</span>
         </h3>

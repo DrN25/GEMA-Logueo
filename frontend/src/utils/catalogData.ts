@@ -1,54 +1,184 @@
+import { LOGUEO_POLICY } from './generated/logueoPolicy.generated';
+
 export interface LithologyItem {
   name: string;
   bg: string;
   text: string;
 }
 
-export const LITHOLOGY_CATALOG: Record<string, LithologyItem> = {
-  BX: { name: "Brecha", bg: "#FF0D00", text: "#FFFFFF" },
-  EGT: { name: "Exoskarn granate", bg: "#C86432", text: "#FFFFFF" },
-  ENDO: { name: "Endo skarn", bg: "#A020F0", text: "#FFFFFF" },
-  EPG: { name: "Monzonita epidótica", bg: "#64A050", text: "#FFFFFF" },
-  ESK: { name: "Exoskarn", bg: "#BADD5B", text: "#000000" },
-  GD: { name: "Granodiorita", bg: "#B4B4B4", text: "#000000" },
-  GSK: { name: "Garnet skarn", bg: "#D25028", text: "#FFFFFF" },
-  HBX: { name: "Brecha hidrotermal", bg: "#DC5050", text: "#FFFFFF" },
-  HFL: { name: "Hornfels", bg: "#A0A0A0", text: "#000000" },
-  LMT: { name: "Caliza", bg: "#4E708F", text: "#FFFFFF" },
-  LMT_C: { name: "Caliza Carbonosa", bg: "#354A5F", text: "#FFFFFF" },
-  LMT_M: { name: "Caliza micrítica", bg: "#4E708F", text: "#FFFFFF" },
-  LMT_MG: { name: "Caliza Magnésica", bg: "#8B6914", text: "#FFFFFF" },
-  LMT_S1: { name: "Caliza Sucia 1", bg: "#D1C29B", text: "#000000" },
-  LMT_S2: { name: "Caliza Sucia 2", bg: "#D1C29B", text: "#000000" },
-  LMT_S3: { name: "Caliza Sucia 3", bg: "#D1C29B", text: "#000000" },
-  LMT_S4: { name: "Caliza Sucia 4", bg: "#D1C29B", text: "#000000" },
-  MARA: { name: "Caliza Mara", bg: "#5C7C99", text: "#FFFFFF" },
-  MARA_BX: { name: "Brecha Mara", bg: "#F25555", text: "#FFFFFF" },
-  MBC: { name: "Mármol con calcosita", bg: "#2EAEA8", text: "#FFFFFF" },
-  MBF: { name: "Monzonita biotítica félsica", bg: "#FEC85A", text: "#000000" },
-  MBF_1: { name: "Monzonita biotítica félsica 1", bg: "#FECE65", text: "#000000" },
-  MBF_2: { name: "Monzonita biotítica félsica 2", bg: "#FDC178", text: "#000000" },
-  MBF_P: { name: "Monzonita biotítica félsica p", bg: "#FFA500", text: "#000000" },
-  MBL: { name: "Mármol biotítico", bg: "#66B2FF", text: "#000000" },
-  MBX: { name: "Brecha mármol", bg: "#F25555", text: "#FFFFFF" },
-  MSK: { name: "Magnetite skarn", bg: "#782828", text: "#FFFFFF" },
-  MZB: { name: "Monzonita biotítica", bg: "#FFC896", text: "#000000" },
-  MZB_EQ: { name: "Monzonita biotítica equigranular", bg: "#FEE5CE", text: "#000000" },
-  MZB_P: { name: "Monzonita biotítica porfírica", bg: "#FFD8B5", text: "#000000" },
-  MZD: { name: "Monzonita Diorítico", bg: "#3E9C3E", text: "#FFFFFF" },
-  MZH: { name: "Monzonita hornbléndica", bg: "#FF78B4", text: "#000000" },
-  MZH_1: { name: "Monzonita hornbléndica 1", bg: "#FF6294", text: "#FFFFFF" },
-  MZH_2: { name: "Monzonita hornbléndica 2", bg: "#FF62F1", text: "#000000" },
-  MZM: { name: "Monzonita máfica", bg: "#FED2F0", text: "#000000" },
-  MZM_M: { name: "Monzonita máfica masiva", bg: "#FEDCFC", text: "#000000" },
-  MZQ: { name: "Monzonita cuarzosa", bg: "#D4C848", text: "#000000" },
-  NR: { name: "No recuperado", bg: "#DCDCDC", text: "#000000" },
-  OVD: { name: "Óxidos y venas", bg: "#B45A00", text: "#FFFFFF" },
-  PSK: { name: "Pyroxene skarn", bg: "#A0B43C", text: "#000000" },
-  QT: { name: "Cuarcita", bg: "#F5F5F5", text: "#000000" },
-  SKARN: { name: "Skarn", bg: "#BADD5B", text: "#000000" },
-  TBX: { name: "Brecha tectónica", bg: "#FF6464", text: "#FFFFFF" }
+export interface LithologyGroupColor {
+  key: 'INTRUSIVOS' | 'SEDIMENTARIOS' | 'METAMORFICAS' | 'BRECHAS' | 'ENDOSKARN' | 'DESCONOCIDO';
+  label: string;
+  bg: string;
+  text: string;
+  solid: string;
+  fill: string;
+  textClass: string;
+}
+
+/**
+ * Catálogo SSOT de colores por código litológico derivado de `LOGUEO_POLICY.lithology_styles`
+ * (colores oficiales Excel Ferrobamba y Chalcobamba + armoniosos para códigos no listados en Excel).
+ */
+export const LITHOLOGY_CATALOG: Record<string, LithologyItem> = Object.fromEntries(
+  Object.entries(LOGUEO_POLICY.lithology_styles).map(([code, item]) => [
+    code,
+    { name: item.name, bg: item.bg, text: item.text },
+  ])
+);
+
+/**
+ * Paleta oficial por grupo/tipo litológico derivada del Excel (Ferrobamba & Chalcobamba),
+ * utilizada en columnas `tipo_litologico` (PLT), `grupo_geologico` (LGG), catálogos y gráficos RQD/RMR.
+ */
+export const LITHOLOGY_GROUP_COLORS: Record<string, LithologyGroupColor> = {
+  INTRUSIVOS: {
+    key: 'INTRUSIVOS',
+    label: 'Intrusivos',
+    bg: '#FF6699',
+    text: '#000000',
+    solid: '#FF6699',
+    fill: 'rgba(255, 102, 153, 0.22)',
+    textClass: 'text-pink-400',
+  },
+  SEDIMENTARIOS: {
+    key: 'SEDIMENTARIOS',
+    label: 'Sedimentarios',
+    bg: '#BBFFFF',
+    text: '#000000',
+    solid: '#06B6D4',
+    fill: 'rgba(187, 255, 255, 0.24)',
+    textClass: 'text-cyan-400',
+  },
+  METAMORFICAS: {
+    key: 'METAMORFICAS',
+    label: 'Metamórficas',
+    bg: '#BBDD55',
+    text: '#000000',
+    solid: '#84CC16',
+    fill: 'rgba(187, 221, 85, 0.24)',
+    textClass: 'text-lime-400',
+  },
+  BRECHAS: {
+    key: 'BRECHAS',
+    label: 'Brechas',
+    bg: '#FFDD99',
+    text: '#000000',
+    solid: '#F59E0B',
+    fill: 'rgba(255, 221, 153, 0.24)',
+    textClass: 'text-amber-400',
+  },
+  ENDOSKARN: {
+    key: 'ENDOSKARN',
+    label: 'Endoskarn',
+    bg: '#7030A0',
+    text: '#FFFFFF',
+    solid: '#9333EA',
+    fill: 'rgba(112, 48, 160, 0.24)',
+    textClass: 'text-purple-400',
+  },
+  DESCONOCIDO: {
+    key: 'DESCONOCIDO',
+    label: 'Otros / Sin clasificar',
+    bg: '#CBD5E1',
+    text: '#0F172A',
+    solid: '#94A3B8',
+    fill: 'rgba(148, 163, 184, 0.14)',
+    textClass: 'text-slate-400',
+  },
 };
+
+export function normalizeLithologyGroup(rawGroup: string | undefined | null): LithologyGroupColor['key'] {
+  const g = String(rawGroup || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toUpperCase();
+  if (!g) return 'DESCONOCIDO';
+  if (g.includes('ENDOSKARN') || g === 'ENDO') return 'ENDOSKARN';
+  if (g.includes('EXOSKARN') || g.includes('METAMORF') || g.includes('ALTERAD') || g === 'SKARN') return 'METAMORFICAS';
+  if (g.includes('INTRUS')) return 'INTRUSIVOS';
+  if (g.includes('SEDIMENT')) return 'SEDIMENTARIOS';
+  if (g.includes('BRECH')) return 'BRECHAS';
+  return 'DESCONOCIDO';
+}
+
+const CHALCO_STYLE_OVERRIDES: Record<string, LithologyItem> = {
+  LMT_S: { name: 'Caliza sucia', bg: '#A6A6A6', text: '#000000' },
+  LMT_S1: { name: 'Caliza sucia 1', bg: '#A6A6A6', text: '#000000' },
+  LMT_S2: { name: 'Caliza sucia 2', bg: '#A6A6A6', text: '#000000' },
+  LMT_S3: { name: 'Caliza sucia 3', bg: '#A6A6A6', text: '#000000' },
+  LMT_S4: { name: 'Caliza sucia 4', bg: '#A6A6A6', text: '#000000' },
+  LMT_C: { name: 'Caliza carbonosa', bg: '#A6A6A6', text: '#000000' },
+  HFL: { name: 'Hornfels', bg: '#0080FF', text: '#FFFFFF' },
+};
+
+function isChalcobambaProject(proyecto?: string | null): boolean {
+  const norm = String(proyecto || '').trim().toLowerCase();
+  return norm.includes('chalco');
+}
+
+/**
+ * Resuelve el estilo visual oficial (Excel Ferrobamba / Chalcobamba) para un código litológico
+ * individual o un nombre de grupo (`tipo_litologico` / `grupo_geologico`).
+ */
+export function resolveLithologyStyleEntry(
+  rawCode: string | undefined | null,
+  proyecto?: string | null
+): LithologyItem | null {
+  const trimmed = String(rawCode || '').trim();
+  if (!trimmed || trimmed === '-1' || trimmed === '-' || trimmed === '—' || trimmed === '---') {
+    return null;
+  }
+  const upper = trimmed.toUpperCase();
+
+  if (isChalcobambaProject(proyecto) && CHALCO_STYLE_OVERRIDES[upper]) {
+    return CHALCO_STYLE_OVERRIDES[upper];
+  }
+
+  if (LITHOLOGY_CATALOG[upper]) {
+    return LITHOLOGY_CATALOG[upper];
+  }
+
+  // Soporte para etiquetas de grupo (`tipo_litologico`, `grupo_geologico`, e.g. 'Intrusivas', 'Sedimentarias')
+  const groupKey = normalizeLithologyGroup(trimmed);
+  if (groupKey !== 'DESCONOCIDO') {
+    const grp = LITHOLOGY_GROUP_COLORS[groupKey];
+    return { name: grp.label, bg: grp.bg, text: grp.text };
+  }
+
+  // Combinaciones tipo "MBX / varios" o "HBX / LMT": tomar primer token válido
+  if (upper.includes('/')) {
+    const firstToken = upper.split('/')[0].trim();
+    if (LITHOLOGY_CATALOG[firstToken]) {
+      return LITHOLOGY_CATALOG[firstToken];
+    }
+  }
+
+  return null;
+}
+
+export interface ProjectFactorKRow {
+  grupo: string;
+  lito1: string;
+  lito2: string;
+  lito3: string;
+  k: number;
+}
+
+export function getProjectFactorKCombinations(projectKey: 'ferrobamba' | 'chalco'): ProjectFactorKRow[] {
+  const proj =
+    projectKey === 'chalco'
+      ? LOGUEO_POLICY.projects.chalcobamba
+      : LOGUEO_POLICY.projects.ferrobamba;
+  return proj.combinations.map((c) => ({
+    grupo: c.grupo,
+    lito1: c.lito1,
+    lito2: c.lito2,
+    lito3: c.lito3,
+    k: Number(c.k),
+  }));
+}
 
 export interface GroundwaterItem {
   desc: string;
@@ -167,6 +297,7 @@ export const NOMINAL_DIAMETERS: Record<string, number> = {
   BQ: 36.5,
   NQ: 47.6,
   HQ: 61.1,
+  HQ3: 61.1,
   PQ: 85.0
 };
 

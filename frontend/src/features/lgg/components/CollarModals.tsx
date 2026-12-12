@@ -1,4 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import {
+  PROJECT_OPTIONS,
+  normalizeConcreteProject,
+  resolveDefaultCreationProject,
+  type ConcreteProject,
+  type ProjectScope,
+} from '../../../utils/projectScope';
 
 interface CreateTaladroModalProps {
   isOpen: boolean;
@@ -21,16 +28,20 @@ interface CreateTaladroModalProps {
     ensayos_plt: any[];
   }) => void;
   defaultGeologo?: string;
+  selectedProject?: ProjectScope;
 }
 
 export function CreateTaladroModal({
   isOpen,
   onClose,
   onCreate,
-  defaultGeologo = 'RD/RB'
+  defaultGeologo = 'RD/RB',
+  selectedProject = 'Todos'
 }: CreateTaladroModalProps) {
   const [name, setName] = useState('');
-  const [proyecto, setProyecto] = useState('Proyecto A');
+  const [proyecto, setProyecto] = useState<ConcreteProject>(() =>
+    resolveDefaultCreationProject(selectedProject)
+  );
   const [geologo, setGeologo] = useState(defaultGeologo);
   const [diametro, setDiametro] = useState('HQ3');
   const [inclinacion, setInclinacion] = useState(-60.0);
@@ -40,9 +51,10 @@ export function CreateTaladroModal({
   useEffect(() => {
     if (isOpen) {
       setName('');
+      setProyecto(resolveDefaultCreationProject(selectedProject));
       setGeologo(defaultGeologo);
     }
-  }, [isOpen, defaultGeologo]);
+  }, [isOpen, defaultGeologo, selectedProject]);
 
   if (!isOpen) return null;
 
@@ -58,9 +70,9 @@ export function CreateTaladroModal({
       inclinacion,
       campana,
       fecha_registro: new Date().toISOString().split('T')[0],
-      collar_este: 0.0,
-      collar_norte: 0.0,
-      collar_cota: 0.0,
+      collar_este: '' as unknown as number,
+      collar_norte: '' as unknown as number,
+      collar_cota: '' as unknown as number,
       turno,
       surveys: [],
       corridas: [],
@@ -84,7 +96,7 @@ export function CreateTaladroModal({
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
           <div className="space-y-1">
-            <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Código de Taladro</label>
+            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Código de Taladro</label>
             <input
               type="text"
               required
@@ -97,17 +109,19 @@ export function CreateTaladroModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Proyecto</label>
-              <input
-                type="text"
-                required
+              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Proyecto</label>
+              <select
                 value={proyecto}
-                onChange={(e) => setProyecto(e.target.value)}
+                onChange={(e) => setProyecto(normalizeConcreteProject(e.target.value) || PROJECT_OPTIONS[0])}
                 className="w-full bg-navy-950 border border-navy-800 rounded-lg px-3 py-2 text-slate-100 focus:outline-none"
-              />
+              >
+                {PROJECT_OPTIONS.map((p) => (
+                  <option key={p} value={p}>{p}</option>
+                ))}
+              </select>
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Geólogo Logueador</label>
+              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Geólogo Logueador</label>
               <input
                 type="text"
                 required
@@ -120,7 +134,7 @@ export function CreateTaladroModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Diámetro</label>
+              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Diámetro</label>
               <select
                 value={diametro}
                 onChange={(e) => setDiametro(e.target.value)}
@@ -134,7 +148,7 @@ export function CreateTaladroModal({
               </select>
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Inclinación (&deg;)</label>
+              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Inclinación (&deg;)</label>
               <input
                 type="number"
                 step="0.1"
@@ -148,7 +162,7 @@ export function CreateTaladroModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Campaña</label>
+              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Campaña</label>
               <input
                 type="text"
                 required
@@ -158,7 +172,7 @@ export function CreateTaladroModal({
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Turno</label>
+              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Turno</label>
               <select
                 value={turno}
                 onChange={(e) => setTurno(e.target.value)}
@@ -234,7 +248,7 @@ export function RenameTaladroModal({
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
           <div className="space-y-1">
-            <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Nuevo Código del Taladro</label>
+            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Nuevo Código del Taladro</label>
             <input
               type="text"
               required

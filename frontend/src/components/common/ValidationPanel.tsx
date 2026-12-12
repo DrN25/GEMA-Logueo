@@ -1,15 +1,35 @@
-import { useState } from 'react';
-import { AlertOctagon, AlertTriangle, CheckCircle, Minimize2, MapPin, Tag, ArrowLeftRight, HelpCircle } from 'lucide-react';
-import type { QaQcAlert } from '../../utils/qaQcRules';
+import { useState, type ReactNode } from 'react';
+import {
+  AlertOctagon,
+  AlertTriangle,
+  CircleSlash,
+  CheckCircle,
+  Minimize2,
+  MapPin,
+  Tag,
+  ArrowLeftRight,
+  RotateCcw,
+} from 'lucide-react';
+import type { QaQcAlert } from '../../types/validation';
 
 interface ValidationPanelProps {
   alerts: QaQcAlert[];
   onFocusField: (fieldId: string) => void;
 }
 
+type GroupKey = 'CRITICA' | 'ADVERTENCIA' | 'VACIO';
+
+const normalizeAlertGroup = (rawType: string): GroupKey => {
+  const upper = (rawType || '').toUpperCase();
+  if (upper === 'CRITICA' || upper === 'CRITICAL' || upper === 'ALERTA') return 'CRITICA';
+  if (upper === 'ADVERTENCIA' || upper === 'WARNING') return 'ADVERTENCIA';
+  return 'VACIO';
+};
+
 export default function ValidationPanel({ alerts, onFocusField }: ValidationPanelProps) {
   const [isOpen, setIsOpen] = useState(false);
-
+  const [severityFilter, setSeverityFilter] = useState<'ALL' | GroupKey>('ALL');
+  const [moduleFilter, setModuleFilter] = useState<string>('ALL');
   const [position, setPosition] = useState<'left' | 'right'>(() => {
     return (localStorage.getItem('geotech_qaqc_panel_pos') as 'left' | 'right') || 'right';
   });
@@ -20,12 +40,12 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
     localStorage.setItem('geotech_qaqc_panel_pos', newPos);
   };
 
-  const getAlertContext = (fieldId: string) => {
+  const getAlertContext = (fieldId: string): { tab: string; column: string; row?: number | null } => {
     if (!fieldId) return { tab: 'LGG', column: 'General' };
 
     if (fieldId.startsWith('header-')) {
       const colName = fieldId.split('-').slice(1).join('-');
-      let column = 'General';
+      let column = 'Cabecera';
       switch (colName) {
         case 'name': column = 'Código'; break;
         case 'proyecto': column = 'Proyecto'; break;
@@ -49,16 +69,19 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
     if (fieldId.startsWith('survey-')) {
       const parts = fieldId.split('-');
       const colName = parts[1] || '';
+      const rawRow = parts[2] !== undefined ? Number(parts[2]) : NaN;
       let column = 'Lectura';
       if (colName === 'depth') column = 'Profundidad';
       else if (colName === 'dip') column = 'Dip';
       else if (colName === 'azimuth') column = 'Azimut';
-      return { tab: 'Survey', column };
+      return { tab: 'Survey', column, row: Number.isFinite(rawRow) ? rawRow + 1 : null };
     }
 
     if (fieldId.startsWith('plt-cell-')) {
-      const colName = fieldId.split('-')[2] || '';
-      let column = 'General';
+      const parts = fieldId.split('-');
+      const colName = parts[2] || '';
+      const rawRow = parts[3] !== undefined ? Number(parts[3]) : NaN;
+      let column = colName || 'General';
       switch (colName) {
         case 'fecha': column = 'Fecha'; break;
         case 'nro_muestra': column = 'Nro Muestra'; break;
@@ -78,12 +101,14 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
         case 'ejecutadoPor': column = 'Ejecutado por'; break;
         case 'observaciones': column = 'Observaciones'; break;
       }
-      return { tab: 'PLT', column };
+      return { tab: 'PLT', column, row: Number.isFinite(rawRow) ? rawRow + 1 : null };
     }
 
     if (fieldId.startsWith('struct-cell-')) {
-      const colName = fieldId.split('-')[2] || '';
-      let column = 'General';
+      const parts = fieldId.split('-');
+      const colName = parts[2] || '';
+      const rawRow = parts[3] !== undefined ? Number(parts[3]) : NaN;
+      let column = colName || 'General';
       switch (colName) {
         case 'profundidad': column = 'Profundidad'; break;
         case 'tipo_estructura': column = 'Tipo Estruct.'; break;
@@ -102,12 +127,14 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
         case 'geotecnico': column = 'Geotécnico'; break;
         case 'comentario': column = 'Comentario'; break;
       }
-      return { tab: 'LG EST', column };
+      return { tab: 'LG EST', column, row: Number.isFinite(rawRow) ? rawRow + 1 : null };
     }
 
     if (fieldId.startsWith('lgg-cell-')) {
-      const colName = fieldId.split('-')[2] || '';
-      let column = 'General';
+      const parts = fieldId.split('-');
+      const colName = parts[2] || '';
+      const rawRow = parts[3] !== undefined ? Number(parts[3]) : NaN;
+      let column = colName || 'General';
       switch (colName) {
         case 'de': column = 'Desde'; break;
         case 'a': column = 'Hasta'; break;
@@ -124,64 +151,101 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
         case 'tipo_est1': column = 'Tipo Est.'; break;
         case 'agua_obs': column = 'Agua'; break;
       }
-      return { tab: 'LGG', column };
+      return { tab: 'LGG', column, row: Number.isFinite(rawRow) ? rawRow + 1 : null };
     }
 
     return { tab: 'LGG', column: 'General' };
   };
 
-  const criticalCount = alerts.filter(a => a.type === 'CRITICA').length;
-  const warningCount = alerts.filter(a => a.type === 'ADVERTENCIA').length;
-  const vacioCount = alerts.filter(a => a.type === 'VACIO').length;
+  const criticalAlerts = alerts.filter((a) => normalizeAlertGroup(a.type) === 'CRITICA');
+  const warningAlerts = alerts.filter((a) => normalizeAlertGroup(a.type) === 'ADVERTENCIA');
+  const vacioAlerts = alerts.filter((a) => normalizeAlertGroup(a.type) === 'VACIO');
+
+  const criticalCount = criticalAlerts.length;
+  const warningCount = warningAlerts.length;
+  const vacioCount = vacioAlerts.length;
+  const totalCount = alerts.length;
+
+  const moduleCounts = alerts.reduce<Record<string, number>>((acc, a) => {
+    const tab = getAlertContext(a.fieldId).tab;
+    acc[tab] = (acc[tab] || 0) + 1;
+    return acc;
+  }, {});
+  const availableModules = ['Collar', 'Survey', 'LGG', 'LG EST', 'PLT'].filter((m) => (moduleCounts[m] || 0) > 0);
+  const activeModuleFilter = moduleFilter !== 'ALL' && !moduleCounts[moduleFilter] ? 'ALL' : moduleFilter;
+  const hasActiveFilter = severityFilter !== 'ALL' || activeModuleFilter !== 'ALL';
+
+  const matchesModule = (a: QaQcAlert) =>
+    activeModuleFilter === 'ALL' || getAlertContext(a.fieldId).tab === activeModuleFilter;
+
+  // Prioridad del botón flotante (patrón Mapeo): CRITICA > VACIO > ADVERTENCIA > OK
+  const status =
+    criticalCount > 0 ? 'critical'
+    : vacioCount > 0 ? 'vacio'
+    : warningCount > 0 ? 'warning'
+    : 'ok';
 
   if (!isOpen) {
+    const statusStyles: Record<string, { btn: string; ping: string; icon: ReactNode; badge: string }> = {
+      critical: {
+        btn: 'bg-red-500/10 border-red-500/40 text-red-400 shadow-[0_0_20px_rgba(239,68,68,0.22)] hover:shadow-[0_0_25px_rgba(239,68,68,0.45)]',
+        ping: 'bg-red-500',
+        icon: <AlertOctagon size={24} className="animate-pulse" />,
+        badge: 'bg-red-600 border-red-400 text-white',
+      },
+      vacio: {
+        btn: 'bg-violet-500/10 border-violet-500/40 text-violet-400 shadow-[0_0_20px_rgba(139,92,246,0.22)] hover:shadow-[0_0_25px_rgba(139,92,246,0.45)]',
+        ping: 'bg-violet-500',
+        icon: <CircleSlash size={24} className="animate-pulse" />,
+        badge: 'bg-violet-600 border-violet-400 text-white',
+      },
+      warning: {
+        btn: 'bg-amber-500/10 border-amber-500/40 text-amber-400 shadow-[0_0_20px_rgba(245,158,11,0.22)] hover:shadow-[0_0_25px_rgba(245,158,11,0.45)]',
+        ping: 'bg-amber-500',
+        icon: <AlertTriangle size={24} />,
+        badge: 'bg-amber-400 border-amber-500 text-[#0f172a]',
+      },
+      ok: {
+        btn: 'bg-emerald-500/10 border-emerald-500/40 text-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.2)] hover:shadow-[0_0_25px_rgba(16,185,129,0.35)]',
+        ping: 'bg-emerald-500',
+        icon: <CheckCircle size={24} />,
+        badge: '',
+      },
+    };
+    const s = statusStyles[status];
+
     return (
       <div className={`fixed bottom-6 ${position === 'right' ? 'right-6' : 'left-6'} z-40 flex items-center gap-1.5 group transition-all duration-300`}>
-
         <button
-          onClick={(e) => { e.stopPropagation(); e.preventDefault(); togglePosition(); }}
-          className={`w-6 h-6 rounded-full bg-cyan-950/90 border border-cyan-500/30 hover:border-cyan-400 text-cyan-400 hover:text-cyan-300 flex items-center justify-center shadow-md transition-all duration-300 opacity-50 group-hover:opacity-100 active:scale-90 z-50 ${position === 'right' ? 'order-first' : 'order-last'
-            }`}
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            togglePosition();
+          }}
+          className={`w-6 h-6 rounded-full bg-navy-900 border border-cyan-500/35 hover:border-cyan-400 text-cyan-400 flex items-center justify-center shadow-md transition-all duration-300 opacity-60 group-hover:opacity-100 active:scale-90 z-50 ${
+            position === 'right' ? 'order-first' : 'order-last'
+          }`}
           title="Mover panel al lado opuesto"
         >
           <ArrowLeftRight size={11} />
         </button>
 
         <button
+          type="button"
           onClick={() => setIsOpen(true)}
-          className={`relative w-14 h-14 rounded-full flex items-center justify-center border shadow-2xl transition-all duration-300 hover:scale-110 active:scale-95 backdrop-blur-md opacity-75 hover:opacity-100 ${criticalCount > 0
-              ? 'bg-red-50 dark:bg-red-950/85 border-red-200 dark:border-red-500/50 text-red-600 dark:text-red-400 shadow-[0_0_20px_rgba(239,68,68,0.15)] dark:shadow-[0_0_20px_rgba(239,68,68,0.3)] hover:shadow-[0_0_25px_rgba(239,68,68,0.55)]'
-              : warningCount > 0
-                ? 'bg-amber-50 dark:bg-amber-950/85 border-amber-200 dark:border-amber-500/50 text-amber-600 dark:text-amber-400 shadow-[0_0_20px_rgba(245,158,11,0.15)] dark:shadow-[0_0_20px_rgba(245,158,11,0.25)] hover:shadow-[0_0_25px_rgba(245,158,11,0.45)]'
-                : vacioCount > 0
-                  ? 'bg-slate-50 dark:bg-slate-900/85 border-slate-200 dark:border-slate-800/80 text-slate-500 dark:text-slate-400 shadow-sm' // Gris Slate Neutro
-                  : 'bg-emerald-50 dark:bg-emerald-950/85 border-emerald-200 dark:border-emerald-500/50 text-emerald-600 dark:text-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.15)] dark:shadow-[0_0_20px_rgba(16,185,129,0.2)] hover:shadow-[0_0_25px_rgba(16,185,129,0.35)]'
-            }`}
-          title={`${alerts.length} validaciones pendientes. Haz clic para expandir.`}
+          className={`relative w-14 h-14 rounded-full flex items-center justify-center border shadow-2xl transition-all duration-300 hover:scale-110 active:scale-95 backdrop-blur ${s.btn}`}
+          title={`${totalCount} validaciones QA/QC pendientes. Haz clic para expandir.`}
         >
-          {alerts.length > 0 && (
-            <span className={`absolute inset-0 rounded-full animate-ping opacity-25 ${criticalCount > 0 ? 'bg-red-500' : warningCount > 0 ? 'bg-amber-500' : 'bg-slate-500'
-              }`} />
+          {totalCount > 0 && (
+            <span className={`absolute inset-0 rounded-full animate-ping opacity-20 group-hover:opacity-35 ${s.ping}`} />
           )}
 
-          {criticalCount > 0 ? (
-            <AlertOctagon size={24} className="animate-pulse" />
-          ) : warningCount > 0 ? (
-            <AlertTriangle size={24} />
-          ) : vacioCount > 0 ? (
-            <HelpCircle size={24} className="text-slate-500 dark:text-slate-400" /> // Icono de ayuda neutro
-          ) : (
-            <CheckCircle size={24} />
-          )}
+          {s.icon}
 
-          {alerts.length > 0 && (
-            <span className={`absolute -top-1.5 -right-1.5 min-w-6 h-6 px-1.5 rounded-full text-xs font-black flex items-center justify-center border shadow-md ${criticalCount > 0
-                ? 'bg-red-500 border-red-400 text-white'
-                : warningCount > 0
-                  ? 'bg-amber-500 border-amber-400 text-black'
-                  : 'bg-slate-500 border-slate-400 text-white'
-              }`}>
-              {alerts.length}
+          {totalCount > 0 && (
+            <span className={`absolute -top-1.5 -right-1.5 min-w-6 h-6 px-1.5 rounded-full text-xs font-black flex items-center justify-center border shadow-md ${s.badge}`}>
+              {totalCount}
             </span>
           )}
         </button>
@@ -189,113 +253,268 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
     );
   }
 
+  const groups: {
+    key: GroupKey;
+    items: QaQcAlert[];
+    title: string;
+    label: string;
+    icon: ReactNode;
+    cardCls: string;
+    badgeCls: string;
+  }[] = [
+    {
+      key: 'CRITICA',
+      items: severityFilter === 'ALL' || severityFilter === 'CRITICA' ? criticalAlerts.filter(matchesModule) : [],
+      title: 'Alertas Críticas',
+      label: 'Crítico',
+      icon: <AlertOctagon size={14} className="text-red-400 shrink-0 mt-0.5" />,
+      cardCls: 'bg-red-500/10 border-red-500/35 text-slate-100 hover:bg-red-500/15',
+      badgeCls: 'bg-red-500/20 border-red-500/40 text-red-300',
+    },
+    {
+      key: 'ADVERTENCIA',
+      items: severityFilter === 'ALL' || severityFilter === 'ADVERTENCIA' ? warningAlerts.filter(matchesModule) : [],
+      title: 'Advertencias',
+      label: 'Aviso',
+      icon: <AlertTriangle size={14} className="text-amber-400 shrink-0 mt-0.5" />,
+      cardCls: 'bg-amber-500/10 border-amber-500/35 text-slate-100 hover:bg-amber-500/15',
+      badgeCls: 'bg-amber-500/20 border-amber-500/40 text-amber-300',
+    },
+    {
+      key: 'VACIO',
+      items: severityFilter === 'ALL' || severityFilter === 'VACIO' ? vacioAlerts.filter(matchesModule) : [],
+      title: 'Campos Vacíos',
+      label: 'Vacío',
+      icon: <CircleSlash size={14} className="text-violet-400 shrink-0 mt-0.5" />,
+      cardCls: 'bg-violet-500/10 border-violet-500/35 text-slate-100 hover:bg-violet-500/15',
+      badgeCls: 'bg-violet-500/20 border-violet-500/40 text-violet-300',
+    },
+  ];
+  const filteredTotalCount = groups.reduce((acc, g) => acc + g.items.length, 0);
+
   return (
-    <div className={`fixed bottom-6 ${position === 'right' ? 'right-6' : 'left-6'} z-40 w-80 glass-panel rounded-xl border border-navy-800 shadow-2xl p-4 flex flex-col max-h-[380px] overflow-hidden select-none backdrop-blur-md animate-fade-in-up`}>
+    <div
+      className={`fixed bottom-6 ${
+        position === 'right' ? 'right-6' : 'left-6'
+      } z-40 w-[22rem] max-w-[calc(100vw-2rem)] glass-panel rounded-xl border border-navy-800 shadow-2xl p-4 flex flex-col max-h-[440px] overflow-hidden select-none backdrop-blur animate-fade-in-up`}
+    >
       {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-navy-800">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Validaciones</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <div className="flex gap-1.5 mr-1 flex-wrap justify-end">
-            {criticalCount > 0 && (
-              <span className="bg-red-500/20 border border-red-500/40 text-red-400 text-xxs font-extrabold px-1.5 py-0.5 rounded-md animate-pulse">
-                {criticalCount} CRÍT.
-              </span>
-            )}
-            {warningCount > 0 && (
-              <span className="bg-amber-500/20 border border-amber-500/40 text-amber-400 text-xxs font-extrabold px-1.5 py-0.5 rounded-md">
-                {warningCount} AVISO
-              </span>
-            )}
-            {vacioCount > 0 && (
-              <span className="bg-slate-500/10 border border-slate-500/30 text-slate-450 text-xxs font-extrabold px-1.5 py-0.5 rounded-md">
-                {vacioCount} VACÍOS
-              </span>
-            )}
+      <div className="flex flex-col gap-2 pb-2.5 border-b border-navy-800">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+            Validaciones QA/QC
+          </span>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={togglePosition}
+              className="p-1 rounded-md text-cyan-400 hover:bg-cyan-500/10 transition-colors"
+              title="Mover panel al lado opuesto"
+            >
+              <ArrowLeftRight size={13} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsOpen(false)}
+              className="p-1 rounded-md text-slate-500 hover:text-slate-200 hover:bg-navy-800/80 transition-colors"
+              title="Minimizar panel"
+            >
+              <Minimize2 size={14} />
+            </button>
           </div>
-
-          <button
-            onClick={togglePosition}
-            className="p-1 rounded-md text-cyan-400 hover:text-cyan-300 hover:bg-cyan-500/10 transition-colors"
-            title="Mover panel al lado opuesto"
-          >
-            <ArrowLeftRight size={13} />
-          </button>
-
-          <button
-            onClick={() => setIsOpen(false)}
-            className="p-1 rounded-md text-slate-500 hover:text-slate-350 hover:bg-navy-800/80 transition-colors"
-            title="Minimizar panel"
-          >
-            <Minimize2 size={14} />
-          </button>
+        </div>
+        <div className="flex gap-1.5 flex-wrap items-center">
+          {criticalCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setSeverityFilter((prev) => (prev === 'CRITICA' ? 'ALL' : 'CRITICA'))}
+              aria-pressed={severityFilter === 'CRITICA'}
+              title="Filtrar solo alertas críticas"
+              className={`bg-red-500/20 border border-red-500/40 text-red-400 text-xs font-bold px-2 py-0.5 rounded-md cursor-pointer transition-all ${
+                severityFilter === 'CRITICA'
+                  ? 'ring-2 ring-red-400 scale-[1.03]'
+                  : severityFilter !== 'ALL'
+                  ? 'opacity-50 hover:opacity-100'
+                  : 'hover:bg-red-500/30'
+              }`}
+            >
+              {criticalCount} CRÍT
+            </button>
+          )}
+          {warningCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setSeverityFilter((prev) => (prev === 'ADVERTENCIA' ? 'ALL' : 'ADVERTENCIA'))}
+              aria-pressed={severityFilter === 'ADVERTENCIA'}
+              title="Filtrar solo advertencias"
+              className={`bg-amber-500/20 border border-amber-500/40 text-amber-400 text-xs font-bold px-2 py-0.5 rounded-md cursor-pointer transition-all ${
+                severityFilter === 'ADVERTENCIA'
+                  ? 'ring-2 ring-amber-400 scale-[1.03]'
+                  : severityFilter !== 'ALL'
+                  ? 'opacity-50 hover:opacity-100'
+                  : 'hover:bg-amber-500/30'
+              }`}
+            >
+              {warningCount} ADV
+            </button>
+          )}
+          {vacioCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setSeverityFilter((prev) => (prev === 'VACIO' ? 'ALL' : 'VACIO'))}
+              aria-pressed={severityFilter === 'VACIO'}
+              title="Filtrar solo campos vacíos"
+              className={`bg-violet-500/20 border border-violet-500/40 text-violet-400 text-xs font-bold px-2 py-0.5 rounded-md cursor-pointer transition-all ${
+                severityFilter === 'VACIO'
+                  ? 'ring-2 ring-violet-400 scale-[1.03]'
+                  : severityFilter !== 'ALL'
+                  ? 'opacity-50 hover:opacity-100'
+                  : 'hover:bg-violet-500/30'
+              }`}
+            >
+              {vacioCount} VACÍO
+            </button>
+          )}
+          {totalCount === 0 && (
+            <span className="bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 text-xs font-bold px-2 py-0.5 rounded-md">
+              CONSISTENTE
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Alert List */}
-      <div className="flex-1 overflow-y-auto mt-3 space-y-2 pr-1">
-        {alerts.length === 0 ? (
+      {/* Filtros por Módulo / Severidad */}
+      {totalCount > 0 && (
+        <div className="flex items-center gap-1 flex-wrap pt-2.5 pb-1 border-b border-navy-800/70">
+          <button
+            type="button"
+            onClick={() => {
+              setModuleFilter('ALL');
+              setSeverityFilter('ALL');
+            }}
+            className={`px-2 py-0.5 rounded-md text-xs font-bold border transition-colors cursor-pointer ${
+              !hasActiveFilter
+                ? 'bg-cyan-500/20 border-cyan-500/50 text-cyan-400'
+                : 'bg-navy-900 border-navy-800 text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Todos ({totalCount})
+          </button>
+          {availableModules.map((mod) => {
+            const active = activeModuleFilter === mod;
+            return (
+              <button
+                key={mod}
+                type="button"
+                onClick={() => setModuleFilter(active ? 'ALL' : mod)}
+                aria-pressed={active}
+                className={`px-2 py-0.5 rounded-md text-xs font-bold border transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-cyan-500/20 border-cyan-500/50 text-cyan-400 ring-1 ring-cyan-400/60'
+                    : 'bg-navy-900 border-navy-800 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {mod} ({moduleCounts[mod]})
+              </button>
+            );
+          })}
+          {hasActiveFilter && (
+            <button
+              type="button"
+              onClick={() => {
+                setSeverityFilter('ALL');
+                setModuleFilter('ALL');
+              }}
+              className="ml-auto inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-xs font-semibold text-slate-400 hover:text-slate-200 cursor-pointer"
+              title="Restablecer filtros"
+            >
+              <RotateCcw size={11} />
+              Limpiar
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Alert List agrupada por tipo (patrón Mapeo con tarjetas siempre coloreadas) */}
+      <div className="flex-1 overflow-y-auto mt-3 space-y-3 pr-1">
+        {totalCount === 0 ? (
           <div className="flex flex-col items-center justify-center py-8 text-center text-slate-500">
-            <CheckCircle size={36} className="text-emerald-500/40 mb-2" />
-            <p className="text-sm font-medium text-slate-400">Sin inconsistencias</p>
-            <p className="text-xs mt-0.5">El logueo cumple con el balance físico.</p>
+            <CheckCircle size={36} className="text-emerald-400 mb-2" />
+            <p className="text-sm font-semibold text-slate-200">Sin inconsistencias</p>
+            <p className="text-xs mt-0.5 text-slate-400">
+              El logueo cumple con la consistencia geométrica y física.
+            </p>
+          </div>
+        ) : filteredTotalCount === 0 ? (
+          <div className="flex flex-col items-center justify-center py-8 text-center text-slate-500 space-y-2">
+            <p className="text-sm font-semibold text-slate-200">Sin alertas para el filtro actual</p>
+            <button
+              type="button"
+              onClick={() => {
+                setSeverityFilter('ALL');
+                setModuleFilter('ALL');
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-cyan-400 text-xs font-bold hover:bg-cyan-500/25 cursor-pointer"
+            >
+              <RotateCcw size={12} />
+              Mostrar todas ({totalCount})
+            </button>
           </div>
         ) : (
-          [...alerts]
-            .sort((a, b) => {
-              const weight = { 'CRITICA': 0, 'CRITICAL': 0, 'ADVERTENCIA': 1, 'WARNING': 1, 'VACIO': 2 };
-              return weight[a.type] - weight[b.type];
-            })
-            .map((alert, idx) => {
-              const isCritical = alert.type === 'CRITICA';
-              const isWarning = alert.type === 'ADVERTENCIA';
-              const context = getAlertContext(alert.fieldId);
-
-              return (
-                <div
-                  key={idx}
-                  onClick={() => onFocusField(alert.fieldId)}
-                  className={`p-3 rounded-lg border text-left cursor-pointer transition-all hover:scale-[1.01] active:scale-[0.99] ${isCritical
-                      ? 'bg-red-50 dark:bg-red-950/45 border-red-200 dark:border-red-800/40 text-red-800 dark:text-slate-200 hover:bg-red-100 dark:hover:bg-red-950/60'
-                      : isWarning
-                        ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/30 text-amber-800 dark:text-slate-200 hover:bg-amber-100 dark:hover:bg-amber-950/50'
-                        : 'bg-slate-50/50 dark:bg-slate-900/30 border-slate-200/50 dark:border-slate-800/30 text-slate-600 dark:text-slate-400 hover:bg-slate-100/50 dark:hover:bg-slate-900/50'
-                    }`}
-                >
-                  <div className="flex gap-2.5 items-start">
-                    {isCritical ? (
-                      <AlertOctagon size={16} className="text-red-400 shrink-0 mt-0.5" />
-                    ) : isWarning ? (
-                      <AlertTriangle size={16} className="text-amber-400 shrink-0 mt-0.5" />
-                    ) : (
-                      <HelpCircle size={16} className="text-slate-500 shrink-0 mt-0.5" />
-                    )}
-                    <div className="space-y-2 flex-1 min-w-0">
-                      <div className="flex flex-wrap gap-1.5 items-center">
-                        <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${isCritical
-                            ? 'bg-red-500/20 border-red-500/40 text-red-300'
-                            : isWarning
-                              ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
-                              : 'bg-slate-500/20 border-slate-500/30 text-slate-400'
-                          }`}>
-                          {isCritical ? 'Error' : isWarning ? 'Aviso' : 'Vacío'}
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800/70 border border-slate-700/60 text-slate-300">
-                          <MapPin size={10} className="text-cyan-400 shrink-0" />
-                          {context.tab}
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300">
-                          <Tag size={10} className="shrink-0" />
-                          {context.column}
-                        </span>
-                      </div>
-                      <p className="text-xs leading-snug text-slate-200 font-medium">{alert.message}</p>
-                    </div>
-                  </div>
+          groups.map((group) => {
+            if (group.items.length === 0) return null;
+            return (
+              <div key={group.key} className="space-y-2">
+                <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-400">
+                  {group.icon}
+                  <span>{group.title}</span>
+                  <span className="ml-auto text-xs font-bold px-1.5 py-0.5 rounded-full bg-navy-850 border border-navy-700 text-slate-200">
+                    {group.items.length}
+                  </span>
                 </div>
-              );
-            })
+                {group.items.map((alert, idx) => {
+                  const context = getAlertContext(alert.fieldId);
+                  return (
+                    <div
+                      key={`${group.key}-${idx}`}
+                      onClick={() => onFocusField(alert.fieldId)}
+                      className={`p-3 rounded-lg border text-left cursor-pointer transition-all hover:scale-[1.01] active:scale-[0.99] ${group.cardCls}`}
+                    >
+                      <div className="flex gap-2.5 items-start">
+                        {group.icon}
+                        <div className="space-y-1.5 flex-1 min-w-0">
+                          <div className="flex flex-wrap gap-1.5 items-center">
+                            <span
+                              className={`inline-flex items-center text-xs font-bold px-1.5 py-0.5 rounded-full border ${group.badgeCls}`}
+                            >
+                              {group.label}
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold px-1.5 py-0.5 rounded-full bg-navy-850 border border-navy-700 text-slate-200">
+                              <MapPin size={9} className="text-cyan-400 shrink-0" />
+                              {context.tab}
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold px-1.5 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300">
+                              <Tag size={9} className="shrink-0" />
+                              {context.column}
+                            </span>
+                            {context.row !== undefined && context.row !== null && (
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold px-1.5 py-0.5 rounded-full bg-violet-500/10 border border-violet-500/30 text-violet-300">
+                                Fila {context.row}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs leading-snug text-slate-200 font-medium">
+                            {alert.message}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })
         )}
       </div>
     </div>

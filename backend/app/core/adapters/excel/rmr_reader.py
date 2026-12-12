@@ -233,9 +233,11 @@ def read_rmr_sheet(
                 }
             resumen_celdas[celda_padre]["total_hijas"] += 1
 
+        raw_snapshot = dict(row_dict)
         row_dict["_fila_excel"] = r
         row_dict["_celda_padre"] = celda_padre
         row_dict["_celda_hija"] = celda_hija
+        row_dict["_raw_dict"] = raw_snapshot
 
         # Sanitizar campos numéricos
         for k in [

@@ -45,6 +45,11 @@ node_modules/
 venv/
 *.xlsx
 *.json
+!backend/app/validation/specs/*.json
+!backend/tests/fixtures/*.json
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/tsconfig*.json
 *.pyc
 __pycache__/
 backend/uploads/*

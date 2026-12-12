@@ -43,7 +43,7 @@ export default function AnomaliesViewer({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* ALERTAS CRÍTICAS */}
         <div className="rounded-xl border border-navy-800 bg-[#090f1d]/30 p-5 space-y-4 shadow-lg">
-          <h3 className="text-xs font-black uppercase tracking-wider text-slate-350 border-b border-navy-850 pb-2 flex items-center gap-2">
+          <h3 className="text-xs font-black uppercase tracking-wider text-slate-300 border-b border-navy-850 pb-2 flex items-center gap-2">
             <AlertTriangle size={14} className="text-red-400" />
             <span>Alertas Críticas con Mayor Ocurrencia</span>
           </h3>
@@ -66,7 +66,7 @@ export default function AnomaliesViewer({
                     </span>
                   </div>
                   <div className="flex items-center gap-2 mt-2 md:mt-0 shrink-0 font-bold">
-                    <span className="bg-[#02040a] border border-navy-900 text-slate-450 px-2 py-0.5 rounded text-xs">
+                    <span className="bg-navy-950 border border-navy-800 text-slate-400 px-2 py-0.5 rounded text-xs">
                       {item.cantidad} casos
                     </span>
                     <span className="bg-cyan-500/10 text-cyan-400 px-2 py-0.5 rounded text-xs">
@@ -81,7 +81,7 @@ export default function AnomaliesViewer({
 
         {/* ADVERTENCIAS */}
         <div className="rounded-xl border border-navy-800 bg-[#090f1d]/30 p-5 space-y-4 shadow-lg">
-          <h3 className="text-xs font-black uppercase tracking-wider text-slate-350 border-b border-navy-850 pb-2 flex items-center gap-2">
+          <h3 className="text-xs font-black uppercase tracking-wider text-slate-300 border-b border-navy-850 pb-2 flex items-center gap-2">
             <Settings size={14} className="text-amber-500" />
             <span>Advertencias de Consistencia</span>
           </h3>
@@ -104,7 +104,7 @@ export default function AnomaliesViewer({
                     </span>
                   </div>
                   <div className="flex items-center gap-2 mt-2 md:mt-0 shrink-0 font-bold">
-                    <span className="bg-[#02040a] border border-navy-900 text-slate-450 px-2 py-0.5 rounded text-xs">
+                    <span className="bg-navy-950 border border-navy-800 text-slate-400 px-2 py-0.5 rounded text-xs">
                       {item.cantidad} casos
                     </span>
                     <span className="bg-orange-500/10 text-orange-400 px-2 py-0.5 rounded text-xs">
@@ -149,7 +149,7 @@ export default function AnomaliesViewer({
               className="bg-transparent text-xs text-slate-200 focus:outline-none w-full font-bold"
             />
             {filterSearch && (
-              <button onClick={() => onFilterSearch('')} className="text-slate-500 hover:text-slate-350">
+              <button onClick={() => onFilterSearch('')} className="text-slate-500 hover:text-slate-300">
                 <X size={12} />
               </button>
             )}
@@ -210,7 +210,7 @@ export default function AnomaliesViewer({
                       {/* Campo Columna (Negrita) */}
                       <td className="py-2.5 px-3 font-bold text-cyan-400 font-mono">{item.columna || 'General'}</td>
                       {/* Valor (No negrita) */}
-                      <td className="py-2.5 px-3 font-mono font-normal text-slate-350">{displayVal}</td>
+                      <td className="py-2.5 px-3 font-mono font-normal text-slate-300">{displayVal}</td>
                       {/* Gravedad (Negrita) */}
                       <td className="py-2.5 px-3">
                         <span className={`px-2 py-0.5 rounded text-xs font-black uppercase border ${severityBadge}`}>
@@ -230,7 +230,7 @@ export default function AnomaliesViewer({
         {/* PAGINACIÓN */}
         <div className="flex flex-col sm:flex-row justify-between items-center gap-4 pt-2 border-t border-navy-850 text-xs text-slate-500 font-semibold">
           <span>
-            Página <strong className="text-slate-350">{page}</strong> de <strong className="text-slate-350">{totalPages}</strong>
+            Página <strong className="text-slate-200">{page}</strong> de <strong className="text-slate-200">{totalPages}</strong>
           </span>
 
           <div className="flex gap-2">

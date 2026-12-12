@@ -27,25 +27,33 @@ export function cyrb53(str: string, seed = 0): number {
 
 /**
  * Helpers de normalización de tipos para evitar discrepancias
- * entre number (de API JSON) y string (de inputs HTML).
+ * entre number (de API JSON) y string (de inputs HTML), sin colapsar
+ * '', '-1' y 0 entre sí.
  */
-function toNum(val: any, fallback = 0): number {
-  if (val === null || val === undefined || val === '') return fallback;
-  const n = Number(val);
-  return isNaN(n) ? fallback : n;
+function toNum(val: any): number | string {
+  if (val === null || val === undefined) return '';
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (trimmed === '') return '';
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) ? parsed : trimmed;
+  }
+  if (typeof val === 'number') {
+    return Number.isFinite(val) ? (Object.is(val, -0) ? 0 : val) : '';
+  }
+  return '';
 }
 
 function toStr(val: any, fallback = ''): string {
   if (val === null || val === undefined) return fallback;
-  const trimmed = String(val).trim();
-  if (trimmed === '' || trimmed === '-1') return fallback;
-  return trimmed;
+  return String(val).trim();
 }
 
 /**
  * Extrae solo los campos persistibles de un taladro para comparación.
  * Normaliza tipos (string/number) estrictamente para que "1.5" (de input HTML)
- * y 1.5 (de API JSON) generen exactamente la misma estructura de Hash.
+ * y 1.5 (de API JSON) generen exactamente la misma estructura de Hash,
+ * manteniendo separados '', -1 y 0.
  */
 export function extractPersistible(taladro: any): any {
   return {
@@ -53,7 +61,7 @@ export function extractPersistible(taladro: any): any {
     proyecto: toStr(taladro.proyecto),
     geologo: toStr(taladro.geologo),
     diametro: toStr(taladro.diametro),
-    inclinacion: toNum(taladro.inclinacion, -60.0),
+    inclinacion: toNum(taladro.inclinacion),
     campana: toStr(taladro.campana),
     fecha_registro: toStr(taladro.fecha_registro),
     collar_este_proyectado: toNum(taladro.collar_este_proyectado),
@@ -79,16 +87,14 @@ export function extractPersistible(taladro: any): any {
       rec_m: toNum(c.rec_m),
       rqd_m: toNum(c.rqd_m),
       lrf_m: toNum(c.lrf_m),
-      frf: toNum(c.frf !== undefined && c.frf !== null ? c.frf : (toNum(c.lrf_m) > 0 ? Math.floor(Math.round(toNum(c.lrf_m) * 100) / 5) + 1 : 0)),
+      frf: toNum(c.frf),
       small_frag_m: toNum(c.small_frag_m),
       lito1: toStr(c.lito1),
-      lito2: toStr(c.lito2, '-1'),
-      lito3: toStr(c.lito3, '-1'),
+      lito2: toStr(c.lito2),
+      lito3: toStr(c.lito3),
       resistencia: toStr(c.resistencia),
-      orientacion: toStr(c.orientacion, 'X'),
-      offset: toNum(c.offset),
       tipo_est1: toStr(c.tipo_est1),
-      tipo_est2: toStr(c.tipo_est2, '-1'),
+      tipo_est2: toStr(c.tipo_est2),
       frac_nat: toNum(c.frac_nat),
       frac_buz30: toNum(c.frac_buz30),
       frac_buz60: toNum(c.frac_buz60),
@@ -98,10 +104,9 @@ export function extractPersistible(taladro: any): any {
       jrc10: toNum(c.jrc10),
       intemperismo: toStr(c.intemperismo),
       relleno1: toStr(c.relleno1),
-      relleno2: toStr(c.relleno2, '-1'),
+      relleno2: toStr(c.relleno2),
       espesor: toNum(c.espesor),
       agua_obs: toStr(c.agua_obs),
-      turno: toStr(c.turno, 'D'),
       comentarios: toStr(c.comentarios),
     })),
     discontinuidades: (taladro.discontinuidades || []).map((d: any) => ({
@@ -109,10 +114,14 @@ export function extractPersistible(taladro: any): any {
       de: toNum(d.de),
       a: toNum(d.a),
       profundidad: toNum(d.profundidad),
-      litologia: toStr(d.litologia),
+      lito1: toStr(d.lito1 ?? d.litologia),
+      lito2: toStr(d.lito2 ?? d.litologia2),
+      lito3: toStr(d.lito3 ?? d.litologia3),
       tipo_estructura: toStr(d.tipo_estructura),
       alfa: toNum(d.alfa),
       beta: toNum(d.beta),
+      dip: toNum(d.dip),
+      azimuth: toNum(d.azimuth),
       forma: toNum(d.forma),
       rugosidad: toNum(d.rugosidad),
       jrc10: toNum(d.jrc10),
@@ -120,7 +129,7 @@ export function extractPersistible(taladro: any): any {
       weathering: toStr(d.weathering),
       espesor: toNum(d.espesor),
       relleno1: toStr(d.relleno1),
-      relleno2: toStr(d.relleno2, '-1'),
+      relleno2: toStr(d.relleno2),
       dureza_pared: toStr(d.dureza_pared),
       agua: toStr(d.agua),
       geotecnico: toStr(d.geotecnico),
@@ -131,6 +140,8 @@ export function extractPersistible(taladro: any): any {
       fecha: toStr(p.fecha),
       nro_muestra: toStr(p.nro_muestra),
       nro_caja: toNum(p.nro_caja),
+      corrida_desde: toNum(p.corrida_desde),
+      corrida_hasta: toNum(p.corrida_hasta),
       from_m: toNum(p.from_m),
       to_m: toNum(p.to_m),
       verif_corrida: toStr(p.verif_corrida),

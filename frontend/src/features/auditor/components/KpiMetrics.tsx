@@ -88,7 +88,7 @@ export default function KpiMetrics({
         {/* REVISIÓN DE CAMPOS */}
         {kpis.familia2 && (
           <div className="rounded-xl border border-navy-800 bg-[#090f1d]/50 p-6 space-y-4">
-            <h3 className="text-xs font-black uppercase tracking-wider text-slate-350 border-b border-navy-850 pb-2 flex justify-between">
+            <h3 className="text-xs font-black uppercase tracking-wider text-slate-300 border-b border-navy-850 pb-2 flex justify-between">
               <span>Revisión de Datos por Celdas Individuales</span>
               <span className="text-xs bg-slate-900 text-slate-500 px-2 py-0.5 rounded font-mono">
                 Total: {kpis.familia2.total_fields.toLocaleString()} celdas
@@ -149,7 +149,7 @@ export default function KpiMetrics({
         {/* REVISIÓN DE REGISTROS (FILAS) */}
         {kpis.familia3 && (
           <div className="rounded-xl border border-navy-800 bg-[#090f1d]/50 p-6 space-y-4">
-            <h3 className="text-xs font-black uppercase tracking-wider text-slate-350 border-b border-navy-850 pb-2 flex justify-between">
+            <h3 className="text-xs font-black uppercase tracking-wider text-slate-300 border-b border-navy-850 pb-2 flex justify-between">
               <span>Revisión de Filas de Registro (Corridas/Juntas)</span>
               <span className="text-xs bg-slate-900 text-slate-500 px-2 py-0.5 rounded font-mono">
                 Total: {kpis.familia3.total_discontinuidades.toLocaleString()} filas

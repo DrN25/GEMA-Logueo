@@ -1,10 +1,18 @@
-import { useState } from 'react';
-import { 
-  X, BookOpen, Layers, Hammer, ShieldAlert, 
+import { useEffect, useMemo, useState } from 'react';
+import {
+  X, BookOpen, Layers, Hammer, ShieldAlert,
   Sparkles, Palette, FileSpreadsheet, Compass,
-  Droplets, Activity, Gauge, CheckCircle2, ChevronRight
+  Droplets, Activity, Gauge, CheckCircle2
 } from 'lucide-react';
-import { LITHOLOGY_CATALOG } from '../../utils/catalogData';
+import {
+  LITHOLOGY_CATALOG,
+  getProjectFactorKCombinations,
+  normalizeLithologyGroup,
+} from '../../utils/catalogData';
+import { getLithologyCellStyle } from './grid/gridTheme';
+import tablaFerrobambaImg from '../../assets/catalogs/tabla_litologias_ferrobamba.png';
+import tablaChalcobambaImg from '../../assets/catalogs/tabla_litologias_chalcobamba.png';
+import { FullscreenButton, FullscreenModal } from '../ui/FullscreenModal';
 
 // ─── Catálogo Centralizado de Litología y Factor K (PLT) ─────────────────────
 
@@ -83,82 +91,160 @@ function getClassPillStyles(clase: string): string {
   }
 }
 
-function getClassRowBgStyles(clase: string): string {
-  switch (clase) {
-    case "Intrusivas":
-      return "bg-violet-500/5 hover:bg-violet-500/10";
-    case "Sedimentarias":
-      return "bg-amber-500/5 hover:bg-amber-500/10";
-    case "Metamórficas":
-      return "bg-emerald-500/5 hover:bg-emerald-500/10";
-    case "Brechas":
-      return "bg-pink-500/5 hover:bg-pink-500/10";
-    case "Endoskarn":
-      return "bg-cyan-500/5 hover:bg-cyan-500/10";
+function getGroupBadgeStyle(grupo: string): { label: string; className: string } {
+  const norm = normalizeLithologyGroup(grupo);
+  switch (norm) {
+    case 'INTRUSIVOS':
+      return {
+        label: 'INTRUSIVOS',
+        className: 'bg-pink-500/15 border border-pink-500/35 text-pink-800 dark:text-pink-300',
+      };
+    case 'SEDIMENTARIOS':
+      return {
+        label: 'SEDIMENTARIOS',
+        className: 'bg-cyan-500/15 border border-cyan-500/35 text-cyan-800 dark:text-cyan-300',
+      };
+    case 'METAMORFICAS':
+      return {
+        label: 'METAMÓRFICAS',
+        className: 'bg-lime-500/15 border border-lime-500/35 text-lime-800 dark:text-lime-300',
+      };
+    case 'BRECHAS':
+      return {
+        label: 'BRECHAS',
+        className: 'bg-amber-500/15 border border-amber-500/35 text-amber-800 dark:text-amber-300',
+      };
+    case 'ENDOSKARN':
+      return {
+        label: 'ENDOSKARN',
+        className: 'bg-purple-500/15 border border-purple-500/35 text-purple-800 dark:text-purple-300',
+      };
     default:
-      return "hover:bg-cyan-500/5";
+      return {
+        label: grupo || 'OTROS',
+        className: 'bg-slate-500/15 border border-slate-500/30 text-slate-700 dark:text-slate-300',
+      };
   }
 }
 
 interface CatalogsModalProps {
   isOpen: boolean;
   onClose: () => void;
+  darkMode?: boolean;
+  initialProject?: string;
 }
 
-export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
-  const [activeTab, setActiveTab] = useState<string>('lithology');
+interface CatalogTabItem {
+  id: string;
+  label: string;
+  icon: typeof BookOpen;
+  hidden?: boolean;
+}
+
+export default function CatalogsModal({
+  isOpen,
+  onClose,
+  darkMode,
+  initialProject,
+}: CatalogsModalProps) {
+  const resolveCatalogProject = (raw?: string | null): 'ferrobamba' | 'chalco' => {
+    const low = String(raw || '').toLowerCase();
+    return low.includes('chalco') || low.includes('charcas') ? 'chalco' : 'ferrobamba';
+  };
+
+  const [activeTab, setActiveTab] = useState<string>('lito_factor_k');
+  const [selectedProject, setSelectedProject] = useState<'ferrobamba' | 'chalco'>(() =>
+    resolveCatalogProject(initialProject)
+  );
+  const [expandedImage, setExpandedImage] = useState<{ src: string; title: string } | null>(null);
+
+  useEffect(() => {
+    if (isOpen && initialProject) {
+      setSelectedProject(resolveCatalogProject(initialProject));
+    }
+  }, [isOpen, initialProject]);
+
+  const isDark =
+    typeof darkMode === 'boolean'
+      ? darkMode
+      : typeof document !== 'undefined'
+        ? document.documentElement.classList.contains('dark')
+        : true;
+
+  const projectRows = useMemo(
+    () => getProjectFactorKCombinations(selectedProject),
+    [selectedProject]
+  );
+
+  const detailedValidationRows = useMemo(() => {
+    const seen = new Set<string>();
+    const rows: { grupo: string; lito2: string; lito3: string; validacion: string; k: number }[] = [];
+    for (const r of projectRows) {
+      const key = `${r.lito2}|${r.lito3}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      rows.push({
+        grupo: r.grupo,
+        lito2: r.lito2,
+        lito3: r.lito3,
+        validacion: `${r.lito2}/${r.lito3}`,
+        k: r.k,
+      });
+    }
+    return rows;
+  }, [projectRows]);
 
   if (!isOpen) return null;
 
-  // Categorías sin números y sin puntos cian
-  const groups = [
+  // Se oculta 'lithology' (sin eliminar su implementación) porque los colores ahora siguen el Excel oficial por proyecto
+  const groups: { title: string; items: CatalogTabItem[] }[] = [
     {
-      title: 'LITOLOGÍA',
+      title: 'Roca Intacta & Litología',
       items: [
-        { id: 'lithology', label: 'Litología y Códigos de Colores', icon: Palette },
-        { id: 'lito_factor_k', label: 'Litología y Factor K (PLT)', icon: FileSpreadsheet }
+        { id: 'lithology', label: 'Litología y Códigos de Colores', icon: Palette, hidden: true },
+        { id: 'lito_factor_k', label: 'Litología y K (PLT)', icon: FileSpreadsheet }
       ]
     },
     {
-      title: 'DISCONTINUIDADES Y ESTRUCTURAS',
+      title: 'Discontinuidades & Estructura',
       items: [
-        { id: 'struct_forma', label: 'Forma de Juntas (Perfiles Vectoriales)', icon: Compass },
-        { id: 'struct_rugosidad', label: 'Perfiles de Rugosidad (ISRM 1-9 & JRC10)', icon: Sparkles },
-        { id: 'struct_relleno', label: 'Tipos de Relleno y Clasificación', icon: Hammer },
-        { id: 'struct_weathering', label: 'Grados de Meteorización (ISRM)', icon: ShieldAlert },
-        { id: 'struct_estructuras', label: 'Tipos de Estructuras Geológicas', icon: Layers }
+        { id: 'struct_forma', label: 'Forma de Juntas', icon: Compass },
+        { id: 'struct_rugosidad', label: 'Rugosidad (1-9 & JRC10)', icon: Sparkles },
+        { id: 'struct_relleno', label: 'Tipos de Relleno', icon: Hammer },
+        { id: 'struct_weathering', label: 'Meteorización (ISRM)', icon: ShieldAlert },
+        { id: 'struct_estructuras', label: 'Tipos de Estructuras', icon: Layers }
       ]
     },
     {
-      title: 'PARÁMETROS RMR (BIENIAWSKI)',
+      title: 'Parámetros RMR (Bieniawski)',
       items: [
-        { id: 'rmr_resistencia', label: 'Resistencia Uniaxial (ISRM)', icon: Activity },
-        { id: 'rmr_rqd', label: 'Valoración RQD%', icon: Gauge },
-        { id: 'rmr_espaciamiento', label: 'Espaciamiento de Discontinuidades', icon: BookOpen },
-        { id: 'rmr_agua', label: 'Presencia de Agua Subterránea', icon: Droplets },
-        { id: 'rmr_calidad', label: 'Clasificación Final de Macizos Rocosos', icon: CheckCircle2 }
+        { id: 'rmr_resistencia', label: 'Resistencia ISRM', icon: Activity },
+        { id: 'rmr_rqd', label: 'Valoración RQD %', icon: Gauge },
+        { id: 'rmr_espaciamiento', label: 'Espaciamiento', icon: BookOpen },
+        { id: 'rmr_agua', label: 'Condición de Agua', icon: Droplets },
+        { id: 'rmr_calidad', label: 'Clasificación Macizo Rocoso', icon: CheckCircle2 }
       ]
     },
     {
-      title: 'ENSAYOS PLT (CARGA PUNTUAL)',
+      title: 'Ensayos PLT (Carga Puntual)',
       items: [
         { id: 'plt_tipo_ensayo', label: 'Tipos de Ensayo PLT', icon: FileSpreadsheet },
         { id: 'plt_diametro', label: 'Diámetros de Perforación', icon: FileSpreadsheet },
-        { id: 'plt_rotura_tipo', label: 'Tipos de Rotura (Matriz/Estructura)', icon: ShieldAlert },
-        { id: 'plt_rotura_dir', label: 'Dirección de Rotura (Pa/Pe/NA)', icon: Compass },
-        { id: 'plt_ucs', label: 'Clasificación ISRM basada en UCS', icon: Activity }
+        { id: 'plt_rotura_tipo', label: 'Tipos de Rotura', icon: ShieldAlert },
+        { id: 'plt_rotura_dir', label: 'Dirección de Rotura', icon: Compass },
+        { id: 'plt_ucs', label: 'Clasificación ISRM (UCS)', icon: Activity }
       ]
     }
   ];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm select-none p-4 animate-fade-in">
-      <div className="glass-panel w-full max-w-7xl h-[88vh] rounded-2xl border border-navy-800 flex flex-col overflow-hidden shadow-2xl text-slate-300 bg-[#090f1d]/95">
+      <div className="glass-panel w-full max-w-7xl h-[90vh] rounded-2xl border border-navy-800 flex flex-col overflow-hidden shadow-2xl text-slate-200 bg-navy-950">
 
         {/* Modal Header */}
         <div className="p-5 border-b border-navy-800 flex items-center justify-between bg-navy-950/80 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">
+            <div className="p-2 rounded-lg bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border border-cyan-500/30">
               <BookOpen size={20} />
             </div>
             <div>
@@ -167,13 +253,14 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
               </h2>
               <p className="text-xs text-slate-400 font-medium">
                 Estándares corporativos y tablas normativas de clasificación Bieniawski (
-                <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 font-bold border border-amber-500/30">RMR76</span> / <span className="px-1.5 py-0.5 rounded bg-fuchsia-500/15 text-fuchsia-400 font-bold border border-fuchsia-500/30">RMR89</span>) e ISRM
+                <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-800 dark:text-amber-300 font-bold border border-amber-500/30">RMR76</span> / <span className="px-1.5 py-0.5 rounded bg-fuchsia-500/15 text-fuchsia-800 dark:text-fuchsia-300 font-bold border border-fuchsia-500/30">RMR89</span>) e ISRM
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="flex items-center gap-1.5 bg-navy-900 hover:bg-navy-800 text-slate-300 hover:text-slate-100 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all border border-navy-700/60 active:scale-95"
+            className="flex items-center gap-1.5 bg-navy-900 hover:bg-navy-800 text-slate-200 hover:text-slate-100 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all border border-navy-700/60 active:scale-95 cursor-pointer"
           >
             <X size={15} />
             <span>Cerrar</span>
@@ -181,46 +268,46 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
         </div>
 
         {/* Modal Main Content Container */}
-        <div className="flex-1 flex overflow-hidden min-h-0">
+        <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0">
           
-          {/* Left Categorical Sidebar */}
-          <div className="w-64 border-r border-navy-800 bg-navy-950/60 p-4 space-y-5 overflow-y-auto shrink-0 select-none scrollbar-thin">
-            {groups.map((group, gIdx) => (
-              <div key={gIdx} className="space-y-1.5">
-                <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">
-                  {group.title}
-                </h4>
-                <div className="flex flex-col gap-1">
-                  {group.items.map((t) => {
+          {/* Left Categorical Sidebar (estilo Mapeo adaptado a la paleta cian de Logueo) */}
+          <div className="w-full md:w-64 shrink-0 border-b md:border-b-0 md:border-r border-navy-800 bg-navy-950/60 p-4 space-y-4 overflow-y-auto select-none scrollbar-thin max-h-52 md:max-h-none">
+            {groups.map((group, gIdx) => {
+              const visibleItems = group.items.filter((t) => !t.hidden);
+              if (visibleItems.length === 0) return null;
+              return (
+                <div key={gIdx} className="space-y-1 bg-navy-900/30 p-3 rounded-xl border border-navy-800 shadow-sm">
+                  <h4 className="text-xs font-black uppercase text-slate-400 tracking-wider px-2 mb-2">
+                    {group.title}
+                  </h4>
+                  {visibleItems.map((t) => {
                     const Icon = t.icon;
                     const isActive = activeTab === t.id;
                     return (
                       <button
                         key={t.id}
+                        type="button"
                         onClick={() => setActiveTab(t.id)}
-                        className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold transition-all text-left group ${
+                        className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold rounded-lg transition-all text-left cursor-pointer ${
                           isActive
-                            ? 'bg-cyan-500/15 text-cyan-300 font-black border-l-2 border-cyan-400 shadow-sm'
-                            : 'bg-transparent text-slate-400 hover:bg-navy-900/50 hover:text-slate-100'
+                            ? 'bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 font-black shadow-sm'
+                            : 'text-slate-400 hover:bg-cyan-500/10 hover:text-cyan-700 dark:hover:text-cyan-300'
                         }`}
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <Icon size={14} className={isActive ? 'text-cyan-400' : 'text-slate-500 group-hover:text-cyan-400'} />
-                          <span className="truncate">{t.label}</span>
-                        </div>
-                        {isActive && <ChevronRight size={12} className="text-cyan-400 shrink-0 ml-1" />}
+                        <Icon size={14} className={isActive ? 'text-white dark:text-slate-950 shrink-0' : 'text-slate-400 shrink-0'} />
+                        <span className="truncate">{t.label}</span>
                       </button>
                     );
                   })}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Right Viewport Content */}
-          <div className="flex-1 overflow-y-auto p-6 bg-[#090f1d]/40 scrollbar-thin">
+          <div className="flex-1 overflow-y-auto p-5 md:p-6 bg-navy-950/30 scrollbar-thin">
             
-            {/* 1.1 LITOLOGIA Y COLORES */}
+            {/* 1.1 LITOLOGIA Y COLORES (Oculta en menú lateral, conservada sin eliminar) */}
             {activeTab === 'lithology' && (
               <div className="space-y-4 animate-fade-in">
                 <div className="border-b border-navy-800 pb-3">
@@ -228,7 +315,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                     Catálogo de Litologías y Códigos de Colores
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Mapeo visual de abreviaturas litológicas, colores corporativos y clasificación geomecánica
+                    Abreviaturas litológicas, colores y clasificación geomecánica
                   </p>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
@@ -241,13 +328,13 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <div
-                            className="w-10 h-7 rounded-md border border-white/20 flex items-center justify-center text-[10px] font-black tracking-wider shrink-0 shadow-sm"
+                            className="min-w-[3.75rem] px-1.5 h-7 rounded-md border border-slate-900/15 dark:border-white/20 flex items-center justify-center text-xs font-black tracking-wider shrink-0 shadow-sm whitespace-nowrap"
                             style={{ backgroundColor: item.bg, color: item.text }}
                           >
                             {code}
                           </div>
                           <div className="truncate min-w-0">
-                            <div className="text-[10px] font-bold text-slate-400">{code}</div>
+                            <div className="text-xs font-bold text-slate-400">{code}</div>
                             <div className="text-xs text-slate-200 font-semibold truncate" title={item.name}>{item.name}</div>
                           </div>
                         </div>
@@ -256,14 +343,14 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                             classes.map(cls => (
                               <span
                                 key={cls}
-                                className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase border truncate ${getClassPillStyles(cls)}`}
+                                className={`px-2 py-0.5 rounded text-xs font-bold uppercase border truncate ${getClassPillStyles(cls)}`}
                                 title={cls}
                               >
                                 {cls}
                               </span>
                             ))
                           ) : (
-                            <span className="px-2 py-0.5 rounded text-[9px] font-medium uppercase border border-navy-800 text-slate-500">
+                            <span className="px-2 py-0.5 rounded text-xs font-medium uppercase border border-navy-800 text-slate-500">
                               S/C
                             </span>
                           )}
@@ -275,46 +362,150 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
               </div>
             )}
 
-            {/* 1.2 LITOLOGIA Y FACTOR K (PLT) */}
+            {/* 1.2 LITOLOGIA Y FACTOR K (ESTILO MAPEO: Ferrobamba / Chalcobamba + Tablas + Imagen Excel) */}
             {activeTab === 'lito_factor_k' && (
-              <div className="space-y-4 animate-fade-in max-w-4xl mx-auto">
-                <div className="border-b border-navy-800 pb-3">
-                  <h3 className="text-sm font-bold text-slate-200 uppercase tracking-wider flex items-center justify-between">
-                    <span>Matriz de Litología y Factor K de Corrección PLT</span>
-                    <span className="text-xs text-cyan-400 font-mono font-bold">cat.FactorK_PLT</span>
-                  </h3>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Tabla oficial de conversión y calibración del Factor K según combinaciones litológicas (Lito 1, Lito 2, Lito 3)
-                  </p>
+              <div className="flex flex-col lg:flex-row gap-6 animate-fade-in">
+                {/* Columna Izquierda: Tablas 1 y 2 */}
+                <div className="flex-1 min-w-0 flex flex-col gap-6">
+                  {/* TABLA 1 */}
+                  <div className="space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-navy-800 pb-2.5">
+                      <h3 className="text-xs md:text-sm font-bold text-slate-200 flex items-center gap-2">
+                        <Layers size={15} className="text-cyan-600 dark:text-cyan-400 shrink-0" />
+                        <span>
+                          Factor de correlación para ensayos de carga puntual (Proyecto:{' '}
+                          {selectedProject === 'chalco' ? 'CHALCOBAMBA' : 'FERROBAMBA'})
+                        </span>
+                      </h3>
+                      <div className="flex items-center gap-1.5 bg-navy-950 p-1 rounded-xl border border-navy-800 self-start sm:self-auto shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedProject('ferrobamba')}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                            selectedProject === 'ferrobamba'
+                              ? 'bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 shadow-sm'
+                              : 'text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          Ferrobamba
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedProject('chalco')}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                            selectedProject === 'chalco'
+                              ? 'bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 shadow-sm'
+                              : 'text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          Chalcobamba
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="overflow-x-auto rounded-xl border border-navy-800 max-h-[38vh] scrollbar-thin bg-navy-900/30">
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead className="sticky top-0 bg-navy-950 z-10 border-b border-navy-800">
+                          <tr className="bg-navy-950 text-slate-400 font-bold uppercase tracking-wider text-xs">
+                            <th className="py-2.5 px-3.5">Clase / Grupo</th>
+                            <th className="py-2.5 px-3.5">Litología 1</th>
+                            <th className="py-2.5 px-3.5">Litología 2</th>
+                            <th className="py-2.5 px-3.5">Litología 3</th>
+                            <th className="py-2.5 px-3.5 text-center text-cyan-600 dark:text-cyan-400">Factor K</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-navy-800/60 text-slate-200 font-medium">
+                          {projectRows.map((item, idx) => {
+                            const badge = getGroupBadgeStyle(item.grupo);
+                            const l1Style = getLithologyCellStyle(item.lito1, isDark, { treatDashAsEmpty: true, proyecto: selectedProject });
+                            const l2Style = getLithologyCellStyle(item.lito2, isDark, { treatDashAsEmpty: true, proyecto: selectedProject });
+                            const l3Style = getLithologyCellStyle(item.lito3, isDark, { treatDashAsEmpty: true, proyecto: selectedProject });
+                            return (
+                              <tr key={`${selectedProject}-t1-${idx}`} className="hover:bg-navy-900/40">
+                                <td className="py-2 px-3.5">
+                                  <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-extrabold ${badge.className}`}>
+                                    {badge.label}
+                                  </span>
+                                </td>
+                                <td className="py-2 px-3.5 font-bold" style={l1Style}>{item.lito1}</td>
+                                <td className="py-2 px-3.5 font-bold" style={l2Style}>{item.lito2}</td>
+                                <td className="py-2 px-3.5 font-bold" style={l3Style}>{item.lito3}</td>
+                                <td className="py-2 px-3.5 text-center font-black text-cyan-700 dark:text-cyan-400">{item.k.toFixed(2)}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* TABLA 2 */}
+                  <div className="space-y-3">
+                    <h3 className="text-xs md:text-sm font-bold text-slate-200 border-b border-navy-800 pb-2 flex items-center gap-2">
+                      <Layers size={15} className="text-violet-600 dark:text-violet-400 shrink-0" />
+                      <span>Factor de correlación para ensayos de carga puntual (Detallado)</span>
+                    </h3>
+                    <div className="overflow-x-auto rounded-xl border border-navy-800 max-h-[36vh] scrollbar-thin bg-navy-900/30">
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead className="sticky top-0 bg-navy-950 z-10 border-b border-navy-800">
+                          <tr className="bg-navy-950 text-slate-400 font-bold uppercase tracking-wider text-xs">
+                            <th className="py-2.5 px-3.5">Unidad Geotécnica</th>
+                            <th className="py-2.5 px-3.5">Lito 2</th>
+                            <th className="py-2.5 px-3.5">Lito 3</th>
+                            <th className="py-2.5 px-3.5">Validación Lito</th>
+                            <th className="py-2.5 px-3.5 text-center text-cyan-600 dark:text-cyan-400">Factor K (K)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-navy-800/60 text-slate-200 font-medium">
+                          {detailedValidationRows.map((item, idx) => {
+                            const badge = getGroupBadgeStyle(item.grupo);
+                            return (
+                              <tr key={`${selectedProject}-t2-${idx}`} className="hover:bg-navy-900/40">
+                                <td className="py-2 px-3.5">
+                                  <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-extrabold ${badge.className}`}>
+                                    {badge.label}
+                                  </span>
+                                </td>
+                                <td className="py-2 px-3.5 text-slate-200 font-semibold">{item.lito2}</td>
+                                <td className="py-2 px-3.5 text-slate-300">{item.lito3}</td>
+                                <td className="py-2 px-3.5 text-slate-400 font-mono text-xs">{item.validacion}</td>
+                                <td className="py-2 px-3.5 text-center font-black text-cyan-700 dark:text-cyan-400">{item.k.toFixed(2)}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
-                        <th className="py-3 px-4 border-r border-navy-800/60">Clase Geomecánica</th>
-                        <th className="py-3 px-4 border-r border-navy-800/60">Lito 1</th>
-                        <th className="py-3 px-4 border-r border-navy-800/60">Lito 2</th>
-                        <th className="py-3 px-4 border-r border-navy-800/60">Lito 3</th>
-                        <th className="py-3 px-4 text-center text-cyan-400">Factor K</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {LITHOLOGY_K_REFERENCES.map((r, idx) => (
-                        <tr key={idx} className={`border-b border-navy-800/40 transition-colors ${getClassRowBgStyles(r.clase)}`}>
-                          <td className="py-2.5 px-4 border-r border-navy-800/50">
-                            <span className={`px-2.5 py-0.5 rounded text-[10px] font-bold border uppercase ${getClassPillStyles(r.clase)}`}>
-                              {r.clase}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-4 border-r border-navy-800/50 text-slate-200 font-bold">{r.lito1}</td>
-                          <td className="py-2.5 px-4 border-r border-navy-800/50 text-slate-400 font-medium">{r.lito2}</td>
-                          <td className="py-2.5 px-4 border-r border-navy-800/50 text-slate-400 font-medium">{r.lito3}</td>
-                          <td className="py-2.5 px-4 text-center text-cyan-400 font-black text-sm">{r.k.toFixed(2)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                {/* Columna Derecha: Imagen oficial de referencia por proyecto */}
+                <div className="lg:w-[390px] shrink-0">
+                  <div className="lg:sticky lg:top-0 space-y-3">
+                    <div className="flex items-center justify-between gap-2 border-b border-navy-800 pb-2.5">
+                      <h3 className="text-xs md:text-sm font-bold text-slate-200 flex items-center gap-2">
+                        <Layers size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span>
+                          Tabla de Litologías ({selectedProject === 'chalco' ? 'Chalcobamba' : 'Ferrobamba'})
+                        </span>
+                      </h3>
+                      <FullscreenButton
+                        onClick={() =>
+                          setExpandedImage({
+                            src: selectedProject === 'chalco' ? tablaChalcobambaImg : tablaFerrobambaImg,
+                            title: `Tabla de Litologías y Factor K — ${selectedProject === 'chalco' ? 'Chalcobamba' : 'Ferrobamba'}`,
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="rounded-xl border border-navy-800 overflow-hidden bg-white dark:bg-navy-950/60 p-1 shadow-md">
+                      <img
+                        src={selectedProject === 'chalco' ? tablaChalcobambaImg : tablaFerrobambaImg}
+                        alt={`Tabla de Litologías y Factor K — ${selectedProject === 'chalco' ? 'Chalcobamba' : 'Ferrobamba'}`}
+                        className="w-full h-auto object-contain rounded-lg"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
@@ -334,7 +525,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60">Forma de Juntas</th>
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center">Puntuación</th>
                         <th className="py-3 px-4 text-center">Forma Esquemática (Vectorial)</th>
@@ -423,13 +614,13 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg space-y-2">
                   <div className="px-4 pt-3 pb-1 text-xs font-black text-cyan-400 uppercase tracking-wider border-b border-navy-800 flex justify-between items-center">
                     <span>Tabla de Rugosidad (ISRM) — Reglas.md</span>
-                    <span className="text-[10px] text-slate-400 font-normal">
+                    <span className="text-xs text-slate-400 font-normal">
                       <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 font-bold border border-amber-500/30">R76</span> (Ámbar Sutil) vs <span className="px-1.5 py-0.5 rounded bg-fuchsia-500/15 text-fuchsia-400 font-bold border border-fuchsia-500/30">R89</span> (Fucsia Sutil)
                     </span>
                   </div>
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-2.5 px-4 border-r border-navy-800/60 text-center w-20">Código</th>
                         <th className="py-2.5 px-4 border-r border-navy-800/60">Roughness & Shape (ISRM)</th>
                         <th className="py-2.5 px-4 border-r border-navy-800/60 text-center text-amber-400 bg-amber-950/20">Val_RMR76</th>
@@ -462,9 +653,19 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
 
                 {/* Perfil Visual JRC10 */}
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl p-4 space-y-3">
-                  <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider">
-                    Perfiles de Rugosidad JRC10 (Barton, 1977)
-                  </h4>
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+                      Perfiles de Rugosidad JRC10 (Barton, 1977)
+                    </h4>
+                    <FullscreenButton
+                      onClick={() =>
+                        setExpandedImage({
+                          src: '/catalog/image_1780069072578.png',
+                          title: 'Perfiles de Rugosidad JRC10 (Barton, 1977)',
+                        })
+                      }
+                    />
+                  </div>
                   <div className="border border-navy-800 rounded-lg overflow-hidden bg-navy-950 p-2">
                     <img
                       src="/catalog/image_1780069072578.png"
@@ -487,14 +688,14 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                     Tipos de Relleno y Clasificación RMR
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Mapeo de minerales, clase de dureza y sub-ratings para <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 font-bold border border-amber-500/30">RMR76</span> y <span className="px-1.5 py-0.5 rounded bg-fuchsia-500/15 text-fuchsia-400 font-bold border border-fuchsia-500/30">RMR89</span>
+                    Minerales, clase de dureza y sub-ratings para <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 font-bold border border-amber-500/30">RMR76</span> y <span className="px-1.5 py-0.5 rounded bg-fuchsia-500/15 text-fuchsia-400 font-bold border border-fuchsia-500/30">RMR89</span>
                   </p>
                 </div>
 
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60">Tipo de Relleno</th>
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center">Código</th>
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center">Clasificación Dureza</th>
@@ -526,7 +727,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                           <td className="py-2.5 px-4 border-r border-navy-800/50 font-bold text-slate-100">{r.name}</td>
                           <td className="py-2.5 px-4 border-r border-navy-800/50 text-center font-mono font-bold text-slate-400">{r.code}</td>
                           <td className="py-2.5 px-4 border-r border-navy-800/50 text-center">
-                            <span className={`px-2.5 py-0.5 rounded text-[10px] font-bold border uppercase ${r.col}`}>
+                            <span className={`px-2.5 py-0.5 rounded text-xs font-bold border uppercase ${r.col}`}>
                               {r.type} (Clase {r.cls})
                             </span>
                           </td>
@@ -557,7 +758,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center w-24">Código</th>
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center text-amber-400 bg-amber-950/20 w-20">RMR'76</th>
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center text-fuchsia-400 bg-fuchsia-950/20 w-20">RMR'89</th>
@@ -576,7 +777,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                       ].map(r => (
                         <tr key={r.code} className="border-b border-navy-800/40 hover:bg-cyan-500/5 transition-colors">
                           <td className="py-3 px-4 border-r border-navy-800/50 text-center">
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-black border uppercase ${r.badge}`}>
+                            <span className={`px-2 py-0.5 rounded text-xs font-black border uppercase ${r.badge}`}>
                               {r.code}
                             </span>
                           </td>
@@ -606,7 +807,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center w-24">Código</th>
                         <th className="py-3 px-4 border-r border-navy-800/60">Nombre de la Estructura</th>
                         <th className="py-3 px-4">Implicancia Geotécnica</th>
@@ -627,7 +828,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                       ].map(r => (
                         <tr key={r.code} className="border-b border-navy-800/40 hover:bg-cyan-500/5 transition-colors">
                           <td className="py-2.5 px-4 border-r border-navy-800/50 text-center font-black font-mono">
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-black border uppercase ${r.badge}`}>
+                            <span className={`px-2 py-0.5 rounded text-xs font-black border uppercase ${r.badge}`}>
                               {r.code}
                             </span>
                           </td>
@@ -656,7 +857,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center w-24">Código</th>
                         <th className="py-3 px-4 border-r border-navy-800/60">Descripción ISRM</th>
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center">Rango UCS (MPa)</th>
@@ -675,7 +876,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                       ].map(r => (
                         <tr key={r.code} className={`border-b border-navy-800/40 transition-colors ${r.rowBg}`}>
                           <td className="py-2.5 px-4 border-r border-navy-800/50 text-center">
-                            <span className={`px-2.5 py-0.5 rounded text-[10px] font-black border ${r.col}`}>
+                            <span className={`px-2.5 py-0.5 rounded text-xs font-black border ${r.col}`}>
                               {r.code}
                             </span>
                           </td>
@@ -705,7 +906,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60">Rango RQD (%)</th>
                         <th className="py-3 px-4 border-r border-navy-800/60">Calidad Cualitativa</th>
                         <th className="py-3 px-4 text-center text-cyan-400">Puntaje RMR</th>
@@ -735,7 +936,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
 
                 <div className="p-3 bg-navy-900/30 border border-navy-800 rounded-xl text-xs text-slate-400 space-y-1">
                   <span className="font-bold text-cyan-400 block uppercase">Ecuación Reactiva Continua (RQD Rating):</span>
-                  <code className="text-cyan-300 font-mono text-[11px] block bg-navy-950 p-2 rounded border border-navy-800">
+                  <code className="text-cyan-300 font-mono text-xs block bg-navy-950 p-2 rounded border border-navy-800">
                     Rating = ROUND(-0.000006 * RQD³ + 0.0015 * RQD² + 0.0806 * RQD + 3.0282, 0)
                   </code>
                 </div>
@@ -757,7 +958,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60">Espaciamiento (m / mm)</th>
                         <th className="py-3 px-4 border-r border-navy-800/60">Frecuencia Geomecánica</th>
                         <th className="py-3 px-4 text-center text-cyan-400">Puntaje RMR</th>
@@ -798,13 +999,13 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <div className="px-4 pt-3 pb-1 text-xs font-black text-cyan-400 uppercase tracking-wider border-b border-navy-800 flex justify-between items-center">
                     <span>Criterio de Profundidad (Reglas.md)</span>
-                    <span className="text-[10px] text-slate-400 font-normal">
+                    <span className="text-xs text-slate-400 font-normal">
                       <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 font-bold border border-amber-500/30">R76</span> (Ámbar Sutil) vs <span className="px-1.5 py-0.5 rounded bg-fuchsia-500/15 text-fuchsia-400 font-bold border border-fuchsia-500/30">R89</span> (Fucsia Sutil)
                     </span>
                   </div>
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-2.5 px-4 border-r border-navy-800/60 text-center w-24">Código</th>
                         <th className="py-2.5 px-4 border-r border-navy-800/60">Estado del Testigo</th>
                         <th className="py-2.5 px-4 border-r border-navy-800/60">Criterio de Profundidad (m)</th>
@@ -849,7 +1050,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60">Rango de Puntaje</th>
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center">Clase Verbal</th>
                         <th className="py-3 px-4 border-r border-navy-800/60">Calidad Cualitativa</th>
@@ -896,7 +1097,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center w-28">Código</th>
                         <th className="py-3 px-4">Tipo de Ensayo PLT</th>
                       </tr>
@@ -934,7 +1135,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center w-28">Código</th>
                         <th className="py-3 px-4 text-center">Diámetro Nominal (mm)</th>
                       </tr>
@@ -972,7 +1173,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center w-24">Código</th>
                         <th className="py-3 px-4">Descripción de la Falla</th>
                       </tr>
@@ -1009,7 +1210,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center w-24">Código</th>
                         <th className="py-3 px-4">Orientación de Falla</th>
                       </tr>
@@ -1046,7 +1247,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                 <div className="bg-navy-900/40 border border-navy-800 rounded-xl overflow-hidden shadow-lg">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-[11px] border-b border-navy-800">
+                      <tr className="bg-navy-900 text-slate-400 font-bold uppercase tracking-wider text-xs border-b border-navy-800">
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center w-28">Índice ISRM</th>
                         <th className="py-3 px-4 border-r border-navy-800/60 text-center w-40">Rango UCS (MPa)</th>
                         <th className="py-3 px-4">Descripción de Clase</th>
@@ -1065,7 +1266,7 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
                       ].map(r => (
                         <tr key={r.code} className={`border-b border-navy-800/40 transition-colors ${r.rowBg}`}>
                           <td className="py-3 px-4 border-r border-navy-800/50 text-center">
-                            <span className={`px-2.5 py-0.5 rounded text-[10px] font-black border ${r.col}`}>
+                            <span className={`px-2.5 py-0.5 rounded text-xs font-black border ${r.col}`}>
                               {r.code}
                             </span>
                           </td>
@@ -1085,10 +1286,26 @@ export default function CatalogsModal({ isOpen, onClose }: CatalogsModalProps) {
 
         {/* Modal Footer */}
         <div className="p-4 border-t border-navy-800 text-xs text-slate-400 text-center bg-navy-950/80 shrink-0">
-          Manual de Referencia Geotécnica LGG-2026 — Clasificación Bieniawski (<span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 font-bold border border-amber-500/30">RMR76</span> / <span className="px-1.5 py-0.5 rounded bg-fuchsia-500/15 text-fuchsia-400 font-bold border border-fuchsia-500/30">RMR89</span>) e Estándares ISRM
+          Referencia Geotécnica de Logueo — Clasificación Bieniawski (<span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 font-bold border border-amber-500/30">RMR76</span> / <span className="px-1.5 py-0.5 rounded bg-fuchsia-500/15 text-fuchsia-400 font-bold border border-fuchsia-500/30">RMR89</span>) y estándares ISRM
         </div>
 
       </div>
+
+      <FullscreenModal
+        isOpen={expandedImage !== null}
+        onClose={() => setExpandedImage(null)}
+        title={expandedImage?.title || ''}
+      >
+        {expandedImage && (
+          <div className="flex items-center justify-center bg-white rounded-xl p-2">
+            <img
+              src={expandedImage.src}
+              alt={expandedImage.title}
+              className="max-w-full max-h-[78vh] object-contain mx-auto"
+            />
+          </div>
+        )}
+      </FullscreenModal>
     </div>
   );
 }

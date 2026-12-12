@@ -1,0 +1,237 @@
+"""Declarative SSOT rule specifications for LGG (02_01) across Front, Save, and Back."""
+from __future__ import annotations
+
+from typing import Tuple
+
+from app.validation.contracts import Operation, RuleSpec, Scope, Severity
+from app.validation.registry import ValidationRegistry
+
+
+def _r(
+    code: str,
+    back_code: str,
+    name: str,
+    field: str,
+    severity: Severity,
+    evaluator_id: str,
+    *,
+    scope: Tuple[Scope, ...] = (Scope.FRONT, Scope.BACK),
+    operations: Tuple[Operation, ...] = (Operation.PREVIEW, Operation.SAVE, Operation.EXCEL_REVIEW),
+    deps: Tuple[str, ...] = (),
+) -> RuleSpec:
+    return RuleSpec(
+        code=f"lgg.{code}" if not code.startswith("lgg.") else code,
+        back_code=back_code,
+        legacy_code=None,
+        name=name,
+        module="LGG",
+        field=field,
+        severity=severity,
+        evaluator_id=evaluator_id,
+        scope=scope,
+        operations=operations,
+        dependencies=deps,
+    )
+
+
+LGG_RULE_SPECS: Tuple[RuleSpec, ...] = (
+    # §1 de
+    _r("de.OBL.1", "de.OBL.2", "De vacío o sin dato (-1)", "de", Severity.VACIO, "lgg.de.obl"),
+    _r("de.COD.4", "de.LIM.1", "De negativo o no numérico", "de", Severity.ALERTA, "lgg.de.neg"),
+    _r("de.COD.1", "de.COD.2", "De inicial distinto de 0.00", "de", Severity.ALERTA, "lgg.de.init"),
+    _r("de.COD.6", "de.CRU.1", "De no continúa A anterior", "de", Severity.ALERTA, "lgg.de.cont"),
+    _r("de.COD.7", "de.CRU.2", "Corridas solapadas", "de", Severity.ALERTA, "lgg.de.overlap"),
+    _r("de.COD.8", "de.COD.9", "De muy profunda (>= 750 m)", "de", Severity.ADVERTENCIA, "lgg.de.deep"),
+    # §2 a
+    _r("a.OBL.1", "a.OBL.2", "A vacío o sin dato (-1)", "a", Severity.VACIO, "lgg.a.obl"),
+    _r("a.COD.2", "a.LIM.1", "A negativo o no numérico", "a", Severity.ALERTA, "lgg.a.neg"),
+    _r("a.COD.4", "a.CRU.1", "A menor o igual que De", "a", Severity.ALERTA, "lgg.a.le_de"),
+    _r("a.COD.5", "a.CRU.2", "Avance mayor a 1.60 m", "a", Severity.ALERTA, "lgg.a.max_len"),
+    _r("a.COD.9", "a.COD.10", "A muy profunda (>= 750 m)", "a", Severity.ADVERTENCIA, "lgg.a.deep"),
+    # §3 rec_m
+    _r("rec_m.OBL.1", "rec_m.OBL.2", "Rec. (m) vacío o sin dato (-1)", "rec_m", Severity.VACIO, "lgg.rec.obl"),
+    _r("rec_m.COD.3", "rec_m.LIM.1", "Rec. (m) negativa o no numérica", "rec_m", Severity.ALERTA, "lgg.rec.neg"),
+    _r("rec_m.COD.4", "rec_m.CRU.1", "Rec. (m) mayor al avance", "rec_m", Severity.ALERTA, "lgg.rec.gt_perf"),
+    _r("rec_m.COD.5", "rec_m.COD.6", "Rec. (m) igual a 0.00", "rec_m", Severity.ADVERTENCIA, "lgg.rec.zero"),
+    _r("rec_m.COD.10", "rec_m.COD.11", "RQD + Frag. <10 cm supera Rec. (m)", "small_frag_m", Severity.ALERTA, "lgg.rec.rqd_sf_gt_rec"),
+    _r("rec_m.COD.12", "small_frag_m.CRU.2", "Suma clasificada supera Rec. (m)", "small_frag_m", Severity.ADVERTENCIA, "lgg.rec.sum_gt_rec"),
+    _r("rec_m.COD.39", "rec_m.COD.40", "Suma clasificada menor a Rec. (m)", "rec_m", Severity.ADVERTENCIA, "lgg.rec.sum_lt_rec"),
+    _r("rec_m.COD.13", "rec_m.COD.14", "Frac. Nat. registradas con Rec. = 0", "frac_nat", Severity.ALERTA, "lgg.rec.zero_fn"),
+    _r("rec_m.COD.15", "rec_m.COD.16", "Buz. <30° registrado con Rec. = 0", "frac_buz30", Severity.ALERTA, "lgg.rec.zero_b30"),
+    _r("rec_m.COD.17", "rec_m.COD.18", "Buz. 30-60° registrado con Rec. = 0", "frac_buz60", Severity.ALERTA, "lgg.rec.zero_b60"),
+    _r("rec_m.COD.19", "rec_m.COD.20", "Buz. >60° registrado con Rec. = 0", "frac_buz90", Severity.ALERTA, "lgg.rec.zero_b90"),
+    _r("rec_m.COD.21", "rec_m.COD.22", "Resistencia >= R3 con Rec. = 0", "resistencia", Severity.ALERTA, "lgg.rec.zero_res"),
+    _r("rec_m.COD.23", "rec_m.COD.24", "Abertura > 0 con Rec. = 0", "abertura", Severity.ADVERTENCIA, "lgg.rec.zero_ab"),
+    _r("rec_m.COD.25", "rec_m.COD.26", "Rugosidad registrada con Rec. = 0", "rugosidad", Severity.ADVERTENCIA, "lgg.rec.zero_rug"),
+    _r("rec_m.COD.27", "rec_m.COD.28", "JRC10 registrado con Rec. = 0", "jrc10", Severity.ADVERTENCIA, "lgg.rec.zero_jrc"),
+    _r("rec_m.COD.29", "rec_m.COD.30", "Espesor > 0 con Rec. = 0", "espesor", Severity.ADVERTENCIA, "lgg.rec.zero_esp"),
+    _r("rec_m.COD.31", "rec_m.COD.32", "Litología competente con Rec. = 0", "lito2", Severity.ADVERTENCIA, "lgg.rec.zero_lito"),
+    _r("rec_m.COD.33", "rec_m.COD.34", "Estructura de roca con Rec. = 0", "tipo_est1", Severity.ADVERTENCIA, "lgg.rec.zero_est"),
+    _r("rec_m.COD.35", "rec_m.COD.36", "Relleno duro con Rec. = 0", "relleno1", Severity.ADVERTENCIA, "lgg.rec.zero_rel"),
+    _r("rec_m.COD.37", "rec_m.COD.38", "Intemperismo SWD o UWF con Rec. = 0", "intemperismo", Severity.ALERTA, "lgg.rec.zero_intemp"),
+    # §4 rqd_m
+    _r("rqd_m.OBL.1", "rqd_m.OBL.2", "RQD vacío", "rqd_m", Severity.VACIO, "lgg.rqd.obl"),
+    _r("rqd_m.COD.2", "rqd_m.LIM.1", "RQD negativo o no numérico", "rqd_m", Severity.ALERTA, "lgg.rqd.neg"),
+    _r("rqd_m.COD.5", "rqd_m.COD.6", "RQD entre 0 y 0.10 m", "rqd_m", Severity.ALERTA, "lgg.rqd.lt_10cm"),
+    _r("rqd_m.COD.3", "rqd_m.CRU.1", "RQD supera Rec. (m)", "rqd_m", Severity.ALERTA, "lgg.rqd.gt_rec"),
+    _r("rqd_m.COD.7", "rqd_m.COD.8", "RQD alto (>80%) con roca R0-R1", "resistencia", Severity.ADVERTENCIA, "lgg.rqd.high_r01"),
+    _r("rqd_m.COD.11", "rqd_m.COD.12", "RQD alto (>80%) con intemperismo CWC", "intemperismo", Severity.ADVERTENCIA, "lgg.rqd.high_cwc"),
+    _r("rqd_m.COD.13", "rqd_m.COD.14", "RQD alto (>80%) con suelo residual RS", "intemperismo", Severity.ALERTA, "lgg.rqd.high_rs"),
+    _r("rqd_m.COD.15", "rqd_m.COD.16", "RQD bajo (<20%) con roca R5-R6", "resistencia", Severity.ADVERTENCIA, "lgg.rqd.low_r56"),
+    _r("rqd_m.COD.19", "rqd_m.COD.20", "RQD bajo (<20%) con intemperismo SWD", "intemperismo", Severity.ADVERTENCIA, "lgg.rqd.low_swd"),
+    _r("rqd_m.COD.21", "rqd_m.COD.22", "RQD bajo (<20%) con roca fresca UWF", "intemperismo", Severity.ALERTA, "lgg.rqd.low_uwf"),
+    _r("rqd_m.COD.23", "rqd_m.COD.24", "RQD alto (>80%) con >= 10 frac./m", "rqd_m", Severity.ADVERTENCIA, "lgg.rqd.high_fr"),
+    _r("rqd_m.COD.25", "rqd_m.COD.26", "RQD bajo (<20%) con <= 2 frac./m", "rqd_m", Severity.ADVERTENCIA, "lgg.rqd.low_fr"),
+    # §5 lrf_m
+    _r("lrf_m.OBL.1", "lrf_m.OBL.2", "LRF vacío", "lrf_m", Severity.VACIO, "lgg.lrf.obl"),
+    _r("lrf_m.COD.3", "lrf_m.LIM.1", "LRF negativo o no numérico", "lrf_m", Severity.ALERTA, "lgg.lrf.neg"),
+    _r("lrf_m.COD.4", "lrf_m.COD.5", "LRF mayor al avance", "lrf_m", Severity.ALERTA, "lgg.lrf.gt_perf"),
+    _r("rec_m.COD.9", "lrf_m.CRU.1", "LRF supera Rec. (m)", "lrf_m", Severity.ADVERTENCIA, "lgg.lrf.gt_rec"),
+    # §6 small_frag_m
+    _r("small_frag_m.OBL.1", "small_frag_m.OBL.2", "Frag. <10 cm vacío", "small_frag_m", Severity.VACIO, "lgg.sf.obl"),
+    _r("small_frag_m.COD.3", "small_frag_m.LIM.1", "Frag. <10 cm negativo o no numérico", "small_frag_m", Severity.ALERTA, "lgg.sf.neg"),
+    _r("small_frag_m.COD.7", "small_frag_m.COD.8", "Frag. <10 cm supera Rec. o avance", "small_frag_m", Severity.ALERTA, "lgg.sf.gt_cap"),
+    _r("small_frag_m.COD.4", "small_frag_m.CRU.1", "Suma clasificada supera avance", "small_frag_m", Severity.ALERTA, "lgg.sf.sum_gt_perf"),
+    _r("small_frag_m.COD.5", "small_frag_m.COD.6", "Frag. <10 cm >= 80% sin fracturas ni LRF", "small_frag_m", Severity.ADVERTENCIA, "lgg.sf.ge_80pct"),
+    # §7 frf
+    _r("frf.COD.5", "frf.LIM.1", "FRF negativo o no numérico", "frf", Severity.ALERTA, "lgg.frf.neg"),
+    _r("frf.COD.4", "frf.TIP.1", "FRF con decimales", "frf", Severity.ALERTA, "lgg.frf.dec"),
+    _r("frf.COD.1", "frf.COD.2", "FRF vacío o -1 indebido", "frf", Severity.VACIO, "lgg.frf.obl"),
+    _r("frf.COD.7", "frf.COD.8", "FRF registrado con LRF = -1", "frf", Severity.ALERTA, "lgg.frf.lrf_m1"),
+    _r("frf.COD.6", "frf.CRU.1", "FRF no coincide con fórmula", "frf", Severity.ALERTA, "lgg.frf.formula"),
+    # §8-11 frac_nat + frac_buz30/60/90
+    _r("frac_nat.OBL.1", "frac_nat.OBL.2", "Frac. Nat. vacío", "frac_nat", Severity.VACIO, "lgg.frac_nat.obl"),
+    _r("frac_nat.COD.2", "frac_nat.LIM.1", "Frac. Nat. negativo o no numérico", "frac_nat", Severity.ALERTA, "lgg.frac_nat.neg"),
+    _r("frac_nat.COD.1", "frac_nat.TIP.2", "Frac. Nat. con decimales", "frac_nat", Severity.ALERTA, "lgg.frac_nat.dec"),
+    _r("frac_nat.COD.9", "frac_nat.COD.10", "Frac. Nat. muy alto (51-99)", "frac_nat", Severity.ADVERTENCIA, "lgg.frac_nat.high"),
+    _r("frac_nat.COD.11", "frac_nat.COD.12", "Frac. Nat. excesivo (> 99)", "frac_nat", Severity.ALERTA, "lgg.frac_nat.gt_99"),
+    _r("frac_nat.COD.5", "frac_nat.COD.6", "Marcador -1 parcial o incoherente en fracturas", "frac_nat", Severity.ALERTA, "lgg.frac.mixed_m1"),
+    _r("frac_nat.COD.4", "frac_nat.CRU.1", "Buzamientos no suman Frac. Nat.", "frac_nat", Severity.ALERTA, "lgg.frac.sum_mismatch"),
+    _r("frac_buz30.OBL.1", "frac_buz30.OBL.2", "Buz. <30° vacío", "frac_buz30", Severity.VACIO, "lgg.frac_b30.obl"),
+    _r("frac_buz30.COD.3", "frac_buz30.LIM.1", "Buz. <30° negativo o no numérico", "frac_buz30", Severity.ALERTA, "lgg.frac_b30.neg"),
+    _r("frac_buz30.COD.2", "frac_buz30.TIP.2", "Buz. <30° con decimales", "frac_buz30", Severity.ALERTA, "lgg.frac_b30.dec"),
+    _r("frac_buz30.COD.4", "frac_buz30.COD.5", "Buz. <30° muy alto (51-99)", "frac_buz30", Severity.ADVERTENCIA, "lgg.frac_b30.high"),
+    _r("frac_buz30.COD.6", "frac_buz30.COD.7", "Buz. <30° excesivo (> 99)", "frac_buz30", Severity.ALERTA, "lgg.frac_b30.gt_99"),
+    _r("frac_buz60.OBL.1", "frac_buz60.OBL.2", "Buz. 30-60° vacío", "frac_buz60", Severity.VACIO, "lgg.frac_b60.obl"),
+    _r("frac_buz60.COD.3", "frac_buz60.LIM.1", "Buz. 30-60° negativo o no numérico", "frac_buz60", Severity.ALERTA, "lgg.frac_b60.neg"),
+    _r("frac_buz60.COD.2", "frac_buz60.TIP.2", "Buz. 30-60° con decimales", "frac_buz60", Severity.ALERTA, "lgg.frac_b60.dec"),
+    _r("frac_buz60.COD.4", "frac_buz60.COD.5", "Buz. 30-60° muy alto (51-99)", "frac_buz60", Severity.ADVERTENCIA, "lgg.frac_b60.high"),
+    _r("frac_buz60.COD.6", "frac_buz60.COD.7", "Buz. 30-60° excesivo (> 99)", "frac_buz60", Severity.ALERTA, "lgg.frac_b60.gt_99"),
+    _r("frac_buz90.OBL.1", "frac_buz90.OBL.2", "Buz. >60° vacío", "frac_buz90", Severity.VACIO, "lgg.frac_b90.obl"),
+    _r("frac_buz90.COD.3", "frac_buz90.LIM.1", "Buz. >60° negativo o no numérico", "frac_buz90", Severity.ALERTA, "lgg.frac_b90.neg"),
+    _r("frac_buz90.COD.2", "frac_buz90.TIP.2", "Buz. >60° con decimales", "frac_buz90", Severity.ALERTA, "lgg.frac_b90.dec"),
+    _r("frac_buz90.COD.4", "frac_buz90.COD.5", "Buz. >60° muy alto (51-99)", "frac_buz90", Severity.ADVERTENCIA, "lgg.frac_b90.high"),
+    _r("frac_buz90.COD.6", "frac_buz90.COD.7", "Buz. >60° excesivo (> 99)", "frac_buz90", Severity.ALERTA, "lgg.frac_b90.gt_99"),
+    # §12-14 lito1, lito2, lito3
+    _r("lito1.OBL.1", "lito1.OBL.2", "Lito 1 vacío o sin dato (-1)", "lito1", Severity.VACIO, "lgg.lito1.obl"),
+    _r("lito1.COD.1", "lito1.COD.2", "Lito 1 fuera de catálogo", "lito1", Severity.ALERTA, "lgg.lito1.cat"),
+    _r("lito1.COD.3", "lito1.COD.4", "Cobertura (OVD/QT) bajo roca firme", "lito1", Severity.ADVERTENCIA, "lgg.lito1.cov_under_rock"),
+    _r("lito1.COD.5", "lito1.COD.6", "Cobertura (OVD/QT) con rasgos de roca", "lito1", Severity.ADVERTENCIA, "lgg.lito1.cov_rock_traits"),
+    _r("lito2.OBL.1", "lito2.OBL.2", "Lito 2 vacío o sin dato (-1)", "lito2", Severity.VACIO, "lgg.lito2.obl"),
+    _r("lito2.COD.1", "lito2.COD.2", "Lito 2 fuera de catálogo", "lito2", Severity.ALERTA, "lgg.lito2.cat"),
+    _r("lito2.COD.3", "lito2.COD.4", "Combinación Lito 1-Lito 2 inválida", "lito2", Severity.ALERTA, "lgg.lito2.combo"),
+    _r("lito3.OBL.1", "lito3.OBL.2", "Lito 3 vacío o sin dato (-1)", "lito3", Severity.VACIO, "lgg.lito3.obl"),
+    _r("lito3.COD.1", "lito3.COD.2", "Lito 3 fuera de catálogo", "lito3", Severity.ALERTA, "lgg.lito3.cat"),
+    _r("lito3.COD.3", "lito3.COD.4", "Combinación Lito 1-Lito 2-Lito 3 inválida", "lito3", Severity.ALERTA, "lgg.lito3.combo"),
+    _r("lito3.COD.5", "lito3.COD.6", "Estratificación BED en rocas intrusivas", "tipo_est1", Severity.ADVERTENCIA, "lgg.lito3.bed_intrusive"),
+    # §15 resistencia
+    _r("resistencia.OBL.1", "resistencia.OBL.2", "Resistencia vacía", "resistencia", Severity.VACIO, "lgg.res.obl"),
+    _r("resistencia.COD.1", "resistencia.COD.2", "Resistencia fuera de catálogo ISRM", "resistencia", Severity.ALERTA, "lgg.res.cat"),
+    _r("resistencia.COD.3", "resistencia.COD.4", "Resistencia sin dato (-1) en roca", "resistencia", Severity.ADVERTENCIA, "lgg.res.m1_rock"),
+    _r("resistencia.COD.5", "resistencia.COD.6", "Resistencia incompatible con intemperismo", "resistencia", Severity.ALERTA, "lgg.res.intemp_alerta"),
+    _r("resistencia.CRU.1", "resistencia.COD.7", "Resistencia poco coherente con intemperismo", "intemperismo", Severity.ADVERTENCIA, "lgg.res.intemp_adv"),
+    # §16 tipo_est1
+    _r("tipo_est1.OBL.1", "tipo_est1.OBL.2", "Est. 1 vacía", "tipo_est1", Severity.VACIO, "lgg.est1.obl"),
+    _r("tipo_est1.COD.1", "tipo_est1.COD.2", "Est. 1 fuera de catálogo", "tipo_est1", Severity.ALERTA, "lgg.est1.cat"),
+    _r("tipo_est1.COD.3", "tipo_est1.COD.4", "Est. 1 sin dato (-1) en roca", "tipo_est1", Severity.ADVERTENCIA, "lgg.est1.m1_rock"),
+    _r("tipo_est1.COD.5", "tipo_est1.CRU.1", "Est. 1 sin dato (-1) con fracturas > 0", "tipo_est1", Severity.ALERTA, "lgg.est1.m1_frac"),
+    _r("tipo_est1.COD.6", "tipo_est1.CRU.2", "Est. 1 = SE con fracturas > 0", "tipo_est1", Severity.ALERTA, "lgg.est1.se_frac"),
+    _r("tipo_est1.COD.7", "tipo_est1.COD.8", "Frac. Nat. = -1 en Est. 1 = SE", "frac_nat", Severity.ADVERTENCIA, "lgg.est1.se_fn_m1"),
+    _r("tipo_est1.COD.9", "tipo_est1.CRU.3", "Est. 1 = SE sin recuperación", "tipo_est1", Severity.ADVERTENCIA, "lgg.est1.se_zero_rec"),
+    _r("tipo_est1.COD.10", "tipo_est1.CRU.4", "Est. 1 = SE con LRF > 0", "lrf_m", Severity.ADVERTENCIA, "lgg.est1.se_lrf"),
+    _r("tipo_est1.COD.11", "tipo_est1.CRU.5", "Est. 1 = SE con abertura > 0", "abertura", Severity.ADVERTENCIA, "lgg.est1.se_ab"),
+    _r("tipo_est1.COD.12", "tipo_est1.CRU.6", "Est. 1 = SE con espesor > 0", "espesor", Severity.ADVERTENCIA, "lgg.est1.se_esp"),
+    _r("tipo_est1.COD.13", "tipo_est1.CRU.7", "Falla F+10 con LRF = 0", "lrf_m", Severity.ADVERTENCIA, "lgg.est1.f10_no_lrf"),
+    _r("tipo_est1.COD.14", "tipo_est1.CRU.8", "Est. 1 = RF sin LRF ni fracturas", "tipo_est1", Severity.ADVERTENCIA, "lgg.est1.rf_no_lrf_fn"),
+    # §17 tipo_est2
+    _r("tipo_est2.OBL.1", "tipo_est2.OBL.2", "Est. 2 vacía", "tipo_est2", Severity.VACIO, "lgg.est2.obl"),
+    _r("tipo_est2.COD.1", "tipo_est2.COD.2", "Est. 2 fuera de catálogo", "tipo_est2", Severity.ALERTA, "lgg.est2.cat"),
+    _r("tipo_est2.COD.3", "tipo_est2.COD.4", "Est. 2 = SE no permitido", "tipo_est2", Severity.ALERTA, "lgg.est2.se"),
+    _r("tipo_est2.COD.5", "tipo_est2.CRU.1", "Est. 2 con Est. 1 sin dato (-1)", "tipo_est2", Severity.ALERTA, "lgg.est2.with_est1_m1"),
+    _r("tipo_est2.COD.6", "tipo_est2.CRU.2", "Est. 2 con Est. 1 = SE", "tipo_est2", Severity.ALERTA, "lgg.est2.with_est1_se"),
+    _r("tipo_est2.COD.7", "tipo_est2.CRU.3", "Est. 2 duplicada con Est. 1", "tipo_est2", Severity.ALERTA, "lgg.est2.dup"),
+    _r("tipo_est2.COD.8", "tipo_est2.CRU.4", "Est. 2 = RF sin LRF ni fracturas", "tipo_est2", Severity.ADVERTENCIA, "lgg.est2.rf_no_lrf_fn"),
+    # §18 intemperismo
+    _r("intemperismo.OBL.1", "intemperismo.OBL.2", "Intemperismo vacío", "intemperismo", Severity.VACIO, "lgg.intemp.obl"),
+    _r("intemperismo.COD.1", "intemperismo.COD.2", "Intemperismo fuera de catálogo ISRM", "intemperismo", Severity.ALERTA, "lgg.intemp.cat"),
+    _r("intemperismo.COD.3", "intemperismo.COD.4", "Intemperismo sin dato (-1) en roca", "intemperismo", Severity.ADVERTENCIA, "lgg.intemp.m1_rock"),
+    _r("intemperismo.COD.5", "intemperismo.CRU.1", "Suelo residual RS con RQD positivo <= 80%", "intemperismo", Severity.ADVERTENCIA, "lgg.intemp.rs_rqd"),
+    _r("intemperismo.COD.6", "intemperismo.CRU.2", "Intemperismo CWC/RS con Est. 1 = SE", "intemperismo", Severity.ADVERTENCIA, "lgg.intemp.cwc_rs_se"),
+    # §19 relleno1
+    _r("relleno1.OBL.1", "relleno1.OBL.2", "Relleno 1 vacío", "relleno1", Severity.VACIO, "lgg.rel1.obl"),
+    _r("relleno1.COD.1", "relleno1.COD.2", "Relleno 1 fuera de catálogo", "relleno1", Severity.ALERTA, "lgg.rel1.cat"),
+    _r("relleno1.COD.3", "relleno1.COD.4", "Relleno 1 sin dato (-1) con estructura", "relleno1", Severity.ADVERTENCIA, "lgg.rel1.m1_struct"),
+    _r("relleno1.COD.5", "relleno1.CRU.1", "Relleno cwf con intemperismo CWC/RS", "relleno1", Severity.ADVERTENCIA, "lgg.rel1.cwf_cwc_rs"),
+    _r("relleno1.COD.6", "relleno1.CRU.2", "Relleno mineral con Est. 1 = SE", "relleno1", Severity.ADVERTENCIA, "lgg.rel1.mineral_se"),
+    _r("relleno1.COD.7", "relleno1.CRU.3", "Relleno 1 en cwf/-1 con espesor > 0", "relleno1", Severity.ADVERTENCIA, "lgg.rel1.no_fill_esp"),
+    # §20 relleno2
+    _r("relleno2.OBL.1", "relleno2.OBL.2", "Relleno 2 vacío", "relleno2", Severity.VACIO, "lgg.rel2.obl"),
+    _r("relleno2.COD.1", "relleno2.COD.2", "Relleno 2 fuera de catálogo", "relleno2", Severity.ALERTA, "lgg.rel2.cat"),
+    _r("relleno2.COD.3", "relleno2.COD.4", "Relleno 2 = cwf no permitido", "relleno2", Severity.ALERTA, "lgg.rel2.cwf"),
+    _r("relleno2.COD.5", "relleno2.CRU.1", "Relleno 2 con Relleno 1 sin dato (-1)", "relleno2", Severity.ALERTA, "lgg.rel2.with_rel1_m1"),
+    _r("relleno2.COD.6", "relleno2.CRU.2", "Relleno 2 con Relleno 1 = cwf", "relleno2", Severity.ALERTA, "lgg.rel2.with_rel1_cwf"),
+    _r("relleno2.COD.7", "relleno2.CRU.3", "Relleno 2 duplicado con Relleno 1", "relleno2", Severity.ALERTA, "lgg.rel2.dup"),
+    # §21 abertura
+    _r("abertura.OBL.1", "abertura.OBL.2", "Abertura vacía", "abertura", Severity.VACIO, "lgg.ab.obl"),
+    _r("abertura.COD.3", "abertura.LIM.1", "Abertura negativa o no numérica", "abertura", Severity.ALERTA, "lgg.ab.neg"),
+    _r("abertura.COD.4", "abertura.COD.5", "Abertura sin dato (-1) con estructura", "abertura", Severity.ADVERTENCIA, "lgg.ab.m1_struct"),
+    _r("abertura.COD.6", "abertura.CRU.1", "Abertura mayor al avance", "abertura", Severity.ADVERTENCIA, "lgg.ab.gt_perf"),
+    _r("abertura.COD.7", "abertura.CRU.2", "Abertura 0 con espesor > 0", "abertura", Severity.ADVERTENCIA, "lgg.ab.zero_with_esp"),
+    _r("abertura.COD.8", "abertura.CRU.3", "Abertura 0 con relleno mineral", "abertura", Severity.ADVERTENCIA, "lgg.ab.zero_with_rel"),
+    # §22 espesor
+    _r("espesor.OBL.1", "espesor.OBL.2", "Espesor vacío", "espesor", Severity.VACIO, "lgg.esp.obl"),
+    _r("espesor.COD.3", "espesor.LIM.1", "Espesor negativo o no numérico", "espesor", Severity.ALERTA, "lgg.esp.neg"),
+    _r("espesor.COD.4", "espesor.COD.5", "Espesor sin dato (-1) con estructura", "espesor", Severity.ADVERTENCIA, "lgg.esp.m1_struct"),
+    _r("espesor.COD.6", "espesor.CRU.1", "Espesor mayor que abertura", "espesor", Severity.ALERTA, "lgg.esp.gt_ab"),
+    _r("espesor.COD.7", "espesor.CRU.2", "Espesor mayor al avance", "espesor", Severity.ADVERTENCIA, "lgg.esp.gt_perf"),
+    _r("espesor.COD.8", "espesor.CRU.3", "Espesor 0 con relleno mineral", "espesor", Severity.ADVERTENCIA, "lgg.esp.zero_with_rel"),
+    _r("espesor.COD.9", "espesor.CRU.4", "Marcador -1 parcial entre abertura y espesor", "espesor", Severity.ADVERTENCIA, "lgg.esp.partial_m1"),
+    # §23 rugosidad
+    _r("rugosidad.OBL.1", "rugosidad.OBL.2", "Rugosidad vacía", "rugosidad", Severity.VACIO, "lgg.rug.obl"),
+    _r("rugosidad.COD.2", "rugosidad.LIM.1", "Rugosidad fuera de dominio (1-9 o -1)", "rugosidad", Severity.ALERTA, "lgg.rug.dom"),
+    _r("rugosidad.COD.3", "rugosidad.COD.4", "Rugosidad sin dato (-1) con estructura", "rugosidad", Severity.ADVERTENCIA, "lgg.rug.m1_struct"),
+    # §24 jrc10
+    _r("jrc10.OBL.1", "jrc10.OBL.2", "JRC10 vacío", "jrc10", Severity.VACIO, "lgg.jrc.obl"),
+    _r("jrc10.COD.3", "jrc10.LIM.1", "JRC10 fuera de dominio (0-20 o -1)", "jrc10", Severity.ALERTA, "lgg.jrc.dom"),
+    _r("jrc10.COD.4", "jrc10.COD.5", "JRC10 sin dato (-1) con estructura", "jrc10", Severity.ADVERTENCIA, "lgg.jrc.m1_struct"),
+    _r("jrc10.COD.6", "jrc10.CRU.1", "JRC10 no corresponde a Rugosidad", "jrc10", Severity.ADVERTENCIA, "lgg.jrc.rug_mismatch"),
+    _r("jrc10.COD.7", "jrc10.CRU.2", "Marcador -1 parcial entre Rugosidad y JRC10", "jrc10", Severity.ADVERTENCIA, "lgg.jrc.partial_m1"),
+    # §25 agua_obs
+    _r("agua_obs.OBL.1", "agua_obs.OBL.2", "Agua vacía", "agua_obs", Severity.VACIO, "lgg.agua.obl"),
+    _r("agua_obs.COD.1", "agua_obs.COD.2", "Agua fuera de catálogo ISRM", "agua_obs", Severity.ALERTA, "lgg.agua.cat"),
+    _r("agua_obs.COD.3", "agua_obs.COD.4", "Agua sin dato (-1) en roca", "agua_obs", Severity.ADVERTENCIA, "lgg.agua.m1_rock"),
+    # §26 turno (Back-only)
+    _r(
+        "turno.LIM.1",
+        "turno.LIM.1",
+        "Turno fuera de catálogo",
+        "turno",
+        Severity.ADVERTENCIA,
+        "lgg.turno.cat",
+        scope=(Scope.BACK,),
+        operations=(Operation.EXCEL_REVIEW,),
+    ),
+    # §27 comentarios
+    _r("comentarios.COD.2", "comentarios.COD.3", "Comentario con relleno -1", "comentarios", Severity.ADVERTENCIA, "lgg.com.m1"),
+    # §28 geologo
+    _r("geologo.OBL.1", "geologo.OBL.2", "Geotécnico vacío o sin dato (-1)", "geologo", Severity.VACIO, "lgg.geo.obl"),
+    _r("geologo.LIM.1", "geologo.LIM.2", "Geotécnico numérico o mayor a 25 car.", "geologo", Severity.ALERTA, "lgg.geo.lim"),
+    # §29 campana
+    _r("campana.OBL.1", "campana.OBL.2", "Campaña vacía o sin dato (-1)", "campana", Severity.VACIO, "lgg.camp.obl"),
+    _r("campana.LIM.1", "campana.LIM.2", "Campaña fuera de rango permitido", "campana", Severity.ALERTA, "lgg.camp.lim"),
+    _r("campana.CRU.1", "campana.CRU.2", "Múltiples campañas en el taladro", "campana", Severity.ADVERTENCIA, "lgg.camp.multi"),
+)
+
+
+def register_lgg_rules(registry: ValidationRegistry) -> None:
+    registry.register_many(LGG_RULE_SPECS)

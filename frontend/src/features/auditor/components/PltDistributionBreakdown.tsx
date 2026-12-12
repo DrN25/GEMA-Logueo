@@ -32,7 +32,7 @@ export default function PltDistributionBreakdown({
                     {filterCampania && (
                         <button
                             onClick={() => onFilterCampania('')}
-                            className="text-[10px] text-cyan-400 hover:underline font-bold"
+                            className="text-xs text-cyan-400 hover:underline font-bold"
                         >
                             Quitar filtro ({filterCampania})
                         </button>
@@ -98,7 +98,7 @@ export default function PltDistributionBreakdown({
                     {filterTaladro && (
                         <button
                             onClick={() => onFilterTaladro('')}
-                            className="text-[10px] text-cyan-400 hover:underline font-bold"
+                            className="text-xs text-cyan-400 hover:underline font-bold"
                         >
                             Quitar filtro ({filterTaladro})
                         </button>

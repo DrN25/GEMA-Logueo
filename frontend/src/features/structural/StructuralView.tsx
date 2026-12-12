@@ -1,11 +1,12 @@
 import { useState, useMemo, useRef, useCallback } from 'react';
 import { Share2 } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import type { ValidationAlert } from '../../utils/qaqcValidator';
+import type { ValidationAlert } from '../../types/validation';
 import {
-  ESTRUCTURA_OPTIONS,
-  INTEMPERISMO_OPTIONS
-} from '../../utils/catalogData';
+  EST_STRUCTURE_OPTIONS,
+  EST_WEATHERING_OPTIONS,
+  findMatchingLggRunByDepth,
+} from './estUiHelpers';
 import ExcelImportModal from '../../components/common/ExcelImportModal';
 import BaseEditableGrid from '../../components/common/BaseEditableGrid';
 import { useStructuralState } from './useStructuralState';
@@ -29,7 +30,7 @@ interface StructuralViewProps {
 }
 
 const EDITABLE_COLS: (keyof Discontinuidad)[] = [
-  'profundidad', 'tipo_estructura', 'alfa', 'beta', 'forma', 'rugosidad',
+  'profundidad', 'tipo_estructura', 'alfa', 'beta', 'dip', 'azimuth', 'forma', 'rugosidad',
   'jrc10', 'abertura', 'weathering', 'espesor', 'relleno1', 'relleno2',
   'dureza_pared', 'agua', 'geotecnico', 'comentario'
 ];
@@ -68,7 +69,6 @@ export default function StructuralView({
     addDiscontinuidadRow,
     insertDiscontinuidadRow,
     deleteRow,
-    handleKeyDown,
   } = useStructuralState({
     discontinuidades,
     corridas,
@@ -78,30 +78,18 @@ export default function StructuralView({
   });
 
   // --- PATRÓN DE CALLBACKS ESTABLES CON REF ---
-  const cellChangeRef = useRef(handleCellChange);
   const deleteRowRef = useRef(deleteRow);
   const insertRowRef = useRef(insertDiscontinuidadRow);
-  const keyDownRef = useRef(handleKeyDown);
 
-  cellChangeRef.current = handleCellChange;
   deleteRowRef.current = deleteRow;
   insertRowRef.current = insertDiscontinuidadRow;
-  keyDownRef.current = handleKeyDown;
 
-  const stableHandleCellChange = useCallback(
-    (idx: number, field: any, val: any) => cellChangeRef.current(idx, field, val),
-    []
-  );
   const stableDeleteRow = useCallback(
     (idx: number) => deleteRowRef.current(idx),
     []
   );
   const stableInsertRow = useCallback(
     (idx: number) => insertRowRef.current(idx),
-    []
-  );
-  const stableKeyDown = useCallback(
-    (e: any, idx: number, col: any) => keyDownRef.current(e, idx, col),
     []
   );
 
@@ -111,20 +99,22 @@ export default function StructuralView({
       darkMode,
       activeTaladroName,
       corridas,
-      handleCellChange: stableHandleCellChange,
       deleteRow: stableDeleteRow,
       insertDiscontinuidadRow: stableInsertRow,
-      handleKeyDown: stableKeyDown
     });
-  }, [darkMode, activeTaladroName, corridas, stableHandleCellChange, stableDeleteRow, stableInsertRow, stableKeyDown]);
+  }, [darkMode, activeTaladroName, corridas, stableDeleteRow, stableInsertRow]);
 
   const handleExportExcel = () => {
     try {
       const exportRows = discontinuidades.map((disc) => {
-        const matchingCorrida = corridas.find(c => disc.profundidad >= c.de && disc.profundidad < c.a) || corridas.find(c => disc.profundidad === c.a);
-        const lito1 = matchingCorrida ? matchingCorrida.lito1 : (disc as any).lito1 || disc.litologia || '';
-        const lito2 = matchingCorrida ? (matchingCorrida.lito2 || '-1') : (disc as any).lito2 || '-1';
-        const lito3 = matchingCorrida ? (matchingCorrida.lito3 || '-1') : (disc as any).lito3 || '-1';
+        const depthNum = Number(disc.profundidad);
+        const matchingCorrida =
+          disc.profundidad !== '' && Number.isFinite(depthNum) && depthNum >= 0
+            ? findMatchingLggRunByDepth(depthNum, corridas)
+            : null;
+        const lito1 = (disc as any).lito1 || disc.litologia || (matchingCorrida ? matchingCorrida.lito1 : '');
+        const lito2 = (disc as any).lito2 ?? (matchingCorrida ? (matchingCorrida.lito2 || '') : '');
+        const lito3 = (disc as any).lito3 ?? (matchingCorrida ? (matchingCorrida.lito3 || '') : '');
 
         return {
           'Nro': disc.id,
@@ -133,14 +123,16 @@ export default function StructuralView({
           'a:': disc.a,
           'Profundidad (m)': disc.profundidad,
           'Lito 1': lito1,
-          'Lito 2': lito2 === "-1" ? "" : lito2,
-          'Lito 3': lito3 === "-1" ? "" : lito3,
+          'Lito 2': lito2,
+          'Lito 3': lito3,
           'Tipo de Estructura': disc.tipo_estructura,
           'Alfa (°)': disc.alfa,
           'Beta (°)': disc.beta,
+          'Dip (°)': disc.dip ?? '',
+          'Azimuth (°)': disc.azimuth ?? '',
           'Forma': disc.forma,
           'Rugosidad (ISRM)': disc.rugosidad,
-          'JNRC10': disc.jrc10,
+          'JRC10': disc.jrc10,
           'Abertura (mm)': disc.abertura,
           'Grado Intemperismo': disc.weathering,
           'Espesor Relleno (mm)': disc.espesor,
@@ -165,29 +157,29 @@ export default function StructuralView({
   };
 
   const filterPanelContent = (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 bg-navy-950/40 p-4 border border-navy-800/40 rounded-xl">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-navy-950/40 p-3.5 sm:p-4 border border-navy-800/60 rounded-xl">
       <div className="space-y-1">
-        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Tipo Estructura</label>
+        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Tipo Estructura</label>
         <select
           value={filterTipoEst}
           onChange={(e) => setFilterTipoEst(e.target.value)}
-          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2.5 py-1.5 text-slate-200 text-xxs focus:outline-none focus:ring-1 focus:ring-blue-500"
+          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2.5 py-1.5 text-slate-200 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
         >
           <option value="">TODAS</option>
-          {ESTRUCTURA_OPTIONS.filter(o => o !== "-1").map(opt => (
-            <option key={opt} value={opt}>{opt === "-1" ? "Sin dato" : opt}</option>
+          {EST_STRUCTURE_OPTIONS.filter(o => o !== "" && o !== "-1").map(opt => (
+            <option key={opt} value={opt}>{opt}</option>
           ))}
         </select>
       </div>
       <div className="space-y-1">
-        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Meteorización (Weathering)</label>
+        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Meteorización (Weathering)</label>
         <select
           value={filterWeathering}
           onChange={(e) => setFilterWeathering(e.target.value)}
-          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2.5 py-1.5 text-slate-200 text-xxs focus:outline-none focus:ring-1 focus:ring-blue-500"
+          className="w-full bg-navy-950 border border-navy-800 hover:border-navy-700 rounded-lg px-2.5 py-1.5 text-slate-200 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
         >
           <option value="">TODAS</option>
-          {INTEMPERISMO_OPTIONS.filter(o => o !== "-1").map(opt => (
+          {EST_WEATHERING_OPTIONS.filter(o => o !== "" && o !== "-1").map(opt => (
             <option key={opt} value={opt}>{opt}</option>
           ))}
         </select>
@@ -232,7 +224,13 @@ export default function StructuralView({
                 onSelectRow(null);
               }
             }}
-            onCellChange={() => { }}
+            onCellChange={(displayIdx, field, val) => {
+              const origIdx = filteredDiscontinuidades[displayIdx]?.originalIndex;
+              if (origIdx !== undefined) {
+                handleCellChange(origIdx, field as keyof Discontinuidad, val);
+              }
+            }}
+            onAddRow={addDiscontinuidadRow}
             alerts={alerts}
             idPrefix="struct-cell"
             getRowKey={(row, idx) => row.disc.id || idx}

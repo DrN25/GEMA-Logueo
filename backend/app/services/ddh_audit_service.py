@@ -14,7 +14,7 @@ from collections import Counter, defaultdict
 from typing import Optional, Any, Dict, List
 
 from app.validator import validate_logueo_bulk_sheets, validate_revision_bulk_v2, safe_float, safe_int, safe_str
-from app.services.ddh_excel_exporter import generar_excel_reporte_core, simplify_message
+from app.services.ddh_excel_exporter import generar_excel_reporte_core, incident_group_key, simplify_message
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 uploads_dir = os.path.join(BASE_DIR, "uploads")
@@ -116,7 +116,7 @@ def build_ddh_compact_metrics(
     
     for i in incidencias:
         c = i.get("campania", "N/A") or "N/A"
-        obs_key = simplify_message(i.get("mensaje", ""))
+        obs_key = incident_group_key(i)
         celda = i.get("celda_padre", "N/A")
         
         if c != "N/A":
@@ -197,8 +197,8 @@ def build_ddh_compact_metrics(
             "alertas_cant": stats["alertas"], "alertas_pct": (stats["alertas"] / max(1, total_fields_group)) * 100
         })
         
-    msg_alertas = Counter(simplify_message(i.get("mensaje")) for i in incidencias if i.get("tipo_incidencia") == "ALERTA")
-    msg_advertencias = Counter(simplify_message(i.get("mensaje")) for i in incidencias if i.get("tipo_incidencia") in ["ADVERTENCIA", "VACIO", "SIN_INFORMACION"])
+    msg_alertas = Counter(incident_group_key(i) for i in incidencias if i.get("tipo_incidencia") == "ALERTA")
+    msg_advertencias = Counter(incident_group_key(i) for i in incidencias if i.get("tipo_incidencia") in ["ADVERTENCIA", "VACIO", "SIN_INFORMACION"])
     
     top_5_alertas = [{"mensaje": k, "cantidad": v, "pct": (v / max(1, total_alertas)) * 100} for k, v in msg_alertas.most_common(5)]
     lista_alertas = [{"mensaje": k, "cantidad": v, "pct": (v / max(1, total_alertas)) * 100} for k, v in msg_alertas.most_common()]

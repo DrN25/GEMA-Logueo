@@ -9,7 +9,7 @@ Base = declarative_base()
 class Campaña(Base):
     __tablename__ = "Campañas"
     __table_args__ = {"schema": "dbo"}
-    CampañaID = Column(Integer, primary_key=True)
+    CampañaID = Column(Integer, primary_key=True)  # Nota: dbo.Campañas.CampañaID no es IDENTITY en SQL Server; insertar vía campana_service.ensure_campana_in_db
     NombreCampaña = Column(String(100), unique=True, nullable=False)
     FechaInicio = Column(Date, nullable=True)
     FechaFin = Column(Date, nullable=True)
@@ -126,6 +126,7 @@ class LogueoGeotecnicoGeneral(Base):
     LongitudRecuperada = Column(Numeric(10, 2), nullable=True)
     SumaFragmentos10cm = Column(Numeric(10, 2), nullable=True)
     LongitudRocaFracturada = Column(Numeric(10, 2), nullable=True)
+    SmallFrag_m = Column(Numeric(10, 2), nullable=True)
     FRF = Column(Numeric(10, 2), nullable=True)
     NumFracturasNaturales = Column(Integer, nullable=True)
     Litologia1ID = Column(Integer, ForeignKey("dbo.Litologias.LitologiaID"), nullable=True)
@@ -147,6 +148,7 @@ class LogueoGeotecnicoGeneral(Base):
     PresenciaAgua = Column(String(50), nullable=True)
     GeotecnicoID = Column(Integer, ForeignKey("dbo.Geotecnicos.GeotecnicoID"), nullable=True)
     Comentarios = Column(String, nullable=True)
+    Proyecto = Column(String(100), nullable=True)
     CampañaID = Column(Integer, ForeignKey("dbo.Campañas.CampañaID"), nullable=False)
     FechaRegistro = Column(DateTime, nullable=False)
 
@@ -178,6 +180,7 @@ class LogueoEstructural(Base):
     PresenciaAgua = Column(String(50), nullable=True)
     GeotecnicoID = Column(Integer, ForeignKey("dbo.Geotecnicos.GeotecnicoID"), nullable=True)
     IntervaloComentario = Column(String, nullable=True)
+    Proyecto = Column(String(100), nullable=True)
     CampañaID = Column(Integer, ForeignKey("dbo.Campañas.CampañaID"), nullable=False)
     FechaRegistro = Column(DateTime, nullable=False)
 
@@ -240,6 +243,7 @@ class ValidacionRMR(Base):
     RMR89_Total = Column(Integer, nullable=True)
     RMR89_CalidadRoca = Column(String(50), nullable=True)
     LitologiaFinal = Column(String(100), nullable=True)
+    Proyecto = Column(String(100), nullable=True)
     CampañaID = Column(Integer, ForeignKey("dbo.Campañas.CampañaID"), nullable=False)
     FechaRegistro = Column(DateTime, nullable=False)
 

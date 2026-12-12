@@ -28,10 +28,21 @@ ROUGHNESS_RATINGS_89 = {1: 6, 2: 5, 3: 3, 4: 5, 5: 3, 6: 1, 7: 3, 8: 1, 9: 0, -1
 FILLING_CLASSES = {
     'ca': 1, 'sand': 1, 'ch': 1, 'cl': 1, 'gy': 1, 'rxf': 1, 'gou': 1, 'pat': 1,
     'CA': 1, 'SAND': 1, 'CH': 1, 'CL': 1, 'GY': 1, 'RXF': 1, 'GOU': 1, 'PAT': 1,
+    'CALCITA': 1, 'ARENA': 1, 'CLORITA': 1, 'ARCILLA': 1, 'YESO': 1,
+    'ROCA TRITURADA': 1, 'PANIZO': 1, 'PATINAS': 1,
     'fbx': 2, 'sio': 2, 'qz': 2, 'su': 2, 'ox': 2, 'ep': 2,
     'FBX': 2, 'SIO': 2, 'QZ': 2, 'SU': 2, 'OX': 2, 'EP': 2,
-    'cwf': 3, 'CWF': 3
+    'BRECHA DE FALLA': 2, 'SILICATOS': 2, 'CUARZO': 2, 'SULFUROS': 2,
+    'OXIDO DE COBRE': 2, 'OXIDOS DE COBRE': 2, 'EPIDOTA': 2, 'EPÍDOTA': 2,
+    'cwf': 3, 'CWF': 3, 'LIMPIA, SIN RELLENO': 3, 'SIN RELLENO': 3,
 }
+
+def resolve_filling_class(val: Any) -> int | None:
+    """Devuelve 1, 2 o 3 para códigos/descripciones válidos del catálogo; None si desconocido."""
+    code = _norm_code(val)
+    if not code or code == "-1":
+        return None
+    return FILLING_CLASSES.get(code)
 
 def calculate_rqd_rating(rqd_pct: float) -> int:
     """Calcula la puntuación polinómica del RQD continuo (0% a 100%)."""
@@ -88,22 +99,24 @@ def _norm_code(val) -> str:
     return str(val).strip().upper()
 
 def calculate_filling_rating_76(filling_code: str, thickness_mm: float) -> int:
-    f_class = FILLING_CLASSES.get(_norm_code(filling_code), 1)
+    f_class = resolve_filling_class(filling_code)
+    if f_class is None:
+        return 0
     if thickness_mm == 0 or f_class == 3:
         return 5
     if f_class == 2:  # Relleno Duro
         return 4 if thickness_mm <= 5 else 2
-    else:             # Relleno Blando
-        return 2 if thickness_mm <= 5 else 0
+    return 2 if thickness_mm <= 5 else 0
 
 def calculate_filling_rating_89(filling_code: str, thickness_mm: float) -> int:
-    f_class = FILLING_CLASSES.get(_norm_code(filling_code), 1)
+    f_class = resolve_filling_class(filling_code)
+    if f_class is None:
+        return 0
     if thickness_mm == 0 or f_class == 3:
         return 6
     if f_class == 2:  # Relleno Duro
         return 4 if thickness_mm <= 5 else 2
-    else:             # Relleno Blando
-        return 2 if thickness_mm <= 5 else 0
+    return 2 if thickness_mm <= 5 else 0
 
 def calculate_water_rating(depth_m: float, water_table_m: float = 97.0) -> Dict[str, Any]:
     """Clasifica y puntúa el agua subterránea por profundidad."""
@@ -134,8 +147,8 @@ def calculate_row_rmr(data: Dict[str, Any], water_table_m: float = 97.0) -> Dict
         perf = round_half_up(a - de, 2)
         
         # Validar si el avance es ERROR
-        if perf > 1.6:
-            return {"error": "Longitud de corrida excede 1.6m"}
+        if perf <= 0 or perf > 1.6:
+            return {"error": "Longitud de corrida inválida (debe ser > 0 y <= 1.6m)"}
 
         # Validar que TODOS los campos requeridos estén completos (-1 / None / "")
         # Mismos campos que el frontend (formulaEngine.calculateRowRmr) para que
@@ -176,12 +189,21 @@ def calculate_row_rmr(data: Dict[str, Any], water_table_m: float = 97.0) -> Dict
         total_frac = frac_nat + frf
         spacing_mm = int(round_half_up((perf / total_frac * 1000) if total_frac > 0 else perf * 1000))
         
-        strength = _norm_code(data.get("resistencia", "R4"))
+        strength = _norm_code(data.get("resistencia", ""))
         aperture = float(data.get("abertura", 0.0))
         roughness = int(data.get("rugosidad", 1))
-        filling = data.get("relleno1", "cwf")
+        filling = data.get("relleno1", "")
         thickness = float(data.get("espesor", 0.0))
-        weathering = _norm_code(data.get("intemperismo", "UWF"))
+        weathering = _norm_code(data.get("intemperismo", ""))
+        if strength not in STRENGTH_RATINGS or strength in (-1, "-1", ""):
+            return {"error": f"Resistencia fuera de catálogo: {strength}"}
+        if aperture >= 0:
+            if roughness not in ROUGHNESS_RATINGS_76 or roughness == -1:
+                return {"error": f"Rugosidad fuera de catálogo: {roughness}"}
+            if resolve_filling_class(filling) is None:
+                return {"error": f"Relleno fuera de catálogo: {filling}"}
+            if weathering not in WEATHERING_RATINGS_76 or weathering in (-1, "-1", ""):
+                return {"error": f"Intemperismo fuera de catálogo: {weathering}"}
         
         # 1. Resistencia Matrix Score
         s_score = STRENGTH_RATINGS.get(strength, 0)

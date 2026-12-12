@@ -160,7 +160,7 @@ export default function PltImportWizard({
                             <h3 className="text-xs font-bold text-slate-300">
                                 Base de Logueo General (LGG) <span className="text-slate-500 font-normal lowercase">(opcional)</span>
                             </h3>
-                            <p className="text-[11px] text-slate-500 mt-1">
+                            <p className="text-xs text-slate-500 mt-1">
                                 {fileLgg ? `${fileLgg.name} (${(fileLgg.size / (1024 * 1024)).toFixed(2)} MB) • Cruce Geomecánico Activo` : 'Haz clic para explorar o arrastra aquí'}
                             </p>
                             {fileLgg && !isUploading && (
@@ -169,7 +169,7 @@ export default function PltImportWizard({
                                         e.stopPropagation();
                                         setFileLgg(null);
                                     }}
-                                    className="mt-2 text-[10px] text-red-400 hover:underline"
+                                    className="mt-2 text-xs text-red-400 hover:underline"
                                 >
                                     Eliminar archivo
                                 </button>

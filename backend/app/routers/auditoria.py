@@ -25,6 +25,8 @@ from app.services.audit_artifact_store import (
 from app.validator import safe_float, safe_int, safe_str
 from app.services.ddh_excel_exporter import (
     simplify_message,
+    strip_rule_code_prefix,
+    incident_group_key,
     generar_excel_reporte_core,
     export_ddh_reporte_excel
 )
@@ -179,6 +181,49 @@ def obtener_resumen_ligero(audit_id: str = None, years: str = None):
                         background=BackgroundTask(Path(path).unlink, missing_ok=True))
 
 
+def _clean_compact_rule_labels(data: dict) -> dict:
+    """Elimina prefijos '[code] ' de resúmenes compactos cacheados previamente."""
+    if not isinstance(data, dict):
+        return data
+
+    def _clean_list(items):
+        if not isinstance(items, list):
+            return items
+        cleaned = []
+        for entry in items:
+            if isinstance(entry, dict) and "mensaje" in entry:
+                cleaned.append({**entry, "mensaje": strip_rule_code_prefix(entry["mensaje"])})
+            else:
+                cleaned.append(entry)
+        return cleaned
+
+    out = dict(data)
+    for k in ("top_5_alertas", "lista_alertas", "lista_advertencias"):
+        if k in out:
+            out[k] = _clean_list(out[k])
+    etd = out.get("error_types_detailed")
+    if isinstance(etd, dict):
+        out["error_types_detailed"] = {
+            **etd,
+            "alertas": _clean_list(etd.get("alertas")),
+            "advertencias": _clean_list(etd.get("advertencias")),
+        }
+    cons = out.get("consolidado_observaciones")
+    if isinstance(cons, dict):
+        new_cons = {}
+        for yr, row_map in cons.items():
+            if isinstance(row_map, dict):
+                yr_dict = {}
+                for obs_k, obs_v in row_map.items():
+                    clean_k = obs_k if obs_k in ("severity", "total_incidents") else strip_rule_code_prefix(obs_k)
+                    yr_dict[clean_k] = obs_v
+                new_cons[yr] = yr_dict
+            else:
+                new_cons[yr] = row_map
+        out["consolidado_observaciones"] = new_cons
+    return out
+
+
 def _obtener_resumen(audit_id, years, *, as_file=False):
     """Resuelve el mismo resumen para la API JSON y el informe Markdown."""
     if audit_id:
@@ -209,11 +254,15 @@ def _obtener_resumen(audit_id, years, *, as_file=False):
             else:
                 return JSONResponse(status_code=202, content={"status": "procesando", "message": "Esperando inicialización de datos de revisión..."})
 
-    # Si no hay filtro de años y ya existe el compact, retornar directamente el compact precalculado
+    # Si no hay filtro de años y ya existe el compact, migrar una sola vez si tuviera prefijos '[code] ' y retornar FileResponse
     if (not years or years.strip().upper() in ("TODOS", "TODAS", "ALL", "")) and os.path.exists(compact_file):
+        loaded = load_diagnostic(compact_file)
+        cleaned = _clean_compact_rule_labels(loaded)
+        if cleaned != loaded:
+            write_json_atomic(compact_file, cleaned)
         if as_file:
             return FileResponse(compact_file, media_type="application/json")
-        return load_diagnostic(compact_file)
+        return cleaned
 
     diag = load_diagnostic(raw_file)
 
@@ -262,7 +311,8 @@ def obtener_incidencias_paginadas(
             return False
         return (not term
                 or any(term in str(item.get(key, "")).lower()
-                       for key in ("mensaje", "columna", "celda_padre", "celda_hija"))
+                       for key in ("mensaje", "rule_name", "columna", "celda_padre", "celda_hija"))
+                or term in incident_group_key(item).lower()
                 or term in simplify_message(item.get("mensaje", "")).lower())
 
     paginated, total_records, page, total_pages = audit_page(

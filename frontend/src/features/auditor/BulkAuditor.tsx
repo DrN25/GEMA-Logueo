@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import {
-  FileSpreadsheet, AlertTriangle, Database, ShieldCheck, Download,
-  Loader2, Info, RefreshCw, Trash2, X
+  FileSpreadsheet, AlertTriangle, ShieldCheck, Download,
+  Loader2, Info, RefreshCw, Trash2, X, PlusCircle
 } from 'lucide-react';
 import BulkImportWizard from './BulkImportWizard';
+import SectionHeader from '../../components/ui/SectionHeader';
 
 // Subcomponent imports
 import AuditHistory from './components/AuditHistory';
@@ -12,7 +13,7 @@ import KpiMetrics from './components/KpiMetrics';
 import ConsolidatedDeviations from './components/ConsolidatedDeviations';
 import DistributionBreakdown from './components/DistributionBreakdown';
 import AnomaliesViewer from './components/AnomaliesViewer';
-import AuditYearSelector, { ALL_AUDIT_YEARS } from './components/AuditYearSelector';
+import AuditYearSelector, { ALL_AUDIT_YEARS, loadInitialAuditYears } from './components/AuditYearSelector';
 
 interface BulkAuditorProps {
   apiBase: string;
@@ -66,16 +67,7 @@ export default function BulkAuditor({
   const [filterSearch, setFilterSearch] = useState<string>('');
 
   // Interactive filters
-  const [internalYears, setInternalYears] = useState<string[]>(() => {
-    const saved = localStorage.getItem('gema_selected_audit_years');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      } catch {}
-    }
-    return ALL_AUDIT_YEARS;
-  });
+  const [internalYears, setInternalYears] = useState<string[]>(() => loadInitialAuditYears());
 
   const selectedYears = propSelectedYears !== undefined ? propSelectedYears : internalYears;
   const setSelectedYears = (years: string[]) => {
@@ -463,7 +455,66 @@ export default function BulkAuditor({
     : 'Todos los periodos evaluados';
 
   return (
-    <div className="space-y-6 text-left animate-fade-in text-slate-200 min-h-screen p-4 bg-navy-950/20 backdrop-blur-md">
+    <div className="space-y-5 text-left animate-fade-in text-slate-200 p-4 sm:p-6">
+      <SectionHeader
+        icon={<ShieldCheck size={18} />}
+        title="Revisión QA/QC — Logueo Geomecánico (DDH)"
+        subtitle="Auditoría cruzada de consistencia entre Logueo General, Estructural, Collar y Trayectorias"
+        badge={
+          kpis?.formato_evaluado ? (
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-cyan-500/15 text-cyan-400 border border-cyan-500/30">
+              {kpis.formato_evaluado === '2026' ? 'Formato 2026' : 'Formato Tradicional'}
+            </span>
+          ) : null
+        }
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => setIsWizardOpen(true)}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35 hover:bg-cyan-500/25 transition-all shadow-sm cursor-pointer whitespace-nowrap"
+            >
+              <PlusCircle size={14} />
+              <span>Nueva Revisión</span>
+            </button>
+            {status === 'loaded' && kpis && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleExportMarkdown}
+                  className="flex items-center gap-1.5 bg-navy-900 hover:bg-navy-850 border border-navy-700 text-slate-200 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
+                >
+                  <Download size={14} />
+                  <span>Exportar MD</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!excelReady}
+                  onClick={handleExportExcel}
+                  className={`flex items-center gap-1.5 border px-3.5 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
+                    excelReady
+                      ? 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/35 text-emerald-300 cursor-pointer'
+                      : 'bg-navy-900/50 border-navy-800 text-slate-400 cursor-not-allowed opacity-60'
+                  }`}
+                  title={!excelReady ? 'El reporte de excel se está pregenerando en segundo plano' : 'Descargar reporte completo'}
+                >
+                  {!excelReady ? (
+                    <>
+                      <Loader2 size={14} className="animate-spin text-cyan-400" />
+                      <span>Excel Espera...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Download size={14} />
+                      <span>Exportar Excel</span>
+                    </>
+                  )}
+                </button>
+              </>
+            )}
+          </>
+        }
+      />
 
       {/* Modales */}
       <BulkImportWizard
@@ -497,7 +548,7 @@ export default function BulkAuditor({
       {processingAuditId && status === 'loaded' && (
         <div className="bg-cyan-950/40 border border-cyan-500/20 rounded-xl p-3.5 flex items-center justify-between text-xs text-cyan-400 font-semibold shadow-[0_0_15px_rgba(6,182,212,0.05)] animate-fade-in">
           <div className="flex items-center gap-2">
-            <Loader2 size={14} className="animate-spin text-cyan-450" />
+            <Loader2 size={14} className="animate-spin text-cyan-400" />
             <span>Procesando nueva planilla en segundo plano...</span>
           </div>
           <div className="flex gap-2">
@@ -520,43 +571,31 @@ export default function BulkAuditor({
         </div>
       )}
 
-      {/* ÁREA DE CARGA INICIAL (Botón para abrir Wizard) */}
+      {/* ÁREA DE CARGA INICIAL (unificada con PLT) */}
       {status !== 'loaded' && !selectedAuditId && status !== 'uploading' && status !== 'processing' && (
-        <div className="rounded-2xl border border-cyan-500/15 p-10 space-y-8 max-w-xl mx-auto bg-gradient-to-b from-[#0e172a]/60 to-[#090f1d]/90 shadow-2xl mt-12 relative overflow-hidden backdrop-blur-md shadow-[0_0_50px_rgba(6,182,212,0.05)]">
-          <div className="absolute -top-24 -left-24 w-48 h-48 bg-cyan-500/10 rounded-full blur-3xl"></div>
-          <div className="absolute -bottom-24 -right-24 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl"></div>
-
-          <div className="text-center space-y-3 relative z-10">
-            <div className="p-4 bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 rounded-2xl w-16 h-16 flex items-center justify-center mx-auto shadow-lg shadow-cyan-500/5 animate-pulse">
-              <Database size={28} />
-            </div>
-            <div>
-              <h3 className="text-xs font-black uppercase tracking-widest text-slate-100">Revisión Geomecánica Avanzada</h3>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto mt-2 leading-relaxed font-semibold">
-                Cruza y revisa masivamente la consistencia entre Logueo General, Estructural, Metadatos de Collar y Trayectorias (Surveys).
-              </p>
-            </div>
+        <div className="glass-panel rounded-xl border border-dashed border-cyan-500/35 p-10 flex flex-col items-center justify-center text-center space-y-4">
+          <div className="p-3.5 bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 rounded-xl">
+            <FileSpreadsheet size={32} />
           </div>
-
+          <div className="max-w-md space-y-1">
+            <h3 className="text-sm font-bold text-slate-100 uppercase tracking-wide">
+              Revisión Geomecánica Avanzada
+            </h3>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Cruza y revisa masivamente la consistencia entre Logueo General, Estructural, Metadatos de Collar y Trayectorias (.xlsx).
+            </p>
+          </div>
           <button
+            type="button"
             onClick={() => setIsWizardOpen(true)}
-            className="w-full border border-dashed border-cyan-500/40 hover:border-cyan-400 bg-cyan-500/5 hover:bg-cyan-500/10 rounded-2xl p-8 text-center transition-all cursor-pointer relative group shadow-inner flex flex-col items-center gap-3"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/35 hover:bg-cyan-500/25 transition-all shadow-sm cursor-pointer"
           >
-            <div className="p-3 bg-slate-900/80 rounded-xl group-hover:bg-cyan-500/20 transition-colors shadow-sm">
-              <FileSpreadsheet size={36} className="text-cyan-500 group-hover:text-cyan-300 transition-colors" />
-            </div>
-            <div>
-              <span className="text-sm font-black text-slate-200 block group-hover:text-cyan-300 transition-colors">
-                Iniciar Asistente de Revisión
-              </span>
-              <span className="text-xs text-slate-500 block mt-1 font-bold">
-                Soporta subida multi-archivo (.xlsx)
-              </span>
-            </div>
+            <PlusCircle size={15} />
+            <span>Iniciar Asistente de Revisión</span>
           </button>
 
           {status === 'error' && (
-            <div className="p-3.5 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl text-xs text-center font-bold flex items-center justify-center gap-2 relative z-10">
+            <div className="p-3.5 bg-red-500/10 border border-red-500/30 text-red-400 rounded-xl text-xs font-bold flex items-center justify-center gap-2">
               <AlertTriangle size={14} className="shrink-0" />
               <span>{message}</span>
             </div>
@@ -566,7 +605,7 @@ export default function BulkAuditor({
 
       {/* LOADER Y ESTADO DE PROCESAMIENTO (Con Cancelación) */}
       {(status === 'uploading' || status === 'processing') && (
-        <div className="rounded-2xl border border-cyan-500/15 text-center space-y-6 max-w-lg mx-auto bg-[#090f1d]/90 p-10 shadow-2xl animate-fade-in shadow-[0_0_50px_rgba(6,182,212,0.1)] mt-12">
+        <div className="glass-panel rounded-xl border border-cyan-500/25 text-center space-y-5 max-w-lg mx-auto p-8 shadow-xl mt-6">
           <div className="relative w-16 h-16 mx-auto">
             <div className="absolute inset-0 border-4 border-cyan-500/20 rounded-full"></div>
             <div className="absolute inset-0 border-4 border-t-cyan-400 border-r-cyan-400 rounded-full animate-spin"></div>
@@ -576,7 +615,7 @@ export default function BulkAuditor({
               <RefreshCw size={14} className="animate-spin" />
               <span>{status === 'uploading' ? 'Cargando Base de Datos...' : 'Revisión Geotécnica en Ejecución'}</span>
             </p>
-            <p className="text-xs text-slate-350 leading-relaxed font-semibold">
+            <p className="text-xs text-slate-300 leading-relaxed font-semibold">
               {status === 'uploading'
                 ? 'Estamos subiendo y pre-analizando el archivo Excel en el servidor...'
                 : 'Analizando las reglas de consistencia física y cruzada entre LGG y Estructural. Esto puede tomar de 5 a 15 minutos para planillas muy grandes.'
@@ -594,7 +633,7 @@ export default function BulkAuditor({
           <div className="pt-2">
             <button
               onClick={handleCancelProcess}
-              className="w-full flex items-center justify-center gap-2 bg-red-500/15 hover:bg-red-550 border border-red-500/30 hover:border-red-550 text-red-400 px-4 py-2.5 rounded-lg text-xs font-black transition-all active:scale-95 shadow-md"
+              className="w-full flex items-center justify-center gap-2 bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 hover:border-red-500 text-red-400 px-4 py-2.5 rounded-lg text-xs font-black transition-all active:scale-95 shadow-md"
             >
               <Trash2 size={14} />
               <span>Cancelar Proceso</span>
@@ -607,27 +646,13 @@ export default function BulkAuditor({
       {(status === 'loaded' || selectedAuditId) && kpis && status !== 'uploading' && status !== 'processing' && (
         <div className="space-y-6 animate-fade-in">
 
-          {/* CABECERA */}
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-[#090f1d]/60 p-4 border border-cyan-500/10 rounded-xl gap-4 shadow-md backdrop-blur-sm shadow-[0_0_30px_rgba(6,182,212,0.02)]">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 w-full sm:w-auto">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 rounded-lg">
-                  <ShieldCheck size={18} />
-                </div>
-                <div>
-                  <h1 className="text-xs font-black uppercase tracking-widest">Revisión Geotécnica de Integridad</h1>
-                  <p className="text-xs text-slate-400 mt-0.5 flex items-center gap-2">
-                    <span>Planilla Activa: <span className="font-bold text-slate-100">{kpis?.nombre_archivo || 'Por Defecto'}</span></span>
-                    {kpis?.formato_evaluado && (
-                      <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-cyan-500/10 border border-cyan-500/30 text-cyan-300">
-                        {kpis.formato_evaluado === '2026' ? 'Formato 2026' : 'Formato Tradicional'}
-                      </span>
-                    )}
-                  </p>
-                </div>
-              </div>
-
-              {/* SELECTOR CAMPANAS */}
+          {/* CABECERA SECUNDARIA DE PLANILLA ACTIVA */}
+          <div className="glass-panel flex flex-wrap justify-between items-center p-3.5 border border-navy-800/80 rounded-xl gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-xs text-slate-400">
+                Planilla Activa:{' '}
+                <strong className="text-slate-100">{kpis?.nombre_archivo || 'Por Defecto'}</strong>
+              </span>
               <AuditYearSelector
                 selectedYears={selectedYears}
                 onYearsChange={setSelectedYears}
@@ -635,46 +660,14 @@ export default function BulkAuditor({
               />
             </div>
 
-            {/* BOTONES ACCION CABECERA */}
-            <div className="flex gap-2.5 w-full sm:w-auto shrink-0 justify-end">
-              <button
-                onClick={handleCancelProcess}
-                className="flex items-center gap-1.5 bg-[#0f172a]/80 hover:bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-300 px-3.5 py-2 rounded-lg text-xs font-bold transition-all active:scale-95 shadow-md"
-              >
-                <Trash2 size={14} className="text-red-400" />
-                <span>Cerrar Planilla</span>
-              </button>
-
-              <button
-                onClick={handleExportMarkdown}
-                className="flex items-center gap-1.5 bg-[#0f172a]/80 hover:bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-350 px-3.5 py-2 rounded-lg text-xs font-bold transition-all active:scale-95 shadow-md"
-              >
-                <Download size={14} />
-                <span>Exportar MD</span>
-              </button>
-
-              <button
-                disabled={!excelReady}
-                onClick={handleExportExcel}
-                className={`flex items-center gap-1.5 border px-4 py-2 rounded-lg text-xs font-black transition-all shadow-md active:scale-95 relative group ${excelReady
-                  ? 'bg-cyan-500 hover:bg-cyan-600 border-cyan-400/30 text-slate-950 shadow-[0_0_15px_rgba(6,182,212,0.2)]'
-                  : 'bg-[#0f172a]/50 border-navy-850 text-slate-500 cursor-not-allowed opacity-60'
-                  }`}
-                title={!excelReady ? 'El reporte de excel se está pregenerando en segundo plano' : 'Descargar reporte completo'}
-              >
-                {!excelReady ? (
-                  <>
-                    <Loader2 size={14} className="animate-spin text-cyan-400" />
-                    <span>Excel Espera...</span>
-                  </>
-                ) : (
-                  <>
-                    <Download size={14} />
-                    <span>Exportar Excel</span>
-                  </>
-                )}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleCancelProcess}
+              className="flex items-center gap-1.5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer"
+            >
+              <Trash2 size={14} />
+              <span>Cerrar Planilla</span>
+            </button>
           </div>
 
           {/* KPIs Y METRICAS */}

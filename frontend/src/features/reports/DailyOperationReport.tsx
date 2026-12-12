@@ -1,4 +1,5 @@
 import { Camera, Plus, Trash2 } from 'lucide-react';
+import './reportsPrint.css';
 
 interface ActivityRow {
   id: string;
@@ -23,7 +24,7 @@ interface Corrida {
   lito2?: string;
   lito3?: string;
   resistencia: string;
-  orientacion: string;
+  orientacion?: string;
   offset?: number;
   tipo_est1: string;
   tipo_est2?: string;
@@ -195,105 +196,6 @@ export default function DailyOperationReport({
 
   return (
     <div className="space-y-3 daily-report-container text-black font-sans">
-
-      {/* Estilos locales mejorados con forzado de color en impresión */}
-      <style dangerouslySetInnerHTML={{
-        __html: `
-        .daily-report-container {
-          font-family: Arial, Helvetica, sans-serif !important;
-          font-size: 8.5px !important;
-          color: #000000 !important;
-        }
-        .daily-report-container * {
-          color: #000000 !important;
-          border-color: #000000 !important;
-        }
-        .daily-report-container table {
-          border-collapse: collapse !important;
-          border: 1px solid #000000 !important;
-          width: 100% !important;
-          margin-bottom: 2px !important;
-        }
-        .daily-report-container td, .daily-report-container th {
-          border: 1px solid #000000 !important;
-          font-size: 8px !important;
-          padding: 2px 4px !important;
-          font-weight: normal !important;
-        }
-        .daily-report-container th.bold-header {
-          font-weight: bold !important;
-          font-size: 8px !important;
-        }
-        .daily-report-container .yellow-banner-row {
-          background-color: #f4cc70 !important;
-          font-weight: bold !important;
-          font-size: 8.5px !important;
-          text-align: center !important;
-          text-transform: uppercase !important;
-          border: 1px solid #000000 !important;
-        }
-        .daily-report-container .yellow-banner-row-left {
-          background-color: #f4cc70 !important;
-          font-weight: bold !important;
-          font-size: 8.5px !important;
-          text-align: left !important;
-          text-transform: uppercase !important;
-          border: 1px solid #000000 !important;
-          padding: 3px 6px !important;
-        }
-        .daily-report-container .metadata-table {
-          background-color: #cccccc !important;
-          border: 1px solid #000000 !important;
-          border-collapse: collapse !important;
-          width: 100% !important;
-          margin-bottom: 6px !important;
-        }
-        .daily-report-container .metadata-table td {
-          border: none !important;
-          padding: 3px 6px !important;
-          background-color: #cccccc !important;
-          font-size: 8px !important;
-        }
-        .daily-report-container .gray-label-cell {
-          background-color: #f4f4f5 !important;
-          font-weight: normal !important;
-          font-size: 8px !important;
-        }
-        .daily-report-container input, .daily-report-container select, .daily-report-container textarea {
-          font-size: 8px !important;
-          border: none !important;
-          outline: none !important;
-          background: transparent !important;
-          padding: 0 !important;
-          margin: 0 !important;
-          width: 100% !important;
-          font-weight: normal !important;
-          text-align: center !important;
-        }
-        .daily-report-container textarea {
-          text-align: left !important;
-        }
-        @media print {
-          * {
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-          .daily-report-container .metadata-table, .daily-report-container .metadata-table td {
-            background-color: #cccccc !important;
-          }
-          .daily-report-container .yellow-banner-row, .daily-report-container .yellow-banner-row-left {
-            background-color: #f4cc70 !important;
-          }
-          .daily-report-container .gray-label-cell {
-            background-color: #f4f4f5 !important;
-          }
-          .daily-report-container .metadata-table input {
-            background: transparent !important;
-            background-color: transparent !important;
-          }
-        }
-      `}} />
-
       {/* Header Title */}
       <div className="border border-black p-2 text-center uppercase bg-white mb-2">
         <h1 className="text-[11px] font-bold tracking-wider">HOJA DE REPORTE DIARIO</h1>

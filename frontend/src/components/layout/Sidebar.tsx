@@ -4,7 +4,6 @@ import {
   FileText,
   Share2,
   TrendingUp,
-  Settings,
   BarChart2,
   Moon,
   Sun,
@@ -12,8 +11,16 @@ import {
   ShieldCheck,
   CheckCircle2,
   AlertCircle,
-  ChevronRight
+  ChevronRight,
+  Layers,
+  X
 } from 'lucide-react';
+import {
+  PROJECT_ALL_OPTION,
+  PROJECT_SELECTOR_OPTIONS,
+  normalizeProjectScope,
+  type ProjectScope,
+} from '../../utils/projectScope';
 
 interface SidebarProps {
   currentView: string;
@@ -21,9 +28,17 @@ interface SidebarProps {
   darkMode: boolean;
   onToggleDarkMode: () => void;
   selectedTaladro: string | null;
-  activeTaladroObj?: any;
+  activeTaladroObj?: {
+    name?: string;
+    campana?: unknown;
+    proyecto?: string;
+    geologo?: string;
+  } | null;
   hasUnsavedChanges?: boolean;
   onClearActiveTaladro?: () => void;
+  onCloseMobile?: () => void;
+  selectedProject: ProjectScope;
+  onProjectChange: (project: ProjectScope) => void;
 }
 
 export default function Sidebar({
@@ -34,6 +49,9 @@ export default function Sidebar({
   selectedTaladro,
   activeTaladroObj,
   hasUnsavedChanges = false,
+  onCloseMobile,
+  selectedProject,
+  onProjectChange,
 }: SidebarProps) {
   // Mantener 100% de los nombres de secciones y categorías originales
   const menuItems = [
@@ -47,7 +65,6 @@ export default function Sidebar({
     { id: 'reports_pdf', label: 'Reportes PDF', icon: FileText, category: 'REPORTES' },
     { id: 'reports_plt', label: 'Ensayos PLT', icon: BarChart2, category: 'ENSAYOS' },
     { id: 'revision', label: 'Carga para Revisión', icon: ShieldCheck, category: 'REVISION GENERAL' },
-    { id: 'config', label: 'Parámetros del Sistema', icon: Settings, category: 'CONFIGURACIÓN' },
   ];
 
   const categories = [
@@ -57,13 +74,12 @@ export default function Sidebar({
     'REPORTES',
     'ENSAYOS',
     'REVISION GENERAL',
-    'CONFIGURACIÓN',
   ];
 
   const activeName = activeTaladroObj?.name || selectedTaladro;
 
   // Extraer únicamente el año de la campaña (ej. "Campaña 2026" -> "2026")
-  const getYearOnly = (campanaVal: any): string => {
+  const getYearOnly = (campanaVal: unknown): string => {
     if (!campanaVal) return '';
     const str = String(campanaVal).trim();
     const match = str.match(/\d{4}/);
@@ -71,7 +87,7 @@ export default function Sidebar({
   };
 
   return (
-    <aside className="dark w-64 glass-panel chrome-dark border-r border-navy-800 bg-navy-950 flex flex-col h-screen text-slate-300 select-none shadow-lg transition-all duration-300">
+    <aside className="w-64 glass-panel chrome-dark border-r border-navy-800 bg-navy-950 flex flex-col h-screen text-slate-300 select-none shadow-lg transition-all duration-300">
       {/* Brand Header */}
       <div className="p-5 border-b border-navy-800 flex items-center justify-between bg-navy-950">
         <div className="flex items-center gap-2.5">
@@ -79,21 +95,34 @@ export default function Sidebar({
             <span className="text-xs font-black text-cyan-400">GP</span>
           </div>
           <div>
-            <h1 className="text-base font-black text-slate-100 tracking-wider bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent">
-              LOGUEO 2026
+            <h1 className={`text-base font-black tracking-wider bg-gradient-to-r ${darkMode ? 'from-cyan-400 to-blue-500' : 'from-cyan-700 to-blue-700'} bg-clip-text text-transparent leading-tight`}>
+              Logueo
             </h1>
-            <p className="text-[9px] text-cyan-400 font-bold uppercase tracking-widest leading-none mt-0.5">
-              Geolog Pro v2.0
+            <p className={`text-xs font-bold uppercase tracking-widest leading-none mt-0.5 ${darkMode ? 'text-cyan-400' : 'text-cyan-700'}`}>
+              Geotécnico
             </p>
           </div>
         </div>
-        <button
-          onClick={onToggleDarkMode}
-          className="p-1.5 rounded-lg bg-navy-900 hover:bg-navy-850 border border-navy-800 text-cyan-400 hover:text-cyan-300 transition-all active:scale-95"
-          title="Alternar Modo Claro/Oscuro"
-        >
-          {darkMode ? <Sun size={14} className="text-cyan-400" /> : <Moon size={14} className="text-cyan-400" />}
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onToggleDarkMode}
+            className="p-1.5 rounded-lg bg-navy-900 hover:bg-navy-850 border border-navy-800 text-cyan-400 hover:text-cyan-300 transition-all active:scale-95"
+            title="Alternar Modo Claro/Oscuro"
+          >
+            {darkMode ? <Sun size={14} className="text-cyan-400" /> : <Moon size={14} className="text-cyan-400" />}
+          </button>
+          {onCloseMobile && (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              className="lg:hidden p-1.5 rounded-lg bg-navy-900 hover:bg-navy-850 border border-navy-800 text-slate-300 hover:text-slate-100 transition-all active:scale-95"
+              title="Cerrar menú"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Tarjeta Destacada de Sondaje Activo */}
@@ -101,7 +130,7 @@ export default function Sidebar({
         {activeName ? (
           <div className="p-3.5 bg-navy-900/90 border border-cyan-500/30 rounded-xl shadow-md space-y-2 relative">
             <div className="flex items-center justify-between">
-              <span className="text-[9px] font-black text-cyan-400 uppercase tracking-widest flex items-center gap-1.5">
+              <span className="text-xs font-black text-cyan-400 uppercase tracking-widest flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
                 <span>Taladro Activo</span>
               </span>
@@ -122,7 +151,7 @@ export default function Sidebar({
 
                 if (details.length === 0) return null;
                 return (
-                  <p className="text-[11px] text-slate-400 font-medium truncate pl-4">
+                  <p className="text-xs text-slate-400 font-medium truncate pl-4">
                     {details.join(' · ')}
                   </p>
                 );
@@ -130,7 +159,7 @@ export default function Sidebar({
             </div>
 
             <div className="pt-2 border-t border-navy-800 flex items-center justify-between">
-              <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+              <span className={`inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full border ${
                 hasUnsavedChanges
                   ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
                   : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
@@ -151,10 +180,10 @@ export default function Sidebar({
           </div>
         ) : (
           <div className="p-3 bg-navy-900/40 border border-navy-800/80 rounded-xl text-center space-y-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
               Sin Sondaje Seleccionado
             </span>
-            <p className="text-[11px] text-slate-400 font-medium">
+            <p className="text-xs text-slate-400 font-medium">
               Selecciona un taladro en el Inicio para habilitar el registro.
             </p>
           </div>
@@ -171,7 +200,7 @@ export default function Sidebar({
             <div key={category} className="space-y-1">
               <div className="flex items-center gap-1.5 px-3 mb-1.5">
                 <span className="w-1 h-1 rounded-full bg-cyan-500/60" />
-                <h3 className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest">
                   {category}
                 </h3>
               </div>
@@ -214,9 +243,44 @@ export default function Sidebar({
         })}
       </nav>
 
+      {/* Selector de Proyecto Activo (barra inferior izquierda) */}
+      <div className="px-3.5 py-3 border-t border-navy-800 bg-navy-950/90 space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <label
+            htmlFor="sidebar-project-selector"
+            className="text-xs font-black text-slate-400 uppercase tracking-wider flex items-center gap-1.5"
+          >
+            <Layers size={13} className="text-cyan-400 shrink-0" />
+            <span>Proyecto</span>
+          </label>
+          <span
+            className={`text-xs font-bold px-2 py-0.5 rounded-full border ${
+              selectedProject === PROJECT_ALL_OPTION
+                ? 'bg-navy-900 border-navy-800 text-slate-400'
+                : 'bg-cyan-500/10 border-cyan-500/35 text-cyan-300'
+            }`}
+          >
+            {selectedProject === PROJECT_ALL_OPTION ? 'Global' : 'Filtrado'}
+          </span>
+        </div>
+        <select
+          id="sidebar-project-selector"
+          aria-label="Seleccionar proyecto activo"
+          value={selectedProject}
+          onChange={(e) => onProjectChange(normalizeProjectScope(e.target.value))}
+          className="w-full bg-navy-900 hover:bg-navy-850 border border-navy-800 focus:border-cyan-500/50 rounded-lg px-2.5 py-2 text-xs font-bold text-slate-100 focus:outline-none focus:ring-1 focus:ring-cyan-500/30 cursor-pointer transition-colors"
+        >
+          {PROJECT_SELECTOR_OPTIONS.map((proj) => (
+            <option key={proj} value={proj}>
+              {proj === PROJECT_ALL_OPTION ? 'Todos (3 proyectos)' : proj}
+            </option>
+          ))}
+        </select>
+      </div>
+
       {/* Footer */}
-      <div className="p-3 border-t border-navy-800 text-[10px] text-slate-500 text-center font-medium bg-navy-950">
-        LGG-2026 GEMA &copy; 2026
+      <div className="p-3 border-t border-navy-800 text-xs text-slate-500 text-center font-medium bg-navy-950">
+        Logueo Geotécnico &copy; {new Date().getFullYear()}
       </div>
     </aside>
   );

@@ -1,4 +1,4 @@
-import { Layers, ShieldCheck, AlertTriangle, AlertOctagon, HelpCircle } from 'lucide-react';
+import { Layers, ShieldCheck, AlertTriangle, AlertOctagon, HelpCircle, Check } from 'lucide-react';
 
 interface PltKpiMetricsProps {
     kpis: any;
@@ -28,13 +28,13 @@ export default function PltKpiMetrics({
                 {/* 1. Taladros Evaluados */}
                 <div className="rounded-xl border border-navy-800 bg-navy-900/60 p-4 relative overflow-hidden shadow-sm">
                     <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Taladros DDH</span>
+                        <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Taladros DDH</span>
                         <Layers size={16} className="text-cyan-400" />
                     </div>
                     <div className="text-2xl font-black text-slate-100 mt-2">
                         {totalTaladros.toLocaleString()}
                     </div>
-                    <div className="text-[10px] text-slate-500 mt-0.5 font-medium">
+                    <div className="text-xs text-slate-500 mt-0.5 font-medium">
                         Sondajes evaluados
                     </div>
                 </div>
@@ -42,13 +42,13 @@ export default function PltKpiMetrics({
                 {/* 2. Muestras Totales */}
                 <div className="rounded-xl border border-navy-800 bg-navy-900/60 p-4 relative overflow-hidden shadow-sm">
                     <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Ensayos PLT</span>
+                        <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Ensayos PLT</span>
                         <Layers size={16} className="text-blue-400" />
                     </div>
                     <div className="text-2xl font-black text-slate-100 mt-2">
                         {totalRegs.toLocaleString()}
                     </div>
-                    <div className="text-[10px] text-emerald-400 mt-0.5 font-bold">
+                    <div className="text-xs text-emerald-400 mt-0.5 font-bold">
                         {conformes.toLocaleString()} conformes ({totalRegs > 0 ? (conformes/totalRegs*100).toFixed(1) : 100}%)
                     </div>
                 </div>
@@ -56,13 +56,13 @@ export default function PltKpiMetrics({
                 {/* 3. Integridad Global % */}
                 <div className="rounded-xl border border-cyan-500/20 bg-gradient-to-br from-navy-900/80 to-cyan-950/30 p-4 relative overflow-hidden shadow-md">
                     <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-cyan-300 uppercase tracking-wider">Salud Geomecánica</span>
+                        <span className="text-xs font-bold text-cyan-300 uppercase tracking-wider">Salud Geomecánica</span>
                         <ShieldCheck size={16} className="text-cyan-400" />
                     </div>
                     <div className="text-2xl font-black text-cyan-300 mt-2">
                         {integridadPct.toFixed(2)}%
                     </div>
-                    <div className="text-[10px] text-cyan-400/70 mt-0.5 font-medium">
+                    <div className="text-xs text-cyan-400/70 mt-0.5 font-medium">
                         Índice de consistencia
                     </div>
                 </div>
@@ -77,14 +77,14 @@ export default function PltKpiMetrics({
                     }`}
                 >
                     <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-red-400 uppercase tracking-wider">Alertas (Críticas)</span>
+                        <span className="text-xs font-bold text-red-400 uppercase tracking-wider">Alertas (Críticas)</span>
                         <AlertOctagon size={16} className="text-red-400" />
                     </div>
                     <div className="text-2xl font-black text-red-400 mt-2">
                         {totalAlertas.toLocaleString()}
                     </div>
-                    <div className="text-[10px] text-red-400/80 mt-0.5 font-semibold">
-                        {filterTipo === 'ALERTA' ? '✓ Filtro Activo' : 'Clic para filtrar'}
+                    <div className="text-xs text-red-400/80 mt-0.5 font-semibold inline-flex items-center gap-1">
+                        {filterTipo === 'ALERTA' ? (<><Check size={12} /><span>Filtro Activo</span></>) : 'Clic para filtrar'}
                     </div>
                 </button>
 
@@ -98,14 +98,14 @@ export default function PltKpiMetrics({
                     }`}
                 >
                     <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-orange-400 uppercase tracking-wider">Advertencias</span>
+                        <span className="text-xs font-bold text-orange-400 uppercase tracking-wider">Advertencias</span>
                         <AlertTriangle size={16} className="text-orange-400" />
                     </div>
                     <div className="text-2xl font-black text-orange-400 mt-2">
                         {totalAdvertencias.toLocaleString()}
                     </div>
-                    <div className="text-[10px] text-orange-400/80 mt-0.5 font-semibold">
-                        {filterTipo === 'ADVERTENCIA' ? '✓ Filtro Activo' : 'Clic para filtrar'}
+                    <div className="text-xs text-orange-400/80 mt-0.5 font-semibold inline-flex items-center gap-1">
+                        {filterTipo === 'ADVERTENCIA' ? (<><Check size={12} /><span>Filtro Activo</span></>) : 'Clic para filtrar'}
                     </div>
                 </button>
 
@@ -119,14 +119,14 @@ export default function PltKpiMetrics({
                     }`}
                 >
                     <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-yellow-400 uppercase tracking-wider">Celdas Vacías</span>
+                        <span className="text-xs font-bold text-yellow-400 uppercase tracking-wider">Celdas Vacías</span>
                         <HelpCircle size={16} className="text-yellow-400" />
                     </div>
                     <div className="text-2xl font-black text-yellow-400 mt-2">
                         {totalVacios.toLocaleString()}
                     </div>
-                    <div className="text-[10px] text-yellow-400/80 mt-0.5 font-semibold">
-                        {filterTipo === 'VACIO' ? '✓ Filtro Activo' : 'Clic para filtrar'}
+                    <div className="text-xs text-yellow-400/80 mt-0.5 font-semibold inline-flex items-center gap-1">
+                        {filterTipo === 'VACIO' ? (<><Check size={12} /><span>Filtro Activo</span></>) : 'Clic para filtrar'}
                     </div>
                 </button>
             </div>
