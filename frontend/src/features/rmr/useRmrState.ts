@@ -224,12 +224,16 @@ export function useRmrState({
       const perf = res.perf ?? 1;
       const ff = total_frac > 0 ? total_frac / perf : 0;
       return {
-        corrida: r.row.corrida,
+        taladro: r.row.taladro || '',
+        corrida: String(r.row.corrida ?? ''),
         prof_m: parseFloat(((r.row.de + r.row.a) / 2).toFixed(2)),
         rqd_pct: res.rqd_pct ?? 0,
         spacing_mm: res.spacing_mm ?? 0,
         ff_per_m: parseFloat(ff.toFixed(4)),
         ph_teorico: parseFloat(phTeoricoFn(ff).toFixed(2)),
+        lito1: r.row.lito1 || '',
+        lito2: r.row.lito2 || '',
+        lito3: r.row.lito3 || '',
       };
     });
   }, [validRows]);

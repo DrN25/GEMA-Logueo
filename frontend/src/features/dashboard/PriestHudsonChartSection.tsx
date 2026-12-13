@@ -78,23 +78,27 @@ const PhTooltip = ({ hoveredPoint, darkMode }: { hoveredPoint: any; darkMode: bo
 interface PriestHudsonChartSectionProps {
   scatterPh: DashPoint[];
   phSuaveLine: { x: number; y: number }[];
-  lithologyZones: { y1: number; y2: number; litoClass: string }[];
-  rqdBinsData: { binIdx: number; dominantClass: string; dominantColor: string; counts: Record<string, number> }[];
-  showBgBands: boolean;
-  showDensityRibbon: boolean;
-  colorByLithology: boolean;
+  lithologyZones?: { y1: number; y2: number; litoClass: string }[];
+  rqdBinsData?: { binIdx: number; dominantClass: string; dominantColor: string; counts: Record<string, number> }[];
+  showBgBands?: boolean;
+  showDensityRibbon?: boolean;
+  colorByLithology?: boolean;
   chartHeight?: number;
+  minChartWidth?: number;
+  compact?: boolean;
 }
 
 const PriestHudsonChartSection = React.memo(({
   scatterPh,
   phSuaveLine,
-  lithologyZones,
-  rqdBinsData,
-  showBgBands,
-  showDensityRibbon,
-  colorByLithology,
+  lithologyZones = [],
+  rqdBinsData = [],
+  showBgBands = false,
+  showDensityRibbon = false,
+  colorByLithology = true,
   chartHeight = 380,
+  minChartWidth = 600,
+  compact = false,
 }: PriestHudsonChartSectionProps) => {
   const darkMode = useIsDarkMode();
   const theme = getChartTheme(darkMode);
@@ -102,19 +106,46 @@ const PriestHudsonChartSection = React.memo(({
   const [hoveredBin, setHoveredBin] = useState<{ bin: any; x: number; y: number } | null>(null);
 
   return (
-    <div className="w-full overflow-x-auto overflow-y-hidden scrollbar-thin rounded-lg border border-navy-900/60 p-2 bg-navy-950/40 mt-2 relative" onMouseLeave={() => setHoveredPointPh(null)}>
-      <div style={{ minWidth: 600, height: chartHeight }} className="flex gap-4 items-stretch p-1">
+    <div
+      className={`w-full overflow-y-hidden rounded-lg border relative ${
+        minChartWidth > 0 ? 'overflow-x-auto scrollbar-thin' : 'overflow-x-hidden'
+      } ${
+        compact
+          ? 'border-navy-900/50 p-1 bg-navy-950/30 mt-0'
+          : 'border-navy-900/60 p-2 bg-navy-950/40 mt-2'
+      }`}
+      onMouseLeave={() => setHoveredPointPh(null)}
+    >
+      <div style={{ minWidth: minChartWidth, height: chartHeight }} className="flex gap-4 items-stretch p-1">
         <div className="flex-1 h-full min-w-0">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart margin={{ top: 12, right: 16, bottom: 30, left: 10 }} onMouseLeave={() => setHoveredPointPh(null)}>
-              <CartesianGrid strokeDasharray="3 3" stroke={theme.gridStroke} />
-              <XAxis type="number" dataKey="x" domain={[-0.5, 40.5]} ticks={[0, 5, 10, 15, 20, 25, 30, 35, 40]} tick={{ fill: theme.tickFill, fontSize: 12 }} stroke={theme.axisStroke}>
-                <Label value="Frecuencia de Fracturas (fract/m)" position="bottom" offset={12} fill={theme.labelFill} fontSize={12} fontWeight="bold" />
+            <ComposedChart
+              margin={compact ? { top: 8, right: 12, bottom: 24, left: 6 } : { top: 12, right: 16, bottom: 30, left: 10 }}
+              onMouseLeave={() => setHoveredPointPh(null)}
+            >
+              <CartesianGrid strokeDasharray="3 3" stroke={theme.gridStroke} style={{ pointerEvents: 'none' }} />
+              <XAxis
+                type="number"
+                dataKey="x"
+                domain={[-0.5, 40.5]}
+                ticks={compact ? [0, 10, 20, 30, 40] : [0, 5, 10, 15, 20, 25, 30, 35, 40]}
+                allowDataOverflow={compact}
+                tick={{ fill: theme.tickFill, fontSize: 12 }}
+                stroke={theme.axisStroke}
+              >
+                <Label value="Frecuencia de Fracturas (fract/m)" position="bottom" offset={compact ? 10 : 12} fill={theme.labelFill} fontSize={12} fontWeight={compact ? undefined : 'bold'} />
               </XAxis>
-              <YAxis dataKey="y" domain={[-2, 102]} ticks={[0, 20, 40, 60, 80, 100]} tick={{ fill: theme.tickFill, fontSize: 12 }} stroke={theme.axisStroke}>
-                <Label value="RQD (%)" angle={-90} position="insideLeft" style={{ textAnchor: 'middle', fill: theme.labelFill, fontSize: 12, fontWeight: 'bold' }} dx={-2} />
+              <YAxis
+                dataKey="y"
+                domain={[-2, 102]}
+                ticks={compact ? [0, 50, 100] : [0, 20, 40, 60, 80, 100]}
+                allowDataOverflow={compact}
+                tick={{ fill: theme.tickFill, fontSize: 12 }}
+                stroke={theme.axisStroke}
+              >
+                <Label value="RQD (%)" angle={-90} position="insideLeft" style={{ textAnchor: 'middle', fill: theme.labelFill, fontSize: 12, fontWeight: compact ? undefined : 'bold' }} dx={-2} />
               </YAxis>
-              <ZAxis type="number" range={[16, 16]} />
+              <ZAxis type="number" range={[compact ? 12 : 16, compact ? 12 : 16]} />
 
               {/* Zonas de Predominancia Litológica de Fondo */}
               {showBgBands && lithologyZones.map((zone, idx) => {
@@ -144,9 +175,9 @@ const PriestHudsonChartSection = React.memo(({
                 />
               )}
 
-              <Line data={phSuaveLine} dataKey="y" type="monotone" dot={false} stroke="#64748b" strokeWidth={2} name="P&H Teórico" />
-              <Line data={LAMBDA_CTRL_MIN} dataKey="y" type="monotone" dot={false} stroke="#ef4444" strokeWidth={2} strokeDasharray="5 3" name="Banda Mínima" />
-              <Line data={LAMBDA_CTRL_MAX} dataKey="y" type="monotone" dot={false} stroke="#10b981" strokeWidth={2} strokeDasharray="5 3" name="Banda Máxima" />
+              <Line data={phSuaveLine} dataKey="y" type="monotone" dot={false} stroke="#64748b" strokeWidth={2} name="P&H Teórico" style={{ pointerEvents: 'none' }} legendType="none" />
+              <Line data={LAMBDA_CTRL_MIN} dataKey="y" type="monotone" dot={false} stroke="#ef4444" strokeWidth={2} strokeDasharray="5 3" name="Banda Mínima" style={{ pointerEvents: 'none' }} legendType="none" />
+              <Line data={LAMBDA_CTRL_MAX} dataKey="y" type="monotone" dot={false} stroke="#10b981" strokeWidth={2} strokeDasharray="5 3" name="Banda Máxima" style={{ pointerEvents: 'none' }} legendType="none" />
 
               <Scatter data={scatterPh} onMouseLeave={() => setHoveredPointPh(null)}>
                 {scatterPh.map((entry, index) => {
