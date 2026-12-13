@@ -43,5 +43,22 @@ describe('Phase 12 Structural Hydration Preserves Measured Wall Strength', () =>
     expect(bienSrc).toContain('FloatingTooltip');
     const phSrc = readFileSync(path.join(srcRoot, 'features/dashboard/PriestHudsonChartSection.tsx'), 'utf8');
     expect(phSrc).toContain('FloatingTooltip');
+
+    const reportCss = readFileSync(path.join(srcRoot, 'features/reports/individualReport.css'), 'utf8');
+    expect(reportCss).toContain('.logueo-reporte-a4 .tabla-tecnica');
+    expect(reportCss).toContain('.seccion-titulo');
+    expect(reportCss).toContain('#23395b');
+    expect(reportCss).toContain('#d9dee5');
+    // Plantilla fiel a Informe_FEGT22-019_Fiel_v9: sin formas decorativas ni paleta naranja/azul de Ensayos Especiales.
+    expect(reportCss).not.toContain('clip-path');
+    expect(reportCss).not.toContain('#f57c0a');
+    expect(reportCss).not.toContain('#102640');
+    const reportTsx = readFileSync(path.join(srcRoot, 'features/reports/IndividualDrillholeReport.tsx'), 'utf8');
+    expect(reportTsx).toContain('logueo-reporte-a4');
+    expect(reportTsx).toContain('gema-report-logo.png');
+    expect(reportTsx).toContain('ReportPageSheet');
+    expect(reportTsx).toContain('TOTAL_PAGES');
+    expect(reportTsx).toContain('Elaborado por');
+    expect(reportTsx).toContain('className="firmas"');
   });
 });

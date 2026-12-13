@@ -220,10 +220,10 @@ def test_individual_report_preview_docx_and_pdf_endpoints():
             names = zf.namelist()
             assert "word/document.xml" in names
             media_imgs = [n for n in names if n.startswith("word/media/image")]
-            assert len(media_imgs) == 4
+            assert len(media_imgs) == 5
             doc_xml = zf.read("word/document.xml").decode("utf-8")
             assert "CHGT25-002" in doc_xml
-            assert "06  Ensayos, QA/QC y conclusiones" in doc_xml
+            assert "6.  ENSAYOS, QA/QC Y CONCLUSIONES" in doc_xml
 
         # 3. Export PDF (conversión directa del DOCX)
         res_pdf = client.post("/api/reports/individual/pdf", json=payload)

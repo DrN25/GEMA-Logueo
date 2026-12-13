@@ -1,0 +1,434 @@
+/* ==========================================================================
+   Plantilla fiel a Informe_FEGT22-019_Fiel_v9.docx
+   Estándar visual: US Letter · Calibri · #23395B / #D9DEE5 / #000000
+   Todos los estilos están estrictamente encapsulados bajo .logueo-reporte-a4.
+   ========================================================================== */
+
+.logueo-reporte-a4 {
+  --fiel-ink: #111111;
+  --fiel-muted: #4a4a4a;
+  --fiel-navy: #23395b;
+  --fiel-slate: #d9dee5;
+  --fiel-border: #000000;
+  --fiel-surface: #ffffff;
+  color: var(--fiel-ink);
+  font-family: 'Calibri', 'Segoe UI', Arial, sans-serif;
+  line-height: 1.38;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+
+.logueo-reporte-a4 *,
+.logueo-reporte-a4 *::before,
+.logueo-reporte-a4 *::after {
+  box-sizing: border-box;
+}
+
+.logueo-reporte-a4 .hoja {
+  width: min(100%, 215.9mm);
+  min-height: 279.4mm;
+  margin: 0 auto;
+  padding: 17.5mm 19mm 17.5mm 19mm;
+  background: var(--fiel-surface);
+  color: var(--fiel-ink);
+  border: 1px solid #cbd5e1;
+  border-radius: 2px;
+  box-shadow: 0 8px 26px rgba(15, 23, 42, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.logueo-reporte-a4 .contenido {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Cabecera de páginas interiores (Fiel_v9 páginas 2+) */
+.logueo-reporte-a4 .hoja-cabecera {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  font-size: 7.5pt;
+  color: var(--fiel-muted);
+  border-bottom: 1px solid var(--fiel-border);
+  padding-bottom: 4px;
+  margin-bottom: 2px;
+}
+
+/* Carátula institucional 4x4 (TBL[0] de Fiel_v9) */
+.logueo-reporte-a4 .portada-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin-bottom: 6px;
+}
+
+.logueo-reporte-a4 .portada-tabla td {
+  border: 1px solid var(--fiel-border);
+  padding: 4px 8px;
+  vertical-align: middle;
+  background: var(--fiel-surface);
+  color: var(--fiel-ink);
+}
+
+.logueo-reporte-a4 .portada-logo-celda {
+  width: 18.8%;
+  text-align: center;
+  padding: 8px 6px !important;
+}
+
+.logueo-reporte-a4 .portada-logo {
+  width: 78px;
+  height: 78px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+}
+
+.logueo-reporte-a4 .portada-centro {
+  width: 54.4%;
+  text-align: center;
+  padding: 10px 12px !important;
+}
+
+.logueo-reporte-a4 .portada-etiqueta {
+  margin: 0 0 3px 0;
+  font-size: 8pt;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fiel-muted);
+}
+
+.logueo-reporte-a4 .portada-sondaje {
+  margin: 0 0 3px 0;
+  font-size: 13pt;
+  font-weight: 700;
+  color: var(--fiel-navy);
+  line-height: 1.18;
+}
+
+.logueo-reporte-a4 .portada-sub {
+  margin: 0;
+  font-size: 9pt;
+  color: var(--fiel-ink);
+}
+
+.logueo-reporte-a4 .portada-meta-etq {
+  width: 12.9%;
+  background: var(--fiel-slate) !important;
+  font-size: 8pt;
+  font-weight: 700;
+  color: var(--fiel-ink);
+  white-space: nowrap;
+}
+
+.logueo-reporte-a4 .portada-meta-val {
+  width: 13.9%;
+  font-size: 8.5pt;
+  color: var(--fiel-ink);
+  text-align: center;
+}
+
+/* Secciones con barra bipartita (#23395B + #D9DEE5) */
+.logueo-reporte-a4 .seccion {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.logueo-reporte-a4 .seccion-titulo {
+  margin: 4px 0 2px 0;
+  padding: 0;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  font-size: 10pt;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  line-height: 1.25;
+}
+
+.logueo-reporte-a4 .seccion-barra-principal {
+  flex: 0 0 68.5%;
+  background: var(--fiel-navy);
+  color: #ffffff;
+  padding: 5px 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.logueo-reporte-a4 .seccion-barra-ext {
+  flex: 1;
+  background: var(--fiel-slate);
+}
+
+.logueo-reporte-a4 .subtitulo {
+  margin: 6px 0 0 0;
+  font-size: 9.5pt;
+  font-weight: 700;
+  color: var(--fiel-navy);
+}
+
+.logueo-reporte-a4 .parrafo {
+  margin: 0;
+  font-size: 9pt;
+  color: var(--fiel-ink);
+  text-align: justify;
+}
+
+.logueo-reporte-a4 .pie-nota {
+  margin: 0;
+  font-size: 8pt;
+  color: var(--fiel-muted);
+  font-style: italic;
+}
+
+/* Tablas con bordes sólidos negros #000000 y cabeceras #D9DEE5 */
+.logueo-reporte-a4 .tabla-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.logueo-reporte-a4 .tabla-tecnica {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8.5pt;
+  color: var(--fiel-ink);
+}
+
+.logueo-reporte-a4 .tabla-tecnica thead th {
+  background: var(--fiel-slate);
+  color: var(--fiel-ink);
+  font-weight: 700;
+  text-align: left;
+  padding: 4.5px 7px;
+  border: 1px solid var(--fiel-border);
+  white-space: nowrap;
+}
+
+.logueo-reporte-a4 .tabla-tecnica tbody td {
+  background: var(--fiel-surface);
+  color: var(--fiel-ink);
+  padding: 4px 7px;
+  border: 1px solid var(--fiel-border);
+  vertical-align: top;
+}
+
+.logueo-reporte-a4 .tabla-ficha td.etq {
+  width: 24%;
+  background: var(--fiel-slate);
+  font-weight: 700;
+  font-size: 8.3pt;
+  color: var(--fiel-ink);
+}
+
+.logueo-reporte-a4 .tabla-ficha td.val {
+  width: 26%;
+  font-size: 8.5pt;
+}
+
+.logueo-reporte-a4 .valor-pendiente {
+  color: var(--fiel-muted) !important;
+  font-style: italic;
+}
+
+/* Figuras técnicas y botón de pantalla completa */
+.logueo-reporte-a4 .figura {
+  position: relative;
+  margin: 4px 0;
+  padding: 6px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+}
+
+.logueo-reporte-a4 .figura img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 440px;
+  object-fit: contain;
+  margin: 0 auto;
+}
+
+.logueo-reporte-a4 .btn-ampliar {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--fiel-navy);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+}
+
+.logueo-reporte-a4 .btn-ampliar:hover {
+  background: var(--fiel-navy);
+  color: #ffffff;
+  border-color: var(--fiel-navy);
+}
+
+.logueo-reporte-a4 .figura-pie {
+  margin-top: 6px;
+  font-size: 8.2pt;
+  color: var(--fiel-muted);
+  text-align: center;
+}
+
+.logueo-reporte-a4 .figura-pie strong {
+  color: var(--fiel-ink);
+}
+
+/* Bloque de firmas al final del documento */
+.logueo-reporte-a4 .firmas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 36px;
+  margin-top: 20px;
+  padding: 0 24px;
+}
+
+.logueo-reporte-a4 .firma {
+  text-align: center;
+  font-size: 8.5pt;
+  color: var(--fiel-ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.logueo-reporte-a4 .firma-linea {
+  width: 190px;
+  height: 26px;
+  border-bottom: 1px solid var(--fiel-border);
+  margin: 4px 0 2px 0;
+}
+
+.logueo-reporte-a4 .firma strong {
+  color: var(--fiel-navy);
+  font-size: 8.8pt;
+}
+
+.logueo-reporte-a4 .firma span {
+  color: var(--fiel-muted);
+  font-size: 8pt;
+}
+
+/* Pie de página institucional */
+.logueo-reporte-a4 .hoja-pie {
+  margin-top: 10px;
+  padding-top: 5px;
+  border-top: 1px solid var(--fiel-border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 7.5pt;
+  color: var(--fiel-muted);
+}
+
+.logueo-reporte-a4 .chip-actualizando {
+  position: sticky;
+  top: 8px;
+  z-index: 20;
+  margin-left: auto;
+  width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fiel-navy);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
+}
+
+@media (max-width: 768px) {
+  .logueo-reporte-a4 {
+    gap: 16px;
+  }
+
+  .logueo-reporte-a4 .hoja {
+    min-height: auto;
+    padding: 14px;
+  }
+
+  .logueo-reporte-a4 .portada-tabla,
+  .logueo-reporte-a4 .portada-tabla tbody,
+  .logueo-reporte-a4 .portada-tabla tr,
+  .logueo-reporte-a4 .portada-tabla td {
+    display: block;
+    width: 100% !important;
+  }
+
+  .logueo-reporte-a4 .seccion-barra-principal {
+    flex: 1 1 100%;
+  }
+
+  .logueo-reporte-a4 .seccion-barra-ext {
+    display: none;
+  }
+
+  .logueo-reporte-a4 .firmas {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 0;
+  }
+}
+
+@media print {
+  @page {
+    size: letter portrait;
+    margin: 0.69in 0.75in;
+  }
+
+  .logueo-reporte-a4 {
+    display: block;
+  }
+
+  .logueo-reporte-a4 .hoja {
+    width: 100%;
+    min-height: 9.6in;
+    margin: 0;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+    break-after: page;
+  }
+
+  .logueo-reporte-a4 .hoja:last-of-type {
+    break-after: auto;
+  }
+
+  .logueo-reporte-a4 .no-print {
+    display: none !important;
+  }
+
+  .logueo-reporte-a4 .seccion-titulo,
+  .logueo-reporte-a4 .subtitulo {
+    break-after: avoid;
+  }
+
+  .logueo-reporte-a4 .tabla-wrap,
+  .logueo-reporte-a4 .figura,
+  .logueo-reporte-a4 .firmas {
+    break-inside: avoid;
+  }
+}

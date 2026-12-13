@@ -8,9 +8,9 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from matplotlib.patches import Patch
 
-NAVY = "#173B55"
-INK = "#243848"
-MUTED = "#586B7A"
+NAVY = "#23395B"
+INK = "#111111"
+MUTED = "#4A4A4A"
 GRID = "#E5ECF1"
 TEAL_DARK = "#246A73"
 TEAL_MID = "#247378"

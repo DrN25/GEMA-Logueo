@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import Counter
 import math
+from datetime import date
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.calculator import calculate_row_rmr, round_half_up
@@ -420,6 +421,24 @@ def build_individual_report_data(
         {"identificacion": "Fechas y contratista", "dato": fechas_str, "fuente": "Perforación"},
     ]
 
+    ficha_rows = [
+        {"identificacion": "Código del sondaje", "dato": name},
+        {"identificacion": "Proyecto / campaña", "dato": f"{proyecto} / {campana_year_str}"},
+        {"identificacion": "Este (m) / Norte (m)", "dato": f"{fmt_es(collar_este, 3)} / {fmt_es(collar_norte, 3)}"},
+        {"identificacion": "Cota (m s. n. m.)", "dato": fmt_es(collar_cota, 3)},
+        {"identificacion": "Azimut inicial (°) / inclinación (°)", "dato": f"{az_ini_str} / {dip_ini_str}"},
+        {"identificacion": "Azimut final (°) / inclinación final (°)", "dato": f"{az_fin_str} / {dip_fin_str}"},
+        {
+            "identificacion": "Profundidad final perforada (m)",
+            "dato": fmt_es(prof_eoh, 2) if (prof_eoh is not None and prof_eoh > 0) else "Pendiente",
+        },
+        {"identificacion": "Profundidad inicial / final logueada (m)", "dato": f"{fmt_es(prof_ini_lgg, 2)} / {fmt_es(prof_fin_lgg, 2)}"},
+        {"identificacion": "Longitud total logueada (m)", "dato": fmt_es(total_lgg_m, 2)},
+        {"identificacion": "Responsables del LGG", "dato": responsables_lgg},
+        {"identificacion": "Fecha del logueo", "dato": fecha_registro or "Pendiente"},
+        {"identificacion": "Fecha de emisión", "dato": date.today().strftime("%d/%m/%Y")},
+    ]
+
     trajectory_points = _compute_survey_trajectory(collar_este, collar_norte, collar_cota, surveys_sorted)
 
     # ── Sección 02 & 03: Logueo Estructural (LG EST) ──
@@ -751,12 +770,14 @@ def build_individual_report_data(
             "campana": campana_display,
             "campana_year": campana_year_str,
             "titulo_documento": "INFORME TÉCNICO INDIVIDUAL DE SONDAJE GEOTÉCNICO",
-            "subtitulo_portada": f"{proyecto}  |  {campana_display}  |  Revisión preliminar de registros",
-            "header_text": f"GEOTECNIA  /  REPORTE INDIVIDUAL DE SONDAJE",
-            "footer_prefix": f"{proyecto} · {campana_display}",
+            "subtitulo_portada": f"{proyecto} · {campana_display} · Revisión preliminar",
+            "header_text": f"Informe técnico individual de sondaje · {name} · {proyecto} {campana_year_str}".strip(),
+            "fecha_emision": date.today().strftime("%d/%m/%Y"),
+            "footer_prefix": "GEMA · Logueo geotécnico · Documento preliminar",
         },
         "sec01": {
             "rows": general_rows,
+            "ficha_rows": ficha_rows,
             "trajectory_points": trajectory_points,
             "trajectory_note": (
                 "Tabla de control calculada mediante curvatura mínima a partir del Collar y lecturas de Survey registradas."

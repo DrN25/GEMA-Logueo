@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Maximize2, X, Loader2, AlertTriangle } from 'lucide-react';
+import gemaLogo from '../../assets/gema-report-logo.png';
+import './individualReport.css';
 
 export interface IndividualReportData {
   meta: {
@@ -12,9 +14,11 @@ export interface IndividualReportData {
     subtitulo_portada: string;
     header_text: string;
     footer_prefix: string;
+    fecha_emision?: string;
   };
   sec01: {
     rows: { identificacion: string; dato: string; fuente: string }[];
+    ficha_rows?: { identificacion: string; dato: string }[];
     trajectory_points: {
       depth: number;
       azimuth: number;
@@ -101,6 +105,8 @@ interface IndividualDrillholeReportProps {
   error: string | null;
 }
 
+const TOTAL_PAGES = 6;
+
 function ReportPageSheet({
   pageNumber,
   meta,
@@ -112,35 +118,68 @@ function ReportPageSheet({
 }) {
   return (
     <article
-      className="bg-white text-[#243848] border border-[#CBD5E1] shadow-md rounded-sm px-7 py-6 sm:px-10 sm:py-8 space-y-4"
-      style={{ fontFamily: 'Calibri, "Segoe UI", Arial, sans-serif' }}
+      className={`hoja ${pageNumber === 1 ? 'hoja-portada' : ''}`}
+      aria-label={`${meta.codigo} — Página ${pageNumber} de ${TOTAL_PAGES}`}
     >
-      <header className="flex items-center justify-between text-xs text-[#586B7A] pb-1 border-b border-[#E2E8F0]">
-        <span>{meta.header_text}</span>
-        <span className="font-semibold">{meta.codigo}</span>
-      </header>
-
-      <div className="space-y-3">{children}</div>
-
-      <footer className="flex justify-end text-xs text-[#586B7A] pt-2 border-t border-[#E2E8F0]">
+      {pageNumber > 1 && (
+        <header className="hoja-cabecera">
+          <span>{meta.header_text}</span>
+        </header>
+      )}
+      <div className="contenido">{children}</div>
+      <footer className="hoja-pie">
+        <span>{meta.footer_prefix}</span>
         <span>
-          {meta.footer_prefix} &nbsp;|&nbsp; Página {pageNumber}
+          Página {pageNumber} de {TOTAL_PAGES}
         </span>
       </footer>
     </article>
   );
 }
 
-function SectionHeading({ children }: { children: React.ReactNode }) {
+function SectionTitle({ num, title }: { num: string; title: string }) {
   return (
-    <h2 className="text-[19px] font-bold text-[#173B55] border-b border-[#173B55] pb-1 pt-1 leading-tight">
-      {children}
+    <h2 className="seccion-titulo">
+      <span className="seccion-barra-principal">
+        <span>{num}.</span>
+        <span>{title}</span>
+      </span>
+      <span className="seccion-barra-ext" aria-hidden="true" />
     </h2>
   );
 }
 
 function SubHeading({ children }: { children: React.ReactNode }) {
-  return <h3 className="text-[13px] font-bold text-[#173B55] pt-2 leading-snug">{children}</h3>;
+  return <h3 className="subtitulo">{children}</h3>;
+}
+
+function PairsTable({ items }: { items: { label: string; value: string; hint?: string }[] }) {
+  const rows: [(typeof items)[number], (typeof items)[number] | undefined][] = [];
+  for (let i = 0; i < items.length; i += 2) rows.push([items[i], items[i + 1]]);
+
+  const cells = (item?: (typeof items)[number]) => {
+    if (!item) return [<td key="l" className="etq" />, <td key="v" className="val" />];
+    const pending = item.value.toLowerCase().includes('pendiente');
+    return [
+      <td key="l" className="etq">{item.label}</td>,
+      <td key="v" className={`val ${pending ? 'valor-pendiente' : ''}`} title={item.hint}>{item.value}</td>,
+    ];
+  };
+
+  return (
+    <div className="tabla-wrap">
+      <table className="tabla-tecnica tabla-ficha">
+        <tbody>
+          {rows.map(([a, b], idx) => (
+            <tr key={idx}>
+              {cells(a)}
+              {cells(b)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 function ReportTable({
@@ -151,12 +190,12 @@ function ReportTable({
   rows: (string | number)[][];
 }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-[12px] text-[#243848]">
+    <div className="tabla-wrap">
+      <table className="tabla-tecnica">
         <thead>
-          <tr className="bg-[#173B55] text-white text-left">
+          <tr>
             {headers.map((h, i) => (
-              <th key={i} className="px-2.5 py-1.5 font-bold whitespace-nowrap">
+              <th key={i} scope="col">
                 {h}
               </th>
             ))}
@@ -164,11 +203,9 @@ function ReportTable({
         </thead>
         <tbody>
           {rows.map((row, rIdx) => (
-            <tr key={rIdx} className={rIdx % 2 === 0 ? 'bg-[#EEF4F6]' : 'bg-white'}>
+            <tr key={rIdx}>
               {row.map((cell, cIdx) => (
-                <td key={cIdx} className="px-2.5 py-1.5 align-middle">
-                  {cell}
-                </td>
+                <td key={cIdx}>{cell}</td>
               ))}
             </tr>
           ))}
@@ -189,22 +226,27 @@ function FigureBlock({
   caption: string;
   onExpand: (img: { src: string; caption: string }) => void;
 }) {
+  const match = caption.match(/^(Figura\s+\d+\.)\s*([\s\S]*)$/);
   return (
-    <figure className="space-y-1.5 pt-1">
-      <div className="relative group bg-white border border-[#E2E8F0] rounded p-1.5">
-        <img src={src} alt={alt} className="w-full h-auto block mx-auto" />
-        <button
-          type="button"
-          onClick={() => onExpand({ src, caption })}
-          title="Ver gráfico en pantalla completa"
-          aria-label="Ver gráfico en pantalla completa"
-          className="no-print absolute top-2 right-2 p-1.5 rounded-lg bg-[#173B55]/85 hover:bg-[#173B55] text-white opacity-80 group-hover:opacity-100 transition-opacity cursor-pointer shadow"
-        >
-          <Maximize2 size={14} />
-        </button>
-      </div>
-      <figcaption className="text-[11px] font-semibold text-[#586B7A] leading-snug">
-        {caption}
+    <figure className="figura">
+      <img src={src} alt={alt} />
+      <button
+        type="button"
+        className="btn-ampliar no-print"
+        onClick={() => onExpand({ src, caption })}
+        title="Ver figura en pantalla completa"
+        aria-label="Ver figura en pantalla completa"
+      >
+        <Maximize2 size={14} />
+      </button>
+      <figcaption className="figura-pie">
+        {match ? (
+          <>
+            <strong>{match[1]}</strong> {match[2]}
+          </>
+        ) : (
+          caption
+        )}
       </figcaption>
     </figure>
   );
@@ -251,200 +293,244 @@ export default function IndividualDrillholeReport({
   if (!report || !figures) return null;
 
   const { meta, sec01, sec02, sec03, sec04, sec05, sec06 } = report;
+  const fichaItems = (
+    sec01.ficha_rows && sec01.ficha_rows.length > 0
+      ? sec01.ficha_rows.map((r) => ({ label: r.identificacion, value: r.dato }))
+      : sec01.rows.map((r) => ({ label: r.identificacion, value: r.dato, hint: `Fuente: ${r.fuente}` }))
+  );
 
   return (
-    <div className="space-y-6 py-1 relative">
+    <div className="logueo-reporte-a4 py-1 relative">
       {loading && (
-        <div className="no-print sticky top-2 z-20 flex items-center gap-2 bg-[#173B55] text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-md w-fit ml-auto">
+        <div className="chip-actualizando no-print">
           <Loader2 size={13} className="animate-spin" />
           <span>Actualizando informe...</span>
         </div>
       )}
 
-      {/* Página 1: Portada + 01 Datos generales */}
+      {/* Hoja 1: Carátula institucional 4x4 + 1. Datos generales del sondaje */}
       <ReportPageSheet pageNumber={1} meta={meta}>
-        <div className="border-b-2 border-[#4F81BD] pb-2">
-          <h1 className="text-[24px] font-bold text-[#173B55] leading-tight">{meta.codigo}</h1>
-        </div>
-        <p className="text-[13px] font-bold text-[#243848]">{meta.titulo_documento}</p>
-        <p className="text-[12px] text-[#586B7A] pb-1">{meta.subtitulo_portada}</p>
+        <table className="portada-tabla" aria-label="Encabezado técnico del informe">
+          <tbody>
+            <tr>
+              <td rowSpan={4} className="portada-logo-celda">
+                <img src={gemaLogo} alt="Logo GEMA" className="portada-logo" />
+              </td>
+              <td rowSpan={4} className="portada-centro">
+                <p className="portada-etiqueta">{meta.titulo_documento}</p>
+                <h1 className="portada-sondaje">Sondaje {meta.codigo}</h1>
+                <p className="portada-sub">{meta.subtitulo_portada}</p>
+              </td>
+              <td className="portada-meta-etq">Versión</td>
+              <td className="portada-meta-val">01</td>
+            </tr>
+            <tr>
+              <td className="portada-meta-etq">Código</td>
+              <td className="portada-meta-val">{meta.codigo}</td>
+            </tr>
+            <tr>
+              <td className="portada-meta-etq">Estado</td>
+              <td className="portada-meta-val">Preliminar</td>
+            </tr>
+            <tr>
+              <td className="portada-meta-etq">Fecha</td>
+              <td className="portada-meta-val">{meta.fecha_emision || '—'}</td>
+            </tr>
+          </tbody>
+        </table>
 
-        <SectionHeading>01 &nbsp;Datos generales del sondaje</SectionHeading>
-        <ReportTable
-          headers={['Identificación', 'Dato', 'Fuente']}
-          rows={sec01.rows.map((r) => [r.identificacion, r.dato, r.fuente])}
-        />
+        <section className="seccion">
+          <SectionTitle num="1" title="DATOS GENERALES DEL SONDAJE" />
+          <PairsTable items={fichaItems} />
 
-        <SubHeading>Trayectoria y ubicación del sondaje</SubHeading>
-        <p className="text-[12.5px] leading-relaxed text-[#243848]">{sec01.trajectory_note}</p>
-        {sec01.trajectory_points.length > 0 && (
-          <ReportTable
-            headers={['Prof. (m)', 'Azimut (°)', 'Inclinación (°)', 'Este (m)', 'Norte (m)', 'Cota (m)']}
-            rows={sec01.trajectory_points.slice(0, 8).map((p) => [
-              p.depth.toFixed(2),
-              p.azimuth.toFixed(1),
-              p.dip.toFixed(1),
-              p.este.toFixed(2),
-              p.norte.toFixed(2),
-              p.cota.toFixed(2),
-            ])}
-          />
-        )}
-        <p className="text-[11px] font-semibold text-[#586B7A] leading-snug">{sec01.fuente_caption}</p>
+          <SubHeading>1.1 Trayectoria y ubicación del sondaje</SubHeading>
+          <p className="parrafo">{sec01.trajectory_note}</p>
+          {sec01.trajectory_points.length > 0 && (
+            <ReportTable
+              headers={['Prof. (m)', 'Azimut (°)', 'Inclinación (°)', 'Este (m)', 'Norte (m)', 'Cota (m)']}
+              rows={sec01.trajectory_points.slice(0, 8).map((p) => [
+                p.depth.toFixed(2),
+                p.azimuth.toFixed(1),
+                p.dip.toFixed(1),
+                p.este.toFixed(2),
+                p.norte.toFixed(2),
+                p.cota.toFixed(2),
+              ])}
+            />
+          )}
+          <p className="pie-nota">{sec01.fuente_caption}</p>
+        </section>
       </ReportPageSheet>
 
-      {/* Página 2: 02 Registros estructurales */}
+      {/* Hoja 2: 2. Registros estructurales */}
       <ReportPageSheet pageNumber={2} meta={meta}>
-        <SectionHeading>02 &nbsp;Registros estructurales</SectionHeading>
-        <ReportTable
-          headers={['Corridas LGG', 'Registros LG EST', 'Tipos informados', 'Dip y Azimuth en rango']}
-          rows={[
-            [
-              sec02.kpis.corridas_lgg,
-              sec02.kpis.registros_est,
-              sec02.kpis.tipos_informados,
-              sec02.kpis.dip_azimuth_rango,
-            ],
-          ]}
-        />
-        <ReportTable
-          headers={['Tipo', 'N° registros', '% total', 'Tipo', 'N° registros', '% total']}
-          rows={sec02.tipo_paired_rows.map((p) => [
-            p.left.tipo,
-            p.left.count,
-            p.left.pct_str,
-            p.right.tipo,
-            p.right.count,
-            p.right.pct_str,
-          ])}
-        />
-        <p className="text-[12.5px] leading-relaxed text-[#243848]">{sec02.resumen_texto}</p>
-        <FigureBlock
-          src={figures.fig1}
-          alt="Figura 1. Registros estructurales por profundidad"
-          caption={sec02.fig1_caption}
-          onExpand={setExpandedImg}
-        />
-        <p className="text-[12.5px] leading-relaxed text-[#243848]">{sec02.conteos_lgg_texto}</p>
-      </ReportPageSheet>
-
-      {/* Página 3: 03 Caracterización de discontinuidades */}
-      <ReportPageSheet pageNumber={3} meta={meta}>
-        <SectionHeading>03 &nbsp;Caracterización de discontinuidades</SectionHeading>
-        <SubHeading>3.1 Orientación registrada</SubHeading>
-        <p className="text-[12.5px] leading-relaxed text-[#243848]">{sec03.orientacion_texto}</p>
-        <FigureBlock
-          src={figures.fig2}
-          alt="Figura 2. Pares Dip-Azimuth e intemperismo estructural"
-          caption={sec03.fig2_caption}
-          onExpand={setExpandedImg}
-        />
-
-        <SubHeading>3.2 Condición de las discontinuidades</SubHeading>
-        <ReportTable
-          headers={['Parámetro (LG EST)', 'Distribución de códigos más frecuentes']}
-          rows={sec03.condicion_rows.map((r) => [r.parametro, r.distribucion])}
-        />
-        <p className="text-[12.5px] leading-relaxed text-[#243848]">{sec03.condicion_nota}</p>
-
-        <SubHeading>3.3 Análisis estructural a completar</SubHeading>
-        <p className="text-[12.5px] leading-relaxed text-[#243848]">{sec03.analisis_completar_texto}</p>
-      </ReportPageSheet>
-
-      {/* Página 4: 04 Logueo geológico y geotécnico */}
-      <ReportPageSheet pageNumber={4} meta={meta}>
-        <SectionHeading>04 &nbsp;Logueo geológico y geotécnico</SectionHeading>
-        <ReportTable
-          headers={['Longitud logueada', 'Recuperación ponderada', 'RQD ponderado', 'Roca fracturada']}
-          rows={[
-            [
-              sec04.kpis.longitud_logueada,
-              sec04.kpis.recuperacion_ponderada,
-              sec04.kpis.rqd_ponderado,
-              sec04.kpis.roca_fracturada,
-            ],
-          ]}
-        />
-        <FigureBlock
-          src={figures.fig3}
-          alt="Figura 3. Perfil LGG por profundidad"
-          caption={sec04.fig3_caption}
-          onExpand={setExpandedImg}
-        />
-
-        <SubHeading>4.1 Litología principal y resistencia de campo</SubHeading>
-        <ReportTable
-          headers={['LITO 1', 'Longitud (m)', 'Resistencia ISRM', 'Longitud (m)']}
-          rows={sec04.lito_res_paired_rows.map((r) => [r.lito, r.lito_m, r.resistencia, r.res_m])}
-        />
-        <p className="text-[12.5px] leading-relaxed text-[#243848]">{sec04.dom_texto}</p>
-        <p className="text-[11px] font-semibold text-[#586B7A] leading-snug">{sec04.formulas_caption}</p>
-      </ReportPageSheet>
-
-      {/* Página 5: 05 Clasificación geomecánica */}
-      <ReportPageSheet pageNumber={5} meta={meta}>
-        <SectionHeading>05 &nbsp;Clasificación geomecánica</SectionHeading>
-        <ReportTable
-          headers={['Clasificación', 'Rango registrado', 'Promedio ponderado']}
-          rows={sec05.summary_rows.map((r) => [r.clasificacion, r.rango, r.promedio])}
-        />
-        <FigureBlock
-          src={figures.fig4}
-          alt="Figura 4. Longitudes por calidad RMR"
-          caption={sec05.fig4_caption}
-          onExpand={setExpandedImg}
-        />
-
-        <SubHeading>5.1 Calidad del macizo rocoso</SubHeading>
-        <ReportTable
-          headers={['Calidad', 'RMR 1976 (m)', 'RMR 1989 (m)']}
-          rows={sec05.quality_rows.map((r) => [r.calidad, r.rmr76_str, r.rmr89_str])}
-        />
-
-        <SubHeading>5.2 Tramos prioritarios: RMR 1989 ≤ 40</SubHeading>
-        {sec05.priority_rows.length > 0 && (
+        <section className="seccion">
+          <SectionTitle num="2" title="REGISTROS ESTRUCTURALES" />
           <ReportTable
-            headers={['Desde (m)', 'Hasta (m)', 'RMR 1989 mín.–máx.']}
-            rows={sec05.priority_rows.map((r) => [r.desde, r.hasta, r.rmr_rango])}
+            headers={['Corridas LGG', 'Registros LG EST', 'Tipos informados', 'Dip y Azimuth en rango']}
+            rows={[
+              [
+                sec02.kpis.corridas_lgg,
+                sec02.kpis.registros_est,
+                sec02.kpis.tipos_informados,
+                sec02.kpis.dip_azimuth_rango,
+              ],
+            ]}
           />
-        )}
-        <p className="text-[12.5px] leading-relaxed text-[#243848]">{sec05.priority_summary}</p>
-        <p className="text-[11px] font-semibold text-[#586B7A] leading-snug">{sec05.rmr_caption}</p>
-      </ReportPageSheet>
-
-      {/* Página 6: 06 Ensayos, QA/QC y conclusiones */}
-      <ReportPageSheet pageNumber={6} meta={meta}>
-        <SectionHeading>06 &nbsp;Ensayos, QA/QC y conclusiones</SectionHeading>
-        <SubHeading>6.1 Ensayos asociados al sondaje</SubHeading>
-        <p className="text-[12.5px] leading-relaxed text-[#243848]">{sec06.ensayos_intro}</p>
-        {sec06.plt_rows.length > 0 && (
           <ReportTable
-            headers={['Muestra', 'Tramo (m)', 'Lito', 'Is(50) (MPa)', 'UCS (MPa)', 'ISRM', 'Rotura']}
-            rows={sec06.plt_rows.map((r) => [
-              r.muestra,
-              r.tramo,
-              r.lito,
-              r.is50,
-              r.ucs,
-              r.isrm,
-              r.rotura,
+            headers={['Tipo', 'N° registros', '% total', 'Tipo', 'N° registros', '% total']}
+            rows={sec02.tipo_paired_rows.map((p) => [
+              p.left.tipo,
+              p.left.count,
+              p.left.pct_str,
+              p.right.tipo,
+              p.right.count,
+              p.right.pct_str,
             ])}
           />
-        )}
-        <ReportTable
-          headers={['Ensayo', 'Resultados a vincular']}
-          rows={sec06.ensayos_pendientes_rows.map((r) => [r.ensayo, r.resultados])}
-        />
+          <p className="parrafo">{sec02.resumen_texto}</p>
+          <FigureBlock
+            src={figures.fig1}
+            alt="Figura 1. Registros estructurales por profundidad"
+            caption={sec02.fig1_caption}
+            onExpand={setExpandedImg}
+          />
+          <p className="parrafo">{sec02.conteos_lgg_texto}</p>
+        </section>
+      </ReportPageSheet>
 
-        <SubHeading>6.2 Control de calidad de registros</SubHeading>
-        <ReportTable
-          headers={['Verificación', 'Resultado']}
-          rows={sec06.qaqc_rows.map((r) => [r.verificacion, r.resultado])}
-        />
+      {/* Hoja 3: 3. Caracterización de discontinuidades */}
+      <ReportPageSheet pageNumber={3} meta={meta}>
+        <section className="seccion">
+          <SectionTitle num="3" title="CARACTERIZACIÓN DE DISCONTINUIDADES" />
+          <SubHeading>3.1 Orientación registrada</SubHeading>
+          <p className="parrafo">{sec03.orientacion_texto}</p>
+          <FigureBlock
+            src={figures.fig2}
+            alt="Figura 2. Pares Dip-Azimuth e intemperismo estructural"
+            caption={sec03.fig2_caption}
+            onExpand={setExpandedImg}
+          />
 
-        <SubHeading>6.3 Conclusión técnica preliminar</SubHeading>
-        <p className="text-[12.5px] leading-relaxed text-[#243848]">{sec06.conclusion_text}</p>
-        <p className="text-[11px] font-semibold text-[#586B7A] leading-snug">{sec06.anexos_caption}</p>
+          <SubHeading>3.2 Condición de las discontinuidades</SubHeading>
+          <ReportTable
+            headers={['Parámetro (LG EST)', 'Distribución de códigos más frecuentes']}
+            rows={sec03.condicion_rows.map((r) => [r.parametro, r.distribucion])}
+          />
+          <p className="parrafo">{sec03.condicion_nota}</p>
+
+          <SubHeading>3.3 Análisis estructural a completar</SubHeading>
+          <p className="parrafo">{sec03.analisis_completar_texto}</p>
+        </section>
+      </ReportPageSheet>
+
+      {/* Hoja 4: 4. Logueo geológico y geotécnico */}
+      <ReportPageSheet pageNumber={4} meta={meta}>
+        <section className="seccion">
+          <SectionTitle num="4" title="LOGUEO GEOLÓGICO Y GEOTÉCNICO" />
+          <ReportTable
+            headers={['Longitud logueada', 'Recuperación ponderada', 'RQD ponderado', 'Roca fracturada']}
+            rows={[
+              [
+                sec04.kpis.longitud_logueada,
+                sec04.kpis.recuperacion_ponderada,
+                sec04.kpis.rqd_ponderado,
+                sec04.kpis.roca_fracturada,
+              ],
+            ]}
+          />
+          <FigureBlock
+            src={figures.fig3}
+            alt="Figura 3. Perfil LGG por profundidad"
+            caption={sec04.fig3_caption}
+            onExpand={setExpandedImg}
+          />
+
+          <SubHeading>4.1 Litología principal y resistencia de campo</SubHeading>
+          <ReportTable
+            headers={['LITO 1', 'Longitud (m)', 'Resistencia ISRM', 'Longitud (m)']}
+            rows={sec04.lito_res_paired_rows.map((r) => [r.lito, r.lito_m, r.resistencia, r.res_m])}
+          />
+          <p className="parrafo">{sec04.dom_texto}</p>
+          <p className="pie-nota">{sec04.formulas_caption}</p>
+        </section>
+      </ReportPageSheet>
+
+      {/* Hoja 5: 5. Clasificación geomecánica */}
+      <ReportPageSheet pageNumber={5} meta={meta}>
+        <section className="seccion">
+          <SectionTitle num="5" title="CLASIFICACIÓN GEOMECÁNICA" />
+          <ReportTable
+            headers={['Clasificación', 'Rango registrado', 'Promedio ponderado']}
+            rows={sec05.summary_rows.map((r) => [r.clasificacion, r.rango, r.promedio])}
+          />
+          <FigureBlock
+            src={figures.fig4}
+            alt="Figura 4. Longitudes por calidad RMR"
+            caption={sec05.fig4_caption}
+            onExpand={setExpandedImg}
+          />
+
+          <SubHeading>5.1 Calidad del macizo rocoso</SubHeading>
+          <ReportTable
+            headers={['Calidad', 'RMR 1976 (m)', 'RMR 1989 (m)']}
+            rows={sec05.quality_rows.map((r) => [r.calidad, r.rmr76_str, r.rmr89_str])}
+          />
+
+          <SubHeading>5.2 Tramos prioritarios: RMR 1989 ≤ 40</SubHeading>
+          {sec05.priority_rows.length > 0 && (
+            <ReportTable
+              headers={['Desde (m)', 'Hasta (m)', 'RMR 1989 mín.–máx.']}
+              rows={sec05.priority_rows.map((r) => [r.desde, r.hasta, r.rmr_rango])}
+            />
+          )}
+          <p className="parrafo">{sec05.priority_summary}</p>
+          <p className="pie-nota">{sec05.rmr_caption}</p>
+        </section>
+      </ReportPageSheet>
+
+      {/* Hoja 6: 6. Ensayos, QA/QC, conclusiones y firmas */}
+      <ReportPageSheet pageNumber={6} meta={meta}>
+        <section className="seccion">
+          <SectionTitle num="6" title="ENSAYOS, QA/QC Y CONCLUSIONES" />
+          <SubHeading>6.1 Ensayos asociados al sondaje</SubHeading>
+          <p className="parrafo">{sec06.ensayos_intro}</p>
+          {sec06.plt_rows.length > 0 && (
+            <ReportTable
+              headers={['Muestra', 'Tramo (m)', 'Lito', 'Is(50) (MPa)', 'UCS (MPa)', 'ISRM', 'Rotura']}
+              rows={sec06.plt_rows.map((r) => [r.muestra, r.tramo, r.lito, r.is50, r.ucs, r.isrm, r.rotura])}
+            />
+          )}
+          <ReportTable
+            headers={['Ensayo', 'Resultados a vincular']}
+            rows={sec06.ensayos_pendientes_rows.map((r) => [r.ensayo, r.resultados])}
+          />
+
+          <SubHeading>6.2 Control de calidad de registros</SubHeading>
+          <ReportTable
+            headers={['Verificación', 'Resultado']}
+            rows={sec06.qaqc_rows.map((r) => [r.verificacion, r.resultado])}
+          />
+
+          <SubHeading>6.3 Conclusión técnica preliminar</SubHeading>
+          <p className="parrafo">{sec06.conclusion_text}</p>
+          <p className="pie-nota">{sec06.anexos_caption}</p>
+
+          <div className="firmas" role="group" aria-label="Firmas técnicas">
+            <div className="firma">
+              <strong>Elaborado por</strong>
+              <div className="firma-linea" aria-hidden="true" />
+              <span>Firma</span>
+              <span>Responsable de logueo geotécnico</span>
+            </div>
+            <div className="firma">
+              <strong>Revisado por</strong>
+              <div className="firma-linea" aria-hidden="true" />
+              <span>Firma</span>
+              <span>Supervisión geomecánica</span>
+            </div>
+          </div>
+        </section>
       </ReportPageSheet>
 
       {expandedImg && (() => {
@@ -458,7 +544,7 @@ export default function IndividualDrillholeReport({
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between gap-4 border-b border-[#E2E8F0] pb-2">
-                <p className="text-sm font-bold text-[#173B55]">{expandedImg.caption}</p>
+                <p className="text-sm font-bold text-[#1a1a1a]">{expandedImg.caption}</p>
                 <button
                   type="button"
                   onClick={() => setExpandedImg(null)}
