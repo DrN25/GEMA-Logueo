@@ -23,6 +23,7 @@ from app.core.projects import (
 from app.validation.adapters.payload_adapter import snapshot_from_payload
 from app.validation.contracts import Operation
 from app.validation.service import ValidationService, get_validation_service
+from app.routers.lgg_photos import promote_draft_photos
 
 router = APIRouter(
     prefix="/api/taladros",
@@ -816,7 +817,7 @@ def save_taladro(
 
             # 3. Guardar Corridas y calcular RMR en ValidaciónRMR (propagando Proyecto)
             corridas_list = [c.dict() for c in taladro.corridas]
-            engine.migrate_corridas_and_calculate_rmr(
+            draft_photo_map = engine.migrate_corridas_and_calculate_rmr(
                 sondaje_id, campana_id, geotecnico_id, corridas_list, proyecto=canonical_proj
             )
 
@@ -831,6 +832,11 @@ def save_taladro(
             engine.migrate_ensayos_plt(sondaje_id, campana_id, plt_list)
 
             db.commit()
+            if draft_photo_map:
+                try:
+                    promote_draft_photos(taladro.name, draft_photo_map)
+                except Exception as photo_exc:
+                    print(f"Advertencia promoviendo fotos de caja para {taladro.name}: {photo_exc}")
             return {"status": "success", "message": f"Taladro {taladro.name} migrado y guardado con éxito en GEMA ({canonical_proj})"}
 
         except IntegrityError as ie:

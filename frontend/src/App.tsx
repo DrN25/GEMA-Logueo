@@ -145,6 +145,13 @@ export default function App() {
     return () => mq.removeEventListener('change', handleChange);
   }, []);
   const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null);
+  const [lggReturnContext, setLggReturnContext] = useState<{
+    corridaIndex: number;
+    corridaLabel: string;
+  } | null>(null);
+  useEffect(() => {
+    setLggReturnContext(null);
+  }, [activeTaladro?.name]);
   const [showCatalogsModal, setShowCatalogsModal] = useState<boolean>(false);
   const [showFormulasModal, setShowFormulasModal] = useState<boolean>(false);
 
@@ -2207,7 +2214,25 @@ export default function App() {
     // Sincronizar la selección global de fila de inmediato para habilitar los inputs correspondientes
     if (index !== null) {
       setSelectedRowIndex(index);
-      if (fieldName && (idPrefix === 'lgg-cell' || idPrefix === 'struct-cell' || idPrefix === 'plt-cell')) {
+      if (idPrefix === 'lgg-cell' && fieldName) {
+        setTimeout(() => {
+          const stationEl = document.getElementById(`lgg-station-field-${fieldName}`);
+          if (stationEl) {
+            stationEl.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+            stationEl.focus({ preventScroll: true });
+            if (stationEl.tagName === 'INPUT') (stationEl as HTMLInputElement).select();
+            return;
+          }
+          dispatchFocusGridCell({
+            idPrefix,
+            rowIndex: index!,
+            colKey: fieldName,
+            openEditor: true,
+          });
+        }, 70);
+        return;
+      }
+      if (fieldName && (idPrefix === 'struct-cell' || idPrefix === 'plt-cell')) {
         setTimeout(() => {
           dispatchFocusGridCell({
             idPrefix,
@@ -2547,6 +2572,7 @@ export default function App() {
               <div className={currentView === 'lgg' ? "flex-1 flex flex-col min-h-0" : "hidden"}>
                 <LggView
                   corridas={activeTaladro.corridas}
+                  discontinuidades={activeTaladro.discontinuidades}
                   alerts={activeAlerts}
                   onCorridasChange={handleCorridasChange}
                   selectedRowIndex={selectedRowIndex}
@@ -2558,7 +2584,10 @@ export default function App() {
                   checkNameExists={checkNameExists}
                   activeTaladroGeologo={activeTaladro.geologo}
                   activeTaladroProyecto={activeTaladro.proyecto}
+                  activeTaladroCampana={activeTaladro.campana}
                   activeTaladroFecha={activeTaladro.fecha_registro}
+                  profFinalEoh={activeTaladro.prof_final_eoh}
+                  apiBase={API_BASE}
                   sidebarCollapsed={sidebarCollapsed}
                   onFocusField={handleFocusField}
                   onCreateTaladro={(newTal) => handleCreateTaladro(newTal, 'lgg')}
@@ -2567,6 +2596,70 @@ export default function App() {
                   onImportBatchExcel={handleImportBatchExcel}
                   syncStatus={syncStatus}
                   defaultTurno={activeTaladro.turno}
+                  onOpenDiscontinuidadInEst={(discIndex, fromCorridaIdx, corridaLabel) => {
+                    setLggReturnContext({ corridaIndex: fromCorridaIdx, corridaLabel });
+                    setCurrentView('lgest');
+                    setSelectedRowIndex(discIndex);
+                    setTimeout(() => {
+                      dispatchFocusGridCell({
+                        idPrefix: 'struct-cell',
+                        rowIndex: discIndex,
+                        colKey: 'profundidad',
+                        openEditor: false,
+                      });
+                    }, 80);
+                  }}
+                  onCreateDiscontinuidadInEst={(corrida, fromCorridaIdx, corridaLabel) => {
+                    const currentDiscs = activeTaladro.discontinuidades || [];
+                    const maxId = currentDiscs.reduce((acc, d) => Math.max(acc, Number(d.id) || 0), 0);
+                    const deNum = Number(corrida.de);
+                    const aNum = Number(corrida.a);
+                    const hasInterval = Number.isFinite(deNum) && Number.isFinite(aNum);
+                    const midDepth = hasInterval
+                      ? Number(((deNum + aNum) / 2).toFixed(2))
+                      : '';
+                    const newDisc: Discontinuidad = {
+                      id: maxId + 1,
+                      de: hasInterval ? deNum : '',
+                      a: hasInterval ? aNum : '',
+                      profundidad: midDepth,
+                      litologia: corrida.lito1 || '',
+                      lito1: corrida.lito1 || '',
+                      lito2: corrida.lito2 || '',
+                      lito3: corrida.lito3 || '',
+                      tipo_estructura: '',
+                      alfa: '',
+                      beta: '',
+                      dip: '',
+                      azimuth: '',
+                      forma: '',
+                      rugosidad: '',
+                      jrc10: '',
+                      abertura: '',
+                      weathering: '',
+                      espesor: '',
+                      relleno1: '',
+                      relleno2: '',
+                      dureza_pared: '',
+                      agua: '',
+                      geotecnico: String(corrida.geologo || activeTaladro.geologo || '').trim(),
+                      comentario: '',
+                      corrida: corrida.corrida,
+                    };
+                    const targetIdx = currentDiscs.length;
+                    handleDiscontinuidadesChange([...currentDiscs, newDisc]);
+                    setLggReturnContext({ corridaIndex: fromCorridaIdx, corridaLabel });
+                    setCurrentView('lgest');
+                    setSelectedRowIndex(targetIdx);
+                    setTimeout(() => {
+                      dispatchFocusGridCell({
+                        idPrefix: 'struct-cell',
+                        rowIndex: targetIdx,
+                        colKey: 'profundidad',
+                        openEditor: true,
+                      });
+                    }, 80);
+                  }}
                 />
               </div>
 
@@ -2586,6 +2679,14 @@ export default function App() {
                   // --- MEJORA: Sincronizar selección de fila con App.tsx ---
                   selectedRowIndex={selectedRowIndex}
                   onSelectRow={setSelectedRowIndex}
+                  returnToLggContext={lggReturnContext}
+                  onReturnToLgg={() => {
+                    if (!lggReturnContext) return;
+                    setSelectedRowIndex(lggReturnContext.corridaIndex);
+                    setCurrentView('lgg');
+                    setLggReturnContext(null);
+                  }}
+                  onDismissReturnToLgg={() => setLggReturnContext(null)}
                 />
               </div>
 

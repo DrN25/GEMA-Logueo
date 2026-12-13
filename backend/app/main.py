@@ -1,9 +1,10 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from app.database import engine
-from app.routers import taladros, catalogs, calculations, auditoria, auditoria_plt, validation, reports
+from app.routers import taladros, catalogs, calculations, auditoria, auditoria_plt, validation, reports, lgg_photos
 
 app = FastAPI(
     title="Geolog Pro API",
@@ -20,6 +21,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+lgg_photos.UPLOADS_ROOT.mkdir(parents=True, exist_ok=True)
+app.mount("/api/uploads", StaticFiles(directory=str(lgg_photos.UPLOADS_ROOT)), name="uploads")
+
 # Incluir los sub-routers de la aplicación
 app.include_router(taladros.router)
 app.include_router(catalogs.router)
@@ -28,6 +32,7 @@ app.include_router(auditoria.router)
 app.include_router(auditoria_plt.router)
 app.include_router(validation.router)
 app.include_router(reports.router)
+app.include_router(lgg_photos.router)
 
 @app.get("/")
 def read_root():

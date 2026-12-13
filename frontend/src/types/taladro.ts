@@ -11,6 +11,7 @@ export interface Survey {
 }
 
 export interface Corrida {
+  id?: number;
   corrida: number;
   de: number;
   a: number;
@@ -40,7 +41,10 @@ export interface Corrida {
   espesor: number;
   agua_obs: string;
   turno?: string;
+  geologo?: string | null;
+  campana?: string | null;
   comentarios?: string;
+  photo_key?: string;
 }
 
 export interface Discontinuidad {

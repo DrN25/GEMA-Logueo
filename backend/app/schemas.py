@@ -64,6 +64,7 @@ class CorridaSchema(BaseModel):
     geologo: Optional[str] = None
     campana: Optional[str] = None
     comentarios: Optional[str] = ""
+    photo_key: Optional[str] = None
 
 
 class DiscontinuidadSchema(BaseModel):

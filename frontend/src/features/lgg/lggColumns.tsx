@@ -647,7 +647,7 @@ export function getLggColumns({
       width: 'w-24',
       type: 'readonly',
       headerBgClass: defaultHeader,
-      renderCell: (row) => <span className="w-full block px-2 py-1.5 text-center text-slate-400 font-medium">{lastRowGeologo(row.originalIndex) || '—'}</span>
+      renderCell: (row) => <span className="w-full block px-2 py-1.5 text-center text-slate-400 font-medium">{(row.geologo || lastRowGeologo(row.originalIndex)) || '—'}</span>
     },
     {
       key: 'fecha' as any,

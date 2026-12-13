@@ -36,7 +36,10 @@ export interface Corrida {
   relleno2?: string;
   espesor: number;
   agua_obs: string;
+  geologo?: string | null;
+  campana?: string | null;
   comentarios?: string;
+  photo_key?: string;
 }
 
 export interface CorridaEnriquecida extends Corrida {
@@ -56,6 +59,8 @@ interface UseLggStateProps {
   waterTableM: number;
   defaultTurno?: string;
   proyecto?: string;
+  activeTaladroGeologo?: string;
+  activeTaladroCampana?: string;
 }
 
 export function useLggState({
@@ -64,6 +69,8 @@ export function useLggState({
   waterTableM,
   defaultTurno = 'D',
   proyecto = '',
+  activeTaladroGeologo = '',
+  activeTaladroCampana = '',
 }: UseLggStateProps) {
   // 1. Estados de Filtros Locales de Búsqueda
   const [filterLito, setFilterLito] = useState<string>('');
@@ -128,7 +135,7 @@ export function useLggState({
       }
 
       // Clave rápida de cálculo geomecánico que abarca todos los campos reactivos de la corrida
-      const cacheKey = `${row.corrida}|${row.de}|${row.a}|${row.rec_m}|${row.rqd_m}|${row.lrf_m}|${row.frf}|${row.small_frag_m}|${row.lito1}|${row.lito2}|${row.lito3}|${row.resistencia}|${row.tipo_est1}|${row.tipo_est2}|${row.frac_nat}|${row.frac_buz30}|${row.frac_buz60}|${row.frac_buz90}|${row.abertura}|${row.rugosidad}|${row.jrc10}|${row.intemperismo}|${row.relleno1}|${row.relleno2}|${row.espesor}|${row.agua_obs}|${row.comentarios}|${waterTableM}`;
+      const cacheKey = `${row.corrida}|${row.de}|${row.a}|${row.rec_m}|${row.rqd_m}|${row.lrf_m}|${row.frf}|${row.small_frag_m}|${row.lito1}|${row.lito2}|${row.lito3}|${row.resistencia}|${row.tipo_est1}|${row.tipo_est2}|${row.frac_nat}|${row.frac_buz30}|${row.frac_buz60}|${row.frac_buz90}|${row.abertura}|${row.rugosidad}|${row.jrc10}|${row.intemperismo}|${row.relleno1}|${row.relleno2}|${row.espesor}|${row.agua_obs}|${row.geologo}|${row.campana}|${row.comentarios}|${waterTableM}`;
 
       const cached = rmrCache.current.get(cacheKey);
       if (cached) {
@@ -188,7 +195,7 @@ export function useLggState({
       }
       if (appliedFilters.geotecnico) {
         const query = appliedFilters.geotecnico.toLowerCase();
-        const match = [row.comentarios].some(c => c && c.toLowerCase().includes(query));
+        const match = [row.geologo, row.comentarios].some(c => c && c.toLowerCase().includes(query));
         if (!match) return false;
       }
       return true;
@@ -229,10 +236,15 @@ export function useLggState({
 
   // 5. Inserción de Nueva Fila de Corrida (Consecutiva)
   // Número interno: max existente + 1 (los históricos de GEMA pueden ser 24941+).
-  const addCorridaRow = useCallback(() => {
+  const addCorridaRow = useCallback((): number => {
     const lastRow = corridas[corridas.length - 1];
     const newDe = resolveNextRunDe(lastRow);
     const maxCorrida = corridas.reduce((m, r) => Math.max(m, Number(r.corrida) || 0), 0);
+    const defaultGeologo =
+      String(lastRow?.geologo ?? '').trim() || String(activeTaladroGeologo ?? '').trim();
+    const defaultCampana =
+      String(lastRow?.campana ?? '').trim() || String(activeTaladroCampana ?? '').trim();
+    const draftPhotoKey = `draft_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
     const newRow: Corrida = {
       id: undefined,
@@ -262,11 +274,15 @@ export function useLggState({
       relleno2: '',
       espesor: '' as unknown as number,
       agua_obs: '',
-      comentarios: ''
+      geologo: defaultGeologo || null,
+      campana: defaultCampana || null,
+      comentarios: '',
+      photo_key: draftPhotoKey,
     };
 
     onCorridasChange([...corridas, newRow]);
-  }, [corridas, onCorridasChange, defaultTurno]);
+    return corridas.length;
+  }, [corridas, onCorridasChange, defaultTurno, activeTaladroGeologo, activeTaladroCampana]);
 
   // 6. Eliminación de Fila (NO reindexa: los números internos son estables para el UPSERT)
   const deleteCorridaRow = useCallback((index: number) => {
@@ -275,24 +291,29 @@ export function useLggState({
   }, [corridas, onCorridasChange]);
 
   // 7. Inserción/Clonación de Fila
-  const insertCorridaRow = useCallback((index: number) => {
+  const insertCorridaRow = useCallback((index: number): number => {
     const original = corridas[index];
-    if (!original) return;
+    if (!original) return index;
 
     const maxCorrida = corridas.reduce((m, r) => Math.max(m, Number(r.corrida) || 0), 0);
-    const { orientacion: _o, offset: _off, ...rest } = original;
+    const { orientacion: _o, offset: _off, photo_key: _pk, ...rest } = original;
+    const clonedGeologo =
+      String(original.geologo ?? '').trim() || String(activeTaladroGeologo ?? '').trim();
     const cloned: Corrida = {
       ...rest,
       id: undefined,
       corrida: maxCorrida + 1,
       de: resolveNextRunDe(original) as unknown as number,
       a: '' as unknown as number,
+      geologo: clonedGeologo || null,
+      photo_key: `draft_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
     };
 
     const updated = [...corridas];
     updated.splice(index + 1, 0, cloned);
     onCorridasChange(updated);
-  }, [corridas, onCorridasChange]);
+    return index + 1;
+  }, [corridas, onCorridasChange, activeTaladroGeologo]);
 
   // 8. Modificación de Celda con Cascadas SSOT (sin defaults ficticios ni clamping)
   const handleCellChange = useCallback((index: number, field: keyof Corrida, value: any) => {
@@ -320,6 +341,9 @@ export function useLggState({
         const parsed = Number(String(value).trim());
         nextValue = Number.isFinite(parsed) ? parsed : String(value).trim();
       }
+    } else if (field === 'geologo') {
+      const cleaned = String(value ?? '').replace(/[\r\n]+/g, ' ').trim().toUpperCase().slice(0, 25);
+      nextValue = cleaned === '' || cleaned === 'NONE' || cleaned === 'NULL' || cleaned === 'NAN' || cleaned === 'N/A' ? '' : cleaned;
     }
     const updated = applyLggCascadeOnCellChange(corridas, index, String(field), nextValue, proyecto);
     onCorridasChange(updated);

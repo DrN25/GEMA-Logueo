@@ -11,6 +11,9 @@ interface GeotechModuleLayoutProps<T extends string = string> {
   activeSubTab: T;
   setActiveSubTab: (tab: T) => void;
   subTabs: SubTab[];
+  gridTabId?: string;
+  /** Acción extra alineada a la derecha en la barra de pestañas (ej. cambio de vista). */
+  tabBarExtra?: React.ReactNode;
 
   // Encabezado
   title: string;
@@ -44,6 +47,8 @@ export default function GeotechModuleLayout<T extends string = string>({
   activeSubTab,
   setActiveSubTab,
   subTabs,
+  gridTabId,
+  tabBarExtra,
   title,
   subtitle,
   icon,
@@ -63,6 +68,7 @@ export default function GeotechModuleLayout<T extends string = string>({
   recordLabel = 'regs.',
   children,
 }: GeotechModuleLayoutProps<T>) {
+  const resolvedGridTabId = gridTabId ?? subTabs[0]?.id;
   return (
     <div className="h-full w-full flex flex-col select-none min-h-0 min-w-0 overflow-hidden">
       {/* Sub-Pestañas Superiores - Fluidas y alineadas */}
@@ -84,7 +90,9 @@ export default function GeotechModuleLayout<T extends string = string>({
           ))}
         </div>
 
-        {activeSubTab === subTabs[0].id && (
+        <div className="flex items-center gap-2 shrink-0 pb-1">
+        {tabBarExtra}
+        {activeSubTab === resolvedGridTabId && (
           <button
             type="button"
             onClick={() => setShowKpis(!showKpis)}
@@ -99,10 +107,11 @@ export default function GeotechModuleLayout<T extends string = string>({
             <span className="hidden sm:inline">{showKpis ? 'Modo Enfoque' : 'Mostrar Cabecera'}</span>
           </button>
         )}
+        </div>
       </div>
 
       <div className="flex-1 flex flex-col gap-2.5 min-h-0 min-w-0 overflow-hidden relative">
-        {activeSubTab === subTabs[0].id ? (
+        {activeSubTab === resolvedGridTabId ? (
           <>
             {/* Cabecera Colapsable Fluida */}
             {showKpis && (

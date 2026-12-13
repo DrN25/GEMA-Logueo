@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback, useRef } from 'react';
-import { Database } from 'lucide-react';
+import { Database, Layers } from 'lucide-react';
 import type { ValidationAlert } from '../../types/validation';
 import { LITHOLOGY_CATALOG } from '../../utils/catalogData';
 import ExcelImportModal from '../../components/common/ExcelImportModal';
@@ -9,9 +9,12 @@ import { useLggState, type CorridaEnriquecida, type Corrida } from './useLggStat
 import { getLggColumns } from './lggColumns';
 import LggExportModal from './components/LggExportModal';
 import GeotechModuleLayout from '../../components/layout/GeotechModuleLayout';
+import LggInteractiveStation from './interactive/LggInteractiveStation';
+import type { Discontinuidad } from '../../types/taladro';
 
 interface LggViewProps {
   corridas: Corrida[];
+  discontinuidades?: Discontinuidad[];
   alerts: ValidationAlert[];
   onCorridasChange: (corridas: Corrida[]) => void;
   selectedRowIndex: number | null;
@@ -23,7 +26,10 @@ interface LggViewProps {
   checkNameExists?: (name: string) => Promise<boolean>;
   activeTaladroGeologo?: string;
   activeTaladroProyecto?: string;
+  activeTaladroCampana?: string;
   activeTaladroFecha?: string;
+  profFinalEoh?: number;
+  apiBase?: string;
   sidebarCollapsed?: boolean;
   onFocusField?: (fieldId: string) => void;
   onImportExcel?: (importedRows: Corrida[], createNewWithName?: string) => void;
@@ -32,6 +38,8 @@ interface LggViewProps {
   onRenameTaladro?: (newName: string) => void;
   syncStatus?: string;
   defaultTurno?: string;
+  onOpenDiscontinuidadInEst?: (discIndex: number, fromCorridaIdx: number, corridaLabel: string) => void;
+  onCreateDiscontinuidadInEst?: (corrida: Corrida, fromCorridaIdx: number, corridaLabel: string) => void;
 }
 
 const LITO_OPTIONS = Object.keys(LITHOLOGY_CATALOG);
@@ -51,6 +59,7 @@ const SUB_TABS = [
 
 export default function LggView({
   corridas,
+  discontinuidades = [],
   alerts,
   onCorridasChange,
   selectedRowIndex,
@@ -61,7 +70,10 @@ export default function LggView({
   existingTaladrosNames = [],
   activeTaladroGeologo = "",
   activeTaladroProyecto = "",
+  activeTaladroCampana = "",
   activeTaladroFecha,
+  profFinalEoh,
+  apiBase = "",
   sidebarCollapsed = false,
   onFocusField: _onFocusField,
   onImportExcel,
@@ -69,15 +81,20 @@ export default function LggView({
   onCreateTaladro: _onCreateTaladro,
   onRenameTaladro: _onRenameTaladro,
   syncStatus: _syncStatus,
-  defaultTurno = 'D'
+  defaultTurno = 'D',
+  onOpenDiscontinuidadInEst,
+  onCreateDiscontinuidadInEst,
 }: LggViewProps) {
 
+  // Vista principal: estación interactiva por corrida. La vista tabla conserva sus 2 pestañas (LGG / QA-QC).
+  const [viewMode, setViewMode] = useState<'interactivo' | 'tabla'>('interactivo');
   const [activeSubTab, setActiveSubTab] = useState<'lgg' | 'qaqc'>('lgg');
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [showKpis, setShowKpis] = useState(true);
 
   const {
+    corridasEnriquecidas,
     filteredCorridas,
     filterLito,
     setFilterLito,
@@ -92,7 +109,15 @@ export default function LggView({
     deleteCorridaRow,
     insertCorridaRow,
     handleCellChange
-  } = useLggState({ corridas, onCorridasChange, waterTableM, defaultTurno, proyecto: activeTaladroProyecto });
+  } = useLggState({
+    corridas,
+    onCorridasChange,
+    waterTableM,
+    defaultTurno,
+    proyecto: activeTaladroProyecto,
+    activeTaladroGeologo,
+    activeTaladroCampana,
+  });
 
   const lastRowTaladroName = useCallback(() => activeTaladroName || "", [activeTaladroName]);
   const lastRowGeologo = useCallback(() => activeTaladroGeologo || "", [activeTaladroGeologo]);
@@ -190,10 +215,47 @@ export default function LggView({
 
   return (
     <>
+      {viewMode === 'interactivo' ? (
+        <LggInteractiveStation
+          corridas={corridasEnriquecidas}
+          rawCorridas={corridas}
+          discontinuidades={discontinuidades}
+          alerts={alerts}
+          selectedRowIndex={selectedRowIndex}
+          onSelectRow={onSelectRow}
+          onCellChange={handleCellChange}
+          onAddCorrida={addCorridaRow}
+          onInsertCorrida={insertCorridaRow}
+          onDeleteCorrida={deleteCorridaRow}
+          waterTableM={waterTableM}
+          darkMode={darkMode}
+          activeTaladroName={activeTaladroName}
+          activeTaladroGeologo={activeTaladroGeologo}
+          activeTaladroProyecto={activeTaladroProyecto}
+          profFinalEoh={profFinalEoh}
+          apiBase={apiBase}
+          onImportClick={() => setIsImportModalOpen(true)}
+          onExportClick={() => setIsExportModalOpen(true)}
+          onOpenDiscontinuidadInEst={onOpenDiscontinuidadInEst}
+          onCreateDiscontinuidadInEst={onCreateDiscontinuidadInEst}
+          onSwitchToTable={() => setViewMode('tabla')}
+        />
+      ) : (
       <GeotechModuleLayout
         activeSubTab={activeSubTab}
         setActiveSubTab={setActiveSubTab}
         subTabs={SUB_TABS}
+        tabBarExtra={
+          <button
+            type="button"
+            onClick={() => setViewMode('interactivo')}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 text-xs font-bold cursor-pointer whitespace-nowrap transition-colors"
+            title="Cambiar a la vista interactiva por corrida"
+          >
+            <Layers size={13} />
+            <span className="hidden sm:inline">Vista interactiva</span>
+          </button>
+        }
         title="Logueo Geotécnico General (LGG)"
         subtitle="Registro sistemático de corridas, recuperación de testigos, RQD y parámetros del macizo rocoso"
         icon={<Database size={18} />}
@@ -249,6 +311,7 @@ export default function LggView({
           />
         )}
       </GeotechModuleLayout>
+      )}
 
       <LggExportModal
         isOpen={isExportModalOpen}

@@ -269,6 +269,7 @@ class GemaMigrationEngine:
         used_rmr_corridas = set()
 
         seen_intervals = set()
+        draft_photo_targets: list[tuple[str, models.LogueoGeotecnicoGeneral]] = []
         for c in corridas:
             de_val = self.sanitize_val(c.get("de"), float)
             a_val = self.sanitize_val(c.get("a"), float)
@@ -300,6 +301,10 @@ class GemaMigrationEngine:
                 self.db.add(target)
             else:
                 used_ids.add(target.LogueoGeneralID)
+
+            raw_photo_key = str(c.get("photo_key") or "").strip()
+            if raw_photo_key.startswith("draft_"):
+                draft_photo_targets.append((raw_photo_key, target))
 
             l1_id = self.resolve_lito(c.get("lito1"))
             l2_id = self.resolve_lito(c.get("lito2"))
@@ -441,6 +446,11 @@ class GemaMigrationEngine:
                 self.db.delete(v)
 
         self.db.flush()
+        return {
+            draft_key: int(row_obj.LogueoGeneralID)
+            for draft_key, row_obj in draft_photo_targets
+            if row_obj.LogueoGeneralID is not None
+        }
 
     def migrate_discontinuidades(
         self,

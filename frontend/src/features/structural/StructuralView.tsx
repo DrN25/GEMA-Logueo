@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef, useCallback } from 'react';
-import { Share2 } from 'lucide-react';
+import { Share2, ArrowLeft, X } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import type { ValidationAlert } from '../../types/validation';
 import {
@@ -27,6 +27,9 @@ interface StructuralViewProps {
   onFocusField?: (fieldId: string) => void;
   selectedRowIndex: number | null;
   onSelectRow: (index: number | null) => void;
+  returnToLggContext?: { corridaIndex: number; corridaLabel: string } | null;
+  onReturnToLgg?: () => void;
+  onDismissReturnToLgg?: () => void;
 }
 
 const EDITABLE_COLS: (keyof Discontinuidad)[] = [
@@ -52,7 +55,10 @@ export default function StructuralView({
   sidebarCollapsed = false,
   onFocusField,
   selectedRowIndex,
-  onSelectRow
+  onSelectRow,
+  returnToLggContext = null,
+  onReturnToLgg,
+  onDismissReturnToLgg,
 }: StructuralViewProps) {
   const [activeSubTab, setActiveSubTab] = useState<'lgest' | 'qaqc'>('lgest');
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -213,32 +219,61 @@ export default function StructuralView({
         sidebarCollapsed={sidebarCollapsed}
       >
         {activeSubTab === 'lgest' ? (
-          <BaseEditableGrid<{ disc: Discontinuidad, originalIndex: number }>
-            data={filteredDiscontinuidades}
-            columns={structuralColumns}
-            selectedRowIndex={selectedRowIndex !== null ? filteredDiscontinuidades.findIndex(fd => fd.originalIndex === selectedRowIndex) : null}
-            onSelectRow={(idx) => {
-              if (filteredDiscontinuidades[idx]) {
-                onSelectRow(filteredDiscontinuidades[idx].originalIndex);
-              } else {
-                onSelectRow(null);
-              }
-            }}
-            onCellChange={(displayIdx, field, val) => {
-              const origIdx = filteredDiscontinuidades[displayIdx]?.originalIndex;
-              if (origIdx !== undefined) {
-                handleCellChange(origIdx, field as keyof Discontinuidad, val);
-              }
-            }}
-            onAddRow={addDiscontinuidadRow}
-            alerts={alerts}
-            idPrefix="struct-cell"
-            getRowKey={(row, idx) => row.disc.id || idx}
-            getAlertRowIndex={(row) => row.originalIndex}
-            editableFields={EDITABLE_COLS as any}
-            darkMode={darkMode}
-            minWidth="3000px"
-          />
+          <div className="flex-1 flex flex-col min-h-0 gap-2">
+            {returnToLggContext && onReturnToLgg && (
+              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border border-cyan-500/35 bg-cyan-500/10 text-xs">
+                <div className="flex items-center gap-2 font-semibold text-slate-200">
+                  <span>Editando discontinuidad vinculada desde {returnToLggContext.corridaLabel}</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={onReturnToLgg}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold transition-colors cursor-pointer"
+                  >
+                    <ArrowLeft size={13} />
+                    <span>Volver a {returnToLggContext.corridaLabel} (LGG)</span>
+                  </button>
+                  {onDismissReturnToLgg && (
+                    <button
+                      type="button"
+                      onClick={onDismissReturnToLgg}
+                      aria-label="Cerrar acceso de retorno"
+                      className="p-1 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-navy-800/60 cursor-pointer"
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+            <BaseEditableGrid<{ disc: Discontinuidad, originalIndex: number }>
+              data={filteredDiscontinuidades}
+              columns={structuralColumns}
+              selectedRowIndex={selectedRowIndex !== null ? filteredDiscontinuidades.findIndex(fd => fd.originalIndex === selectedRowIndex) : null}
+              onSelectRow={(idx) => {
+                if (filteredDiscontinuidades[idx]) {
+                  onSelectRow(filteredDiscontinuidades[idx].originalIndex);
+                } else {
+                  onSelectRow(null);
+                }
+              }}
+              onCellChange={(displayIdx, field, val) => {
+                const origIdx = filteredDiscontinuidades[displayIdx]?.originalIndex;
+                if (origIdx !== undefined) {
+                  handleCellChange(origIdx, field as keyof Discontinuidad, val);
+                }
+              }}
+              onAddRow={addDiscontinuidadRow}
+              alerts={alerts}
+              idPrefix="struct-cell"
+              getRowKey={(row, idx) => row.disc.id || idx}
+              getAlertRowIndex={(row) => row.originalIndex}
+              editableFields={EDITABLE_COLS as any}
+              darkMode={darkMode}
+              minWidth="3000px"
+            />
+          </div>
         ) : (
           <StructuralQaqcPanel
             discontinuidades={discontinuidades}
