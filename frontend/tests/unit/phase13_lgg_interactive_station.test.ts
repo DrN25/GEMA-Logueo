@@ -12,7 +12,11 @@ import {
   getRunStructuralMatches,
   getSuggestedJrc10ForRugosity,
 } from '../../src/features/lgg/interactive/interactiveHelpers';
-import { resolveRunPlotBounds } from '../../src/features/lgg/interactive/BoreholeCoreColumn';
+import {
+  computeRunZoomWindow,
+  resolveRunPlotBounds,
+  shouldDrawRunDivider,
+} from '../../src/features/lgg/interactive/BoreholeCoreColumn';
 import type { CorridaEnriquecida } from '../../src/features/lgg/useLggState';
 import type { Corrida, Discontinuidad } from '../../src/types/taladro';
 import type { ValidationAlert } from '../../src/types/validation';
@@ -123,9 +127,16 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     expect(coreSrc).toContain('SEGMENT_M');
     expect(coreSrc).toContain('STRUCT_DETAIL_MAX_SPAN_M');
     expect(coreSrc).toContain('lgg-sel-ring');
+    expect(coreSrc).toContain('setRunView(');
+    expect(coreSrc).toContain('<g pointerEvents="none">');
+    expect(coreSrc).toContain('StructureMarkerTooltip');
+    expect(coreSrc).toContain('ChevronRight');
+    expect(coreSrc).toContain('getRmrTone');
     expect(coreSrc).not.toContain('EyeOff');
     expect(coreSrc).not.toContain('ChevronUp');
     expect(coreSrc).not.toContain('Rueda: desplazar');
+    expect(coreSrc).not.toContain('selectRef.current(clamp(st.selectedIndex');
+    expect(coreSrc).not.toContain('labelW');
 
     const metricSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/RunMetricSection.tsx'), 'utf8');
     expect(metricSrc).toContain('ComputedField');
@@ -145,9 +156,49 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     expect(drawerSrc).toContain('lgg-drawer-panel');
     expect(drawerSrc).toContain('lgg-drawer-backdrop');
 
+    const uiSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/stationUi.tsx'), 'utf8');
+    expect(uiSrc).toContain('glass-panel');
+    expect(uiSrc).toContain('border-l-4');
+    expect(uiSrc).toContain('AUTO');
+
+    const cssSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/interactive.css'), 'utf8');
+    expect(cssSrc).not.toContain('.lgg-toolbar');
+    expect(cssSrc).not.toContain('font-size:11px');
+    expect(cssSrc).toContain('.lgg-input-surface');
+    expect(cssSrc).toContain('.lgg-btn-cyan');
+    expect(cssSrc).toContain('.lgg-btn-rose');
+
+    const coreSrcCheck = readFileSync(path.join(srcRoot, 'features/lgg/interactive/BoreholeCoreColumn.tsx'), 'utf8');
+    expect(coreSrcCheck).not.toContain('Clase I');
+    expect(coreSrcCheck).not.toContain('Óptima');
+    expect(coreSrcCheck).not.toContain('Crítica');
+
+    const condSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/RunConditionRmrSection.tsx'), 'utf8');
+    expect(condSrc).toContain('GeologoCombobox');
+    expect(condSrc).toContain('lgg-station-field-geologo');
+
     const stationSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/LggInteractiveStation.tsx'), 'utf8');
+    expect(stationSrc).toContain('<span>Corridas</span>');
+    expect(stationSrc).toContain('lgg-btn-cyan');
+    expect(stationSrc).toContain('lgg-run-hero');
+    expect(stationSrc).toContain('lgg-run-depth-tag');
+    expect(stationSrc).toContain('sm:w-[296px]');
+    expect(stationSrc).toContain('hasObservations');
+    expect(stationSrc).toContain('lgg-dropdown-surface');
+    expect(stationSrc).toContain('relative z-40');
+    expect(stationSrc).toContain('lgg-btn-rose');
+    expect(stationSrc).toContain('lgg-btn-amber');
+    expect(stationSrc).toContain('¿Eliminar {runLabel}?');
+    expect(stationSrc).not.toContain('window.confirm');
+    expect(stationSrc).not.toContain('<datalist');
     expect(stationSrc).toContain('Primera corrida');
     expect(stationSrc).toContain('ChevronsLeft');
+    expect(stationSrc).toContain('Siguiente corrida');
+    expect(stationSrc).toContain('Crear corrida duplicada');
+    expect(stationSrc).toContain('<span>Eliminar</span>');
+    expect(stationSrc).toContain('<span>Datos</span>');
+    expect(stationSrc).toContain('¿Cambiar a Vista Tabla?');
+    expect(stationSrc).toContain('no perderás ninguna edición');
     expect(stationSrc).toContain('sondajeName={activeTaladroName}');
     expect(stationSrc).toContain('Vista Tabla');
     expect(stationSrc).toContain('FullscreenModal');
@@ -170,5 +221,17 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
 
     const missingDe = resolveRunPlotBounds({ de: '' as unknown as number, a: '' as unknown as number } as CorridaEnriquecida);
     expect(missingDe).toBeNull();
+  });
+
+  it('prevents dense black dividers in compressed Todo view and computes centered RUN pan windows', () => {
+    expect(shouldDrawRunDivider(0, 12, 20)).toBe(false);
+    expect(shouldDrawRunDivider(1, 1.5, 1.5)).toBe(false);
+    expect(shouldDrawRunDivider(5, 1.5, 5.2)).toBe(true);
+    expect(shouldDrawRunDivider(1, 8, 2)).toBe(true);
+
+    const win = computeRunZoomWindow({ de: 100, a: 101.2, isDraft: false }, 250);
+    expect(win.center).toBeCloseTo(100.6, 4);
+    expect(win.span).toBeGreaterThanOrEqual(1.8);
+    expect(win.span).toBeLessThanOrEqual(4.5);
   });
 });

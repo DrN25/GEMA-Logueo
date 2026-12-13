@@ -11,7 +11,8 @@ import {
   SSOT_RELLENO2_OPTIONS,
 } from '../lggUiHelpers';
 import PolicyNumericField from './PolicyNumericField';
-import { SectionCard } from './stationUi';
+import GeologoCombobox from './GeologoCombobox';
+import { SectionCard, SubBlockHeader } from './stationUi';
 import {
   ROUGHNESS_LABELS,
   WEATHERING_LABELS,
@@ -23,6 +24,8 @@ interface RunConditionRmrSectionProps {
   corrida: CorridaEnriquecida;
   waterTableM: number;
   runAlerts: ValidationAlert[];
+  geologoSuggestions?: string[];
+  defaultGeologo?: string;
   onChangeField: (field: keyof Corrida, value: any) => void;
 }
 
@@ -58,6 +61,8 @@ export default function RunConditionRmrSection({
   corrida,
   waterTableM,
   runAlerts,
+  geologoSuggestions = [],
+  defaultGeologo = '',
   onChangeField,
 }: RunConditionRmrSectionProps) {
   const suggestedJrc = getSuggestedJrc10ForRugosity(corrida.rugosidad);
@@ -81,24 +86,27 @@ export default function RunConditionRmrSection({
   return (
     <SectionCard
       accent="emerald"
-      icon={<Droplets size={16} />}
+      icon={<Droplets size={18} />}
       title="4. Juntas, Agua y RMR"
+      subtitle="Rugosidad ISRM, relleno, hidrogeología y puntaje Bieniawski"
       badge="RMR '76 / '89"
       ariaLabel="Sección 4: Condición de Juntas, Agua y RMR"
+      className="h-full"
     >
       {/* Rugosidad ISRM (1-9 + S/I) por botones + JRC10 */}
       <div className="grid grid-cols-1 sm:grid-cols-[1.35fr_1fr] gap-3 items-start">
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-slate-300 uppercase tracking-wide">
-              Rugosidad ISRM
-            </span>
-            {rugVal !== null && ROUGHNESS_LABELS[rugVal] && (
-              <span className="text-xs font-bold text-emerald-400 truncate">
-                {ROUGHNESS_LABELS[rugVal]}
-              </span>
-            )}
-          </div>
+          <SubBlockHeader
+            title="Rugosidad ISRM"
+            right={
+              rugVal !== null &&
+              ROUGHNESS_LABELS[rugVal] && (
+                <span className="text-xs font-bold text-emerald-400 truncate">
+                  {ROUGHNESS_LABELS[rugVal]}
+                </span>
+              )
+            }
+          />
 
           <div
             id="lgg-station-field-rugosidad"
@@ -117,7 +125,7 @@ export default function RunConditionRmrSection({
                   className={`py-1.5 rounded-lg border text-xs font-black transition-all active:scale-95 cursor-pointer ${
                     active
                       ? 'bg-emerald-600 text-white border-emerald-500 shadow-sm'
-                      : 'bg-navy-950/75 text-slate-200 border-navy-700 hover:border-emerald-500/50'
+                      : 'lgg-toggle-idle hover:border-emerald-500/60'
                   }`}
                 >
                   {n}
@@ -132,7 +140,7 @@ export default function RunConditionRmrSection({
               className={`py-1.5 rounded-lg border text-xs font-black inline-flex items-center justify-center gap-0.5 cursor-pointer ${
                 rugState.status === 'NO_DATA'
                   ? 'bg-[#475569] text-white border-[#334155]'
-                  : 'bg-navy-950/75 text-slate-300 border-navy-700 hover:border-slate-500'
+                  : 'lgg-toggle-idle hover:border-slate-500'
               }`}
             >
               <Ban size={11} />
@@ -183,10 +191,8 @@ export default function RunConditionRmrSection({
       </div>
 
       {/* Intemperismo en pills semánticos */}
-      <div className="space-y-1.5">
-        <span className="text-xs font-bold text-slate-300 uppercase tracking-wide block">
-          Intemperismo (ISRM)
-        </span>
+      <div className="space-y-1.5 border-t border-navy-800/80 pt-3">
+        <SubBlockHeader title="Intemperismo (ISRM)" />
         <div
           id="lgg-station-field-intemperismo"
           tabIndex={-1}
@@ -205,7 +211,7 @@ export default function RunConditionRmrSection({
                 className={`py-1.5 px-1.5 rounded-lg border text-xs font-black transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1 ${
                   active
                     ? WEATHERING_ACTIVE[code] || 'bg-emerald-600 text-white border-emerald-500'
-                    : 'bg-navy-950/75 text-slate-200 border-navy-700 hover:border-emerald-500/50'
+                    : 'lgg-toggle-idle hover:border-emerald-500/60'
                 }`}
               >
                 {isNoData ? (
@@ -264,7 +270,7 @@ export default function RunConditionRmrSection({
         <div className="space-y-1">
           <label
             htmlFor="lgg-station-field-relleno1"
-            className="text-xs font-bold text-slate-300 uppercase tracking-wide block"
+            className="text-xs font-bold text-slate-400 uppercase tracking-wider block"
           >
             Relleno 1
           </label>
@@ -273,8 +279,8 @@ export default function RunConditionRmrSection({
             value={corrida.relleno1 || ''}
             onChange={(e) => onChangeField('relleno1', e.target.value)}
             aria-invalid={rel1Alerts.length > 0}
-            className={`w-full rounded-lg border bg-navy-950/75 px-2.5 py-2 text-xs font-bold text-slate-100 focus:outline-none ${
-              rel1Alerts.length > 0 ? 'border-red-500/80' : 'border-navy-700 focus:border-emerald-500'
+            className={`lgg-input-surface w-full rounded-lg border px-2.5 py-2 text-xs font-bold text-slate-100 focus:outline-none cursor-pointer ${
+              rel1Alerts.length > 0 ? 'border-red-500/80' : 'focus:border-emerald-500'
             }`}
           >
             <option value="">—</option>
@@ -295,7 +301,7 @@ export default function RunConditionRmrSection({
         <div className="space-y-1">
           <label
             htmlFor="lgg-station-field-relleno2"
-            className="text-xs font-bold text-slate-300 uppercase tracking-wide block"
+            className="text-xs font-bold text-slate-400 uppercase tracking-wider block"
           >
             Relleno 2
           </label>
@@ -304,8 +310,8 @@ export default function RunConditionRmrSection({
             value={corrida.relleno2 || ''}
             onChange={(e) => onChangeField('relleno2', e.target.value)}
             aria-invalid={rel2Alerts.length > 0}
-            className={`w-full rounded-lg border bg-navy-950/75 px-2.5 py-2 text-xs font-bold text-slate-100 focus:outline-none ${
-              rel2Alerts.length > 0 ? 'border-red-500/80' : 'border-navy-700 focus:border-emerald-500'
+            className={`lgg-input-surface w-full rounded-lg border px-2.5 py-2 text-xs font-bold text-slate-100 focus:outline-none cursor-pointer ${
+              rel2Alerts.length > 0 ? 'border-red-500/80' : 'focus:border-emerald-500'
             }`}
           >
             <option value="">—</option>
@@ -325,17 +331,18 @@ export default function RunConditionRmrSection({
       </div>
 
       {/* Presencia de agua en pills */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold text-slate-300 uppercase tracking-wide">
-            Presencia de Agua
-          </span>
-          {aguaVal && GROUNDWATER_CATALOG[aguaVal] && (
-            <span className="text-xs font-bold text-cyan-400 truncate">
-              {GROUNDWATER_CATALOG[aguaVal].desc}
-            </span>
-          )}
-        </div>
+      <div className="space-y-1.5 border-t border-navy-800/80 pt-3">
+        <SubBlockHeader
+          title="Presencia de Agua"
+          right={
+            aguaVal &&
+            GROUNDWATER_CATALOG[aguaVal] && (
+              <span className="text-xs font-bold text-cyan-400 truncate">
+                {GROUNDWATER_CATALOG[aguaVal].desc}
+              </span>
+            )
+          }
+        />
         <div
           id="lgg-station-field-agua_obs"
           tabIndex={-1}
@@ -354,7 +361,7 @@ export default function RunConditionRmrSection({
                 className={`py-1.5 px-1.5 rounded-lg border text-xs font-black transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1 ${
                   active
                     ? WATER_ACTIVE[code] || 'bg-cyan-600 text-white border-cyan-500'
-                    : 'bg-navy-950/75 text-slate-200 border-navy-700 hover:border-cyan-500/50'
+                    : 'lgg-toggle-idle hover:border-cyan-500/60'
                 }`}
               >
                 {isNoData ? (
@@ -374,30 +381,48 @@ export default function RunConditionRmrSection({
         )}
       </div>
 
-      {/* Comentarios */}
-      <div className="space-y-1">
-        <label
-          htmlFor="lgg-station-field-comentarios"
-          className="text-xs font-bold text-slate-300 uppercase tracking-wide block"
-        >
-          Comentarios
-        </label>
-        <input
-          id="lgg-station-field-comentarios"
-          type="text"
-          value={corrida.comentarios || ''}
-          onChange={(e) => {
-            const res = sanitizeTextTyping(e.target.value, commentSpec);
-            onChangeField('comentarios', res.value);
-          }}
-          onBlur={(e) => onChangeField('comentarios', e.target.value.replace(/[\r\n]+/g, ' ').trim())}
-          placeholder="Observaciones de perforación o geotecnia (opcional)..."
-          className="w-full rounded-lg border border-navy-700 bg-navy-950/75 px-3 py-1.5 text-xs font-medium text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500"
-        />
+      {/* Comentarios y Geólogo por corrida */}
+      <div className="grid grid-cols-1 sm:grid-cols-[1.55fr_1fr] gap-3 items-start border-t border-navy-800/80 pt-3">
+        <div className="space-y-1 min-w-0">
+          <label
+            htmlFor="lgg-station-field-comentarios"
+            className="text-xs font-bold text-slate-400 uppercase tracking-wider block"
+          >
+            Comentarios
+          </label>
+          <input
+            id="lgg-station-field-comentarios"
+            type="text"
+            value={corrida.comentarios || ''}
+            onChange={(e) => {
+              const res = sanitizeTextTyping(e.target.value, commentSpec);
+              onChangeField('comentarios', res.value);
+            }}
+            onBlur={(e) => onChangeField('comentarios', e.target.value.replace(/[\r\n]+/g, ' ').trim())}
+            placeholder="Observaciones de perforación o geotecnia..."
+            className="lgg-input-surface w-full rounded-lg border px-3 py-2 text-xs font-medium text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-colors"
+          />
+        </div>
+
+        <div className="space-y-1 min-w-0">
+          <label
+            htmlFor="lgg-station-field-geologo"
+            className="text-xs font-bold text-slate-400 uppercase tracking-wider block"
+          >
+            Geólogo
+          </label>
+          <GeologoCombobox
+            id="lgg-station-field-geologo"
+            value={String(corrida.geologo ?? '')}
+            placeholder={defaultGeologo || 'Iniciales...'}
+            suggestions={geologoSuggestions}
+            onChange={(val) => onChangeField('geologo', val)}
+          />
+        </div>
       </div>
 
       {/* Scoreboard RMR '76 y RMR '89 calculado en vivo */}
-      <div className="rounded-xl border border-dashed border-emerald-500/40 bg-emerald-500/5 p-3 space-y-2.5">
+      <div className="rounded-xl border border-dashed border-emerald-500/40 bg-emerald-500/[0.04] p-3 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-bold uppercase tracking-wider text-emerald-400 inline-flex items-center gap-1.5">
             {corrida.isErr ? (

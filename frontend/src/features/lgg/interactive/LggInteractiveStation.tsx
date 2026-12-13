@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
   Copy,
   Download,
+  FileSpreadsheet,
   List,
   Plus,
   Trash2,
@@ -14,13 +17,12 @@ import {
   AlertTriangle,
   CheckCircle2,
   Layers,
-  UserCheck,
   Table2,
+  X,
 } from 'lucide-react';
 import type { Corrida, CorridaEnriquecida } from '../useLggState';
 import type { Discontinuidad } from '../../../types/taladro';
 import type { ValidationAlert } from '../../../types/validation';
-import { getFieldSpec, sanitizeTextTyping } from '../../../utils/numericCell';
 import { FullscreenModal } from '../../../components/ui/FullscreenModal';
 import BoreholeCoreColumn from './BoreholeCoreColumn';
 import RunPhotoCard from './RunPhotoCard';
@@ -38,6 +40,26 @@ import {
   isBlockingSeverity,
   type RunPhotoInfo,
 } from './interactiveHelpers';
+
+const RUN_CHECK_FIELDS: { key: keyof Corrida; label: string }[] = [
+  { key: 'de', label: 'Desde' },
+  { key: 'a', label: 'Hasta' },
+  { key: 'rec_m', label: 'Recuperado' },
+  { key: 'rqd_m', label: 'RQD' },
+  { key: 'lrf_m', label: 'LRF' },
+  { key: 'small_frag_m', label: 'Frag. <10 cm' },
+  { key: 'lito1', label: 'Lito 1' },
+  { key: 'resistencia', label: 'Resistencia' },
+  { key: 'tipo_est1', label: 'Tipo Est. 1' },
+  { key: 'frac_nat', label: 'Frac. Nat.' },
+  { key: 'abertura', label: 'Abertura' },
+  { key: 'rugosidad', label: 'Rugosidad' },
+  { key: 'jrc10', label: 'JRC10' },
+  { key: 'intemperismo', label: 'Intemperismo' },
+  { key: 'relleno1', label: 'Relleno 1' },
+  { key: 'espesor', label: 'Espesor' },
+  { key: 'agua_obs', label: 'Agua' },
+];
 
 interface LggInteractiveStationProps {
   corridas: CorridaEnriquecida[];
@@ -90,12 +112,45 @@ export default function LggInteractiveStation({
 }: LggInteractiveStationProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [tubeFullscreenOpen, setTubeFullscreenOpen] = useState(false);
+  const [switchTableModalOpen, setSwitchTableModalOpen] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const [dataMenuOpen, setDataMenuOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<'form' | 'tube'>('form');
   const [leftPaneWidth, setLeftPaneWidth] = useState(268);
   const [showAlertsPopover, setShowAlertsPopover] = useState(false);
   const [photosByKey, setPhotosByKey] = useState<Record<string, RunPhotoInfo>>({});
   const [highlightedDiscIdx, setHighlightedDiscIdx] = useState<number | null>(null);
   const isResizingRef = useRef(false);
+  const addMenuRef = useRef<HTMLDivElement>(null);
+  const dataMenuRef = useRef<HTMLDivElement>(null);
+  const alertsMenuRef = useRef<HTMLDivElement>(null);
+
+  // Cerrar menús y modal de Vista Tabla con clic afuera o Escape
+  useEffect(() => {
+    const onPointerDown = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (addMenuRef.current && !addMenuRef.current.contains(target)) setAddMenuOpen(false);
+      if (dataMenuRef.current && !dataMenuRef.current.contains(target)) setDataMenuOpen(false);
+      if (alertsMenuRef.current && !alertsMenuRef.current.contains(target)) setShowAlertsPopover(false);
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setAddMenuOpen(false);
+        setDataMenuOpen(false);
+        setShowAlertsPopover(false);
+        setSwitchTableModalOpen(false);
+        setDeleteModalOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onEsc);
+    };
+  }, []);
 
   const activeIndex = useMemo(() => {
     if (corridas.length === 0) return -1;
@@ -190,15 +245,20 @@ export default function LggInteractiveStation({
 
   const handleDeleteActive = useCallback(() => {
     if (activeIndex < 0) return;
-    const label = `Corrida #${activeIndex + 1}`;
-    if (!window.confirm(`¿Eliminar ${label} (${activeCorrida?.de ?? '—'} – ${activeCorrida?.a ?? '—'} m)?`)) {
-      return;
-    }
+    setAddMenuOpen(false);
+    setDataMenuOpen(false);
+    setShowAlertsPopover(false);
+    setDeleteModalOpen(true);
+  }, [activeIndex]);
+
+  const confirmDeleteActive = useCallback(() => {
+    if (activeIndex < 0) return;
     const nextTarget = Math.max(0, activeIndex - 1);
     onDeleteCorrida(activeIndex);
     onSelectRow(nextTarget);
+    setDeleteModalOpen(false);
     setShowAlertsPopover(false);
-  }, [activeIndex, activeCorrida, onDeleteCorrida, onSelectRow]);
+  }, [activeIndex, onDeleteCorrida, onSelectRow]);
 
   // Atajos de teclado seguros (no interfieren cuando el usuario escribe)
   useEffect(() => {
@@ -232,6 +292,18 @@ export default function LggInteractiveStation({
   );
   const blockingCount = runAlerts.filter((a) => isBlockingSeverity(a.type)).length;
   const warningCount = runAlerts.length - blockingCount;
+  const emptyFields = useMemo(() => {
+    if (!activeCorrida) return [];
+    const alertedFields = new Set(
+      runAlerts.map((al) => extractLggAlertFieldName(al)).filter(Boolean) as string[]
+    );
+    return RUN_CHECK_FIELDS.filter((f) => {
+      if (alertedFields.has(f.key)) return false;
+      const raw = activeCorrida[f.key];
+      return raw === '' || raw === null || raw === undefined || String(raw).trim() === '';
+    });
+  }, [activeCorrida, runAlerts]);
+  const hasObservations = blockingCount > 0 || warningCount > 0 || emptyFields.length > 0;
 
   const structuralMatches = useMemo(
     () => getRunStructuralMatches(activeCorrida, discontinuidades),
@@ -239,8 +311,16 @@ export default function LggInteractiveStation({
   );
 
   const runPhotoKey = getRunPhotoKey(activeCorrida, activeIndex);
-  const geoSpec = useMemo(() => getFieldSpec('lgg', 'geologo'), []);
   const runLabel = activeIndex >= 0 ? `Corrida #${activeIndex + 1}` : 'Sin corrida';
+  const geologoSuggestions = useMemo(() => {
+    const set = new Set<string>();
+    if (activeTaladroGeologo && activeTaladroGeologo.trim()) set.add(activeTaladroGeologo.trim().toUpperCase());
+    rawCorridas.forEach((c) => {
+      const g = String(c.geologo || '').trim().toUpperCase();
+      if (g && g !== '-1') set.add(g);
+    });
+    return Array.from(set);
+  }, [rawCorridas, activeTaladroGeologo]);
 
   const handlePhotoUpdated = (key: string, info: RunPhotoInfo | null) => {
     setPhotosByKey((prev) => {
@@ -308,59 +388,66 @@ export default function LggInteractiveStation({
     );
   }
 
-  const perRunGeologo = String(activeCorrida.geologo ?? '').trim();
-
   return (
     <div className="flex-1 flex flex-col min-h-0 gap-2.5 overflow-hidden">
-      {/* Barra superior de navegación y acciones de corrida */}
-      <div className="shrink-0 glass-panel rounded-xl border border-navy-800/90 bg-navy-900/70 px-3 py-2 flex flex-wrap items-center justify-between gap-2.5 shadow-sm">
-        {/* Navegación: Lista separada del grupo secuencial Primera / Anterior / Posición / Siguiente / Última */}
-        <div className="flex flex-wrap items-center gap-2.5">
+      {/* Barra superior de navegación, estado y acciones de corrida (z-40 + chrome-dark consistente con Topbar de Mapeo) */}
+      <header
+        aria-label="Controles de corrida"
+        className="relative z-40 shrink-0 glass-panel chrome-dark rounded-2xl border border-navy-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-md"
+      >
+        {/* Bloque 1: Corridas + Indicador protagonista de corrida activa + Alerta condicional */}
+        <div className="flex flex-wrap items-center gap-2.5" role="group" aria-label="Navegación de corridas">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-navy-700 bg-navy-950/80 hover:border-cyan-500/50 text-xs font-bold text-slate-200 transition-colors cursor-pointer"
-            title="Ver lista completa de corridas"
+            className="lgg-btn-cyan inline-flex items-center gap-2 h-9 px-2.5 rounded-lg border text-xs font-black transition-colors cursor-pointer shrink-0"
+            title="Abrir lista completa de corridas"
           >
-            <List size={14} className="text-cyan-400" />
-            <span>Lista ({corridas.length})</span>
+            <List size={15} className="shrink-0" />
+            <span>Corridas</span>
+            <span className="lgg-btn-tag px-1.5 py-0.5 rounded border text-xs font-mono font-black tabular-nums">
+              {corridas.length}
+            </span>
           </button>
-
-          <div className="h-5 w-px bg-navy-700/80 hidden sm:block" aria-hidden="true" />
 
           <div
             role="group"
-            aria-label="Navegación entre corridas"
-            className="inline-flex items-center h-8 rounded-lg border border-navy-700 bg-navy-950/85 overflow-hidden"
+            aria-label="Selector de corrida"
+            className="lgg-run-hero inline-flex items-center h-9 rounded-xl border overflow-hidden shadow-sm max-w-full"
           >
             <button
               type="button"
               onClick={() => onSelectRow(0)}
               disabled={activeIndex <= 0}
+              title="Primera corrida"
               aria-label="Primera corrida"
-              title="Ir a la primera corrida"
-              className="inline-flex items-center gap-1 h-full px-2.5 text-xs font-bold text-slate-300 hover:bg-navy-800 hover:text-cyan-400 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer border-r border-navy-800"
+              className="w-8 h-full inline-flex items-center justify-center text-slate-300 hover:bg-navy-800/75 hover:text-slate-100 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer border-r border-navy-800 shrink-0"
             >
-              <ChevronsLeft size={14} />
-              <span className="hidden xl:inline">Primera</span>
+              <ChevronsLeft size={15} />
             </button>
             <button
               type="button"
               onClick={() => onSelectRow(Math.max(0, activeIndex - 1))}
               disabled={activeIndex <= 0}
-              aria-label="Corrida anterior"
               title="Corrida anterior"
-              className="inline-flex items-center justify-center h-full px-2 text-slate-200 hover:bg-navy-800 hover:text-cyan-400 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+              aria-label="Corrida anterior"
+              className="w-8 h-full inline-flex items-center justify-center text-slate-200 hover:bg-navy-800/75 hover:text-slate-100 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer border-r border-navy-800 shrink-0"
             >
-              <ChevronLeft size={14} />
+              <ChevronLeft size={15} />
             </button>
 
-            <div className="h-full px-3 inline-flex items-center gap-2 bg-navy-900/75 border-x border-navy-800 text-xs tabular-nums whitespace-nowrap">
-              <span className="font-black text-slate-100">
-                {runLabel} / {corridas.length}
-              </span>
-              <span className="hidden sm:inline text-slate-400 font-semibold">
-                {activeCorrida.de ?? '—'}–{String(activeCorrida.a ?? '').trim() !== '' ? `${activeCorrida.a} m` : 'Pend.'}
+            <div className="w-[100px] sm:w-[296px] h-full px-3 inline-flex items-center justify-center sm:justify-between gap-2 tabular-nums whitespace-nowrap overflow-hidden shrink-0">
+              <div className="inline-flex items-baseline gap-1 shrink-0">
+                <span className="hidden md:inline text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                  Corrida
+                </span>
+                <strong className="text-sm sm:text-base font-black text-slate-100 leading-none">
+                  #{activeIndex + 1}
+                </strong>
+                <span className="text-xs font-bold text-slate-400">/{corridas.length}</span>
+              </div>
+              <span className="lgg-run-depth-tag hidden sm:inline-flex items-center px-2 py-0.5 rounded-md border font-mono text-xs font-bold shrink-0">
+                {activeCorrida.de ?? '—'}–{String(activeCorrida.a ?? '').trim() ? `${activeCorrida.a}m` : 'Pend.'}
               </span>
             </div>
 
@@ -368,186 +455,250 @@ export default function LggInteractiveStation({
               type="button"
               onClick={() => onSelectRow(Math.min(corridas.length - 1, activeIndex + 1))}
               disabled={activeIndex >= corridas.length - 1}
-              aria-label="Corrida siguiente"
               title="Corrida siguiente"
-              className="inline-flex items-center justify-center h-full px-2 text-slate-200 hover:bg-navy-800 hover:text-cyan-400 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer border-r border-navy-800"
+              aria-label="Corrida siguiente"
+              className="w-8 h-full inline-flex items-center justify-center text-slate-200 hover:bg-navy-800/75 hover:text-slate-100 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer border-l border-navy-800 shrink-0"
             >
-              <ChevronRight size={14} />
+              <ChevronRight size={15} />
             </button>
             <button
               type="button"
               onClick={() => onSelectRow(corridas.length - 1)}
-              disabled={activeIndex === corridas.length - 1}
+              disabled={activeIndex >= corridas.length - 1}
+              title="Última corrida"
               aria-label="Última corrida"
-              title="Ir a la última corrida"
-              className="inline-flex items-center gap-1 h-full px-2.5 text-xs font-bold text-slate-300 hover:bg-navy-800 hover:text-cyan-400 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+              className="w-8 h-full inline-flex items-center justify-center text-slate-300 hover:bg-navy-800/75 hover:text-slate-100 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer border-l border-navy-800 shrink-0"
             >
-              <span className="hidden xl:inline">Última</span>
-              <ChevronsRight size={14} />
+              <ChevronsRight size={15} />
             </button>
           </div>
+
+          {/* Indicador junto a Corrida: solo se muestra cuando hay errores, advertencias o vacíos */}
+          {hasObservations && (
+            <div ref={alertsMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setShowAlertsPopover((v) => !v)}
+                aria-expanded={showAlertsPopover}
+                className={`inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg border text-xs font-black transition-colors cursor-pointer ${
+                  blockingCount > 0
+                    ? 'lgg-btn-rose'
+                    : warningCount > 0
+                      ? 'lgg-btn-amber'
+                      : 'lgg-toggle-idle'
+                }`}
+                title="Ver alertas, advertencias o campos vacíos de esta corrida"
+              >
+                {blockingCount > 0 ? (
+                  <AlertOctagon size={14} />
+                ) : (
+                  <AlertTriangle size={14} />
+                )}
+                <span>
+                  {blockingCount > 0
+                    ? `${blockingCount} alerta(s)`
+                    : warningCount > 0
+                      ? `${warningCount} adv.`
+                      : `${emptyFields.length} vacío(s)`}
+                </span>
+              </button>
+
+              {showAlertsPopover && (
+                <div className="lgg-popover-in lgg-dropdown-surface absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-80 max-w-[90vw] z-50 rounded-xl border p-3 space-y-2">
+                  <p className="text-xs font-black text-slate-200 border-b border-navy-800 pb-1.5">
+                    Observaciones en {runLabel}
+                  </p>
+                  <div className="max-h-60 overflow-y-auto space-y-1.5">
+                    {runAlerts.map((al, i) => {
+                      const fName = extractLggAlertFieldName(al);
+                      const blocking = isBlockingSeverity(al.type);
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => focusStationField(fName)}
+                          className={`w-full text-left p-2 rounded-lg border text-xs cursor-pointer transition-colors ${
+                            blocking
+                              ? 'border-rose-500/40 bg-rose-500/15 text-rose-400 hover:bg-rose-500/20'
+                              : 'border-amber-500/40 bg-amber-500/15 text-amber-400 hover:bg-amber-500/20'
+                          }`}
+                        >
+                          <span className="font-bold uppercase mr-1">{fName || 'Campo'}:</span>
+                          <span>{al.message}</span>
+                        </button>
+                      );
+                    })}
+
+                    {emptyFields.length > 0 && (
+                      <div className="pt-1 space-y-1">
+                        <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400 block">
+                          Campos vacíos ({emptyFields.length})
+                        </span>
+                        <div className="flex flex-wrap gap-1">
+                          {emptyFields.map((f) => (
+                            <button
+                              key={f.key}
+                              type="button"
+                              onClick={() => focusStationField(f.key)}
+                              className="lgg-toggle-idle px-2 py-1 rounded-md border text-xs font-bold cursor-pointer hover:border-amber-500/60"
+                            >
+                              {f.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Estado QA/QC de la corrida activa + campo Geólogo independiente */}
+        {/* Bloque 2: Botones tintados estilo Mapeo (Siguiente corrida + Eliminar + Datos + Vista Tabla) */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1.5 h-8 rounded-lg border border-navy-700 bg-navy-950/80 px-2.5 focus-within:border-cyan-500/60 transition-colors">
-            <UserCheck size={13} className="text-cyan-400 shrink-0" />
-            <label htmlFor="lgg-station-field-geologo" className="text-xs font-bold text-slate-400">
-              Geólogo:
-            </label>
-            <input
-              id="lgg-station-field-geologo"
-              type="text"
-              value={perRunGeologo}
-              onChange={(e) => {
-                const res = sanitizeTextTyping(e.target.value, geoSpec);
-                if (res.accepted) onCellChange(activeIndex, 'geologo', res.value);
-              }}
-              placeholder={activeTaladroGeologo || 'Iniciales...'}
-              maxLength={25}
-              className="w-24 bg-transparent text-xs font-black text-slate-100 placeholder-slate-500 focus:outline-none uppercase"
-            />
-          </div>
-
-          <div className="relative">
+          {/* Split button: Siguiente corrida + flecha unida para crear corrida duplicada */}
+          <div ref={addMenuRef} className="relative inline-flex items-stretch h-9 rounded-lg">
             <button
               type="button"
-              onClick={() => setShowAlertsPopover((v) => !v)}
-              className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
-                blockingCount > 0
-                  ? 'border-red-500/50 bg-red-500/15 text-red-400'
-                  : warningCount > 0
-                    ? 'border-amber-500/50 bg-amber-500/15 text-amber-400'
-                    : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400'
-              }`}
+              onClick={handleAddAndFocus}
+              className="lgg-btn-emerald inline-flex items-center gap-1.5 px-3 rounded-l-lg border border-r-0 text-xs font-black transition-colors cursor-pointer"
+              title="Agregar nueva corrida continua al final (F2)"
             >
-              {blockingCount > 0 ? (
-                <AlertOctagon size={13} />
-              ) : warningCount > 0 ? (
-                <AlertTriangle size={13} />
-              ) : (
-                <CheckCircle2 size={13} />
-              )}
-              <span>
-                {blockingCount > 0
-                  ? `${blockingCount} alerta(s)`
-                  : warningCount > 0
-                    ? `${warningCount} adv.`
-                    : 'Corrida válida'}
-              </span>
+              <Plus size={14} />
+              <span>Siguiente corrida</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDataMenuOpen(false);
+                setAddMenuOpen((v) => !v);
+              }}
+              aria-expanded={addMenuOpen}
+              aria-haspopup="menu"
+              aria-label="Opciones de nueva corrida"
+              title="Más opciones de creación"
+              className="lgg-btn-emerald inline-flex items-center justify-center px-2 rounded-r-lg border transition-colors cursor-pointer"
+            >
+              <ChevronDown size={14} />
             </button>
 
-            {showAlertsPopover && runAlerts.length > 0 && (
-              <div className="lgg-popover-in absolute right-0 mt-1.5 w-80 max-w-[90vw] z-40 rounded-xl border border-navy-700 bg-navy-950 p-3 shadow-2xl space-y-1.5">
-                <p className="text-xs font-black text-slate-200 border-b border-navy-800 pb-1">
-                  Observaciones en {runLabel}
-                </p>
-                <div className="max-h-56 overflow-y-auto space-y-1">
-                  {runAlerts.map((al, i) => {
-                    const fName = extractLggAlertFieldName(al);
-                    const blocking = isBlockingSeverity(al.type);
-                    return (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => focusStationField(fName)}
-                        className={`w-full text-left p-2 rounded-lg border text-xs cursor-pointer transition-colors ${
-                          blocking
-                            ? 'border-red-500/35 bg-red-500/10 text-red-400 hover:bg-red-500/20'
-                            : 'border-amber-500/35 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20'
-                        }`}
-                      >
-                        <span className="font-bold uppercase mr-1">{fName || 'Campo'}:</span>
-                        <span>{al.message}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+            {addMenuOpen && (
+              <div
+                role="menu"
+                className="lgg-popover-in lgg-dropdown-surface absolute right-0 top-full mt-1.5 w-60 z-50 rounded-xl border p-1.5 space-y-1"
+              >
+                <span className="px-2.5 pt-1 pb-0.5 block text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                  Opciones de creación
+                </span>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setAddMenuOpen(false);
+                    handleCloneAndFocus();
+                  }}
+                  className="lgg-menu-item w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left text-xs font-bold text-slate-100 transition-colors cursor-pointer"
+                >
+                  <Copy size={14} className="text-emerald-400 shrink-0" />
+                  <span>Crear corrida duplicada</span>
+                </button>
               </div>
             )}
           </div>
-        </div>
 
-        {/* Acciones de creación / edición / Excel / cambio de vista */}
-        <div className="flex flex-wrap items-center gap-2">
+          {/* Eliminar corrida actual: rojo fucsia tintado, abre modal propio */}
           <button
             type="button"
-            onClick={handleAddAndFocus}
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
-            title="Agregar nueva corrida continua al final (F2)"
+            onClick={handleDeleteActive}
+            aria-label="Eliminar corrida"
+            title="Eliminar la corrida actual"
+            className="lgg-btn-rose inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-black transition-colors cursor-pointer"
           >
-            <Plus size={14} />
-            <span>+ Siguiente Corrida</span>
+            <Trash2 size={14} />
+            <span>Eliminar</span>
           </button>
 
-          <div className="inline-flex items-center h-8 rounded-lg border border-navy-700 bg-navy-950/80 overflow-hidden">
+          {/* Menú Datos: Importar o Exportar Excel */}
+          <div ref={dataMenuRef} className="relative">
             <button
               type="button"
-              onClick={handleCloneAndFocus}
-              className="inline-flex items-center gap-1 h-full px-2.5 text-cyan-400 hover:bg-cyan-500/15 text-xs font-bold transition-colors cursor-pointer border-r border-navy-800"
-              title="Clonar valores base después de esta corrida"
+              onClick={() => {
+                setAddMenuOpen(false);
+                setDataMenuOpen((v) => !v);
+              }}
+              aria-expanded={dataMenuOpen}
+              aria-haspopup="menu"
+              className="lgg-toggle-idle inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-bold transition-colors cursor-pointer"
+              title="Importar o exportar registros Excel"
             >
-              <Copy size={13} />
-              <span className="hidden xl:inline">Clonar</span>
+              <FileSpreadsheet size={14} className="text-emerald-400" />
+              <span>Datos</span>
+              <ChevronDown size={13} />
             </button>
-            <button
-              type="button"
-              onClick={handleDeleteActive}
-              aria-label="Eliminar corrida actual"
-              className="inline-flex items-center justify-center h-full px-2.5 text-red-400 hover:bg-red-500/15 text-xs font-bold transition-colors cursor-pointer"
-              title="Eliminar corrida actual"
-            >
-              <Trash2 size={13} />
-            </button>
-          </div>
 
-          <div className="inline-flex items-center h-8 rounded-lg border border-navy-700 bg-navy-950/80 overflow-hidden">
-            <button
-              type="button"
-              onClick={onImportClick}
-              aria-label="Importar Excel"
-              className="inline-flex items-center justify-center h-full px-2.5 text-emerald-400 hover:bg-emerald-500/15 text-xs font-bold transition-colors cursor-pointer border-r border-navy-800"
-              title="Importar Excel"
-            >
-              <Upload size={13} />
-            </button>
-            <button
-              type="button"
-              onClick={onExportClick}
-              aria-label="Exportar Excel"
-              className="inline-flex items-center justify-center h-full px-2.5 text-blue-400 hover:bg-blue-500/15 text-xs font-bold transition-colors cursor-pointer"
-              title="Exportar Excel"
-            >
-              <Download size={13} />
-            </button>
+            {dataMenuOpen && (
+              <div
+                role="menu"
+                className="lgg-popover-in lgg-dropdown-surface absolute right-0 top-full mt-1.5 w-56 z-50 rounded-xl border p-1.5 space-y-1"
+              >
+                <span className="px-2.5 pt-1 pb-0.5 block text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                  Excel de corridas
+                </span>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setDataMenuOpen(false);
+                    onImportClick();
+                  }}
+                  className="lgg-menu-item w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left text-xs font-bold text-slate-100 transition-colors cursor-pointer"
+                >
+                  <Upload size={14} className="text-emerald-400 shrink-0" />
+                  <span>Importar Excel</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setDataMenuOpen(false);
+                    onExportClick();
+                  }}
+                  className="lgg-menu-item w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left text-xs font-bold text-slate-100 transition-colors cursor-pointer"
+                >
+                  <Download size={14} className="text-sky-400 shrink-0" />
+                  <span>Exportar Excel</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {onSwitchToTable && (
             <>
-              <div className="h-5 w-px bg-navy-700/80 hidden sm:block" aria-hidden="true" />
+              <div className="h-6 w-px bg-navy-800 hidden sm:block" aria-hidden="true" />
               <button
                 type="button"
-                onClick={onSwitchToTable}
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-cyan-500/45 bg-cyan-500/12 hover:bg-cyan-500/20 text-cyan-400 text-xs font-bold cursor-pointer whitespace-nowrap transition-colors"
-                title="Cambiar a la vista en tabla y análisis QA/QC"
+                onClick={() => setSwitchTableModalOpen(true)}
+                className="lgg-btn-amber inline-flex items-center gap-2 h-9 px-3 rounded-lg border-2 text-xs font-black tracking-wide transition-all active:scale-95 cursor-pointer whitespace-nowrap"
+                title="Cambiar al modo tabla clásica y análisis QA/QC"
               >
-                <Table2 size={13} />
-                <span className="hidden sm:inline">Vista Tabla</span>
+                <Table2 size={14} />
+                <span>Vista Tabla</span>
               </button>
             </>
           )}
         </div>
-      </div>
+      </header>
 
       {/* Selector móvil (< lg) entre Formulario y Tubo/Foto */}
-      <div className="flex lg:hidden gap-2 shrink-0">
+      <div className="relative z-10 flex lg:hidden gap-2 shrink-0">
         <button
           type="button"
           onClick={() => setMobilePane('form')}
           className={`flex-1 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${
             mobilePane === 'form'
-              ? 'bg-cyan-600 text-white border-cyan-500'
-              : 'bg-navy-900 border-navy-700 text-slate-300'
+              ? 'bg-[#0284c7] text-white border-[#38bdf8]'
+              : 'lgg-toggle-idle'
           }`}
         >
           Formulario de Corrida
@@ -557,16 +708,16 @@ export default function LggInteractiveStation({
           onClick={() => setMobilePane('tube')}
           className={`flex-1 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${
             mobilePane === 'tube'
-              ? 'bg-cyan-600 text-white border-cyan-500'
-              : 'bg-navy-900 border-navy-700 text-slate-300'
+              ? 'bg-[#0284c7] text-white border-[#38bdf8]'
+              : 'lgg-toggle-idle'
           }`}
         >
           Tubo ({corridas.length}) y Foto
         </button>
       </div>
 
-      {/* Split-Pane Principal */}
-      <div className="flex-1 flex min-h-0 gap-2 lg:gap-0 overflow-hidden">
+      {/* Split-Pane Principal (z-0 explícito debajo del header z-40) */}
+      <div className="relative z-0 flex-1 flex min-h-0 gap-2 lg:gap-0 overflow-hidden">
         {/* Columna Izquierda: Tubo Testigo + Estructuras del tramo + Foto de Caja */}
         <div
           style={{ '--lgg-left-pane': `${leftPaneWidth}px` } as CSSProperties}
@@ -646,7 +797,7 @@ export default function LggInteractiveStation({
             mobilePane === 'form' ? 'flex-1' : 'hidden lg:block lg:flex-1'
           } min-w-0 overflow-y-auto pl-0 lg:pl-1 pr-1 pb-1`}
         >
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 items-stretch">
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5 items-stretch">
             <RunMetricSection
               corrida={activeCorrida}
               prevCorrida={prevCorrida}
@@ -671,6 +822,8 @@ export default function LggInteractiveStation({
               corrida={activeCorrida}
               waterTableM={waterTableM}
               runAlerts={runAlerts}
+              geologoSuggestions={geologoSuggestions}
+              defaultGeologo={activeTaladroGeologo}
               onChangeField={(field, val) => onCellChange(activeIndex, field, val)}
             />
           </div>
@@ -771,6 +924,141 @@ export default function LggInteractiveStation({
           </div>
         </div>
       </FullscreenModal>
+
+      {deleteModalOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lgg-delete-run-title"
+            className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+            onClick={() => setDeleteModalOpen(false)}
+          >
+            <div
+              className="lgg-modal-in lgg-dropdown-surface w-full max-w-md rounded-2xl border p-5 space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 shrink-0">
+                    <Trash2 size={20} />
+                  </span>
+                  <div>
+                    <h3 id="lgg-delete-run-title" className="text-sm font-black text-slate-100">
+                      ¿Eliminar {runLabel}?
+                    </h3>
+                    <p className="text-xs text-slate-400 font-mono mt-0.5">
+                      Tramo {activeCorrida.de ?? '—'}–{String(activeCorrida.a ?? '').trim() ? `${activeCorrida.a} m` : 'Pend.'}
+                      {activeCorrida.lito1 ? ` · ${activeCorrida.lito1}` : ''}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDeleteModalOpen(false)}
+                  aria-label="Cerrar confirmación de eliminación"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-navy-800/70 transition-colors cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 flex items-start gap-2.5 text-xs text-rose-400">
+                <AlertOctagon size={16} className="shrink-0 mt-0.5" />
+                <p className="font-semibold leading-relaxed">
+                  Se quitará esta corrida del registro en edición. Podrás revertirlo con &quot;Descartar Cambios&quot; antes de guardar en la base de datos.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setDeleteModalOpen(false)}
+                  className="lgg-toggle-idle h-9 px-4 rounded-lg border text-xs font-bold transition-colors cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmDeleteActive}
+                  className="lgg-btn-rose inline-flex items-center gap-1.5 h-9 px-4 rounded-lg border text-xs font-black transition-colors cursor-pointer"
+                >
+                  <Trash2 size={14} />
+                  <span>Sí, eliminar corrida</span>
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {switchTableModalOpen &&
+        onSwitchToTable &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lgg-switch-table-title"
+            className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+            onClick={() => setSwitchTableModalOpen(false)}
+          >
+            <div
+              className="lgg-modal-in w-full max-w-md rounded-2xl border border-navy-800 bg-navy-950 p-5 shadow-2xl space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-400 shrink-0">
+                    <Table2 size={20} />
+                  </span>
+                  <div>
+                    <h3 id="lgg-switch-table-title" className="text-sm font-black text-slate-100">
+                      ¿Cambiar a Vista Tabla?
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-0.5">Modo hoja de cálculo y Análisis QA/QC</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSwitchTableModalOpen(false)}
+                  aria-label="Cerrar confirmación"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-navy-800/70 transition-colors cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 flex items-start gap-2.5 text-xs text-emerald-400">
+                <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
+                <p className="font-semibold leading-relaxed">
+                  Todos los cambios realizados en las corridas y sus propiedades se mantendrán intactos; no perderás ninguna edición al cambiar de vista.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setSwitchTableModalOpen(false)}
+                  className="lgg-toggle-idle h-9 px-4 rounded-lg border text-xs font-bold transition-colors cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSwitchTableModalOpen(false);
+                    onSwitchToTable();
+                  }}
+                  className="lgg-btn-amber inline-flex items-center gap-1.5 h-9 px-4 rounded-lg border-2 text-xs font-black transition-colors cursor-pointer"
+                >
+                  <Table2 size={14} />
+                  <span>Sí, cambiar a Vista Tabla</span>
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

@@ -138,17 +138,17 @@ export default function PolicyNumericField({
       ? 'border-amber-500/80 ring-1 ring-amber-500/25'
       : isNoData
         ? 'border-slate-500/70'
-        : 'border-navy-700 focus-within:border-cyan-500 focus-within:ring-1 focus-within:ring-cyan-500/30';
+        : 'border-navy-800 focus-within:border-cyan-500 focus-within:ring-1 focus-within:ring-cyan-500/30';
 
   return (
     <div className="flex flex-col gap-1 min-w-0">
       <div className="flex items-center justify-between gap-1.5 min-w-0">
         <label
           htmlFor={id}
-          className="text-xs font-bold text-slate-300 uppercase tracking-wide truncate"
+          className="text-xs font-bold text-slate-400 uppercase tracking-wider truncate"
         >
           {label}
-          {unit && <span className="ml-1 font-semibold text-slate-400 normal-case">({unit})</span>}
+          {unit && <span className="ml-1 font-semibold text-slate-500 normal-case">({unit})</span>}
         </label>
         {spec?.allow_minus_one && !readOnly && (
           <button
@@ -159,7 +159,7 @@ export default function PolicyNumericField({
             className={`shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-bold border transition-colors cursor-pointer ${
               isNoData
                 ? 'bg-[#475569] text-white border-[#334155]'
-                : 'bg-navy-900/70 text-slate-400 border-navy-700 hover:border-slate-500 hover:text-slate-200'
+                : 'lgg-toggle-idle hover:border-slate-500'
             }`}
           >
             <Ban size={11} />
@@ -169,7 +169,7 @@ export default function PolicyNumericField({
       </div>
 
       <div
-        className={`flex items-stretch rounded-lg border bg-navy-950/75 overflow-hidden transition-colors ${borderTone}`}
+        className={`lgg-input-surface flex items-stretch rounded-lg border overflow-hidden transition-colors ${borderTone}`}
       >
         {showStepper && !readOnly && (
           <button
@@ -207,7 +207,7 @@ export default function PolicyNumericField({
           aria-invalid={blockingAlerts.length > 0 || Boolean(typingHint)}
           aria-describedby={typingHint || primaryAlert ? `${id}-msg` : undefined}
           placeholder={isNoData ? '-1' : 'Vacío'}
-          className={`w-full min-w-0 bg-transparent px-2.5 ${
+          className={`w-full min-w-0 bg-transparent px-2.5 font-mono ${
             compact ? 'py-1.5 text-sm' : 'py-2 text-sm'
           } font-bold tabular-nums text-slate-100 placeholder-slate-500 focus:outline-none ${
             showStepper ? 'text-center' : 'text-left'

@@ -12,14 +12,231 @@
   to { opacity: 1; transform: none; }
 }
 @keyframes lgg-popover-in {
-  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes lgg-modal-in {
+  from { opacity: 0; transform: scale(0.96) translateY(6px); }
   to { opacity: 1; transform: none; }
 }
 
 .lgg-fade-up { animation: lgg-fade-up 0.28s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .lgg-sel-ring { animation: lgg-sel-pulse 1.8s ease-in-out infinite; }
 .lgg-zoom-in { animation: lgg-zoom-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both; transform-origin: top center; }
-.lgg-popover-in { animation: lgg-popover-in 0.18s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.lgg-popover-in { animation: lgg-popover-in 0.16s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.lgg-modal-in { animation: lgg-modal-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* Superficies semánticas: diferencian inputs editables, sub-bloques y botones en modo claro y oscuro */
+.lgg-input-surface {
+  background-color: rgba(8, 18, 35, 0.88);
+  border-color: rgba(51, 65, 85, 0.9);
+}
+.lgg-input-surface:focus-within {
+  background-color: rgba(5, 12, 26, 0.96);
+}
+.light .lgg-input-surface,
+.light select.lgg-input-surface,
+.light input.lgg-input-surface {
+  background-color: #e4eaf1;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+.light .lgg-input-surface:focus-within,
+.light select.lgg-input-surface:focus,
+.light input.lgg-input-surface:focus {
+  background-color: #ffffff;
+}
+.light select.lgg-transparent-select {
+  background-color: transparent;
+}
+
+.lgg-subblock-surface {
+  background-color: rgba(14, 27, 48, 0.54);
+  border-color: rgba(30, 58, 95, 0.7);
+}
+.light .lgg-subblock-surface {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.lgg-toggle-idle {
+  background-color: #0f1d33;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+.lgg-toggle-idle:hover {
+  background-color: #162a47;
+}
+.light .lgg-toggle-idle {
+  background-color: #e2e8f0;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+.light .lgg-toggle-idle:hover {
+  background-color: #cbd5e1;
+}
+
+.lgg-nav-shell {
+  background-color: #091221;
+  border-color: #334155;
+}
+.light .lgg-nav-shell {
+  background-color: #eef2f6;
+  border-color: #94a3b8;
+}
+
+.lgg-menu-item {
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.lgg-menu-item:hover,
+.lgg-menu-item:focus-visible {
+  background-color: rgba(56, 189, 248, 0.22);
+  color: #ffffff;
+}
+.light .lgg-menu-item:hover,
+.light .lgg-menu-item:focus-visible {
+  background-color: #dbeafe;
+  color: #0f172a;
+}
+
+/* Popovers y menús desplegables con superficie nítida y hover perceptible en ambos modos */
+.lgg-dropdown-surface {
+  background-color: #0b1629;
+  border-color: #475569;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(56, 189, 248, 0.16);
+}
+.light .lgg-dropdown-surface {
+  background-color: #ffffff;
+  border-color: #94a3b8;
+  box-shadow: 0 18px 36px -4px rgba(15, 23, 42, 0.24), 0 0 0 1px rgba(15, 23, 42, 0.08);
+}
+
+/* Indicador protagonista de corrida activa: neutro para no confundirse con botones */
+.lgg-run-hero {
+  background-color: #0b1629;
+  border-color: #334155;
+}
+.light .lgg-run-hero {
+  background-color: #e2e8f0;
+  border-color: #94a3b8;
+}
+.lgg-run-depth-tag {
+  background-color: #13233d;
+  border-color: #3b4f6b;
+  color: #f1f5f9;
+}
+.light .lgg-run-depth-tag {
+  background-color: #ffffff;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+/* Botones del topbar calcados del Topbar de Mapeo:
+   - Oscuro (.dark / base): tinte sutil 10% sobre fondo oscuro chrome-dark + texto brillante 400
+   - Claro (.light): pastel definido de Mapeo + texto oscuro de alto contraste */
+.lgg-btn-cyan {
+  background-color: rgba(14, 165, 233, 0.10);
+  border-color: rgba(14, 165, 233, 0.42);
+  color: #38bdf8;
+  box-shadow: 0 0 12px rgba(14, 165, 233, 0.12);
+}
+.lgg-btn-cyan:hover {
+  background-color: rgba(14, 165, 233, 0.20);
+  border-color: #38bdf8;
+}
+.lgg-btn-cyan .lgg-btn-tag {
+  background-color: rgba(14, 165, 233, 0.18);
+  border-color: rgba(56, 189, 248, 0.35);
+  color: #7dd3fc;
+}
+.light .lgg-btn-cyan {
+  background-color: #bae6fd;
+  border-color: #0284c7;
+  color: #082f49;
+  box-shadow: none;
+}
+.light .lgg-btn-cyan:hover {
+  background-color: #7dd3fc;
+  border-color: #0369a1;
+}
+.light .lgg-btn-cyan .lgg-btn-tag {
+  background-color: #7dd3fc;
+  border-color: #0284c7;
+  color: #082f49;
+}
+
+.lgg-btn-emerald {
+  background-color: rgba(16, 185, 129, 0.10);
+  border-color: rgba(16, 185, 129, 0.42);
+  color: #34d399;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.12);
+}
+.lgg-btn-emerald:hover {
+  background-color: rgba(16, 185, 129, 0.20);
+  border-color: #34d399;
+}
+.light .lgg-btn-emerald {
+  background-color: #a7f3d0;
+  border-color: #059669;
+  color: #022c22;
+  box-shadow: none;
+}
+.light .lgg-btn-emerald:hover {
+  background-color: #6ee7b7;
+  border-color: #047857;
+}
+
+.lgg-btn-rose {
+  background-color: rgba(244, 63, 94, 0.10);
+  border-color: rgba(244, 63, 94, 0.42);
+  color: #fb7185;
+  box-shadow: 0 0 12px rgba(244, 63, 94, 0.14);
+}
+.lgg-btn-rose:hover {
+  background-color: rgba(244, 63, 94, 0.20);
+  border-color: #fb7185;
+}
+.light .lgg-btn-rose {
+  background-color: #fecdd3;
+  border-color: #e11d48;
+  color: #4c0519;
+  box-shadow: none;
+}
+.light .lgg-btn-rose:hover {
+  background-color: #fda4af;
+  border-color: #be123c;
+}
+
+.lgg-btn-amber {
+  background-color: rgba(245, 158, 11, 0.10);
+  border-color: rgba(245, 158, 11, 0.42);
+  color: #fbbf24;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.14);
+}
+.lgg-btn-amber:hover {
+  background-color: rgba(245, 158, 11, 0.20);
+  border-color: #fbbf24;
+}
+.lgg-btn-amber .lgg-btn-tag {
+  background-color: rgba(245, 158, 11, 0.18);
+  border-color: rgba(251, 191, 36, 0.35);
+  color: #fde68a;
+}
+.light .lgg-btn-amber {
+  background-color: #fde68a;
+  border-color: #d97706;
+  color: #451a03;
+  box-shadow: none;
+}
+.light .lgg-btn-amber:hover {
+  background-color: #fcd34d;
+  border-color: #b45309;
+}
+.light .lgg-btn-amber .lgg-btn-tag {
+  background-color: #fcd34d;
+  border-color: #d97706;
+  color: #451a03;
+}
 
 /* Drawer lateral (entrada y salida suaves sin re-layout) */
 .lgg-drawer-backdrop {
@@ -52,6 +269,6 @@
 .lgg-seg-hit:hover, .lgg-seg-hit:focus-visible { fill: rgba(6, 182, 212, 0.2); outline: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .lgg-fade-up, .lgg-sel-ring, .lgg-zoom-in, .lgg-popover-in { animation: none; }
+  .lgg-fade-up, .lgg-sel-ring, .lgg-zoom-in, .lgg-popover-in, .lgg-modal-in { animation: none; }
   .lgg-band, .lgg-seg-hit, .lgg-drawer-backdrop, .lgg-drawer-panel { transition: none !important; }
 }

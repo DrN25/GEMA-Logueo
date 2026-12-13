@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Home } from 'lucide-react';
+import { ChevronRight, Home } from 'lucide-react';
 import type { CorridaEnriquecida } from '../useLggState';
 import type { Discontinuidad } from '../../../types/taladro';
 import type { ValidationAlert } from '../../../types/validation';
@@ -19,6 +19,11 @@ export interface RunPlotBounds {
   isDraft: boolean;
 }
 
+export interface RunZoomWindow {
+  center: number;
+  span: number;
+}
+
 /** Calcula los límites visuales de una corrida, asignando un tramo provisional de 1.5 m a corridas nuevas sin `hasta`. */
 export function resolveRunPlotBounds(c: CorridaEnriquecida | undefined): RunPlotBounds | null {
   if (!c) return null;
@@ -34,6 +39,24 @@ export function resolveRunPlotBounds(c: CorridaEnriquecida | undefined): RunPlot
     return { de, a: aNum, isDraft: false };
   }
   return { de, a: Math.round((de + 1.5) * 10) / 10, isDraft: true };
+}
+
+/** Ventana de cámara centrada para el zoom de corrida sin alterar la selección al hacer scroll. */
+export function computeRunZoomWindow(bounds: RunPlotBounds | null, totalDepth: number): RunZoomWindow {
+  const safeTotal = Math.max(1.5, totalDepth);
+  const runLen = bounds ? Math.max(0.2, bounds.a - bounds.de) : 1.5;
+  const span = Math.max(1.4, Math.min(safeTotal, Math.min(4.5, Math.max(runLen * 1.8, 1.8))));
+  const rawCenter = bounds ? (bounds.de + bounds.a) / 2 : span / 2;
+  const half = span / 2;
+  const center = Math.max(half, Math.min(Math.max(half, safeTotal - half), rawCenter));
+  return { center, span };
+}
+
+/** Evita que separadores repetidos cada ~1px oscurezcan toda la columna litológica en vista Todo. */
+export function shouldDrawRunDivider(idx: number, bh: number, pxSinceLast: number): boolean {
+  if (idx <= 0) return false;
+  if (bh >= 5) return true;
+  return pxSinceLast >= 5;
 }
 
 interface BoreholeCoreColumnProps {
@@ -55,19 +78,38 @@ interface BoreholeCoreColumnProps {
   onOpenFullscreen?: () => void;
 }
 
+interface TooltipStructSummary {
+  tipo: string;
+  dip: number | null;
+  color: string;
+}
+
 interface TooltipAnchor {
   corrida: CorridaEnriquecida;
   runIndex: number;
-  structCount: number;
+  runStructs: TooltipStructSummary[];
   blocking: number;
   warnings: number;
   x: number;
   y: number;
 }
 
-/** Tramo (m) que agrupa el zoom intermedio: una corrida mide <= 1.6 m, así que ~10 m diferencia bien incluso corridas cortas. */
+interface StructureTooltipAnchor {
+  discIndex: number;
+  parentRunIdx: number;
+  depth: number;
+  tipo: string;
+  label: string;
+  color: string;
+  dipVal: number | null;
+  azimuthVal: number | null;
+  x: number;
+  y: number;
+}
+
+/** Tramo (m) que agrupa el primer zoom: una corrida mide <= 1.6 m, así que ~10 m diferencia bien incluso corridas cortas. */
 const SEGMENT_M = 10;
-/** Por encima de este rango visible (m) las líneas de estructuras se ocultan para no saturar el tubo. */
+/** Por encima de este rango visible (m) los planos de estructuras se resumen como ticks laterales. */
 const STRUCT_DETAIL_MAX_SPAN_M = 30;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -91,6 +133,171 @@ function getContrastInk(hexBg: string): string {
   return lum > 0.56 ? '#0f172a' : '#ffffff';
 }
 
+interface MetricTone {
+  box: string;
+  text: string;
+  bar: string;
+  tag: string;
+}
+
+function getRecTone(pct: number, darkMode: boolean): { box: string; text: string; bar: string } {
+  if (!Number.isFinite(pct)) {
+    return {
+      box: darkMode ? 'bg-[#111c33] border-[#334155]' : 'bg-[#f1f5f9] border-[#cbd5e1]',
+      text: darkMode ? 'text-[#cbd5e1]' : 'text-[#334155]',
+      bar: 'bg-slate-500',
+    };
+  }
+  if (pct > 100) {
+    return {
+      box: darkMode ? 'bg-[#350d16] border-[#f43f5e]/55' : 'bg-[#fff1f2] border-[#e11d48]',
+      text: darkMode ? 'text-[#fb7185]' : 'text-[#be123c]',
+      bar: 'bg-rose-500',
+    };
+  }
+  if (pct >= 90) {
+    return {
+      box: darkMode ? 'bg-[#062c22] border-[#10b981]/50' : 'bg-[#ecfdf5] border-[#10b981]',
+      text: darkMode ? 'text-[#34d399]' : 'text-[#047857]',
+      bar: 'bg-emerald-500',
+    };
+  }
+  if (pct >= 75) {
+    return {
+      box: darkMode ? 'bg-[#082f49] border-[#06b6d4]/50' : 'bg-[#ecfeff] border-[#0891b2]',
+      text: darkMode ? 'text-[#22d3ee]' : 'text-[#0e7490]',
+      bar: 'bg-cyan-500',
+    };
+  }
+  if (pct >= 50) {
+    return {
+      box: darkMode ? 'bg-[#2c1f07] border-[#f59e0b]/50' : 'bg-[#fffbeb] border-[#d97706]',
+      text: darkMode ? 'text-[#fbbf24]' : 'text-[#b45309]',
+      bar: 'bg-amber-500',
+    };
+  }
+  return {
+    box: darkMode ? 'bg-[#311608] border-[#f97316]/50' : 'bg-[#fff7ed] border-[#ea580c]',
+    text: darkMode ? 'text-[#fb923c]' : 'text-[#c2410c]',
+    bar: 'bg-orange-500',
+  };
+}
+
+function getRqdTone(pct: number, darkMode: boolean): MetricTone {
+  if (!Number.isFinite(pct)) {
+    return {
+      box: darkMode ? 'bg-[#111c33] border-[#334155]' : 'bg-[#f1f5f9] border-[#cbd5e1]',
+      text: darkMode ? 'text-[#cbd5e1]' : 'text-[#334155]',
+      bar: 'bg-slate-500',
+      tag: 'S/D',
+    };
+  }
+  if (pct >= 90) {
+    return {
+      box: darkMode ? 'bg-[#062c22] border-[#10b981]/50' : 'bg-[#ecfdf5] border-[#10b981]',
+      text: darkMode ? 'text-[#34d399]' : 'text-[#047857]',
+      bar: 'bg-emerald-500',
+      tag: 'Excelente',
+    };
+  }
+  if (pct >= 75) {
+    return {
+      box: darkMode ? 'bg-[#082f49] border-[#06b6d4]/50' : 'bg-[#ecfeff] border-[#0891b2]',
+      text: darkMode ? 'text-[#22d3ee]' : 'text-[#0e7490]',
+      bar: 'bg-cyan-500',
+      tag: 'Buena',
+    };
+  }
+  if (pct >= 50) {
+    return {
+      box: darkMode ? 'bg-[#2c1f07] border-[#f59e0b]/50' : 'bg-[#fffbeb] border-[#d97706]',
+      text: darkMode ? 'text-[#fbbf24]' : 'text-[#b45309]',
+      bar: 'bg-amber-500',
+      tag: 'Regular',
+    };
+  }
+  if (pct >= 25) {
+    return {
+      box: darkMode ? 'bg-[#311608] border-[#f97316]/50' : 'bg-[#fff7ed] border-[#ea580c]',
+      text: darkMode ? 'text-[#fb923c]' : 'text-[#c2410c]',
+      bar: 'bg-orange-500',
+      tag: 'Mala',
+    };
+  }
+  return {
+    box: darkMode ? 'bg-[#350d16] border-[#f43f5e]/55' : 'bg-[#fff1f2] border-[#e11d48]',
+    text: darkMode ? 'text-[#fb7185]' : 'text-[#be123c]',
+    bar: 'bg-rose-500',
+    tag: 'Muy Mala',
+  };
+}
+
+function getRmrTone(score: number | 'ERR', rmrClass: string | undefined, darkMode: boolean): MetricTone {
+  if (score === 'ERR' || !Number.isFinite(score)) {
+    return {
+      box: darkMode ? 'bg-[#350d16] border-[#f43f5e]/55' : 'bg-[#fff1f2] border-[#e11d48]',
+      text: darkMode ? 'text-[#fb7185]' : 'text-[#be123c]',
+      bar: 'bg-rose-500',
+      tag: 'Error',
+    };
+  }
+  if (score >= 81) {
+    return {
+      box: darkMode ? 'bg-[#062c22] border-[#10b981]/50' : 'bg-[#ecfdf5] border-[#10b981]',
+      text: darkMode ? 'text-[#34d399]' : 'text-[#047857]',
+      bar: 'bg-emerald-500',
+      tag: rmrClass || 'Muy Buena',
+    };
+  }
+  if (score >= 61) {
+    return {
+      box: darkMode ? 'bg-[#082f49] border-[#06b6d4]/50' : 'bg-[#ecfeff] border-[#0891b2]',
+      text: darkMode ? 'text-[#22d3ee]' : 'text-[#0e7490]',
+      bar: 'bg-cyan-500',
+      tag: rmrClass || 'Buena',
+    };
+  }
+  if (score >= 41) {
+    return {
+      box: darkMode ? 'bg-[#2c1f07] border-[#f59e0b]/50' : 'bg-[#fffbeb] border-[#d97706]',
+      text: darkMode ? 'text-[#fbbf24]' : 'text-[#b45309]',
+      bar: 'bg-amber-500',
+      tag: rmrClass || 'Regular',
+    };
+  }
+  if (score >= 21) {
+    return {
+      box: darkMode ? 'bg-[#311608] border-[#f97316]/50' : 'bg-[#fff7ed] border-[#ea580c]',
+      text: darkMode ? 'text-[#fb923c]' : 'text-[#c2410c]',
+      bar: 'bg-orange-500',
+      tag: rmrClass || 'Mala',
+    };
+  }
+  return {
+    box: darkMode ? 'bg-[#350d16] border-[#f43f5e]/55' : 'bg-[#fff1f2] border-[#e11d48]',
+    text: darkMode ? 'text-[#fb7185]' : 'text-[#be123c]',
+    bar: 'bg-rose-500',
+    tag: rmrClass || 'Muy Mala',
+  };
+}
+
+function useFloatingPosition(x: number, y: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const pad = 12;
+    const gap = 14;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const px = x + gap + w <= window.innerWidth - pad ? x + gap : Math.max(pad, x - w - gap);
+    const py = Math.max(pad, Math.min(y - 24, window.innerHeight - h - pad));
+    el.style.left = `${px}px`;
+    el.style.top = `${py}px`;
+  }, [x, y]);
+  return ref;
+}
+
 function CoreBandTooltip({
   anchor,
   proyecto,
@@ -100,76 +307,241 @@ function CoreBandTooltip({
   proyecto?: string;
   darkMode: boolean;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const { corrida, runIndex, structCount, blocking, warnings, x, y } = anchor;
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const pad = 12;
-    const gap = 14;
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    const px = x + gap + w <= window.innerWidth - pad ? x + gap : Math.max(pad, x - w - gap);
-    const py = Math.max(pad, Math.min(y - 20, window.innerHeight - h - pad));
-    el.style.left = `${px}px`;
-    el.style.top = `${py}px`;
-  }, [anchor, x, y]);
+  const { corrida, runIndex, runStructs, blocking, warnings, x, y } = anchor;
+  const ref = useFloatingPosition(x, y);
 
   const litoStyle = resolveLithologyStyleEntry(corrida.lito1, proyecto);
   const aRaw: unknown = corrida.a;
-  const hasHasta =
-    aRaw !== '' && aRaw !== null && aRaw !== undefined && Number(aRaw) > Number(corrida.de);
-  const hastaLabel = hasHasta ? `${String(aRaw)} m` : 'Pend.';
+  const aNum = aRaw !== '' && aRaw !== null && aRaw !== undefined ? Number(aRaw) : NaN;
+  const deNum = Number(corrida.de);
+  const hasHasta = Number.isFinite(aNum) && Number.isFinite(deNum) && aNum > deNum;
+  const hastaLabel = hasHasta ? `${aNum} m` : 'Pend.';
+  const perfLen = hasHasta ? `${(aNum - deNum).toFixed(2)} m` : '—';
+
+  const recNum = parseFloat(String(corrida.rec_pct ?? ''));
+  const rqdNum = parseFloat(String(corrida.rqd_pct ?? ''));
+  const recTone = getRecTone(recNum, darkMode);
+  const rqdTone = getRqdTone(rqdNum, darkMode);
+  const rmrTone = getRmrTone(corrida.rmr89Score, corrida.rmr89Class, darkMode);
+  const recMeterVal = String(corrida.rec_m ?? '').trim() !== '' ? `${corrida.rec_m} m` : '—';
+
+  const statusBadge =
+    blocking > 0
+      ? darkMode
+        ? 'bg-[#350d16] text-[#fb7185] border-[#f43f5e]/50'
+        : 'bg-[#fff1f2] text-[#be123c] border-[#e11d48]'
+      : warnings > 0
+        ? darkMode
+          ? 'bg-[#2c1f07] text-[#fbbf24] border-[#f59e0b]/50'
+          : 'bg-[#fffbeb] text-[#b45309] border-[#d97706]'
+        : darkMode
+          ? 'bg-[#062c22] text-[#34d399] border-[#10b981]/50'
+          : 'bg-[#ecfdf5] text-[#047857] border-[#10b981]';
 
   return createPortal(
     <div
       ref={ref}
       role="tooltip"
-      className={`fixed z-[160] w-60 rounded-xl border p-3 shadow-2xl pointer-events-none space-y-2 ${
+      className={`lgg-popover-in fixed z-[170] w-72 rounded-2xl border overflow-hidden shadow-2xl pointer-events-none ${
         darkMode
-          ? 'bg-[#0b1220] border-[#334155] text-[#f1f5f9]'
+          ? 'bg-[#0b1324] border-[#334155] text-[#f1f5f9]'
           : 'bg-white border-[#cbd5e1] text-[#0f172a]'
       }`}
     >
-      <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-current/10">
-        <span className="text-xs font-black">Corrida #{runIndex + 1}</span>
-        <span className="text-xs font-bold tabular-nums opacity-80">
-          {corrida.de} → {hastaLabel}
-        </span>
-      </div>
-      <div className="flex items-center gap-2 text-xs">
-        <span
-          className="inline-block w-3 h-3 rounded-xs border border-slate-500 shrink-0"
-          style={{ backgroundColor: litoStyle?.bg || '#94a3b8' }}
-        />
-        <span className="font-bold">
-          {[corrida.lito1, corrida.lito2, corrida.lito3].filter(Boolean).join(' · ') || 'Sin litología'}
-        </span>
-      </div>
-      <div className="grid grid-cols-3 gap-1.5 text-xs tabular-nums">
-        <div className="rounded bg-current/5 px-2 py-1">
-          <span className="block text-xs opacity-70">Rec</span>
-          <span className="font-bold">{corrida.rec_pct}%</span>
+      {/* Banda superior con color litológico */}
+      <div className="h-1.5 w-full" style={{ backgroundColor: litoStyle?.bg || '#64748b' }} />
+
+      <div className="p-3.5 space-y-2.5">
+        {/* Cabecera */}
+        <div className="flex items-center justify-between gap-2 pb-2 border-b border-current/10">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-sm font-black tracking-tight">Corrida #{runIndex + 1}</span>
+            <span
+              className={`px-1.5 py-0.5 rounded text-xs font-mono font-bold ${
+                darkMode ? 'bg-[#172542] text-[#93c5fd]' : 'bg-[#eff6ff] text-[#1d4ed8]'
+              }`}
+            >
+              {perfLen}
+            </span>
+          </div>
+          <span className="text-xs font-mono font-bold tabular-nums opacity-80 shrink-0">
+            {corrida.de} → {hastaLabel}
+          </span>
         </div>
-        <div className="rounded bg-current/5 px-2 py-1">
-          <span className="block text-xs opacity-70">RQD</span>
-          <span className="font-bold">{corrida.rqd_pct}%</span>
+
+        {/* Litología combinada */}
+        <div className="flex items-center gap-2">
+          <span
+            className="inline-block w-3.5 h-3.5 rounded-sm border border-slate-500 shrink-0"
+            style={{ backgroundColor: litoStyle?.bg || '#94a3b8' }}
+          />
+          <div className="flex items-baseline gap-1.5 min-w-0">
+            <span className="text-sm font-black truncate">{corrida.lito1 || 'Sin litología'}</span>
+            {[corrida.lito2, corrida.lito3].filter(Boolean).length > 0 && (
+              <span className="text-xs font-semibold opacity-75 truncate">
+                · {[corrida.lito2, corrida.lito3].filter(Boolean).join(' / ')}
+              </span>
+            )}
+          </div>
         </div>
-        <div className="rounded bg-current/5 px-2 py-1">
-          <span className="block text-xs opacity-70">RMR 89</span>
-          <span className="font-bold">{corrida.rmr89Score}</span>
+
+        {/* Tarjetas métricas coloreadas por estado (escalas reales GEMA, sin etiquetas inventadas) */}
+        <div className="grid grid-cols-3 gap-2 tabular-nums">
+          <div className={`rounded-xl border px-2.5 py-2 flex flex-col justify-between gap-1 ${recTone.box}`}>
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-xs font-bold opacity-80">Rec.</span>
+              <span className={`text-xs font-mono font-bold ${recTone.text}`}>{recMeterVal}</span>
+            </div>
+            <span className={`block text-base font-black leading-tight ${recTone.text}`}>
+              {corrida.rec_pct ?? '—'}%
+            </span>
+            <div className={`h-1 w-full rounded-full overflow-hidden ${darkMode ? 'bg-white/10' : 'bg-black/10'}`}>
+              <div
+                className={`h-full rounded-full ${recTone.bar}`}
+                style={{ width: `${Number.isFinite(recNum) ? clamp(recNum, 0, 100) : 0}%` }}
+              />
+            </div>
+          </div>
+
+          <div className={`rounded-xl border px-2.5 py-2 flex flex-col justify-between gap-0.5 ${rqdTone.box}`}>
+            <span className="block text-xs font-bold opacity-80">RQD</span>
+            <span className={`block text-base font-black leading-tight ${rqdTone.text}`}>
+              {corrida.rqd_pct ?? '—'}%
+            </span>
+            <span className={`block text-xs font-bold truncate ${rqdTone.text}`}>{rqdTone.tag}</span>
+          </div>
+
+          <div className={`rounded-xl border px-2.5 py-2 flex flex-col justify-between gap-0.5 ${rmrTone.box}`}>
+            <span className="block text-xs font-bold opacity-80">RMR &apos;89</span>
+            <span className={`block text-base font-black leading-tight ${rmrTone.text}`}>
+              {corrida.rmr89Score}
+            </span>
+            <span className={`block text-xs font-bold truncate ${rmrTone.text}`}>{rmrTone.tag}</span>
+          </div>
         </div>
-      </div>
-      <div className="flex items-center justify-between text-xs">
-        <span className="opacity-80">{structCount} estruc.</span>
-        {blocking > 0 ? (
-          <span className="font-bold text-red-500">{blocking} alerta(s)</span>
-        ) : warnings > 0 ? (
-          <span className="font-bold text-amber-500">{warnings} adv.</span>
-        ) : (
-          <span className="font-bold text-emerald-500">Válido</span>
+
+        {/* Estructuras del tramo */}
+        {runStructs.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1 pt-0.5">
+            {runStructs.slice(0, 4).map((st, i) => (
+              <span
+                key={i}
+                className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-bold ${
+                  darkMode ? 'bg-[#172542]' : 'bg-[#f1f5f9]'
+                }`}
+              >
+                <span
+                  className="inline-block w-2 h-2 rounded-full shrink-0"
+                  style={{ backgroundColor: st.color }}
+                />
+                <span>{st.dip !== null ? `${st.tipo} ${Math.round(st.dip)}°` : st.tipo}</span>
+              </span>
+            ))}
+            {runStructs.length > 4 && (
+              <span className="text-xs font-bold opacity-75">+{runStructs.length - 4} más</span>
+            )}
+          </div>
         )}
+
+        {/* Estado final QA/QC */}
+        <div className="flex items-center justify-between gap-2 pt-1 border-t border-current/10 text-xs">
+          <span className="font-semibold opacity-80">
+            {runStructs.length} estructura{runStructs.length === 1 ? '' : 's'}
+          </span>
+          <span className={`px-2 py-0.5 rounded-full border font-black ${statusBadge}`}>
+            {blocking > 0 ? `${blocking} alerta(s)` : warnings > 0 ? `${warnings} adv.` : 'Sin alertas'}
+          </span>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+function StructureMarkerTooltip({
+  anchor,
+  darkMode,
+}: {
+  anchor: StructureTooltipAnchor;
+  darkMode: boolean;
+}) {
+  const { depth, tipo, label, color, dipVal, azimuthVal, parentRunIdx, x, y } = anchor;
+  const ref = useFloatingPosition(x, y);
+
+  const dipDefined = dipVal !== null && dipVal >= 0 && dipVal <= 90;
+  const azDefined = azimuthVal !== null && azimuthVal >= 0 && azimuthVal <= 360;
+  const dipAngle = dipDefined ? clamp(dipVal!, 0, 90) : 0;
+
+  return createPortal(
+    <div
+      ref={ref}
+      role="tooltip"
+      className={`lgg-popover-in fixed z-[175] w-64 rounded-2xl border overflow-hidden shadow-2xl pointer-events-none ${
+        darkMode
+          ? 'bg-[#0b1324] border-[#334155] text-[#f1f5f9]'
+          : 'bg-white border-[#cbd5e1] text-[#0f172a]'
+      }`}
+    >
+      <div className="h-1.5 w-full" style={{ backgroundColor: color }} />
+
+      <div className="p-3.5 space-y-2.5">
+        <div className="flex items-center justify-between gap-2 pb-2 border-b border-current/10">
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className="px-2 py-0.5 rounded-md text-xs font-black text-white shrink-0"
+              style={{ backgroundColor: color }}
+            >
+              {tipo}
+            </span>
+            <span className="text-xs font-black truncate">{label}</span>
+          </div>
+          <span className="text-xs font-mono font-bold tabular-nums opacity-85 shrink-0">
+            {depth.toFixed(2)} m
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 tabular-nums">
+          <div
+            className={`rounded-xl border px-2.5 py-2 flex items-center justify-between gap-2 ${
+              darkMode ? 'bg-[#111c33] border-[#334155]' : 'bg-[#f8fafc] border-[#cbd5e1]'
+            }`}
+          >
+            <div>
+              <span className="block text-xs font-bold opacity-75">Dip</span>
+              <span className="text-sm font-black">{dipDefined ? `${dipVal}°` : 'S/I'}</span>
+            </div>
+            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
+              <line x1="2" y1="12" x2="22" y2="12" stroke="currentColor" strokeOpacity="0.25" strokeDasharray="2 2" />
+              <line
+                x1="12"
+                y1="12"
+                x2={12 + Math.cos((dipAngle * Math.PI) / 180) * 9}
+                y2={12 + Math.sin((dipAngle * Math.PI) / 180) * 9}
+                stroke={color}
+                strokeWidth="2.4"
+                strokeLinecap="round"
+              />
+            </svg>
+          </div>
+
+          <div
+            className={`rounded-xl border px-2.5 py-2 ${
+              darkMode ? 'bg-[#111c33] border-[#334155]' : 'bg-[#f8fafc] border-[#cbd5e1]'
+            }`}
+          >
+            <span className="block text-xs font-bold opacity-75">Azimuth</span>
+            <span className="text-sm font-black">{azDefined ? `${azimuthVal}°` : 'S/I'}</span>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between text-xs pt-1 border-t border-current/10">
+          <span className="font-bold opacity-80">
+            {parentRunIdx >= 0 ? `Corrida #${parentRunIdx + 1}` : 'Sin corrida'}
+          </span>
+          <span className="font-bold" style={{ color }}>
+            Clic para seleccionar
+          </span>
+        </div>
       </div>
     </div>,
     document.body
@@ -194,20 +566,22 @@ export default function BoreholeCoreColumn({
   const uid = useId();
   const wrapRef = useRef<HTMLDivElement>(null);
   const bandRefs = useRef<(SVGGElement | null)[]>([]);
-  const lastWheelRef = useRef(0);
 
   const [level, setLevel] = useState<ZoomLevel>(initialLevel);
   const [windowStart, setWindowStart] = useState(0);
+  const [runView, setRunView] = useState<RunZoomWindow | null>(null);
   const [tooltip, setTooltip] = useState<TooltipAnchor | null>(null);
+  const [structTooltip, setStructTooltip] = useState<StructureTooltipAnchor | null>(null);
 
-  const svgWidth = 188;
+  // Geometría compacta y centrada: cilindro amplio, eje limpio y margen lateral justo para micro-marcadores
+  const svgWidth = 148;
   const svgHeight = large ? 760 : 520;
   const plotTop = 14;
   const plotBottom = svgHeight - 14;
   const plotHeight = plotBottom - plotTop;
   const axisX = 34;
-  const colX = 46;
-  const colW = 72;
+  const colX = 44;
+  const colW = 84;
   const colRight = colX + colW;
 
   const runBounds = useMemo(() => corridas.map((c) => resolveRunPlotBounds(c)), [corridas]);
@@ -223,10 +597,11 @@ export default function BoreholeCoreColumn({
 
   const centeredWindowStart = (mid: number) => round1(clamp(mid - SEGMENT_M / 2, 0, maxWindowStart));
 
-  // Si arranca ya en zoom (p. ej. modal pantalla completa), centrar en la corrida activa
   useEffect(() => {
     if (initialLevel === 'SEGMENT' && selBounds) {
       setWindowStart(centeredWindowStart((selBounds.de + selBounds.a) / 2));
+    } else if (initialLevel === 'RUN' && selBounds) {
+      setRunView(computeRunZoomWindow(selBounds, totalDepth));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -237,33 +612,33 @@ export default function BoreholeCoreColumn({
       const ws = clamp(windowStart, 0, maxWindowStart);
       return { minDepth: ws, maxDepth: Math.min(totalDepth, ws + SEGMENT_M) };
     }
-    if (!selBounds) {
-      return { minDepth: 0, maxDepth: Math.min(totalDepth, SEGMENT_M) };
-    }
-    const pad = Math.max(0.3, (selBounds.a - selBounds.de) * 0.3);
-    return { minDepth: Math.max(0, selBounds.de - pad), maxDepth: selBounds.a + pad };
-  }, [level, windowStart, maxWindowStart, totalDepth, selBounds]);
+    const cam = runView ?? computeRunZoomWindow(selBounds, totalDepth);
+    const half = cam.span / 2;
+    const minD = clamp(cam.center - half, 0, Math.max(0, totalDepth - cam.span));
+    return { minDepth: minD, maxDepth: Math.min(totalDepth, minD + cam.span) };
+  }, [level, windowStart, maxWindowStart, totalDepth, selBounds, runView]);
 
   const depthSpan = Math.max(0.2, maxDepth - minDepth);
   const yOf = (depth: number) =>
     plotTop + ((clamp(depth, minDepth, maxDepth) - minDepth) / depthSpan) * plotHeight;
 
-  // Mantener la corrida activa dentro del tramo cuando cambia la selección o se agrega una corrida al final
   useEffect(() => {
-    if (level !== 'SEGMENT' || !selBounds) return;
-    const mid = (selBounds.de + selBounds.a) / 2;
-    setWindowStart((prev) => {
-      const ws = clamp(prev, 0, maxWindowStart);
-      return mid < ws || mid > ws + SEGMENT_M ? centeredWindowStart(mid) : prev;
-    });
+    if (!selBounds) return;
+    if (level === 'SEGMENT') {
+      const mid = (selBounds.de + selBounds.a) / 2;
+      setWindowStart((prev) => {
+        const ws = clamp(prev, 0, maxWindowStart);
+        return mid < ws || mid > ws + SEGMENT_M ? centeredWindowStart(mid) : prev;
+      });
+    } else if (level === 'RUN') {
+      setRunView(computeRunZoomWindow(selBounds, totalDepth));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedIndex, level, maxWindowStart, selMid]);
+  }, [selectedIndex, level, maxWindowStart, selMid, totalDepth]);
 
-  // Scroll con rueda dentro del gráfico acercado (en vista Todo se deja scrollear el panel)
-  const wheelStateRef = useRef({ level, selectedIndex, count: corridas.length, maxWindowStart });
-  wheelStateRef.current = { level, selectedIndex, count: corridas.length, maxWindowStart };
-  const selectRef = useRef(onSelectCorrida);
-  selectRef.current = onSelectCorrida;
+  // Rueda en 1er zoom (SEGMENT) y 2do zoom (RUN): desplaza el tramo visible SIN cambiar la corrida seleccionada
+  const wheelStateRef = useRef({ level, maxWindowStart, totalDepth });
+  wheelStateRef.current = { level, maxWindowStart, totalDepth };
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -276,10 +651,17 @@ export default function BoreholeCoreColumn({
       if (st.level === 'SEGMENT') {
         setWindowStart((prev) => round1(clamp(prev + dir * 2, 0, st.maxWindowStart)));
       } else {
-        const now = Date.now();
-        if (now - lastWheelRef.current < 140) return;
-        lastWheelRef.current = now;
-        selectRef.current(clamp(st.selectedIndex + dir, 0, st.count - 1));
+        setRunView((prev) => {
+          const base = prev ?? { center: st.totalDepth / 2, span: 2 };
+          const half = base.span / 2;
+          const step = clamp(base.span * 0.28, 0.25, 0.85);
+          const nextCenter = clamp(
+            base.center + dir * step,
+            half,
+            Math.max(half, st.totalDepth - half)
+          );
+          return { center: nextCenter, span: base.span };
+        });
       }
     };
     el.addEventListener('wheel', onWheel, { passive: false });
@@ -287,7 +669,10 @@ export default function BoreholeCoreColumn({
   }, []);
 
   useEffect(() => {
-    const clear = () => setTooltip(null);
+    const clear = () => {
+      setTooltip(null);
+      setStructTooltip(null);
+    };
     window.addEventListener('scroll', clear, true);
     return () => window.removeEventListener('scroll', clear, true);
   }, []);
@@ -301,8 +686,10 @@ export default function BoreholeCoreColumn({
       rawY: number;
       labelY: number;
       dipVal: number | null;
+      azimuthVal: number | null;
       color: string;
       tipo: string;
+      label: string;
     }[] = [];
     discontinuidades.forEach((disc, discIndex) => {
       const st = parseScalarState(disc.profundidad);
@@ -311,10 +698,11 @@ export default function BoreholeCoreColumn({
       if (d < minDepth - 1e-4 || d > maxDepth + 1e-4) return;
       const parentRunIdx = runBounds.findIndex((b) => b !== null && d >= b.de - 1e-4 && d <= b.a + 1e-4);
       const dipSt = parseScalarState(disc.dip);
+      const azSt = parseScalarState(disc.azimuth);
       const tipo = String(disc.tipo_estructura || '').trim();
       const meta = STRUCTURE_VISUAL_META[tipo] ?? {
         color: '#94a3b8',
-        label: tipo,
+        label: tipo || 'Discontinuidad',
         short: !tipo || tipo === '-1' ? 'S/T' : tipo,
       };
       const rawY = yOf(d);
@@ -325,13 +713,15 @@ export default function BoreholeCoreColumn({
         rawY,
         labelY: rawY,
         dipVal: dipSt.status === 'VALID' ? dipSt.value : null,
+        azimuthVal: azSt.status === 'VALID' ? azSt.value : null,
         color: meta.color,
         tipo: meta.short,
+        label: meta.label,
       });
     });
     items.sort((a, b) => a.rawY - b.rawY);
     for (let i = 1; i < items.length; i++) {
-      if (items[i].labelY - items[i - 1].labelY < 16) items[i].labelY = items[i - 1].labelY + 16;
+      if (items[i].labelY - items[i - 1].labelY < 10) items[i].labelY = items[i - 1].labelY + 10;
     }
     return items.filter((it) => it.labelY <= plotBottom + 4);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -339,7 +729,6 @@ export default function BoreholeCoreColumn({
 
   const structDetailVisible = level !== 'ALL' && depthSpan <= STRUCT_DETAIL_MAX_SPAN_M;
 
-  // Eje: segmentos de 10 m (vista Todo) o marcas con paso legible (zoom)
   const segments = useMemo(() => {
     const out: { start: number; end: number; y0: number; y1: number }[] = [];
     const n = Math.ceil(totalDepth / SEGMENT_M);
@@ -370,7 +759,6 @@ export default function BoreholeCoreColumn({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [level, depthSpan, minDepth, maxDepth, plotHeight]);
 
-  // Clic en banda solo selecciona la corrida: evita saltos de zoom accidentales en clics rápidos.
   const handleBandClick = (idx: number) => {
     onSelectCorrida(idx);
   };
@@ -406,23 +794,51 @@ export default function BoreholeCoreColumn({
     setLevel('SEGMENT');
   };
 
+  const enterRunZoom = () => {
+    setRunView(computeRunZoomWindow(selBounds, totalDepth));
+    setLevel('RUN');
+  };
+
+  const getRunStructSummaries = (de: number, a: number): TooltipStructSummary[] => {
+    const out: TooltipStructSummary[] = [];
+    for (const d of discontinuidades) {
+      const st = parseScalarState(d.profundidad);
+      if (st.status !== 'VALID' || st.value === null) continue;
+      if (st.value < de - 1e-4 || st.value > a + 1e-4) continue;
+      const tipo = String(d.tipo_estructura || '').trim();
+      const meta = STRUCTURE_VISUAL_META[tipo] ?? {
+        color: '#94a3b8',
+        label: tipo,
+        short: !tipo || tipo === '-1' ? 'S/T' : tipo,
+      };
+      const dipSt = parseScalarState(d.dip);
+      out.push({
+        tipo: meta.short,
+        dip: dipSt.status === 'VALID' ? dipSt.value : null,
+        color: meta.color,
+      });
+    }
+    return out;
+  };
+
   const axisStroke = darkMode ? '#64748b' : '#475569';
   const tickText = darkMode ? '#cbd5e1' : '#334155';
   const coreBorder = darkMode ? '#64748b' : '#475569';
   const ringColor = '#06b6d4';
 
   const crumbBase =
-    'flex-1 inline-flex items-center justify-center gap-1 h-7 px-2 rounded-md text-xs font-bold border transition-colors cursor-pointer';
-  const crumbIdle = 'border-navy-700 bg-navy-950/70 text-slate-300 hover:border-cyan-500/50 hover:text-cyan-400';
+    'flex-1 inline-flex items-center justify-center gap-1 h-7 px-1.5 rounded-md text-xs font-bold border transition-colors cursor-pointer';
+  const crumbIdle = 'lgg-toggle-idle hover:border-cyan-500/50 hover:text-cyan-400';
   const crumbActive = 'border-cyan-500/60 bg-cyan-500/15 text-cyan-400';
 
   const trimmedName = (sondajeName || '').trim();
+  let lastDividerY = -Infinity;
 
   return (
     <section
       aria-label="Perfil interactivo del sondaje"
       onKeyDown={handleContainerKeyDown}
-      className="rounded-xl border border-navy-800 bg-navy-900/50 p-2.5 space-y-2"
+      className="glass-panel rounded-2xl border border-navy-800 bg-navy-900/50 p-3 space-y-2.5"
     >
       <div className="flex items-center justify-between gap-2 min-w-0">
         <h4 className="text-xs font-black uppercase tracking-wider text-slate-100 truncate">
@@ -433,8 +849,8 @@ export default function BoreholeCoreColumn({
         )}
       </div>
 
-      {/* Control explícito de zoom: Todo | Zoom | #N */}
-      <nav aria-label="Nivel de zoom" className="grid grid-cols-3 gap-1">
+      {/* Control jerárquico explícito de zoom: Todo > Zoom > #N */}
+      <nav aria-label="Nivel de zoom" className="flex items-center gap-1">
         <button
           type="button"
           onClick={() => setLevel('ALL')}
@@ -445,6 +861,7 @@ export default function BoreholeCoreColumn({
           <Home size={12} />
           <span>Todo</span>
         </button>
+        <ChevronRight size={13} className="text-slate-400 shrink-0" aria-hidden="true" />
         <button
           type="button"
           onClick={enterSegmentZoom}
@@ -454,9 +871,10 @@ export default function BoreholeCoreColumn({
         >
           <span>Zoom</span>
         </button>
+        <ChevronRight size={13} className="text-slate-400 shrink-0" aria-hidden="true" />
         <button
           type="button"
-          onClick={() => setLevel('RUN')}
+          onClick={enterRunZoom}
           aria-pressed={level === 'RUN'}
           className={`${crumbBase} tabular-nums ${level === 'RUN' ? crumbActive : crumbIdle}`}
           title={`Acercar a Corrida #${selectedIndex + 1}`}
@@ -467,7 +885,7 @@ export default function BoreholeCoreColumn({
 
       <div
         ref={wrapRef}
-        className="w-full rounded-lg border border-navy-800 bg-navy-950/70 p-1 overflow-hidden"
+        className="lgg-subblock-surface w-full rounded-xl border p-1 overflow-hidden"
       >
         <svg
           key={level}
@@ -480,15 +898,15 @@ export default function BoreholeCoreColumn({
         >
           <defs>
             <linearGradient id={`${uid}-core`} x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor={darkMode ? '#1e293b' : '#cbd5e1'} />
-              <stop offset="35%" stopColor={darkMode ? '#334155' : '#e2e8f0'} />
-              <stop offset="100%" stopColor={darkMode ? '#0f172a' : '#94a3b8'} />
+              <stop offset="0%" stopColor={darkMode ? '#334155' : '#cbd5e1'} />
+              <stop offset="35%" stopColor={darkMode ? '#475569' : '#e2e8f0'} />
+              <stop offset="100%" stopColor={darkMode ? '#1e293b' : '#94a3b8'} />
             </linearGradient>
             <linearGradient id={`${uid}-sheen`} x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#000" stopOpacity="0.16" />
-              <stop offset="28%" stopColor="#fff" stopOpacity="0.22" />
+              <stop offset="0%" stopColor="#000" stopOpacity="0.08" />
+              <stop offset="28%" stopColor="#fff" stopOpacity="0.16" />
               <stop offset="70%" stopColor="#fff" stopOpacity="0.02" />
-              <stop offset="100%" stopColor="#000" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#000" stopOpacity="0.10" />
             </linearGradient>
             <clipPath id={`${uid}-clip`}>
               <rect x={0} y={plotTop - 1} width={svgWidth} height={plotHeight + 2} />
@@ -562,7 +980,7 @@ export default function BoreholeCoreColumn({
           />
           <ellipse cx={colX + colW / 2} cy={plotTop} rx={colW / 2} ry={5} fill={darkMode ? '#475569' : '#cbd5e1'} stroke={coreBorder} />
 
-          {/* Corridas: bloques continuos con separador negro nítido */}
+          {/* Corridas: bloques continuos con separador negro escalado a la densidad */}
           <g clipPath={`url(#${uid}-clip)`}>
             {corridas.map((c, idx) => {
               const b = runBounds[idx];
@@ -571,20 +989,16 @@ export default function BoreholeCoreColumn({
 
               const y0 = yOf(b.de);
               const y1 = yOf(b.a);
-              const bh = Math.max(1.5, y1 - y0);
+              const bh = Math.max(1.2, y1 - y0);
               const isSelected = idx === selectedIndex;
               const style = resolveLithologyStyleEntry(c.lito1, proyecto);
               const bgHex = style?.bg || '#64748b';
               const runAlerts = level === 'ALL' ? [] : getRunAlerts(alerts, idx);
               const blocking = runAlerts.filter((al) => isBlockingSeverity(al.type)).length;
               const warnings = runAlerts.length - blocking;
-              const structCount =
-                level === 'ALL'
-                  ? 0
-                  : discontinuidades.filter((d) => {
-                      const st = parseScalarState(d.profundidad);
-                      return st.status === 'VALID' && st.value !== null && st.value >= b.de - 1e-4 && st.value <= b.a + 1e-4;
-                    }).length;
+
+              const drawDivider = shouldDrawRunDivider(idx, bh, y0 - lastDividerY);
+              if (drawDivider) lastDividerY = y0;
 
               return (
                 <g
@@ -602,10 +1016,11 @@ export default function BoreholeCoreColumn({
                   onPointerEnter={(e) => {
                     const ra = getRunAlerts(alerts, idx);
                     const bl = ra.filter((al) => isBlockingSeverity(al.type)).length;
+                    setStructTooltip(null);
                     setTooltip({
                       corrida: c,
                       runIndex: idx,
-                      structCount,
+                      runStructs: getRunStructSummaries(b.de, b.a),
                       blocking: bl,
                       warnings: ra.length - bl,
                       x: e.clientX,
@@ -630,30 +1045,21 @@ export default function BoreholeCoreColumn({
                     <rect x={colX + 1} y={y0} width={colW - 2} height={bh} fill={`url(#${uid}-sheen)`} pointerEvents="none" />
                   )}
 
-                  {/* Separador negro simple entre corridas */}
-                  <line
-                    x1={colX + 1}
-                    x2={colRight - 1}
-                    y1={y0}
-                    y2={y0}
-                    stroke="#000000"
-                    strokeOpacity={bh >= 5 ? 0.92 : 0.45}
-                    strokeWidth={1}
-                    pointerEvents="none"
-                  />
-                  <line
-                    x1={colX + 1}
-                    x2={colRight - 1}
-                    y1={y0 + bh}
-                    y2={y0 + bh}
-                    stroke="#000000"
-                    strokeOpacity={bh >= 5 ? 0.7 : 0.35}
-                    strokeWidth={0.8}
-                    pointerEvents="none"
-                  />
+                  {drawDivider && (
+                    <line
+                      x1={colX + 1}
+                      x2={colRight - 1}
+                      y1={y0}
+                      y2={y0}
+                      stroke="#000000"
+                      strokeOpacity={bh >= 10 ? 0.85 : bh >= 5 ? 0.55 : 0.25}
+                      strokeWidth={bh >= 10 ? 0.9 : 0.55}
+                      pointerEvents="none"
+                    />
+                  )}
 
                   {(blocking > 0 || warnings > 0) && (
-                    <rect x={colX - 4.5} y={y0} width={3.5} height={bh} rx={1.5} fill={blocking > 0 ? '#ef4444' : '#f59e0b'} />
+                    <rect x={colX - 4.5} y={y0} width={3.5} height={bh} rx={1.5} fill={blocking > 0 ? '#ef4444' : '#f59e0b'} pointerEvents="none" />
                   )}
 
                   {bh >= 15 && (c.lito1 || b.isDraft) && (
@@ -674,42 +1080,83 @@ export default function BoreholeCoreColumn({
               );
             })}
 
-            {/* Marcas compactas de estructuras cuando el zoom es amplio */}
             {!structDetailVisible &&
               structures.map((st) => (
                 <line
                   key={`tick-${st.discIndex}`}
-                  x1={colRight + 3}
-                  x2={colRight + 9}
+                  x1={colRight + 2}
+                  x2={colRight + 8}
                   y1={st.rawY}
                   y2={st.rawY}
                   stroke={st.color}
                   strokeWidth={1.4}
-                  strokeOpacity={0.9}
+                  strokeOpacity={0.85}
                   pointerEvents="none"
                 />
               ))}
           </g>
 
-          {/* Estructuras con detalle solo cuando el zoom muestra <= 30 m */}
+          {/* Juntas dentro del cilindro: pointerEvents="none" para nunca cortar el hover de la corrida */}
+          {structDetailVisible && (
+            <g pointerEvents="none">
+              {structures.map((st) => {
+                const hasDip = st.dipVal !== null && st.dipVal >= 0 && st.dipVal <= 90;
+                const halfW = colW / 2 - 2;
+                const dy = hasDip
+                  ? clamp(Math.tan((Math.min(72, st.dipVal!) * Math.PI) / 180) * halfW * 0.36, -15, 15)
+                  : 0;
+                const cx = colX + colW / 2;
+                const curveOffset = hasDip ? 3 : 0;
+                const frontArc = `M ${cx - halfW} ${st.rawY + dy} Q ${cx} ${st.rawY + curveOffset} ${cx + halfW} ${st.rawY - dy}`;
+                const backArc = `M ${cx - halfW} ${st.rawY + dy} Q ${cx} ${st.rawY - curveOffset} ${cx + halfW} ${st.rawY - dy}`;
+                return (
+                  <g key={`plane-${st.discIndex}`}>
+                    {hasDip && (
+                      <path
+                        d={backArc}
+                        fill="none"
+                        stroke={st.color}
+                        strokeWidth={1}
+                        strokeOpacity={0.35}
+                        strokeDasharray="2 2"
+                      />
+                    )}
+                    <path
+                      d={frontArc}
+                      fill="none"
+                      stroke={darkMode ? 'rgba(2, 6, 23, 0.72)' : 'rgba(255, 255, 255, 0.85)'}
+                      strokeWidth={3.2}
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d={frontArc}
+                      fill="none"
+                      stroke={st.color}
+                      strokeWidth={1.9}
+                      strokeLinecap="round"
+                      strokeDasharray={hasDip ? undefined : '3 2'}
+                    />
+                  </g>
+                );
+              })}
+            </g>
+          )}
+
+          {/* Micro-marcadores interactivos con tooltip enriquecido propio */}
           {structDetailVisible &&
             structures.map((st) => {
               const hasDip = st.dipVal !== null && st.dipVal >= 0 && st.dipVal <= 90;
-              const label = hasDip ? `${st.tipo} ${Math.round(st.dipVal!)}°` : st.tipo;
-              const labelW = Math.min(54, 6.8 * label.length + 10);
-              const halfW = colW / 2 - 3;
-              const dy = hasDip ? clamp(Math.tan((Math.min(72, st.dipVal!) * Math.PI) / 180) * halfW * 0.4, -14, 14) : 0;
-              const cx = colX + colW / 2;
+              const titleText = `${st.tipo}${hasDip ? ` ${Math.round(st.dipVal!)}°` : ''} · ${st.depth} m`;
               const go = () => {
                 if (st.parentRunIdx >= 0) onSelectCorrida(st.parentRunIdx);
                 onSelectDiscontinuidad(st.discIndex, st.parentRunIdx >= 0 ? st.parentRunIdx : selectedIndex);
               };
               return (
                 <g
-                  key={`struct-${st.discIndex}`}
+                  key={`marker-${st.discIndex}`}
                   role="button"
                   tabIndex={0}
-                  aria-label={`Estructura ${st.tipo} a ${st.depth} m${hasDip ? `, Dip ${st.dipVal}°` : ''}`}
+                  aria-label={`Estructura ${titleText}`}
                   onClick={(e) => {
                     e.stopPropagation();
                     go();
@@ -720,44 +1167,43 @@ export default function BoreholeCoreColumn({
                       go();
                     }
                   }}
+                  onPointerEnter={(e) => {
+                    setTooltip(null);
+                    setStructTooltip({
+                      discIndex: st.discIndex,
+                      parentRunIdx: st.parentRunIdx,
+                      depth: st.depth,
+                      tipo: st.tipo,
+                      label: st.label,
+                      color: st.color,
+                      dipVal: st.dipVal,
+                      azimuthVal: st.azimuthVal,
+                      x: e.clientX,
+                      y: e.clientY,
+                    });
+                  }}
+                  onPointerMove={(e) =>
+                    setStructTooltip((prev) =>
+                      prev && prev.discIndex === st.discIndex ? { ...prev, x: e.clientX, y: e.clientY } : prev
+                    )
+                  }
+                  onPointerLeave={() => setStructTooltip(null)}
                   className="cursor-pointer focus:outline-none"
                 >
-                  <line
-                    x1={cx - halfW}
-                    y1={st.rawY + dy}
-                    x2={cx + halfW}
-                    y2={st.rawY - dy}
-                    stroke={st.color}
-                    strokeWidth={2.2}
-                    strokeLinecap="round"
-                    strokeDasharray={hasDip ? undefined : '3 2'}
-                  />
+                  <rect x={colRight + 1} y={st.labelY - 6} width={15} height={12} fill="transparent" />
                   <path
-                    d={`M ${colRight} ${st.rawY} H ${colRight + 6} L ${colRight + 10} ${st.labelY} H ${colRight + 13}`}
+                    d={`M ${colRight + 1} ${st.rawY} L ${colRight + 5} ${st.labelY}`}
                     fill="none"
                     stroke={st.color}
-                    strokeWidth={1.1}
+                    strokeWidth={1}
+                    strokeOpacity={0.65}
                   />
-                  <rect
-                    x={colRight + 13}
-                    y={st.labelY - 8}
-                    width={labelW}
-                    height={16}
-                    rx={3.5}
-                    fill={darkMode ? '#0f172a' : '#f8fafc'}
-                    stroke={st.color}
+                  <polygon
+                    points={`${colRight + 5},${st.labelY} ${colRight + 13},${st.labelY - 4} ${colRight + 13},${st.labelY + 4}`}
+                    fill={st.color}
+                    stroke={darkMode ? '#0f172a' : '#ffffff'}
+                    strokeWidth={0.8}
                   />
-                  <text
-                    x={colRight + 13 + labelW / 2}
-                    y={st.labelY}
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                    fontSize={11.5}
-                    fontWeight={800}
-                    fill={darkMode ? '#f1f5f9' : '#0f172a'}
-                  >
-                    {label}
-                  </text>
                 </g>
               );
             })}
@@ -781,7 +1227,7 @@ export default function BoreholeCoreColumn({
                   strokeWidth={2.5}
                 />
                 <polygon
-                  points={`${colX - 11},${y0 + h / 2 - 5} ${colX - 3.5},${y0 + h / 2} ${colX - 11},${y0 + h / 2 + 5}`}
+                  points={`${colX - 9.5},${y0 + h / 2 - 4.5} ${colX - 3},${y0 + h / 2} ${colX - 9.5},${y0 + h / 2 + 4.5}`}
                   fill={ringColor}
                 />
               </g>
@@ -791,6 +1237,7 @@ export default function BoreholeCoreColumn({
       </div>
 
       {tooltip && <CoreBandTooltip anchor={tooltip} proyecto={proyecto} darkMode={darkMode} />}
+      {structTooltip && <StructureMarkerTooltip anchor={structTooltip} darkMode={darkMode} />}
     </section>
   );
 }

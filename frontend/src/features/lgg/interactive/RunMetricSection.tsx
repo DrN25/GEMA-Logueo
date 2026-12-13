@@ -2,7 +2,7 @@ import { Ruler, AlertTriangle, CheckCircle2, Wand2 } from 'lucide-react';
 import type { Corrida } from '../useLggState';
 import type { ValidationAlert } from '../../../types/validation';
 import PolicyNumericField from './PolicyNumericField';
-import { ComputedField, SectionCard } from './stationUi';
+import { ComputedField, SectionCard, SubBlockHeader } from './stationUi';
 import { computeRunMetricBalance, getFieldAlerts } from './interactiveHelpers';
 
 interface RunMetricSectionProps {
@@ -42,124 +42,132 @@ export default function RunMetricSection({
   return (
     <SectionCard
       accent="cyan"
-      icon={<Ruler size={16} />}
+      icon={<Ruler size={18} />}
       title="1. Recuperación y RQD"
+      subtitle="Intervalo perforado y balance físico del testigo"
       badge="MÉTRICA"
       ariaLabel="Sección 1: Recuperación y RQD"
+      className="h-full"
     >
-      {/* Cotas y Perforado calculado */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
-        <div className="space-y-1.5">
+      {/* Bloque superior: Tramo de corrida (DE -> A + Perforado AUTO) */}
+      <div className="lgg-subblock-surface rounded-xl border p-3 space-y-2.5">
+        <SubBlockHeader title="Tramo de Corrida" />
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
+          <div className="space-y-1.5">
+            <PolicyNumericField
+              id="lgg-station-field-de"
+              label="Desde"
+              unit="m"
+              field="de"
+              value={corrida.de}
+              step={0.1}
+              alerts={getFieldAlerts(runAlerts, 'de')}
+              onCommit={(v) => onChangeField('de', v)}
+            />
+            {(balance.hasGapWithPrev || balance.hasOverlapWithPrev) && balance.prevA !== null && (
+              <button
+                type="button"
+                onClick={() => onChangeField('de', balance.prevA)}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-500/15 border border-amber-500/40 text-amber-400 hover:bg-amber-500/25 text-xs font-bold cursor-pointer"
+              >
+                <Wand2 size={11} />
+                <span>Igualar a A ({balance.prevA.toFixed(2)} m)</span>
+              </button>
+            )}
+          </div>
+
           <PolicyNumericField
-            id="lgg-station-field-de"
-            label="Desde"
+            id="lgg-station-field-a"
+            label="Hasta"
             unit="m"
-            field="de"
-            value={corrida.de}
+            field="a"
+            value={corrida.a}
             step={0.1}
-            alerts={getFieldAlerts(runAlerts, 'de')}
-            onCommit={(v) => onChangeField('de', v)}
+            alerts={getFieldAlerts(runAlerts, 'a')}
+            onCommit={(v) => onChangeField('a', v)}
           />
-          {(balance.hasGapWithPrev || balance.hasOverlapWithPrev) && balance.prevA !== null && (
-            <button
-              type="button"
-              onClick={() => onChangeField('de', balance.prevA)}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-500/15 border border-amber-500/40 text-amber-400 hover:bg-amber-500/25 text-xs font-bold cursor-pointer"
-            >
-              <Wand2 size={11} />
-              <span>Igualar a A ({balance.prevA.toFixed(2)} m)</span>
-            </button>
-          )}
+
+          <ComputedField
+            accent="cyan"
+            label="Perforado"
+            value={balance.perf !== null ? balance.perf.toFixed(2) : '—'}
+            unit="m"
+            tone={balance.exceedsMaxRun || (balance.perf !== null && balance.perf <= 0) ? 'danger' : 'normal'}
+          />
         </div>
-
-        <PolicyNumericField
-          id="lgg-station-field-a"
-          label="Hasta"
-          unit="m"
-          field="a"
-          value={corrida.a}
-          step={0.1}
-          alerts={getFieldAlerts(runAlerts, 'a')}
-          onCommit={(v) => onChangeField('a', v)}
-        />
-
-        <ComputedField
-          accent="cyan"
-          label="Perforado"
-          value={balance.perf !== null ? balance.perf.toFixed(2) : '—'}
-          unit="m"
-          tone={balance.exceedsMaxRun || (balance.perf !== null && balance.perf <= 0) ? 'danger' : 'normal'}
-        />
       </div>
 
-      {/* Recuperado, RQD, LRF, FRF (calculado), Frag < 10 cm, Rec % (calculado) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-start">
-        <PolicyNumericField
-          id="lgg-station-field-rec_m"
-          label="Recuperado"
-          unit="m"
-          field="rec_m"
-          value={corrida.rec_m}
-          step={0.05}
-          showStepper
-          alerts={getFieldAlerts(runAlerts, 'rec_m')}
-          onCommit={(v) => onChangeField('rec_m', v)}
-        />
+      {/* Recuperado, RQD, LRF, FRF (AUTO), Frag < 10 cm, Rec % (AUTO) */}
+      <div className="space-y-2.5 border-t border-navy-800/80 pt-3">
+        <SubBlockHeader title="Longitudes Medidas y Derivados" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-start">
+          <PolicyNumericField
+            id="lgg-station-field-rec_m"
+            label="Recuperado"
+            unit="m"
+            field="rec_m"
+            value={corrida.rec_m}
+            step={0.05}
+            showStepper
+            alerts={getFieldAlerts(runAlerts, 'rec_m')}
+            onCommit={(v) => onChangeField('rec_m', v)}
+          />
 
-        <PolicyNumericField
-          id="lgg-station-field-rqd_m"
-          label="RQD ≥ 10 cm"
-          unit="m"
-          field="rqd_m"
-          value={corrida.rqd_m}
-          step={0.05}
-          showStepper
-          alerts={getFieldAlerts(runAlerts, 'rqd_m')}
-          onCommit={(v) => onChangeField('rqd_m', v)}
-        />
+          <PolicyNumericField
+            id="lgg-station-field-rqd_m"
+            label="RQD ≥ 10 cm"
+            unit="m"
+            field="rqd_m"
+            value={corrida.rqd_m}
+            step={0.05}
+            showStepper
+            alerts={getFieldAlerts(runAlerts, 'rqd_m')}
+            onCommit={(v) => onChangeField('rqd_m', v)}
+          />
 
-        <PolicyNumericField
-          id="lgg-station-field-lrf_m"
-          label="Roca Fract. (LRF)"
-          unit="m"
-          field="lrf_m"
-          value={corrida.lrf_m}
-          step={0.05}
-          showStepper
-          alerts={getFieldAlerts(runAlerts, 'lrf_m')}
-          onCommit={(v) => onChangeField('lrf_m', v)}
-        />
+          <PolicyNumericField
+            id="lgg-station-field-lrf_m"
+            label="Roca Fract. (LRF)"
+            unit="m"
+            field="lrf_m"
+            value={corrida.lrf_m}
+            step={0.05}
+            showStepper
+            alerts={getFieldAlerts(runAlerts, 'lrf_m')}
+            onCommit={(v) => onChangeField('lrf_m', v)}
+          />
 
-        <ComputedField
-          accent="cyan"
-          label="FRF"
-          value={balance.frf === '' ? '—' : String(balance.frf)}
-          title="Factor de Roca Fracturada = floor(LRF_cm / 5) + 1"
-        />
+          <ComputedField
+            accent="cyan"
+            label="FRF"
+            value={balance.frf === '' ? '—' : String(balance.frf)}
+            title="Factor de Roca Fracturada = floor(LRF_cm / 5) + 1"
+          />
 
-        <PolicyNumericField
-          id="lgg-station-field-small_frag_m"
-          label="Frag. < 10 cm"
-          unit="m"
-          field="small_frag_m"
-          value={corrida.small_frag_m}
-          step={0.05}
-          showStepper
-          alerts={getFieldAlerts(runAlerts, 'small_frag_m')}
-          onCommit={(v) => onChangeField('small_frag_m', v)}
-        />
+          <PolicyNumericField
+            id="lgg-station-field-small_frag_m"
+            label="Frag. < 10 cm"
+            unit="m"
+            field="small_frag_m"
+            value={corrida.small_frag_m}
+            step={0.05}
+            showStepper
+            alerts={getFieldAlerts(runAlerts, 'small_frag_m')}
+            onCommit={(v) => onChangeField('small_frag_m', v)}
+          />
 
-        <ComputedField
-          accent="cyan"
-          label="Rec. %"
-          value={balance.recPct !== null ? balance.recPct.toFixed(1) : '—'}
-          unit="%"
-          tone={balance.recExceedsPerf ? 'danger' : 'normal'}
-        />
+          <ComputedField
+            accent="cyan"
+            label="Rec. %"
+            value={balance.recPct !== null ? balance.recPct.toFixed(1) : '—'}
+            unit="%"
+            tone={balance.recExceedsPerf ? 'danger' : 'normal'}
+          />
+        </div>
       </div>
 
       {/* Barra RQD + Balance de recuperación */}
-      <div className="rounded-lg border border-navy-800 bg-navy-950/65 p-3 space-y-2.5">
+      <div className="lgg-subblock-surface rounded-xl border p-3 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-baseline gap-2">
             <span className="text-xs font-bold text-slate-300">RQD Calculado:</span>
