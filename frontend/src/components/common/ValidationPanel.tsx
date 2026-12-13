@@ -184,6 +184,11 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
     : vacioCount > 0 ? 'vacio'
     : warningCount > 0 ? 'warning'
     : 'ok';
+  const primaryBadgeCount =
+    status === 'critical' ? criticalCount
+    : status === 'vacio' ? vacioCount
+    : status === 'warning' ? warningCount
+    : 0;
 
   if (!isOpen) {
     const statusStyles: Record<string, { btn: string; ping: string; icon: ReactNode; badge: string }> = {
@@ -235,7 +240,11 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
           type="button"
           onClick={() => setIsOpen(true)}
           className={`relative w-14 h-14 rounded-full flex items-center justify-center border shadow-2xl transition-all duration-300 hover:scale-110 active:scale-95 backdrop-blur ${s.btn}`}
-          title={`${totalCount} validaciones QA/QC pendientes. Haz clic para expandir.`}
+          title={
+            totalCount > 0
+              ? `${criticalCount} críticas · ${vacioCount} vacíos · ${warningCount} advertencias (${totalCount} total). Haz clic para expandir.`
+              : 'Sin inconsistencias QA/QC. Haz clic para expandir.'
+          }
         >
           {totalCount > 0 && (
             <span className={`absolute inset-0 rounded-full animate-ping opacity-20 group-hover:opacity-35 ${s.ping}`} />
@@ -243,9 +252,9 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
 
           {s.icon}
 
-          {totalCount > 0 && (
+          {primaryBadgeCount > 0 && (
             <span className={`absolute -top-1.5 -right-1.5 min-w-6 h-6 px-1.5 rounded-full text-xs font-black flex items-center justify-center border shadow-md ${s.badge}`}>
-              {totalCount}
+              {primaryBadgeCount}
             </span>
           )}
         </button>

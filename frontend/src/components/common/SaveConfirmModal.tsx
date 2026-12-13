@@ -91,8 +91,8 @@ export default function SaveConfirmModal({
   if (!show) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/80 backdrop-blur-sm animate-fade-in">
-      <div className="glass-panel w-full max-w-lg flex flex-col border border-navy-800 rounded-2xl shadow-2xl relative overflow-hidden bg-navy-900/95 text-slate-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-navy-950/80 backdrop-blur-sm animate-fade-in">
+      <div className="glass-panel w-full max-w-lg max-h-[90vh] flex flex-col border border-navy-800 rounded-2xl shadow-2xl relative overflow-hidden bg-navy-900/95 text-slate-200">
 
         {/* Banda de acento superior brillante en gradiente verde/cyan */}
         <div className="h-1.5 bg-gradient-to-r from-emerald-500 via-cyan-400 to-blue-500 w-full" />
@@ -122,7 +122,7 @@ export default function SaveConfirmModal({
         </div>
 
         {/* Cuerpo del Modal */}
-        <div className="p-6 space-y-5">
+        <div className="p-6 space-y-5 overflow-y-auto flex-1 min-h-0">
 
           {/* Selector de Alcance de Guardado */}
           <div className="space-y-2">
@@ -230,16 +230,16 @@ export default function SaveConfirmModal({
 
           {/* BANNER DE BLOQUEO POR CAMPOS VACÍOS O ERRORES CRÍTICOS */}
           {hasBlockingErrors && (
-            <div className="bg-rose-950/80 border-2 border-rose-500 rounded-2xl p-4 space-y-3 shadow-[0_0_25px_rgba(244,63,94,0.2)] text-rose-100">
-              <div className="flex items-start gap-3 border-b border-rose-500/30 pb-3">
-                <div className="p-2 bg-rose-500/20 border border-rose-500/50 text-rose-400 rounded-lg shrink-0">
+            <div className="bg-rose-50 dark:bg-rose-950/80 border-2 border-rose-500 rounded-2xl p-4 space-y-3 shadow-[0_0_25px_rgba(244,63,94,0.16)] text-rose-950 dark:text-rose-100">
+              <div className="flex items-start gap-3 border-b border-rose-300 dark:border-rose-500/30 pb-3">
+                <div className="p-2 bg-rose-100 dark:bg-rose-500/20 border border-rose-300 dark:border-rose-500/50 text-rose-700 dark:text-rose-400 rounded-lg shrink-0">
                   <AlertCircle size={20} />
                 </div>
                 <div>
-                  <h4 className="text-sm font-black text-rose-100 uppercase tracking-wide">
+                  <h4 className="text-sm font-black text-rose-900 dark:text-rose-100 uppercase tracking-wide">
                     ¡GUARDADO BLOQUEADO!
                   </h4>
-                  <p className="text-xs text-rose-300 font-medium mt-0.5">
+                  <p className="text-xs text-rose-800 dark:text-rose-300 font-medium mt-0.5">
                     El sistema detectó {totalBlockingCount} problema(s) crítico(s) que impiden sincronizar
                     con la base de datos: campos obligatorios vacíos o errores críticos de QA/QC.
                   </p>
@@ -248,25 +248,25 @@ export default function SaveConfirmModal({
 
               <div className="max-h-48 overflow-y-auto space-y-2 pr-2">
                 {blockingIssues.criticas.map((err, idx) => (
-                  <div key={`crit-${idx}`} className="text-xs bg-red-950/70 border border-red-500/50 rounded-xl p-3 flex items-center justify-between text-red-100">
+                  <div key={`crit-${idx}`} className="text-xs bg-white dark:bg-red-950/70 border border-red-300 dark:border-red-500/50 rounded-xl p-3 flex items-center justify-between text-red-950 dark:text-red-100 shadow-sm">
                     <span className="font-semibold leading-tight">{err.message}</span>
-                    <span className="text-xs font-extrabold px-2 py-1 rounded-lg bg-red-500/30 text-red-200 uppercase shrink-0 ml-2 border border-red-500/40 tracking-wider">
+                    <span className="text-xs font-extrabold px-2 py-1 rounded-lg bg-red-100 dark:bg-red-500/30 text-red-800 dark:text-red-200 uppercase shrink-0 ml-2 border border-red-300 dark:border-red-500/40 tracking-wider">
                       Crítico
                     </span>
                   </div>
                 ))}
                 {blockingIssues.vacios.map((issue, idx) => (
-                  <div key={`vac-${idx}`} className="text-xs bg-violet-900/60 border border-violet-500/40 rounded-xl p-3 flex items-center justify-between text-violet-100">
+                  <div key={`vac-${idx}`} className="text-xs bg-white dark:bg-violet-900/60 border border-violet-300 dark:border-violet-500/40 rounded-xl p-3 flex items-center justify-between text-violet-950 dark:text-violet-100 shadow-sm">
                     <span className="font-semibold leading-tight">{issue.message}</span>
-                    <span className="text-xs font-extrabold px-2 py-1 rounded-lg bg-violet-500/30 text-violet-200 uppercase shrink-0 ml-2 border border-violet-500/40 tracking-wider">
+                    <span className="text-xs font-extrabold px-2 py-1 rounded-lg bg-violet-100 dark:bg-violet-500/30 text-violet-800 dark:text-violet-200 uppercase shrink-0 ml-2 border border-violet-300 dark:border-violet-500/40 tracking-wider">
                       {issue.section}
                     </span>
                   </div>
                 ))}
                 {blockingIssues.advertencias.map((err, idx) => (
-                  <div key={`adv-${idx}`} className="text-xs bg-amber-950/60 border border-amber-500/40 rounded-xl p-3 flex items-center justify-between text-amber-100">
+                  <div key={`adv-${idx}`} className="text-xs bg-white dark:bg-amber-950/60 border border-amber-300 dark:border-amber-500/40 rounded-xl p-3 flex items-center justify-between text-amber-950 dark:text-amber-100 shadow-sm">
                     <span className="font-semibold leading-tight">{err.message}</span>
-                    <span className="text-xs font-extrabold px-2 py-1 rounded-lg bg-amber-500/30 text-amber-200 uppercase shrink-0 ml-2 border border-amber-500/40 tracking-wider">
+                    <span className="text-xs font-extrabold px-2 py-1 rounded-lg bg-amber-100 dark:bg-amber-500/30 text-amber-900 dark:text-amber-200 uppercase shrink-0 ml-2 border border-amber-300 dark:border-amber-500/40 tracking-wider">
                       Advertencia
                     </span>
                   </div>
@@ -299,7 +299,7 @@ export default function SaveConfirmModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white bg-navy-950 hover:bg-navy-850 border border-navy-800 transition-all active:scale-95"
+                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-navy-950 hover:bg-navy-850 border border-navy-800 transition-all active:scale-95"
               >
                 Cancelar
               </button>

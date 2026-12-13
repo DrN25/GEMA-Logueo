@@ -57,9 +57,9 @@ Tus marcas estaban sobre la fila combinada de obligatoriedad de cada columna. La
 
 - `name`: `name.OBL.1`, `name.OBL.2`, `name.OBL.3` → **Mantener**
 - `proyecto`: `proyecto.OBL.1` → **Mantener**
-- `geologo`: `geologo.OBL.1` → **Mantener**
-- `diametro`: `diametro.OBL.1` → **Mantener**
-- `inclinacion`: `inclinacion.OBL.1` → **Mantener**
+- `geologo`: `geologo.OBL.1` → **Eliminar** (opcional en Collar)
+- `diametro`: `diametro.OBL.1` → **Eliminar** (opcional en Collar)
+- `inclinacion`: `inclinacion.OBL.1` → **Eliminar** (opcional en Collar)
 - `campana`: `campana.OBL.1`, `campana.OBL.2` → **Modificar** (sin comentario: la marca anterior no lo tenía)
 
 ---
@@ -171,7 +171,7 @@ Tus marcas estaban sobre la fila combinada de obligatoriedad de cada columna. La
 
 | ID | Qué hace | Dónde opera | Cuándo aplica | Severidad · Efecto | Dónde en código | Ficha | Estado en sistema | Decisión | Comentario |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `geologo.OBL.1` | Campo obligatorio para guardar | Motor QAQC (Frontend) | Siempre (en todo taladro/registro) | `CRITICA` · Bloquea guardado en UI | mandatoryRules.ts:36 | COL-MAN-001 | Activa | [x] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
+| `geologo.OBL.1` | Campo obligatorio para guardar | Motor QAQC (Frontend) | Siempre (en todo taladro/registro) | `CRITICA` · Bloquea guardado en UI | mandatoryRules.ts:36 | COL-MAN-001 | Eliminada (opcional) | [ ] Mantener<br>[ ] Modificar<br>[x] Eliminar<br>[ ] En duda | Opcional en Collar (como `comentarios`): no genera error `VACIO` cuando queda vacío. |
 | `geologo.TIP.1` | Tipo y tamaño en BD: texto `VARCHAR(100)` | Base de Datos (SQL Server) | Siempre al persistir en BD o tipear en input | `CRITICA` · Rechaza inserción / rollback en BD | models.py:38 | GEN-BD-001 | Activa en SQL Server | [ ] Mantener<br>[x] Modificar<br>[ ] Eliminar<br>[ ] En duda | La regla esta bien, pero tambien deberia de existir una condicion en "Grilla UI (Capa C / Implícita)", limitandose en esta a 25 caracteres, tanto al crear como renombrar taladro |
 
 **Brechas (solo hechos, sin decisión):**
@@ -197,7 +197,7 @@ Tus marcas estaban sobre la fila combinada de obligatoriedad de cada columna. La
 
 | ID | Qué hace | Dónde opera | Cuándo aplica | Severidad · Efecto | Dónde en código | Ficha | Estado en sistema | Decisión | Comentario |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `diametro.OBL.1` | Campo obligatorio para guardar | Motor QAQC (Frontend) | Siempre (en todo taladro/registro) | `CRITICA` · Bloquea guardado en UI | mandatoryRules.ts:37 | COL-MAN-001 | Activa | [x] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
+| `diametro.OBL.1` | Campo obligatorio para guardar | Motor QAQC (Frontend) | Siempre (en todo taladro/registro) | `CRITICA` · Bloquea guardado en UI | mandatoryRules.ts:37 | COL-MAN-001 | Eliminada (opcional) | [ ] Mantener<br>[ ] Modificar<br>[x] Eliminar<br>[ ] En duda | Opcional en Collar (como `comentarios`): no genera error `VACIO` cuando queda vacío. |
 | `diametro.TIP.1` | Tipo y tamaño en BD: texto `VARCHAR(10)` | Base de Datos (SQL Server) | Siempre al persistir en BD o tipear en input | `CRITICA` · Rechaza inserción / rollback en BD | models.py:35 | GEN-BD-001 | Activa en SQL Server | [x] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
 
 **Brechas (solo hechos, sin decisión):**
@@ -222,7 +222,7 @@ Tus marcas estaban sobre la fila combinada de obligatoriedad de cada columna. La
 
 | ID | Qué hace | Dónde opera | Cuándo aplica | Severidad · Efecto | Dónde en código | Ficha | Estado en sistema | Decisión | Comentario |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `inclinacion.OBL.1` | Campo obligatorio para guardar; 0° es válido | Motor QAQC (Frontend) | Siempre (en todo taladro/registro) | `CRITICA` · Bloquea guardado en UI | mandatoryRules.ts:38 | COL-MAN-001 | Activa | [x] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
+| `inclinacion.OBL.1` | Campo obligatorio para guardar; 0° es válido | Motor QAQC (Frontend) | Siempre (en todo taladro/registro) | `CRITICA` · Bloquea guardado en UI | mandatoryRules.ts:38 | COL-MAN-001 | Eliminada (opcional) | [ ] Mantener<br>[ ] Modificar<br>[x] Eliminar<br>[ ] En duda | Opcional en Collar (como `comentarios`): no genera error `VACIO` si queda vacía; si tiene valor, `inclinacion.DOM` valida rango `[-90, 90]`. |
 | `inclinacion.TIP.1` | Tipo y tamaño en BD: decimal `NUMERIC(5,2)` | Base de Datos (SQL Server) | Siempre al persistir en BD o tipear en input | `CRITICA` · Rechaza inserción / rollback en BD | models.py:36 | GEN-BD-001 | Activa en SQL Server | [x] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
 | `inclinacion.TIP.2` | El input convierte el texto con `parseFloat` | Grilla UI (Capa C / Implícita) | Siempre al persistir en BD o tipear en input | Silencioso · Clamping / Asignación por defecto en UI | CollarView.tsx (línea por confirmar) | COL-INC-002 | Activa | [x] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
 | `inclinacion.TRN.1` | Valor inicial 90 al crear el taladro | Grilla UI (Capa C / Implícita) | Al crear nuevo sondaje en la UI | Silencioso · Clamping / Asignación por defecto en UI | CollarView.tsx (línea por confirmar) | COL-INC-001 | Activa en UI (comportamiento implícito) | [ ] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[x] En duda |  |

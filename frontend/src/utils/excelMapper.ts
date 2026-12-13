@@ -325,43 +325,207 @@ export const EXPECTED_PLT_FIELDS: MappingField[] = [
 ];
 
 export const EXPECTED_SURVEY_FIELDS: MappingField[] = [
-  { key: 'taladro', label: 'Taladro / HOLEID', required: true, synonyms: ['taladro', 'sondaje', 'drillhole', 'holeid', 'taladroid', 'hole_id', 'hole'] },
-  { key: 'depth', label: 'Profundidad (m)', required: true, synonyms: ['profundidad', 'depth', 'depthm', 'profundidadm', 'prof'] },
-  { key: 'dip', label: 'Dip / Inclinación (°)', required: true, synonyms: ['dip', 'inclinacion', 'dipdeg', 'inclinaciondeg', 'inc'] },
-  { key: 'azimuth', label: 'Azimut UTM (°)', required: true, synonyms: ['azimuth', 'azimut', 'azimutm', 'azim_utm', 'azimut_utm', 'azi', 'azm'] }
+  {
+    key: 'taladro',
+    label: 'Taladro / HOLEID',
+    required: true,
+    synonyms: [
+      'holeid', 'hole_id', 'bhid', 'dhid', 'taladro', 'sondaje',
+      'cod_sondaje', 'codigo_sondaje', 'codigo_taladro', 'id_sondaje', 'id_taladro',
+      'drillhole', 'drill_hole', 'taladroid', 'hole_name', 'hole', 'codigo', 'id'
+    ]
+  },
+  {
+    key: 'depth',
+    label: 'Profundidad (m)',
+    required: true,
+    synonyms: [
+      'depth', 'profundidad', 'depth_m', 'profundidad_m', 'prof_m', 'prof',
+      'measured_depth', 'md', 'at', 'at_m', 'distancia', 'distance', 'longitud', 'length'
+    ]
+  },
+  {
+    key: 'dip',
+    label: 'Dip / Inclinación (°)',
+    required: true,
+    synonyms: [
+      'dip', 'inclinacion', 'dip_deg', 'inclinacion_deg', 'dip_grados', 'inclinacion_grados',
+      'incl', 'inc', 'plunge', 'buzamiento', 'angulo_dip'
+    ]
+  },
+  {
+    key: 'azimuth',
+    label: 'Azimut UTM (°)',
+    required: true,
+    synonyms: [
+      'azimuth', 'azimut', 'azim_utm', 'azimut_utm', 'azimuth_utm', 'azimutm',
+      'brg_utm', 'bearing', 'brg', 'azim', 'azi', 'azm', 'az', 'dir',
+      'azimuth_deg', 'azimut_deg', 'rumbo', 'azimut_real', 'true_azimuth'
+    ]
+  }
 ];
 
-export const EXPECTED_COLLAR_FIELDS: MappingField[] = [
-  { key: 'taladro', label: 'Taladro / HOLEID', required: true, synonyms: ['taladro', 'sondaje', 'drillhole', 'holeid', 'taladroid', 'hole_id', 'hole'] },
-  { key: 'este', label: 'Este (EAST)', required: true, synonyms: ['este', 'east', 'x', 'este_m', 'east_m'] },
-  { key: 'norte', label: 'Norte (NORTH)', required: true, synonyms: ['norte', 'north', 'y', 'norte_m', 'north_m'] },
-  { key: 'cota', label: 'Cota (RL)', required: true, synonyms: ['cota', 'rl', 'z', 'elevacion', 'elevation', 'msnm'] },
-  { key: 'eoh', label: 'Prof. Final (EOH)', required: true, synonyms: ['eoh', 'profundidad_final', 'prof_final', 'max_depth', 'total_depth'] },
+const COLLAR_TALADRO_SYNONYMS = [
+  'holeid', 'hole_id', 'bhid', 'dhid', 'taladro', 'sondaje',
+  'cod_sondaje', 'codigo_sondaje', 'codigo_taladro', 'id_sondaje', 'id_taladro',
+  'drillhole', 'drill_hole', 'taladroid', 'hole_name', 'nombre_sondaje',
+  'hole', 'codigo', 'id'
 ];
+
+export type CollarImportTarget = 'PROYECTADO' | 'OFICIAL';
+
+export function getCollarMappingFields(target: CollarImportTarget = 'OFICIAL'): MappingField[] {
+  const isProy = target === 'PROYECTADO';
+  return [
+    {
+      key: 'taladro',
+      label: 'Taladro / HOLEID',
+      required: true,
+      synonyms: COLLAR_TALADRO_SYNONYMS
+    },
+    {
+      key: 'este',
+      label: isProy ? 'Este Proyectado (m)' : 'Este Oficial (m)',
+      required: true,
+      synonyms: isProy
+        ? [
+            'este_proyectado', 'este_proy', 'east_proy', 'east_planned', 'planned_east',
+            'x_proy', 'x_plan', 'collar_este_proyectado', 'este_planificado',
+            'este_m', 'east_m', 'este', 'east', 'east_utm', 'este_utm',
+            'x_utm', 'utme', 'utm_e', 'easting', 'coord_este', 'coordenada_este',
+            'coord_x', 'coordenada_x', 'x'
+          ]
+        : [
+            'este_oficial', 'este_real', 'este_final', 'east_actual', 'east_final',
+            'collar_este', 'este_collar',
+            'este_m', 'east_m', 'este', 'east', 'east_utm', 'este_utm',
+            'x_utm', 'utme', 'utm_e', 'easting', 'coord_este', 'coordenada_este',
+            'coord_x', 'coordenada_x', 'x'
+          ]
+    },
+    {
+      key: 'norte',
+      label: isProy ? 'Norte Proyectado (m)' : 'Norte Oficial (m)',
+      required: true,
+      synonyms: isProy
+        ? [
+            'norte_proyectado', 'norte_proy', 'north_proy', 'north_planned', 'planned_north',
+            'y_proy', 'y_plan', 'collar_norte_proyectado', 'norte_planificado',
+            'norte_m', 'north_m', 'norte', 'north', 'north_utm', 'norte_utm',
+            'y_utm', 'utmn', 'utm_n', 'northing', 'coord_norte', 'coordenada_norte',
+            'coord_y', 'coordenada_y', 'y'
+          ]
+        : [
+            'norte_oficial', 'norte_real', 'norte_final', 'north_actual', 'north_final',
+            'collar_norte', 'norte_collar',
+            'norte_m', 'north_m', 'norte', 'north', 'north_utm', 'norte_utm',
+            'y_utm', 'utmn', 'utm_n', 'northing', 'coord_norte', 'coordenada_norte',
+            'coord_y', 'coordenada_y', 'y'
+          ]
+    },
+    {
+      key: 'cota',
+      label: isProy ? 'Cota Proyectada (msnm)' : 'Cota Oficial (msnm)',
+      required: true,
+      synonyms: isProy
+        ? [
+            'cota_proyectada', 'cota_proyectado', 'cota_proy', 'rl_proy', 'elev_proy',
+            'z_proy', 'planned_rl', 'planned_elev', 'collar_cota_proyectado',
+            'cota_msnm', 'elevacion_msnm', 'cota_rl', 'rl_m', 'rl_msnm',
+            'cota', 'rl', 'elevacion', 'elevation', 'elev', 'z_utm', 'utm_z',
+            'msnm', 'altura', 'altitud', 'coord_z', 'coordenada_z', 'z'
+          ]
+        : [
+            'cota_oficial', 'cota_real', 'cota_final', 'rl_actual', 'rl_final',
+            'elev_oficial', 'collar_cota', 'cota_collar',
+            'cota_msnm', 'elevacion_msnm', 'cota_rl', 'rl_m', 'rl_msnm',
+            'cota', 'rl', 'elevacion', 'elevation', 'elev', 'z_utm', 'utm_z',
+            'msnm', 'altura', 'altitud', 'coord_z', 'coordenada_z', 'z'
+          ]
+    },
+    {
+      key: 'eoh',
+      label: isProy ? 'Prof. Final Proyectada (EOH)' : 'Prof. Final EOH (m)',
+      required: true,
+      synonyms: isProy
+        ? [
+            'prof_final_proyectada', 'prof_proyectada', 'eoh_proyectado', 'eoh_proyectada',
+            'eoh_proy', 'prof_proy', 'planned_depth', 'planned_eoh', 'profundidad_proyectada',
+            'eoh', 'prof_final_eoh', 'profundidad_final', 'prof_final', 'prof_total',
+            'longitud_total', 'total_depth', 'final_depth', 'max_depth', 'end_of_hole',
+            'td', 'profundidad', 'depth'
+          ]
+        : [
+            'prof_final_oficial', 'eoh_oficial', 'eoh_real', 'eoh_final',
+            'prof_final_eoh', 'profundidad_final', 'prof_final', 'eoh',
+            'final_depth', 'total_depth', 'max_depth', 'end_of_hole',
+            'prof_total', 'longitud_total', 'td', 'profundidad', 'depth'
+          ]
+    },
+    {
+      key: 'comentarios',
+      label: isProy ? 'Comentarios Proyectado' : 'Comentarios Oficial',
+      required: false,
+      synonyms: isProy
+        ? [
+            'comentarios_proyectado', 'comentario_proyectado', 'comentarios_proy',
+            'obs_proyectado', 'observaciones_proy',
+            'comentarios', 'comentario', 'observaciones', 'observacion', 'notas', 'nota',
+            'comments', 'comment', 'remarks', 'notes'
+          ]
+        : [
+            'comentarios_oficial', 'comentario_oficial', 'obs_oficial', 'observaciones_oficial',
+            'comentarios', 'comentario', 'observaciones', 'observacion', 'notas', 'nota',
+            'comments', 'comment', 'remarks', 'notes'
+          ]
+    }
+  ];
+}
+
+export const EXPECTED_COLLAR_FIELDS: MappingField[] = getCollarMappingFields('OFICIAL');
 
 export const HEADER_SCAN_ROWS = 15;
 
 export function findHeaderRowGeneric(rows: any[][], expectedFields: MappingField[]): number {
   let bestRowIndex = 0;
-  let maxMatches = -1;
+  let maxScore = -1;
 
   const maxScanRows = Math.min(HEADER_SCAN_ROWS, rows.length);
   for (let r = 0; r < maxScanRows; r++) {
     const row = rows[r];
     if (!row || row.length === 0) continue;
 
-    let matches = 0;
+    let score = 0;
     const normalizedCells = row.map(cell => normalizeHeader(cell));
 
     expectedFields.forEach(field => {
-      const hasMatch = field.synonyms.some(synonym =>
-        normalizedCells.some(cellVal => cellVal === synonym)
-      );
-      if (hasMatch) matches++;
+      const normKey = normalizeHeader(field.key);
+      const hasExact =
+        (normKey.length > 0 && normalizedCells.some(cellVal => cellVal === normKey)) ||
+        field.synonyms.some(synonym => {
+          const normSyn = normalizeHeader(synonym);
+          return normSyn.length > 0 && normalizedCells.some(cellVal => cellVal === normSyn);
+        });
+
+      if (hasExact) {
+        score += 2;
+        return;
+      }
+
+      const hasSubstring = field.synonyms.some(synonym => {
+        const normSyn = normalizeHeader(synonym);
+        if (normSyn.length < 3) return false;
+        return normalizedCells.some(
+          cellVal => cellVal.length >= 3 && (cellVal.includes(normSyn) || normSyn.includes(cellVal))
+        );
+      });
+      if (hasSubstring) {
+        score += 1;
+      }
     });
 
-    if (matches > maxMatches) {
-      maxMatches = matches;
+    if (score > maxScore) {
+      maxScore = score;
       bestRowIndex = r;
     }
   }
@@ -374,52 +538,53 @@ export function suggestMappingGeneric(headers: string[], expectedFields: Mapping
   const normalizedHeaders = headers.map(h => normalizeHeader(h));
   const usedIndices = new Set<number>();
 
-  const matchField = (field: MappingField, prioritizeExact: boolean) => {
+  // Pass 1: exact match on normalized field key
+  expectedFields.forEach(field => {
+    const normKey = normalizeHeader(field.key);
+    if (!normKey) return;
     for (let i = 0; i < normalizedHeaders.length; i++) {
       if (usedIndices.has(i)) continue;
-      const normHeader = normalizedHeaders[i];
-      if (normHeader === field.key) {
+      if (normalizedHeaders[i] === normKey) {
         mapping[field.key] = i;
         usedIndices.add(i);
-        return true;
+        return;
       }
     }
+  });
 
-    if (prioritizeExact) return false;
-
+  // Pass 2: exact match on normalized synonyms (preserves synonym priority order)
+  expectedFields.forEach(field => {
+    if (mapping[field.key] !== undefined) return;
     for (const synonym of field.synonyms) {
+      const normSyn = normalizeHeader(synonym);
+      if (!normSyn) continue;
       for (let i = 0; i < normalizedHeaders.length; i++) {
         if (usedIndices.has(i)) continue;
-        const normHeader = normalizedHeaders[i];
-        if (normHeader === synonym) {
+        if (normalizedHeaders[i] === normSyn) {
           mapping[field.key] = i;
           usedIndices.add(i);
-          return true;
+          return;
         }
       }
     }
-
-    for (let i = 0; i < normalizedHeaders.length; i++) {
-      if (usedIndices.has(i)) continue;
-      const normHeader = normalizedHeaders[i];
-      const hasSubstring = field.synonyms.some(syn => normHeader.includes(syn) || syn.includes(normHeader));
-      if (hasSubstring && normHeader.length > 2) {
-        mapping[field.key] = i;
-        usedIndices.add(i);
-        return true;
-      }
-    }
-
-    return false;
-  };
-
-  expectedFields.forEach(field => {
-    matchField(field, true);
   });
 
+  // Pass 3: substring match restricted to >= 3 chars (prevents x/y/z/rl collisions)
   expectedFields.forEach(field => {
-    if (mapping[field.key] === undefined) {
-      matchField(field, false);
+    if (mapping[field.key] !== undefined) return;
+    for (const synonym of field.synonyms) {
+      const normSyn = normalizeHeader(synonym);
+      if (normSyn.length < 3) continue;
+      for (let i = 0; i < normalizedHeaders.length; i++) {
+        if (usedIndices.has(i)) continue;
+        const normHeader = normalizedHeaders[i];
+        if (normHeader.length < 3) continue;
+        if (normHeader.includes(normSyn) || normSyn.includes(normHeader)) {
+          mapping[field.key] = i;
+          usedIndices.add(i);
+          return;
+        }
+      }
     }
   });
 
@@ -448,12 +613,19 @@ export function processExcelDataGeneric(
     };
 
     let hasRequiredCheck = true;
-    for (const chkKey of requiredRowCheckKeys) {
-      const chkVal = getVal(chkKey);
-      if (chkVal === undefined || chkVal === null || String(chkVal).trim() === '') {
-        hasRequiredCheck = false;
-        break;
+    if (requiredRowCheckKeys.length > 0) {
+      for (const chkKey of requiredRowCheckKeys) {
+        const chkVal = getVal(chkKey);
+        if (chkVal === undefined || chkVal === null || String(chkVal).trim() === '') {
+          hasRequiredCheck = false;
+          break;
+        }
       }
+    } else {
+      hasRequiredCheck = Object.values(mappings).some(idx => {
+        const cellVal = idx !== undefined ? row[idx] : undefined;
+        return cellVal !== undefined && cellVal !== null && String(cellVal).trim() !== '';
+      });
     }
     if (!hasRequiredCheck) {
       continue;

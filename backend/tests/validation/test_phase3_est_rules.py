@@ -337,14 +337,38 @@ def test_sec5_7_lithology_project_isolation_and_combos():
         assert f"est.{col}.OBL.1" in _codes(res_f)
         assert f"{col}.OBL.2" in _codes(res_b)
 
-    # Catalog & project isolation: Ferrobamba vs Chalcobamba
+    # Catalog & project isolation: Ferrobamba vs Chalcobamba emit cross-project warning (COD.7), unknown emits ALERTA (COD.1)
     from app.validation.policy import get_policy
     pol = get_policy()
     fer_only = sorted(pol.projects["ferrobamba"].lito1_set - pol.projects["chalcobamba"].lito1_set - {"-1"})
     cha_only = sorted(pol.projects["chalcobamba"].lito1_set - pol.projects["ferrobamba"].lito1_set - {"-1"})
     assert fer_only and cha_only
-    assert "est.lito1.COD.1" in _codes(_eval([_valid_est_row(lito1=fer_only[0])], proyecto="Chalcobamba"))
-    assert "est.lito1.COD.1" in _codes(_eval([_valid_est_row(lito1=cha_only[0])], proyecto="Ferrobamba"))
+    res_cross_ch = _eval([_valid_est_row(lito1=fer_only[0])], proyecto="Chalcobamba")
+    assert "est.lito1.COD.7" in _codes(res_cross_ch)
+    assert "est.lito1.COD.1" not in _codes(res_cross_ch)
+    res_cross_fe = _eval([_valid_est_row(lito1=cha_only[0])], proyecto="Ferrobamba")
+    assert "est.lito1.COD.7" in _codes(res_cross_fe)
+    assert "est.lito1.COD.1" not in _codes(res_cross_fe)
+    assert "est.lito1.COD.1" in _codes(_eval([_valid_est_row(lito1="LA", lito2="LA", lito3="LA")], proyecto="Chalcobamba"))
+    # HBX in lito3 belongs to Ferrobamba -> warning est.lito3.COD.7 in Chalcobamba
+    res_hbx = _eval([_valid_est_row(lito1="MZB", lito2="MZB", lito3="HBX")], proyecto="Chalcobamba")
+    assert "est.lito3.COD.7" in _codes(res_hbx)
+    assert "est.lito3.COD.1" not in _codes(res_hbx)
+    # Cross-project valid code in Ferrobamba (DI) vs Chalcobamba (MBF1)
+    assert _eval([_valid_est_row(lito1="DI", lito2="DI", lito3="DIO_1")], proyecto="Ferrobamba").can_save is True
+    # Cross-project (lito1, lito2) pair (SHL, HBX) in Ferrobamba -> est.lito2.COD.7; triple (LMT, GSK, LMT_MG) in Chalcobamba -> est.lito3.COD.9
+    res_pair_fe = _eval(
+        [_valid_est_row(lito1="SHL", lito2="HBX", lito3="HBX_CG")],
+        lgg_runs=[_valid_lgg_run(lito1="SHL", lito2="HBX", lito3="HBX_CG")],
+        proyecto="Ferrobamba",
+    )
+    assert "est.lito2.COD.7" in _codes(res_pair_fe)
+    res_triple_ch = _eval(
+        [_valid_est_row(lito1="LMT", lito2="GSK", lito3="LMT_MG")],
+        lgg_runs=[_valid_lgg_run(lito1="LMT", lito2="GSK", lito3="LMT_MG")],
+        proyecto="Chalcobamba",
+    )
+    assert "est.lito3.COD.9" in _codes(res_triple_ch)
 
     # OVD with rock traits (VN / UWF / R5) -> warning lito1.COD.3 / COD.4
     ovd_lgg = [_valid_lgg_run(de=0.0, a=1.5, lito1="OVD", lito2="OVD", lito3="OVD", res=-1)]
@@ -412,6 +436,13 @@ def test_sec8_to_12_structure_and_angles():
             op=Operation.EXCEL_REVIEW,
         )
     )
+    # Option 1 (CHHI25-005): SE with dip/azimuth and alfa/beta=-1 only emits tipo_estructura.CRU.1 (no double CRU.3 warning)
+    res_se_calc = _eval(
+        [_valid_est_row(tipo_estructura="SE", alfa=-1, beta=-1, dip=74.55, azimuth=292.63, forma=-1, rugosidad=-1, jrc10=-1, abertura=0.0, espesor=0.0, relleno1=-1, relleno2=-1)]
+    )
+    assert [f.rule_code for f in _est_findings(res_se_calc)] == ["est.tipo_estructura.CRU.1", "est.tipo_estructura.CRU.1"]
+    assert res_se_calc.outcomes["est.dip.CRU.3"].status == RuleStatus.INDETERMINADO
+    assert res_se_calc.outcomes["est.azimuth.CRU.3"].status == RuleStatus.INDETERMINADO
 
     # Alfa & Beta OBL / DOM / Non-Int
     assert "est.alfa.OBL.1" in _codes(_eval([_valid_est_row(alfa="")]))
@@ -543,7 +574,8 @@ def test_sec21_to_25_dureza_agua_geotecnico_comentario_campana():
     assert "est.dureza_pared.CRU.1" in _codes(_eval([_valid_est_row(weathering="UWF", dureza_pared="R0")], lgg_runs=[_valid_lgg_run(res="R6")]))
     assert "dureza_pared.CRU.2" in _codes(_eval([_valid_est_row(weathering="UWF", dureza_pared="R0")], lgg_runs=[_valid_lgg_run(res="R6")], op=Operation.EXCEL_REVIEW))
 
-    # Mild mismatch: R2 vs CWC -> error reported on field='weathering'
+    # R0 + HWA is valid (calibrated); mild mismatch R2 vs CWC -> error reported on field='weathering'
+    assert "est.dureza_pared.CRU.3" not in _codes(_eval([_valid_est_row(weathering="HWA", dureza_pared="R0")]))
     res_mild = _eval([_valid_est_row(weathering="CWC", dureza_pared="R2")])
     mild_f = [f for f in _est_findings(res_mild) if f.rule_code == "est.dureza_pared.CRU.3"]
     assert len(mild_f) == 1

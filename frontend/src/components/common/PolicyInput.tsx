@@ -189,7 +189,7 @@ export default function PolicyInput({
       {warning && (
         <div
           data-testid="policy-input-tooltip"
-          className="absolute top-full left-0 mt-1 px-2.5 py-1 text-xs font-medium rounded-md shadow-xl whitespace-nowrap max-w-[320px] truncate z-50 pointer-events-none border bg-rose-950/95 border-rose-500 text-rose-100"
+          className="absolute top-full left-0 mt-1 px-2.5 py-1 text-xs font-medium rounded-md shadow-xl whitespace-nowrap max-w-[320px] truncate z-50 pointer-events-none border bg-rose-50 dark:bg-rose-950/95 border-rose-500 text-rose-950 dark:text-rose-100"
         >
           {warning}
         </div>

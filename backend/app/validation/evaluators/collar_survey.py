@@ -101,19 +101,6 @@ def _eval_collar_text_required(key: str, label: str, *synonyms: str) -> Evaluato
     return _eval
 
 
-def _eval_collar_inclinacion_obl(snapshot: ValidationSnapshot, rule: RuleSpec, _policy: PolicyCatalogs, operation: Operation, _outcomes: Any) -> EvaluatorResult:
-    raw = snapshot.collar.get("inclinacion")
-    if is_blank_or_no_info(raw):
-        return EvaluatorResult.error([
-            make_finding(
-                rule, operation,
-                "Collar: El campo 'Inclinación' es obligatorio (0° es válido).",
-                valor_actual=raw, entity_id="collar", field_id="header-inclinacion",
-            )
-        ])
-    return EvaluatorResult.valid()
-
-
 def _eval_collar_inclinacion_dom(snapshot: ValidationSnapshot, rule: RuleSpec, _policy: PolicyCatalogs, operation: Operation, _outcomes: Any) -> EvaluatorResult:
     raw = snapshot.collar.get("inclinacion")
     if is_blank_or_no_info(raw):
@@ -419,9 +406,6 @@ COLLAR_SURVEY_RULES: Tuple[RuleSpec, ...] = (
     RuleSpec("collar.name.OBL", "Código de taladro obligatorio", MODULE_COLLAR_SURVEY, "name", Severity.VACIO, "collar.name.OBL", scope=_FRONT_ONLY, operations=_FRONT_OPS),
     RuleSpec("collar.name.LEN", "Código de taladro excede longitud máxima", MODULE_COLLAR_SURVEY, "name", Severity.ALERTA, "collar.name.LEN", scope=_FRONT_ONLY, operations=_FRONT_OPS),
     RuleSpec("collar.proyecto.OBL", "Proyecto obligatorio en Collar", MODULE_COLLAR_SURVEY, "proyecto", Severity.VACIO, "collar.proyecto.OBL", scope=_FRONT_ONLY, operations=_FRONT_OPS),
-    RuleSpec("collar.geologo.OBL", "Geólogo obligatorio en Collar", MODULE_COLLAR_SURVEY, "geologo", Severity.VACIO, "collar.geologo.OBL", scope=_FRONT_ONLY, operations=_FRONT_OPS),
-    RuleSpec("collar.diametro.OBL", "Diámetro obligatorio en Collar", MODULE_COLLAR_SURVEY, "diametro", Severity.VACIO, "collar.diametro.OBL", scope=_FRONT_ONLY, operations=_FRONT_OPS),
-    RuleSpec("collar.inclinacion.OBL", "Inclinación obligatoria en Collar", MODULE_COLLAR_SURVEY, "inclinacion", Severity.VACIO, "collar.inclinacion.OBL", scope=_FRONT_ONLY, operations=_FRONT_OPS),
     RuleSpec("collar.inclinacion.DOM", "Inclinación fuera de rango [-90, 90]", MODULE_COLLAR_SURVEY, "inclinacion", Severity.ALERTA, "collar.inclinacion.DOM", scope=_FRONT_ONLY, operations=_FRONT_OPS),
     RuleSpec("collar.campana.OBL", "Campaña obligatoria en Collar", MODULE_COLLAR_SURVEY, "campana", Severity.VACIO, "collar.campana.OBL", scope=_FRONT_ONLY, operations=_FRONT_OPS),
     RuleSpec("collar.collar_este.OBL", "Este oficial obligatorio en Collar", MODULE_COLLAR_SURVEY, "collar_este", Severity.VACIO, "collar.collar_este.OBL", scope=_FRONT_ONLY, operations=_FRONT_OPS),
@@ -453,9 +437,6 @@ def get_collar_survey_evaluators() -> Dict[str, EvaluatorFn]:
         "collar.name.OBL": _eval_collar_name_obl,
         "collar.name.LEN": _eval_collar_name_len,
         "collar.proyecto.OBL": _eval_collar_text_required("proyecto", "Proyecto"),
-        "collar.geologo.OBL": _eval_collar_text_required("geologo", "Geólogo", "mapeador", "geotecnico"),
-        "collar.diametro.OBL": _eval_collar_text_required("diametro", "Diámetro"),
-        "collar.inclinacion.OBL": _eval_collar_inclinacion_obl,
         "collar.inclinacion.DOM": _eval_collar_inclinacion_dom,
         "collar.campana.OBL": _eval_collar_text_required("campana", "Campaña", "campania", "campana_id", "campania_id"),
         "collar.collar_este.OBL": _eval_collar_coord_obl("collar_este", "Este Oficial"),

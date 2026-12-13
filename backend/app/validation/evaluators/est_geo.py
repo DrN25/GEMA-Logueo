@@ -19,7 +19,13 @@ from app.validation.evaluators.est_common import (
     evaluate_est_rows,
     is_pure_number_text,
 )
-from app.validation.policy import PolicyCatalogs, ProjectLithologyIndex
+from app.validation.policy import (
+    PolicyCatalogs,
+    ProjectLithologyIndex,
+    find_other_project_with_l1_l2,
+    find_other_project_with_lito,
+    find_other_project_with_triple,
+)
 
 
 def _make_text_obl_eval(attr: str, allow_m1: bool) -> EvaluatorFn:
@@ -102,7 +108,7 @@ def _make_neg_eval(pf_attr: str, dec_attr: str, label: str) -> EvaluatorFn:
 
 # ── §§5-7 lito1..3 ────────────────────────────────────────────────────────────
 
-def _make_lito_cat_eval(level: int) -> EvaluatorFn:
+def _make_lito_cat_eval(level: int, *, cross_project_only: bool = False) -> EvaluatorFn:
     attr = f"lito{level}"
     set_attr = f"lito{level}_set"
 
@@ -114,7 +120,13 @@ def _make_lito_cat_eval(level: int) -> EvaluatorFn:
             if ctx.proj_idx is None:
                 return (), True
             if pf.value not in getattr(ctx.proj_idx, set_attr):
-                return [est_finding(rl, oper, row, f"'{pf.value}' no existe en {attr.upper()} del catálogo {ctx.proj_idx.label}.", valor_actual=pf.raw)], False
+                other = find_other_project_with_lito(pol, ctx.proj_idx.key, level, pf.value)
+                if cross_project_only:
+                    if other is not None:
+                        return [est_finding(rl, oper, row, f"'{pf.value}' en {attr.upper()} no pertenece a {ctx.proj_idx.label} (pertenece a {other.label}).", valor_actual=pf.raw)], False
+                    return (), False
+                if other is None:
+                    return [est_finding(rl, oper, row, f"'{pf.value}' no existe en {attr.upper()} del catálogo {ctx.proj_idx.label}.", valor_actual=pf.raw)], False
             return (), False
         return evaluate_est_rows(snap, rule, policy, op, check)
     return _eval
@@ -158,33 +170,51 @@ def eval_lito1_diff_lgg(snap: ValidationSnapshot, rule: RuleSpec, policy: Policy
     return evaluate_est_rows(snap, rule, policy, op, check)
 
 
-def eval_lito2_combo(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCatalogs, op: Operation, outcomes) -> EvaluatorResult:
-    def check(row: EstPreparedRow, idx: int, ctx: EstContext, pol: PolicyCatalogs, rl: RuleSpec, oper: Operation):
-        if (
-            ctx.proj_idx is None
-            or not row.lito1.is_valid or row.lito1.value not in ctx.proj_idx.lito1_set
-            or not row.lito2.is_valid or row.lito2.value not in ctx.proj_idx.lito2_set
-        ):
-            return (), True
-        if (str(row.lito1.value), str(row.lito2.value)) not in ctx.proj_idx.pairs_l1_l2:
-            return [est_finding(rl, oper, row, f"Combinación Lito 1/Lito 2 '{row.lito1.value}/{row.lito2.value}' inválida en {ctx.proj_idx.label}.", valor_actual=row.lito2.raw)], False
-        return (), False
-    return evaluate_est_rows(snap, rule, policy, op, check)
+def _make_lito2_combo_eval(*, cross_project_only: bool = False) -> EvaluatorFn:
+    def _eval(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCatalogs, op: Operation, outcomes) -> EvaluatorResult:
+        def check(row: EstPreparedRow, idx: int, ctx: EstContext, pol: PolicyCatalogs, rl: RuleSpec, oper: Operation):
+            if (
+                ctx.proj_idx is None
+                or not row.lito1.is_valid or row.lito1.value not in ctx.proj_idx.lito1_set
+                or not row.lito2.is_valid or row.lito2.value not in ctx.proj_idx.lito2_set
+            ):
+                return (), True
+            l1, l2 = str(row.lito1.value), str(row.lito2.value)
+            if (l1, l2) not in ctx.proj_idx.pairs_l1_l2:
+                other = find_other_project_with_l1_l2(pol, ctx.proj_idx.key, l1, l2)
+                if cross_project_only:
+                    if other is not None:
+                        return [est_finding(rl, oper, row, f"Combinación Lito 1/Lito 2 '{l1}/{l2}' no pertenece a {ctx.proj_idx.label} (pertenece a {other.label}).", valor_actual=row.lito2.raw)], False
+                    return (), False
+                if other is None:
+                    return [est_finding(rl, oper, row, f"Combinación Lito 1/Lito 2 '{l1}/{l2}' inválida en {ctx.proj_idx.label}.", valor_actual=row.lito2.raw)], False
+            return (), False
+        return evaluate_est_rows(snap, rule, policy, op, check)
+    return _eval
 
 
-def eval_lito3_combo(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCatalogs, op: Operation, outcomes) -> EvaluatorResult:
-    def check(row: EstPreparedRow, idx: int, ctx: EstContext, pol: PolicyCatalogs, rl: RuleSpec, oper: Operation):
-        if (
-            ctx.proj_idx is None
-            or not row.lito1.is_valid or not row.lito2.is_valid or not row.lito3.is_valid
-            or (str(row.lito1.value), str(row.lito2.value)) not in ctx.proj_idx.pairs_l1_l2
-            or row.lito3.value not in ctx.proj_idx.lito3_set
-        ):
-            return (), True
-        if row.lito_combo is None:
-            return [est_finding(rl, oper, row, f"Combinación '{row.lito1.value}/{row.lito2.value}/{row.lito3.value}' inválida en {ctx.proj_idx.label}.", valor_actual=row.lito3.raw)], False
-        return (), False
-    return evaluate_est_rows(snap, rule, policy, op, check)
+def _make_lito3_combo_eval(*, cross_project_only: bool = False) -> EvaluatorFn:
+    def _eval(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCatalogs, op: Operation, outcomes) -> EvaluatorResult:
+        def check(row: EstPreparedRow, idx: int, ctx: EstContext, pol: PolicyCatalogs, rl: RuleSpec, oper: Operation):
+            if (
+                ctx.proj_idx is None
+                or not row.lito1.is_valid or not row.lito2.is_valid or not row.lito3.is_valid
+                or (str(row.lito1.value), str(row.lito2.value)) not in ctx.proj_idx.pairs_l1_l2
+                or row.lito3.value not in ctx.proj_idx.lito3_set
+            ):
+                return (), True
+            if row.lito_combo is None:
+                l1, l2, l3 = str(row.lito1.value), str(row.lito2.value), str(row.lito3.value)
+                other = find_other_project_with_triple(pol, ctx.proj_idx.key, l1, l2, l3)
+                if cross_project_only:
+                    if other is not None:
+                        return [est_finding(rl, oper, row, f"Combinación '{l1}/{l2}/{l3}' no pertenece a {ctx.proj_idx.label} (pertenece a {other.label}).", valor_actual=row.lito3.raw)], False
+                    return (), False
+                if other is None:
+                    return [est_finding(rl, oper, row, f"Combinación '{l1}/{l2}/{l3}' inválida en {ctx.proj_idx.label}.", valor_actual=row.lito3.raw)], False
+            return (), False
+        return evaluate_est_rows(snap, rule, policy, op, check)
+    return _eval
 
 
 def eval_lito3_bed_intrusive(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCatalogs, op: Operation, outcomes) -> EvaluatorResult:
@@ -577,14 +607,19 @@ def eval_com_m1(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCatalogs
 EST_GEO_EVALUATORS: Dict[str, EvaluatorFn] = {
     "est.lito1.obl": _make_text_obl_eval("lito1", allow_m1=False),
     "est.lito1.cat": _make_lito_cat_eval(1),
+    "est.lito1.other_proj": _make_lito_cat_eval(1, cross_project_only=True),
     "est.lito1.cov_rock_traits": eval_lito1_cov_rock_traits,
     "est.lito1.diff_lgg": eval_lito1_diff_lgg,
     "est.lito2.obl": _make_text_obl_eval("lito2", allow_m1=False),
     "est.lito2.cat": _make_lito_cat_eval(2),
-    "est.lito2.combo": eval_lito2_combo,
+    "est.lito2.other_proj": _make_lito_cat_eval(2, cross_project_only=True),
+    "est.lito2.combo": _make_lito2_combo_eval(),
+    "est.lito2.combo_other_proj": _make_lito2_combo_eval(cross_project_only=True),
     "est.lito3.obl": _make_text_obl_eval("lito3", allow_m1=False),
     "est.lito3.cat": _make_lito_cat_eval(3),
-    "est.lito3.combo": eval_lito3_combo,
+    "est.lito3.other_proj": _make_lito_cat_eval(3, cross_project_only=True),
+    "est.lito3.combo": _make_lito3_combo_eval(),
+    "est.lito3.combo_other_proj": _make_lito3_combo_eval(cross_project_only=True),
     "est.lito3.bed_intrusive": eval_lito3_bed_intrusive,
     "est.struct.obl": _make_text_obl_eval("tipo_estructura", allow_m1=True),
     "est.struct.cat": _make_cat_or_m1_eval("tipo_estructura", "struct_valid_code", "Tipo Estructura"),

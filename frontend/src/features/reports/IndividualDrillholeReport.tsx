@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Maximize2, X, Loader2, AlertTriangle } from 'lucide-react';
 
 export interface IndividualReportData {
@@ -446,30 +447,33 @@ export default function IndividualDrillholeReport({
         <p className="text-[11px] font-semibold text-[#586B7A] leading-snug">{sec06.anexos_caption}</p>
       </ReportPageSheet>
 
-      {expandedImg && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4 sm:p-8"
-          onClick={() => setExpandedImg(null)}
-        >
+      {expandedImg && (() => {
+        const imgLightbox = (
           <div
-            className="bg-white rounded-xl max-w-6xl w-full p-4 sm:p-6 shadow-2xl space-y-3 border border-[#E2E8F0]"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[130] bg-slate-900/75 dark:bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4 sm:p-8"
+            onClick={() => setExpandedImg(null)}
           >
-            <div className="flex items-center justify-between gap-4 border-b border-[#E2E8F0] pb-2">
-              <p className="text-sm font-bold text-[#173B55]">{expandedImg.caption}</p>
-              <button
-                type="button"
-                onClick={() => setExpandedImg(null)}
-                aria-label="Cerrar vista ampliada"
-                className="p-1.5 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] cursor-pointer"
-              >
-                <X size={16} />
-              </button>
+            <div
+              className="bg-white rounded-xl max-w-6xl w-full p-4 sm:p-6 shadow-2xl space-y-3 border border-[#E2E8F0]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-4 border-b border-[#E2E8F0] pb-2">
+                <p className="text-sm font-bold text-[#173B55]">{expandedImg.caption}</p>
+                <button
+                  type="button"
+                  onClick={() => setExpandedImg(null)}
+                  aria-label="Cerrar vista ampliada"
+                  className="p-1.5 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+              <img src={expandedImg.src} alt={expandedImg.caption} className="w-full h-auto max-h-[80vh] object-contain mx-auto" />
             </div>
-            <img src={expandedImg.src} alt={expandedImg.caption} className="w-full h-auto max-h-[80vh] object-contain mx-auto" />
           </div>
-        </div>
-      )}
+        );
+        return typeof document !== 'undefined' ? createPortal(imgLightbox, document.body) : imgLightbox;
+      })()}
     </div>
   );
 }

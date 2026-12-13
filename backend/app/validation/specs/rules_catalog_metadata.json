@@ -528,10 +528,19 @@
       "layer": "frac_nat"
     },
     "lgg.frac_nat.COD.5": {
-      "description": "Dado: 4 conteos determinados (≥ 0 o -1)\nCuando: mezcla -1 con valores ≥ 0\nEntonces: emite una alerta en frac_nat (vacíos o inválidos van aparte).",
+      "description": "Dado: 4 conteos determinados (≥ 0 o -1), excluyendo frac_nat = 0 con los tres buzamientos en -1 (COD.13/.14)\nCuando: mezcla -1 con valores ≥ 0 (p. ej. frac_nat = -1 con algún buzamiento ≥ 0, frac_nat > 0 con algún -1, o frac_nat = 0 con mezcla parcial de -1 y ≥ 0 entre buzamientos)\nEntonces: emite una alerta en frac_nat (vacíos o inválidos van aparte).",
       "columns": [
         "frac_nat",
         "ALERTA"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "frac_nat + los tres buzamientos"
+    },
+    "lgg.frac_nat.COD.13": {
+      "description": "Dado: 4 conteos determinados (≥ 0 o -1)\nCuando: frac_nat = 0 y frac_buz30 = frac_buz60 = frac_buz90 = -1\nEntonces: advierte en frac_nat (permite guardar).",
+      "columns": [
+        "frac_nat",
+        "ADVERTENCIA"
       ],
       "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
       "layer": "frac_nat + los tres buzamientos"
@@ -674,7 +683,15 @@
       "layer": "Front / Back"
     },
     "lgg.lito1.COD.1": {
-      "description": "Dado: proyecto reconocido\nCuando: lito1 no está vacío ni vale -1\nEntonces: debe existir en Lito 1 del catálogo del proyecto.",
+      "description": "Dado: proyecto reconocido\nCuando: lito1 no está vacío ni vale -1 y no pertenece a Lito 1 de ningún catálogo válido del sistema\nEntonces: emite alerta en lito1.",
+      "columns": [
+        "lito1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.lito1.COD.7": {
+      "description": "Dado: proyecto reconocido\nCuando: lito1 no está en Lito 1 del catálogo del proyecto actual, pero sí pertenece a Lito 1 de otro proyecto válido (Ferrobamba / Chalcobamba)\nEntonces: advierte en lito1.",
       "columns": [
         "lito1"
       ],
@@ -706,7 +723,15 @@
       "layer": "Front / Back"
     },
     "lgg.lito2.COD.1": {
-      "description": "Dado: proyecto reconocido\nCuando: lito2 no está vacío ni vale -1\nEntonces: debe existir en Lito 2 del catálogo del proyecto.",
+      "description": "Dado: proyecto reconocido\nCuando: lito2 no está vacío ni vale -1 y no pertenece a Lito 2 de ningún catálogo válido del sistema\nEntonces: emite alerta en lito2.",
+      "columns": [
+        "lito2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.lito2.COD.5": {
+      "description": "Dado: proyecto reconocido\nCuando: lito2 no está en Lito 2 del proyecto actual, pero sí pertenece a Lito 2 de otro proyecto válido\nEntonces: advierte en lito2.",
       "columns": [
         "lito2"
       ],
@@ -714,7 +739,15 @@
       "layer": "Front / Back"
     },
     "lgg.lito2.COD.3": {
-      "description": "Dado: proyecto, lito1 y lito2 válidos\nCuando: no existe fila con (lito1, lito2) en el catálogo\nEntonces: emite alerta en lito2.\nFaltante o falla en alguna dependencia → INDETERMINADO.",
+      "description": "Dado: proyecto, lito1 y lito2 válidos en el proyecto actual\nCuando: (lito1, lito2) no existe en el catálogo del proyecto ni en el de otro proyecto válido\nEntonces: emite alerta en lito2.\nFaltante o falla en alguna dependencia → INDETERMINADO.",
+      "columns": [
+        "lito2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.lito2.COD.7": {
+      "description": "Dado: proyecto, lito1 y lito2 válidos en el proyecto actual\nCuando: (lito1, lito2) no existe en el catálogo del proyecto actual, pero sí es válida en otro proyecto\nEntonces: advierte en lito2.\nFaltante o falla en alguna dependencia → INDETERMINADO.",
       "columns": [
         "lito2"
       ],
@@ -730,7 +763,15 @@
       "layer": "Front / Back"
     },
     "lgg.lito3.COD.1": {
-      "description": "Dado: proyecto reconocido\nCuando: lito3 no está vacío ni vale -1\nEntonces: debe existir en Lito 3 del catálogo del proyecto.",
+      "description": "Dado: proyecto reconocido\nCuando: lito3 no está vacío ni vale -1 y no pertenece a Lito 3 de ningún catálogo válido del sistema\nEntonces: emite alerta en lito3.",
+      "columns": [
+        "lito3"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.lito3.COD.7": {
+      "description": "Dado: proyecto reconocido\nCuando: lito3 no está en Lito 3 del proyecto actual, pero sí pertenece a Lito 3 de otro proyecto válido (p. ej. HBX en Chalcobamba/Charcas)\nEntonces: advierte en lito3.",
       "columns": [
         "lito3"
       ],
@@ -738,7 +779,15 @@
       "layer": "Front / Back"
     },
     "lgg.lito3.COD.3": {
-      "description": "Dado: proyecto, (lito1, lito2) combinando y lito3 válidos\nCuando: no existe (lito1, lito2, lito3) en el catálogo\nEntonces: emite alerta en lito3.\nFaltante o falla en alguna dependencia → INDETERMINADO.",
+      "description": "Dado: proyecto, (lito1, lito2) combinando y lito3 válidos en el proyecto actual\nCuando: (lito1, lito2, lito3) no existe en el catálogo del proyecto ni en el de otro proyecto válido\nEntonces: emite alerta en lito3.\nFaltante o falla en alguna dependencia → INDETERMINADO.",
+      "columns": [
+        "lito3"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "lgg.lito3.COD.9": {
+      "description": "Dado: proyecto, (lito1, lito2) combinando y lito3 válidos en el proyecto actual\nCuando: (lito1, lito2, lito3) no existe en el catálogo del proyecto actual, pero sí es válida en otro proyecto\nEntonces: advierte en lito3.\nFaltante o falla en alguna dependencia → INDETERMINADO.",
       "columns": [
         "lito3"
       ],
@@ -1494,7 +1543,15 @@
       "layer": "Front / Back"
     },
     "est.lito1.COD.1": {
-      "description": "Dado: proyecto reconocido\nCuando: lito1 no está vacío ni vale -1\nEntonces: debe existir en Lito 1 del catálogo del proyecto.",
+      "description": "Dado: proyecto reconocido\nCuando: lito1 no está vacío ni vale -1 y no pertenece a Lito 1 de ningún catálogo válido del sistema\nEntonces: emite alerta en lito1.",
+      "columns": [
+        "lito1"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.lito1.COD.7": {
+      "description": "Dado: proyecto reconocido\nCuando: lito1 no está en Lito 1 del catálogo del proyecto actual, pero sí pertenece a Lito 1 de otro proyecto válido (Ferrobamba / Chalcobamba)\nEntonces: advierte en lito1.",
       "columns": [
         "lito1"
       ],
@@ -1526,7 +1583,15 @@
       "layer": "Front / Back"
     },
     "est.lito2.COD.1": {
-      "description": "Dado: proyecto reconocido\nCuando: lito2 no está vacío ni vale -1\nEntonces: debe existir en Lito 2 del catálogo del proyecto.",
+      "description": "Dado: proyecto reconocido\nCuando: lito2 no está vacío ni vale -1 y no pertenece a Lito 2 de ningún catálogo válido del sistema\nEntonces: emite alerta en lito2.",
+      "columns": [
+        "lito2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.lito2.COD.5": {
+      "description": "Dado: proyecto reconocido\nCuando: lito2 no está en Lito 2 del proyecto actual, pero sí pertenece a Lito 2 de otro proyecto válido\nEntonces: advierte en lito2.",
       "columns": [
         "lito2"
       ],
@@ -1534,7 +1599,15 @@
       "layer": "Front / Back"
     },
     "est.lito2.COD.3": {
-      "description": "Dado: proyecto, lito1 y lito2 válidos\nCuando: no existe fila con (lito1, lito2) en el catálogo\nEntonces: emite alerta en lito2.\nFaltante o falla en alguna dependencia → INDETERMINADO.",
+      "description": "Dado: proyecto, lito1 y lito2 válidos en el proyecto actual\nCuando: (lito1, lito2) no existe en el catálogo del proyecto ni en el de otro proyecto válido\nEntonces: emite alerta en lito2.\nFaltante o falla en alguna dependencia → INDETERMINADO.",
+      "columns": [
+        "lito2"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.lito2.COD.7": {
+      "description": "Dado: proyecto, lito1 y lito2 válidos en el proyecto actual\nCuando: (lito1, lito2) no existe en el catálogo del proyecto actual, pero sí es válida en otro proyecto\nEntonces: advierte en lito2.\nFaltante o falla en alguna dependencia → INDETERMINADO.",
       "columns": [
         "lito2"
       ],
@@ -1550,7 +1623,15 @@
       "layer": "Front / Back"
     },
     "est.lito3.COD.1": {
-      "description": "Dado: proyecto reconocido\nCuando: lito3 no está vacío ni vale -1\nEntonces: debe existir en Lito 3 del catálogo del proyecto.",
+      "description": "Dado: proyecto reconocido\nCuando: lito3 no está vacío ni vale -1 y no pertenece a Lito 3 de ningún catálogo válido del sistema\nEntonces: emite alerta en lito3.",
+      "columns": [
+        "lito3"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.lito3.COD.7": {
+      "description": "Dado: proyecto reconocido\nCuando: lito3 no está en Lito 3 del proyecto actual, pero sí pertenece a Lito 3 de otro proyecto válido (p. ej. HBX en Chalcobamba/Charcas)\nEntonces: advierte en lito3.",
       "columns": [
         "lito3"
       ],
@@ -1558,7 +1639,15 @@
       "layer": "Front / Back"
     },
     "est.lito3.COD.3": {
-      "description": "Dado: proyecto, (lito1, lito2) combinando y lito3 válidos\nCuando: no existe (lito1, lito2, lito3) en el catálogo\nEntonces: emite alerta en lito3.\nFaltante o falla en alguna dependencia → INDETERMINADO.",
+      "description": "Dado: proyecto, (lito1, lito2) combinando y lito3 válidos en el proyecto actual\nCuando: (lito1, lito2, lito3) no existe en el catálogo del proyecto ni en el de otro proyecto válido\nEntonces: emite alerta en lito3.\nFaltante o falla en alguna dependencia → INDETERMINADO.",
+      "columns": [
+        "lito3"
+      ],
+      "source_doc": "02_01_LOGUEO_GENERAL_LGG.md",
+      "layer": "Front / Back"
+    },
+    "est.lito3.COD.9": {
+      "description": "Dado: proyecto, (lito1, lito2) combinando y lito3 válidos en el proyecto actual\nCuando: (lito1, lito2, lito3) no existe en el catálogo del proyecto actual, pero sí es válida en otro proyecto\nEntonces: advierte en lito3.\nFaltante o falla en alguna dependencia → INDETERMINADO.",
       "columns": [
         "lito3"
       ],
@@ -1684,7 +1773,7 @@
       "layer": "Front / Back"
     },
     "est.dip.CRU.3": {
-      "description": "Dado: alfa en dominio válido (-1 o [0, 90]) y 0 ≤ dip ≤ 90 válido\nCuando: alfa = -1 y dip ≥ 0\nEntonces: advierte en dip.\nalfa vacío o inválido, o dip vacío/-1/inválido → INDETERMINADO.",
+      "description": "Dado: tipo_estructura ≠ SE, alfa en dominio válido (-1 o [0, 90]) y 0 ≤ dip ≤ 90 válido\nCuando: alfa = -1 y dip ≥ 0\nEntonces: advierte en dip.\ntipo_estructura = SE, alfa vacío o inválido, o dip vacío/-1/inválido → INDETERMINADO (en SE ya lo cubre tipo_estructura.CRU.1/.2).",
       "columns": [
         "dip"
       ],
@@ -1700,7 +1789,7 @@
       "layer": "Front / Back"
     },
     "est.azimuth.CRU.3": {
-      "description": "Dado: beta en dominio válido (-1 o [0, 360]) y 0 ≤ azimuth ≤ 360 válido\nCuando: beta = -1 y azimuth ≥ 0\nEntonces: advierte en azimuth.\nbeta vacío o inválido, o azimuth vacío/-1/inválido → INDETERMINADO.",
+      "description": "Dado: tipo_estructura ≠ SE, beta en dominio válido (-1 o [0, 360]) y 0 ≤ azimuth ≤ 360 válido\nCuando: beta = -1 y azimuth ≥ 0\nEntonces: advierte en azimuth.\ntipo_estructura = SE, beta vacío o inválido, o azimuth vacío/-1/inválido → INDETERMINADO (en SE ya lo cubre tipo_estructura.CRU.1/.2).",
       "columns": [
         "azimuth"
       ],
@@ -2587,27 +2676,6 @@
       "description": "Cuando: El proyecto geológico está vacío.\nEntonces: Emite error VACIO en cabecera Collar y bloquea el guardado.",
       "columns": [
         "proyecto"
-      ],
-      "source_doc": "01_COLLAR_Y_SURVEY.md"
-    },
-    "collar.geologo.OBL": {
-      "description": "Cuando: El responsable geotécnico está vacío.\nEntonces: Emite error VACIO en cabecera Collar y bloquea el guardado.",
-      "columns": [
-        "geologo"
-      ],
-      "source_doc": "01_COLLAR_Y_SURVEY.md"
-    },
-    "collar.diametro.OBL": {
-      "description": "Cuando: El diámetro nominal está vacío.\nEntonces: Emite error VACIO en cabecera Collar y bloquea el guardado.",
-      "columns": [
-        "diametro"
-      ],
-      "source_doc": "01_COLLAR_Y_SURVEY.md"
-    },
-    "collar.inclinacion.OBL": {
-      "description": "Cuando: La inclinación está vacía (0° sí es válido).\nEntonces: Emite error VACIO en cabecera Collar y bloquea el guardado.",
-      "columns": [
-        "inclinacion"
       ],
       "source_doc": "01_COLLAR_Y_SURVEY.md"
     },

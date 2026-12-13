@@ -360,8 +360,8 @@ export function FloatingEditor<T>({
           data-testid="floating-editor-tooltip"
           className={`absolute top-full left-0 mt-1 px-2.5 py-1 text-xs font-medium rounded-md shadow-2xl whitespace-nowrap max-w-[340px] truncate z-50 pointer-events-none border ${
             isCriticalTooltip
-              ? 'bg-rose-950/95 border-rose-500 text-rose-100'
-              : 'bg-amber-950/95 border-amber-500 text-amber-100'
+              ? 'bg-rose-50 dark:bg-rose-950/95 border-rose-500 text-rose-950 dark:text-rose-100'
+              : 'bg-amber-50 dark:bg-amber-950/95 border-amber-500 text-amber-950 dark:text-amber-100'
           }`}
         >
           {tooltipText}

@@ -286,6 +286,9 @@ def _make_orphan_calc_angle_eval(
 ) -> EvaluatorFn:
     def _eval(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCatalogs, op: Operation, outcomes):
         def check(row: EstPreparedRow, idx: int, ctx: EstContext, pol: PolicyCatalogs, rl: RuleSpec, oper: Operation):
+            # In SE rows with dip/azimuth filled and alfa/beta=-1, tipo_estructura.CRU.1 already owns the warning.
+            if row.struct_valid_code and row.tipo_estructura.value == "SE":
+                return (), True
             src_pf: PreparedField = getattr(row, src_pf_attr)
             calc_pf: PreparedField = getattr(row, calc_pf_attr)
             src_dom_ok = src_pf.is_no_data or getattr(row, src_valid_attr)

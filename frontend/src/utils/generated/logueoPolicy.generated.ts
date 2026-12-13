@@ -2254,7 +2254,7 @@ export const LOGUEO_POLICY = {
         "UWF": "ALERTA",
         "SWD": "ADVERTENCIA",
         "MWM": "ADVERTENCIA",
-        "HWA": "ADVERTENCIA",
+        "HWA": "VALIDO",
         "CWC": "VALIDO",
         "RS": "VALIDO"
       },
@@ -2864,14 +2864,14 @@ export const LOGUEO_POLICY = {
       "geologo": {
         "kind": "text",
         "allow_minus_one": false,
-        "mandatory": true,
+        "mandatory": false,
         "max_length": 25,
         "uppercase": true
       },
       "diametro": {
         "kind": "catalog",
         "allow_minus_one": false,
-        "mandatory": true
+        "mandatory": false
       },
       "inclinacion": {
         "kind": "decimal",
@@ -2881,7 +2881,7 @@ export const LOGUEO_POLICY = {
         "max": 90,
         "allow_negative": true,
         "allow_minus_one": true,
-        "mandatory": true
+        "mandatory": false
       },
       "campana": {
         "kind": "integer",

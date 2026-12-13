@@ -209,7 +209,7 @@ export default function AuditYearSelector({
                     <button
                         type="button"
                         onClick={handleSelectAll}
-                        className="underline font-bold text-red-200 hover:text-white"
+                        className="underline font-bold text-red-700 hover:text-red-900 dark:text-red-200 dark:hover:text-white"
                     >
                         Activar todos
                     </button>

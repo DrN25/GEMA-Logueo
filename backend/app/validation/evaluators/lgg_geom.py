@@ -732,6 +732,15 @@ def _make_frac_gt99_eval(attr: str) -> EvaluatorFn:
     return _eval
 
 
+def _is_zero_all_m1_bins(row: LggPreparedRow) -> bool:
+    counts = (row.frac_nat, row.frac_buz30, row.frac_buz60, row.frac_buz90)
+    return (
+        row.frac_nat.is_valid
+        and int(row.frac_nat.value) == 0
+        and all(b.is_no_data for b in counts[1:])
+    )
+
+
 def eval_frac_mixed_m1(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCatalogs, op: Operation, outcomes) -> EvaluatorResult:
     def check(row: LggPreparedRow, idx, rows, proj_idx, pol, rl, oper):
         counts = (row.frac_nat, row.frac_buz30, row.frac_buz60, row.frac_buz90)
@@ -739,10 +748,23 @@ def eval_frac_mixed_m1(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyC
             return [lgg_finding(rl, oper, row, "No se admiten conteos >= 0 cuando Frac. Nat. es -1.", valor_actual=row.frac_nat.raw)], False
         if any(c.is_empty or c.is_invalid for c in counts):
             return (), True
+        if _is_zero_all_m1_bins(row):
+            return (), False
         has_m1 = any(c.is_no_data for c in counts)
         has_num = any(c.is_valid for c in counts)
         if has_m1 and has_num:
             return [lgg_finding(rl, oper, row, "Mezcla incoherente de -1 con conteos numéricos en fracturas naturales.", valor_actual=row.frac_nat.raw)], False
+        return (), False
+    return evaluate_lgg_rows(snap, rule, policy, op, check)
+
+
+def eval_frac_zero_m1_bins(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCatalogs, op: Operation, outcomes) -> EvaluatorResult:
+    def check(row: LggPreparedRow, idx, rows, proj_idx, pol, rl, oper):
+        counts = (row.frac_nat, row.frac_buz30, row.frac_buz60, row.frac_buz90)
+        if any(c.is_empty or c.is_invalid for c in counts):
+            return (), True
+        if _is_zero_all_m1_bins(row):
+            return [lgg_finding(rl, oper, row, "Frac. Nat. = 0 con los tres buzamientos en -1.", valor_actual=row.frac_nat.raw)], False
         return (), False
     return evaluate_lgg_rows(snap, rule, policy, op, check)
 
@@ -823,6 +845,7 @@ LGG_GEOM_EVALUATORS: Dict[str, EvaluatorFn] = {
     "lgg.frac_nat.high": _make_frac_high_eval("frac_nat"),
     "lgg.frac_nat.gt_99": _make_frac_gt99_eval("frac_nat"),
     "lgg.frac.mixed_m1": eval_frac_mixed_m1,
+    "lgg.frac.zero_m1_bins": eval_frac_zero_m1_bins,
     "lgg.frac.sum_mismatch": eval_frac_sum_mismatch,
     "lgg.frac_b30.obl": _make_obl_eval("frac_buz30", allow_m1=True),
     "lgg.frac_b30.neg": _make_frac_neg_eval("frac_buz30"),

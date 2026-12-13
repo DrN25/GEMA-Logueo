@@ -1161,15 +1161,16 @@ export default function App() {
 
     // Pre-sincronizar discontinuidades con corridas al cargar de BD
     if (data.corridas && data.discontinuidades) {
-      data.discontinuidades = syncStructuralRowsWithCorridas(
-        data.discontinuidades.map((disc: any) => ({
-          ...disc,
-          lito1: disc.lito1 ?? disc.litologia ?? '',
-          lito2: disc.lito2 ?? disc.litologia2 ?? '',
-          lito3: disc.lito3 ?? disc.litologia3 ?? '',
-        })),
-        data.corridas
-      );
+        data.discontinuidades = syncStructuralRowsWithCorridas(
+          data.discontinuidades.map((disc: any) => ({
+            ...disc,
+            lito1: disc.lito1 ?? disc.litologia ?? '',
+            lito2: disc.lito2 ?? disc.litologia2 ?? '',
+            lito3: disc.lito3 ?? disc.litologia3 ?? '',
+          })),
+          data.corridas,
+          { preserveExistingDureza: true }
+        );
     }
     return data as Taladro;
   };
@@ -1263,7 +1264,8 @@ export default function App() {
               lito2: disc.lito2 ?? disc.litologia2 ?? '',
               lito3: disc.lito3 ?? disc.litologia3 ?? '',
             })),
-            parsed.corridas
+            parsed.corridas,
+            { preserveExistingDureza: true }
           );
         }
 
@@ -2293,7 +2295,7 @@ export default function App() {
     const updatedDiscs = syncStructuralRowsWithCorridas(
       activeTaladro.discontinuidades,
       updatedCorridas,
-      { clearOrphans: true }
+      { clearOrphans: true, preserveExistingDureza: true }
     );
 
     setActiveTaladro({

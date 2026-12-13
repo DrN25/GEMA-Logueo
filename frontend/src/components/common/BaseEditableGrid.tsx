@@ -780,7 +780,7 @@ export default function BaseEditableGrid<T>({
       {rejectionBanner && (
         <div
           data-testid="grid-rejection-banner"
-          className="sticky top-14 left-4 z-50 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-rose-950/95 border border-rose-500 text-rose-100 text-xs font-semibold shadow-xl pointer-events-none"
+          className="sticky top-14 left-4 z-50 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/95 border border-rose-500 text-rose-950 dark:text-rose-100 text-xs font-semibold shadow-xl pointer-events-none"
         >
           <span>{rejectionBanner}</span>
         </div>

@@ -72,7 +72,7 @@ export default function PltKpiMetrics({
                     onClick={() => onFilterTipo(filterTipo === 'ALERTA' ? '' : 'ALERTA')}
                     className={`rounded-xl border p-4 text-left transition-all relative overflow-hidden shadow-sm ${
                         filterTipo === 'ALERTA'
-                            ? 'border-red-500 bg-red-950/40 ring-2 ring-red-500/30'
+                            ? 'border-red-500 bg-red-50 dark:bg-red-950/40 ring-2 ring-red-500/30'
                             : 'border-navy-800 bg-navy-900/60 hover:border-red-500/40'
                     }`}
                 >
@@ -93,7 +93,7 @@ export default function PltKpiMetrics({
                     onClick={() => onFilterTipo(filterTipo === 'ADVERTENCIA' ? '' : 'ADVERTENCIA')}
                     className={`rounded-xl border p-4 text-left transition-all relative overflow-hidden shadow-sm ${
                         filterTipo === 'ADVERTENCIA'
-                            ? 'border-orange-500 bg-orange-950/40 ring-2 ring-orange-500/30'
+                            ? 'border-orange-500 bg-orange-50 dark:bg-orange-950/40 ring-2 ring-orange-500/30'
                             : 'border-navy-800 bg-navy-900/60 hover:border-orange-500/40'
                     }`}
                 >
@@ -114,7 +114,7 @@ export default function PltKpiMetrics({
                     onClick={() => onFilterTipo(filterTipo === 'VACIO' ? '' : 'VACIO')}
                     className={`rounded-xl border p-4 text-left transition-all relative overflow-hidden shadow-sm ${
                         filterTipo === 'VACIO'
-                            ? 'border-yellow-500 bg-yellow-950/40 ring-2 ring-yellow-500/30'
+                            ? 'border-yellow-500 bg-yellow-50 dark:bg-yellow-950/40 ring-2 ring-yellow-500/30'
                             : 'border-navy-800 bg-navy-900/60 hover:border-yellow-500/40'
                     }`}
                 >

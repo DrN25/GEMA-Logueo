@@ -19,11 +19,15 @@ import {
   EXPECTED_STRUCT_FIELDS,
   EXPECTED_PLT_FIELDS,
   EXPECTED_SURVEY_FIELDS,
+  getCollarMappingFields,
   findHeaderRowGeneric,
   suggestMappingGeneric,
   processExcelDataGeneric,
   type ImportSummary
 } from '../../utils/excelMapper';
+
+const EXPECTED_COLLAR_PROY_FIELDS = getCollarMappingFields('PROYECTADO');
+const EXPECTED_COLLAR_OFICIAL_FIELDS = getCollarMappingFields('OFICIAL');
 import {
   normalizeImportedLggRows,
   normalizeImportedStructuralRows,
@@ -52,12 +56,14 @@ export interface BatchImportItem {
   isNew: boolean;
 }
 
+export type ExcelImportType = 'LGG' | 'STRUCT' | 'PLT' | 'SURVEY' | 'COLLAR_PROYECTADO' | 'COLLAR_OFICIAL';
+
 interface ExcelImportModalProps {
   isOpen: boolean;
   onClose: () => void;
   activeTaladroName: string;
   existingTaladrosNames?: string[];
-  importType?: 'LGG' | 'STRUCT' | 'PLT' | 'SURVEY';
+  importType?: ExcelImportType;
   onImport: (importedRows: any[], createNewWithName?: string, batchTaladros?: BatchImportItem[]) => void;
 }
 
@@ -72,19 +78,23 @@ export default function ExcelImportModal({
   if (!isOpen) return null;
 
   // Se fuerza el casteo para evitar el estrechamiento de tipos de TS causado por el valor por defecto
-  const currentImportType = importType as 'LGG' | 'STRUCT' | 'PLT' | 'SURVEY';
+  const currentImportType = importType as ExcelImportType;
+  const isCollarImport = currentImportType === 'COLLAR_PROYECTADO' || currentImportType === 'COLLAR_OFICIAL';
 
   const expectedFields =
     currentImportType === 'STRUCT' ? EXPECTED_STRUCT_FIELDS :
       currentImportType === 'PLT' ? EXPECTED_PLT_FIELDS :
         currentImportType === 'SURVEY' ? EXPECTED_SURVEY_FIELDS :
-          EXPECTED_FIELDS;
+          currentImportType === 'COLLAR_PROYECTADO' ? EXPECTED_COLLAR_PROY_FIELDS :
+            currentImportType === 'COLLAR_OFICIAL' ? EXPECTED_COLLAR_OFICIAL_FIELDS :
+              EXPECTED_FIELDS;
 
   const requiredRowCheckKeys =
     currentImportType === 'STRUCT' ? ['profundidad'] :
       currentImportType === 'PLT' ? ['nro_muestra', 'from_m', 'to_m'] :
         currentImportType === 'SURVEY' ? ['depth'] :
-          ['de', 'a'];
+          isCollarImport ? [] :
+            ['de', 'a'];
 
   // File loading states
   const [file, setFile] = useState<File | null>(null);
@@ -211,6 +221,9 @@ export default function ExcelImportModal({
           if (currentImportType === 'SURVEY') {
             return upper.includes('SURVEY') || upper.includes('TRAYECTORIA') || upper.includes('DESVIACION') || upper.includes('MEDICION');
           }
+          if (isCollarImport) {
+            return upper.includes('COLLAR') || upper.includes('CABECERA') || upper.includes('SONDAJE') || upper.includes('COORD');
+          }
           return upper.includes('LGG') || upper.includes('LOGUEO') || upper.includes('GENERAL');
         }) || workbook.SheetNames[0];
 
@@ -274,11 +287,15 @@ export default function ExcelImportModal({
     });
     setSelectedTaladrosMap(initialMap);
 
-    // Suggest matching drillhole by name if possible
-    const bestTaladroMatch = sum.uniqueTaladros.find(t =>
-      t.toLowerCase().includes(activeTaladroName.toLowerCase()) ||
-      activeTaladroName.toLowerCase().includes(t.toLowerCase())
-    ) || sum.uniqueTaladros[0] || '';
+    // Suggest matching drillhole by name if possible (exact/normalized match before partial substring)
+    const bestTaladroMatch =
+      sum.uniqueTaladros.find(t => isTaladroMatch(t, activeTaladroName)) ||
+      sum.uniqueTaladros.find(t =>
+        t.toLowerCase().includes(activeTaladroName.toLowerCase()) ||
+        activeTaladroName.toLowerCase().includes(t.toLowerCase())
+      ) ||
+      sum.uniqueTaladros[0] ||
+      '';
     setExcelTaladroFilter(bestTaladroMatch);
     setImportDestination(isTaladroMatch(bestTaladroMatch, activeTaladroName) ? 'active' : 'new');
   };
@@ -350,12 +367,19 @@ export default function ExcelImportModal({
       if (selectedEntries.length === 0) return true;
       return selectedEntries.some(([excelName, cfg]) => getTaladroValidationStatus(excelName, cfg.targetName).isError);
     }
+    const allowUnlistedSingleCollar =
+      isCollarImport &&
+      mappings.taladro === undefined &&
+      excelTaladroFilter === 'FEGT-SIN-NOMBRE' &&
+      (summary?.rowsByTaladro[excelTaladroFilter]?.length || 0) === 1;
+
     return (
-      (currentImportType === 'STRUCT' || currentImportType === 'PLT' || currentImportType === 'SURVEY') &&
+      (currentImportType === 'STRUCT' || currentImportType === 'PLT' || currentImportType === 'SURVEY' || isCollarImport) &&
       excelTaladroFilter.trim() !== '' &&
+      !allowUnlistedSingleCollar &&
       !isTaladroMatch(excelTaladroFilter, activeTaladroName)
     );
-  }, [currentImportType, summary, selectedTaladrosMap, activeTaladroName, existingTaladrosNames, excelTaladroFilter, getTaladroValidationStatus]);
+  }, [currentImportType, isCollarImport, summary, selectedTaladrosMap, activeTaladroName, existingTaladrosNames, excelTaladroFilter, mappings.taladro, getTaladroValidationStatus]);
 
   // Parse preview rows based on current mappings
   const getPreviewRows = () => {
@@ -464,6 +488,8 @@ export default function ExcelImportModal({
         isOptionalIgnored = field.key === 'fecha' || field.key === 'este_m' || field.key === 'norte_m' || field.key === 'elevacion_msnm' || field.key === 'diametro_taladro_nominacion' || field.key === 'tipo_rotura_code' || field.key === 'direccion_rotura_code' || field.key === 'ejecutadoPor' || field.key === 'observaciones' || field.key === 'corrida_desde' || field.key === 'corrida_hasta';
       } else if (currentImportType === 'SURVEY') {
         isOptionalIgnored = false;
+      } else if (isCollarImport) {
+        isOptionalIgnored = field.key === 'comentarios';
       } else {
         isOptionalIgnored = field.key === 'campana' || field.key === 'turno' || field.key === 'comentarios';
       }
@@ -603,6 +629,7 @@ export default function ExcelImportModal({
         preserveUnmappedUndefined: true,
       });
       onImport(standardRows);
+      resetState();
       onClose();
       return;
     }
@@ -619,6 +646,39 @@ export default function ExcelImportModal({
         };
       });
       onImport(standardRows);
+      resetState();
+      onClose();
+      return;
+    }
+
+    if (isCollarImport) {
+      const parseOptionalCollarNum = (val: any, decimals: number): number | undefined => {
+        if (val === undefined || val === null || String(val).trim() === '') return undefined;
+        const num = typeof val === 'number' ? val : parseFloat(String(val).trim());
+        if (!Number.isFinite(num)) return undefined;
+        const factor = Math.pow(10, decimals);
+        return Math.round((num + Number.EPSILON) * factor) / factor;
+      };
+
+      const sourceRow = rows[0] || {};
+      const comentariosRaw = sourceRow.comentarios;
+      const comentariosVal =
+        mappings.comentarios !== undefined && comentariosRaw !== undefined && comentariosRaw !== null
+          ? (String(comentariosRaw).trim() === 'None' || String(comentariosRaw).trim() === 'null'
+              ? ''
+              : String(comentariosRaw).trim())
+          : undefined;
+
+      const parsedCollar = {
+        este: parseOptionalCollarNum(sourceRow.este, 3),
+        norte: parseOptionalCollarNum(sourceRow.norte, 3),
+        cota: parseOptionalCollarNum(sourceRow.cota, 3),
+        eoh: parseOptionalCollarNum(sourceRow.eoh, 2),
+        ...(comentariosVal !== undefined ? { comentarios: comentariosVal } : {}),
+      };
+
+      onImport([parsedCollar]);
+      resetState();
       onClose();
       return;
     }
@@ -666,6 +726,7 @@ export default function ExcelImportModal({
         };
       });
       onImport(standardRows);
+      resetState();
       onClose();
       return;
     }
@@ -695,6 +756,16 @@ export default function ExcelImportModal({
     setImportSummaryDetails(null);
   };
 
+  const handleModalClose = () => {
+    resetState();
+    onClose();
+  };
+
+  const importTypeTitle =
+    currentImportType === 'COLLAR_PROYECTADO' ? 'Collar Proyectado' :
+      currentImportType === 'COLLAR_OFICIAL' ? 'Collar Oficial' :
+        currentImportType;
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/80 backdrop-blur-sm animate-fade-in">
       <div className="glass-panel w-full max-w-4xl max-h-[90vh] flex flex-col border border-navy-800 rounded-2xl shadow-2xl relative overflow-hidden bg-navy-900/90">
@@ -710,19 +781,25 @@ export default function ExcelImportModal({
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-100 uppercase tracking-wider">
-                Importar desde Excel ({currentImportType})
+                Importar desde Excel ({importTypeTitle})
               </h3>
               <p className="text-xs text-slate-400">
                 {currentImportType === 'STRUCT'
                   ? 'Carga de planillas de logueo estructural orientado (LG EST)'
                   : currentImportType === 'PLT'
                     ? 'Carga de planillas de ensayos de carga puntual (PLT)'
-                    : 'Carga de planillas de logueo geomecánico por corrida (LGG)'}
+                    : currentImportType === 'SURVEY'
+                      ? 'Carga de planillas de trayectoria y desviación del sondaje (Survey)'
+                      : currentImportType === 'COLLAR_PROYECTADO'
+                        ? 'Carga de coordenadas proyectadas y profundidad planificada del collar'
+                        : currentImportType === 'COLLAR_OFICIAL'
+                          ? 'Carga de coordenadas oficiales y profundidad final (EOH) del collar'
+                          : 'Carga de planillas de logueo geomecánico por corrida (LGG)'}
               </p>
             </div>
           </div>
           <button
-            onClick={onClose}
+            onClick={handleModalClose}
             className="p-1.5 rounded-lg hover:bg-navy-800 text-slate-400 hover:text-slate-200 transition-colors"
           >
             <X size={18} />
@@ -765,7 +842,11 @@ export default function ExcelImportModal({
                     ? "Para importar con éxito, el archivo Excel debe contener las discontinuidades registradas con su profundidad y mediciones. El sistema detectará el layout e intentará mapear las columnas automáticamente."
                     : currentImportType === 'PLT'
                       ? "Para importar con éxito, el archivo Excel debe contener los ensayos de carga puntual con sus dimensiones y cargas. El sistema detectará el layout e intentará mapear las columnas automáticamente."
-                      : "Para importar con éxito, el archivo Excel debe contener la información geomecánica estructurada por corridas. No importa si las cabeceras empiezan algunas filas más abajo o si están en un orden diferente, el sistema detectará el layout e intentará mapear las columnas automáticamente."
+                      : currentImportType === 'SURVEY'
+                        ? "Para importar con éxito, el archivo Excel debe contener las estaciones de trayectoria (Profundidad, Dip y Azimut) del sondaje. El sistema detectará la fila de cabeceras y mapeará automáticamente sinónimos como HOLEID, Depth, DIP o AZIM_UTM."
+                        : isCollarImport
+                          ? `Para importar con éxito en ${currentImportType === 'COLLAR_PROYECTADO' ? 'Collar Proyectado' : 'Collar Oficial'}, el archivo Excel debe contener las coordenadas del collar (Este, Norte, Cota y EOH). El sistema soporta cabeceras estándar en español o inglés (HOLEID, EAST, NORTH, RL, EOH, UTM, Proyectado/Oficial).`
+                          : "Para importar con éxito, el archivo Excel debe contener la información geomecánica estructurada por corridas. No importa si las cabeceras empiezan algunas filas más abajo o si están en un orden diferente, el sistema detectará el layout e intentará mapear las columnas automáticamente."
                 }
               />
             </div>
@@ -962,7 +1043,7 @@ export default function ExcelImportModal({
                     </div>
                   </div>
 
-                  {excelTaladroFilter && !isTaladroMatch(excelTaladroFilter, activeTaladroName) && (
+                  {excelTaladroFilter && !isTaladroMatch(excelTaladroFilter, activeTaladroName) && !(isCollarImport && mappings.taladro === undefined && (summary?.rowsByTaladro[excelTaladroFilter]?.length || 0) === 1) && (
                     <div className="mt-4 p-4 rounded-xl border border-red-500/30 bg-red-500/10 space-y-3 shadow-lg">
                       <div className="flex items-center gap-2 text-red-400 text-sm font-bold uppercase tracking-wider">
                         <AlertTriangle size={16} />
@@ -972,7 +1053,7 @@ export default function ExcelImportModal({
                         El taladro seleccionado del Excel (<span className="font-bold text-red-400">{excelTaladroFilter}</span>) es diferente al taladro activo actual (<span className="font-bold text-cyan-400">{activeTaladroName}</span>).
                       </p>
                       <p className="text-xs text-slate-400 leading-relaxed font-sans">
-                        Para Logueo Estructural, Ensayos PLT y Surveys, está prohibido importar registros a un taladro diferente al activo para prevenir inconsistencias espaciales o datos huérfanos. Por favor, selecciona el taladro correcto en tu archivo Excel o cambia de taladro en el sistema.
+                        Para Collar, Logueo Estructural, Ensayos PLT y Surveys, está prohibido importar registros a un taladro diferente al activo para prevenir inconsistencias espaciales o datos huérfanos. Por favor, selecciona el taladro correcto en tu archivo Excel o cambia de taladro en el sistema.
                       </p>
                     </div>
                   )}
@@ -1005,6 +1086,8 @@ export default function ExcelImportModal({
                     isOptionalIgnored = field.key === 'fecha' || field.key === 'este_m' || field.key === 'norte_m' || field.key === 'elevacion_msnm' || field.key === 'diametro_taladro_nominacion' || field.key === 'tipo_rotura_code' || field.key === 'direccion_rotura_code' || field.key === 'ejecutadoPor' || field.key === 'observaciones' || field.key === 'corrida_desde' || field.key === 'corrida_hasta';
                   } else if (currentImportType === 'SURVEY') {
                     isOptionalIgnored = false;
+                  } else if (isCollarImport) {
+                    isOptionalIgnored = field.key === 'comentarios';
                   } else {
                     isOptionalIgnored = field.key === 'campana' || field.key === 'turno' || field.key === 'comentarios';
                   }
@@ -1080,6 +1163,15 @@ export default function ExcelImportModal({
                           <th className="py-2 px-3 border-l border-navy-800">Dip (°)</th>
                           <th className="py-2 px-3 border-l border-navy-800">Azimut (°)</th>
                         </>
+                      ) : isCollarImport ? (
+                        <>
+                          <th className="py-2 px-3 border-l border-navy-800">Taladro</th>
+                          <th className="py-2 px-3 border-l border-navy-800">Este (m)</th>
+                          <th className="py-2 px-3 border-l border-navy-800">Norte (m)</th>
+                          <th className="py-2 px-3 border-l border-navy-800">Cota (msnm)</th>
+                          <th className="py-2 px-3 border-l border-navy-800">EOH (m)</th>
+                          <th className="py-2 px-3 border-l border-navy-800">Comentarios</th>
+                        </>
                       ) : currentImportType === 'STRUCT' ? (
                         <>
                           <th className="py-2 px-3 border-l border-navy-800">Profundidad</th>
@@ -1127,6 +1219,15 @@ export default function ExcelImportModal({
                             <td className="py-2 px-3 border-l border-navy-900/30">{formatPreviewNum(row.depth)}</td>
                             <td className="py-2 px-3 border-l border-navy-900/30 font-semibold text-cyan-400">{formatPreviewNum(row.dip)}</td>
                             <td className="py-2 px-3 border-l border-navy-900/30">{formatPreviewNum(row.azimuth)}</td>
+                          </>
+                        ) : isCollarImport ? (
+                          <>
+                            <td className="py-2 px-3 border-l border-navy-900/30 font-semibold text-cyan-400">{row.taladro !== undefined ? String(row.taladro) : activeTaladroName}</td>
+                            <td className="py-2 px-3 border-l border-navy-900/30">{formatPreviewNum(row.este, 3)}</td>
+                            <td className="py-2 px-3 border-l border-navy-900/30">{formatPreviewNum(row.norte, 3)}</td>
+                            <td className="py-2 px-3 border-l border-navy-900/30">{formatPreviewNum(row.cota, 3)}</td>
+                            <td className="py-2 px-3 border-l border-navy-900/30 font-semibold text-emerald-400">{formatPreviewNum(row.eoh, 2)}</td>
+                            <td className="py-2 px-3 border-l border-navy-900/30 truncate max-w-[180px]">{row.comentarios !== undefined && row.comentarios !== '' ? String(row.comentarios) : '—'}</td>
                           </>
                         ) : currentImportType === 'STRUCT' ? (
                           <>
@@ -1198,7 +1299,7 @@ export default function ExcelImportModal({
           </div>
           <div className="flex gap-3">
             <button
-              onClick={onClose}
+              onClick={handleModalClose}
               className="bg-navy-900 hover:bg-navy-850 text-slate-300 border border-navy-800 px-4 py-2 rounded-lg text-xs font-bold transition-all active:scale-95"
             >
               Cancelar
@@ -1404,7 +1505,7 @@ export default function ExcelImportModal({
                 <div className="w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto shadow-xl shadow-emerald-500/20 animate-bounce">
                   <CheckCircle2 size={36} />
                 </div>
-                <h3 className="text-lg font-black text-white uppercase tracking-wider">
+                <h3 className="text-lg font-black text-slate-900 dark:text-white uppercase tracking-wider">
                   ¡Importación Completada!
                 </h3>
                 <p className="text-xs text-slate-300 leading-relaxed">

@@ -18,7 +18,13 @@ from app.validation.evaluators.lgg_common import (
     lgg_finding,
     prepare_lgg_context,
 )
-from app.validation.policy import PolicyCatalogs, ProjectLithologyIndex
+from app.validation.policy import (
+    PolicyCatalogs,
+    ProjectLithologyIndex,
+    find_other_project_with_l1_l2,
+    find_other_project_with_lito,
+    find_other_project_with_triple,
+)
 
 
 def _make_text_obl_eval(attr: str, allow_m1: bool) -> EvaluatorFn:
@@ -64,7 +70,7 @@ def _has_rock_struct_context(row: LggPreparedRow, proj_idx: ProjectLithologyInde
 
 # ── §§12-14 Litología ──────────────────────────────────────────────────────────
 
-def _make_lito_cat_eval(level: int) -> EvaluatorFn:
+def _make_lito_cat_eval(level: int, *, cross_project_only: bool = False) -> EvaluatorFn:
     attr = f"lito{level}"
     set_attr = f"lito{level}_set"
 
@@ -77,7 +83,13 @@ def _make_lito_cat_eval(level: int) -> EvaluatorFn:
                 return (), True
             valid_set = getattr(proj_idx, set_attr)
             if pf.value not in valid_set:
-                return [lgg_finding(rl, oper, row, f"'{pf.value}' no existe en {attr.upper()} del catálogo {proj_idx.label}.", valor_actual=pf.raw)], False
+                other = find_other_project_with_lito(pol, proj_idx.key, level, pf.value)
+                if cross_project_only:
+                    if other is not None:
+                        return [lgg_finding(rl, oper, row, f"'{pf.value}' en {attr.upper()} no pertenece a {proj_idx.label} (pertenece a {other.label}).", valor_actual=pf.raw)], False
+                    return (), False
+                if other is None:
+                    return [lgg_finding(rl, oper, row, f"'{pf.value}' no existe en {attr.upper()} del catálogo {proj_idx.label}.", valor_actual=pf.raw)], False
             return (), False
         return evaluate_lgg_rows(snap, rule, policy, op, check)
     return _eval
@@ -133,33 +145,51 @@ def eval_lito1_cov_rock_traits(snap: ValidationSnapshot, rule: RuleSpec, policy:
     return evaluate_lgg_rows(snap, rule, policy, op, check)
 
 
-def eval_lito2_combo(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCatalogs, op: Operation, outcomes) -> EvaluatorResult:
-    def check(row: LggPreparedRow, idx, rows, proj_idx, pol, rl, oper):
-        if (
-            proj_idx is None
-            or not row.lito1.is_valid or row.lito1.value not in proj_idx.lito1_set
-            or not row.lito2.is_valid or row.lito2.value not in proj_idx.lito2_set
-        ):
-            return (), True
-        if (str(row.lito1.value), str(row.lito2.value)) not in proj_idx.pairs_l1_l2:
-            return [lgg_finding(rl, oper, row, f"Combinación Lito 1/Lito 2 '{row.lito1.value}/{row.lito2.value}' inválida en {proj_idx.label}.", valor_actual=row.lito2.raw)], False
-        return (), False
-    return evaluate_lgg_rows(snap, rule, policy, op, check)
+def _make_lito2_combo_eval(*, cross_project_only: bool = False) -> EvaluatorFn:
+    def _eval(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCatalogs, op: Operation, outcomes) -> EvaluatorResult:
+        def check(row: LggPreparedRow, idx, rows, proj_idx, pol, rl, oper):
+            if (
+                proj_idx is None
+                or not row.lito1.is_valid or row.lito1.value not in proj_idx.lito1_set
+                or not row.lito2.is_valid or row.lito2.value not in proj_idx.lito2_set
+            ):
+                return (), True
+            l1, l2 = str(row.lito1.value), str(row.lito2.value)
+            if (l1, l2) not in proj_idx.pairs_l1_l2:
+                other = find_other_project_with_l1_l2(pol, proj_idx.key, l1, l2)
+                if cross_project_only:
+                    if other is not None:
+                        return [lgg_finding(rl, oper, row, f"Combinación Lito 1/Lito 2 '{l1}/{l2}' no pertenece a {proj_idx.label} (pertenece a {other.label}).", valor_actual=row.lito2.raw)], False
+                    return (), False
+                if other is None:
+                    return [lgg_finding(rl, oper, row, f"Combinación Lito 1/Lito 2 '{l1}/{l2}' inválida en {proj_idx.label}.", valor_actual=row.lito2.raw)], False
+            return (), False
+        return evaluate_lgg_rows(snap, rule, policy, op, check)
+    return _eval
 
 
-def eval_lito3_combo(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCatalogs, op: Operation, outcomes) -> EvaluatorResult:
-    def check(row: LggPreparedRow, idx, rows, proj_idx, pol, rl, oper):
-        if (
-            proj_idx is None
-            or not row.lito1.is_valid or not row.lito2.is_valid or not row.lito3.is_valid
-            or (str(row.lito1.value), str(row.lito2.value)) not in proj_idx.pairs_l1_l2
-            or row.lito3.value not in proj_idx.lito3_set
-        ):
-            return (), True
-        if row.lito_combo is None:
-            return [lgg_finding(rl, oper, row, f"Combinación '{row.lito1.value}/{row.lito2.value}/{row.lito3.value}' inválida en {proj_idx.label}.", valor_actual=row.lito3.raw)], False
-        return (), False
-    return evaluate_lgg_rows(snap, rule, policy, op, check)
+def _make_lito3_combo_eval(*, cross_project_only: bool = False) -> EvaluatorFn:
+    def _eval(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCatalogs, op: Operation, outcomes) -> EvaluatorResult:
+        def check(row: LggPreparedRow, idx, rows, proj_idx, pol, rl, oper):
+            if (
+                proj_idx is None
+                or not row.lito1.is_valid or not row.lito2.is_valid or not row.lito3.is_valid
+                or (str(row.lito1.value), str(row.lito2.value)) not in proj_idx.pairs_l1_l2
+                or row.lito3.value not in proj_idx.lito3_set
+            ):
+                return (), True
+            if row.lito_combo is None:
+                l1, l2, l3 = str(row.lito1.value), str(row.lito2.value), str(row.lito3.value)
+                other = find_other_project_with_triple(pol, proj_idx.key, l1, l2, l3)
+                if cross_project_only:
+                    if other is not None:
+                        return [lgg_finding(rl, oper, row, f"Combinación '{l1}/{l2}/{l3}' no pertenece a {proj_idx.label} (pertenece a {other.label}).", valor_actual=row.lito3.raw)], False
+                    return (), False
+                if other is None:
+                    return [lgg_finding(rl, oper, row, f"Combinación '{l1}/{l2}/{l3}' inválida en {proj_idx.label}.", valor_actual=row.lito3.raw)], False
+            return (), False
+        return evaluate_lgg_rows(snap, rule, policy, op, check)
+    return _eval
 
 
 def eval_lito3_bed_intrusive(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCatalogs, op: Operation, outcomes) -> EvaluatorResult:
@@ -832,14 +862,19 @@ def eval_camp_multi(snap: ValidationSnapshot, rule: RuleSpec, policy: PolicyCata
 LGG_GEO_EVALUATORS: Dict[str, EvaluatorFn] = {
     "lgg.lito1.obl": _make_text_obl_eval("lito1", allow_m1=False),
     "lgg.lito1.cat": _make_lito_cat_eval(1),
+    "lgg.lito1.other_proj": _make_lito_cat_eval(1, cross_project_only=True),
     "lgg.lito1.cov_under_rock": eval_lito1_cov_under_rock,
     "lgg.lito1.cov_rock_traits": eval_lito1_cov_rock_traits,
     "lgg.lito2.obl": _make_text_obl_eval("lito2", allow_m1=False),
     "lgg.lito2.cat": _make_lito_cat_eval(2),
-    "lgg.lito2.combo": eval_lito2_combo,
+    "lgg.lito2.other_proj": _make_lito_cat_eval(2, cross_project_only=True),
+    "lgg.lito2.combo": _make_lito2_combo_eval(),
+    "lgg.lito2.combo_other_proj": _make_lito2_combo_eval(cross_project_only=True),
     "lgg.lito3.obl": _make_text_obl_eval("lito3", allow_m1=False),
     "lgg.lito3.cat": _make_lito_cat_eval(3),
-    "lgg.lito3.combo": eval_lito3_combo,
+    "lgg.lito3.other_proj": _make_lito_cat_eval(3, cross_project_only=True),
+    "lgg.lito3.combo": _make_lito3_combo_eval(),
+    "lgg.lito3.combo_other_proj": _make_lito3_combo_eval(cross_project_only=True),
     "lgg.lito3.bed_intrusive": eval_lito3_bed_intrusive,
     "lgg.res.obl": _make_text_obl_eval("resistencia", allow_m1=True),
     "lgg.res.cat": _make_cat_or_m1_eval("resistencia", "resistencia_valid_code", "resistencia ISRM"),

@@ -135,9 +135,17 @@ def test_collar_and_survey_ssot_rules():
 
     empty_collar = copy.deepcopy(base)
     empty_collar["geologo"] = ""
+    empty_collar["diametro"] = ""
+    empty_collar["inclinacion"] = ""
+    assert _eval_payload(empty_collar).can_save is True
+    assert not (
+        {"collar.geologo.OBL", "collar.diametro.OBL", "collar.inclinacion.OBL"}
+        & {f.rule_code for f in _eval_payload(empty_collar).findings}
+    )
+
     empty_collar["collar_este"] = 0
     res_vac = _eval_payload(empty_collar)
-    assert {"collar.geologo.OBL", "collar.collar_este.OBL"} <= {f.rule_code for f in res_vac.findings}
+    assert "collar.collar_este.OBL" in {f.rule_code for f in res_vac.findings}
     assert res_vac.can_save is False
 
     # 2. COLLAR_EOH_DISCREPA_LGG (warning beyond 0.05m, allowed within 0.05m)

@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Maximize2, X } from 'lucide-react';
 
 interface FullscreenButtonProps {
@@ -56,9 +57,9 @@ export const FullscreenModal: React.FC<FullscreenModalProps> = ({
 
   if (!isOpen) return null;
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-[130] flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-6 animate-fade-in"
+      className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-900/65 dark:bg-black/80 backdrop-blur-md p-3 sm:p-6 animate-fade-in"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -82,7 +83,7 @@ export const FullscreenModal: React.FC<FullscreenModalProps> = ({
             onClick={onClose}
             title="Cerrar (Esc)"
             aria-label="Cerrar pantalla completa"
-            className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-navy-800 bg-navy-950 text-slate-300 hover:text-red-400 hover:border-red-500/40 hover:bg-red-500/10 transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-navy-800 bg-navy-950 text-slate-300 hover:text-red-500 dark:hover:text-red-400 hover:border-red-500/40 hover:bg-red-500/10 transition-colors cursor-pointer shrink-0"
           >
             <X size={16} />
           </button>
@@ -94,4 +95,6 @@ export const FullscreenModal: React.FC<FullscreenModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 };

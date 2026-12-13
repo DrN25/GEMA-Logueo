@@ -251,6 +251,21 @@ def test_lithology_project_isolation_coverage_and_indeterminado():
     res_ch = _eval([_valid_row(lito1="LA", lito2="LA", lito3="LA")], proyecto="Chalcobamba")
     assert "lgg.lito1.COD.1" in _codes(res_ch)
 
+    # Cross-project lithologies warn via COD.7/.5/.9 instead of ALERTA, while can_save remains True
+    res_mbf_ch = _eval([_valid_row(lito1="MBF1", lito2="MBF", lito3="MBF1")], proyecto="Chalcobamba")
+    assert {"lgg.lito1.COD.7", "lgg.lito2.COD.5", "lgg.lito3.COD.7"} <= _codes(res_mbf_ch)
+    assert not ({"lgg.lito1.COD.1", "lgg.lito2.COD.1", "lgg.lito3.COD.1"} & _codes(res_mbf_ch))
+    assert res_mbf_ch.can_save is True
+
+    # Cross-project (lito1, lito2) pair -> lito2.COD.7; cross-project (lito1, lito2, lito3) triple -> lito3.COD.9
+    res_pair_fe = _eval([_valid_row(lito1="SHL", lito2="HBX", lito3="HBX_CG")], proyecto="Ferrobamba")
+    assert "lgg.lito2.COD.7" in _codes(res_pair_fe)
+    assert "lgg.lito2.COD.3" not in _codes(res_pair_fe)
+    res_triple_ch = _eval([_valid_row(lito1="LMT", lito2="GSK", lito3="LMT_MG")], proyecto="Chalcobamba")
+    assert "lgg.lito3.COD.9" in _codes(res_triple_ch)
+    assert "lgg.lito3.COD.3" not in _codes(res_triple_ch)
+    assert res_triple_ch.can_save is True
+
     # Chalcobamba DI/DI/DIO_1 is valid in Chalcobamba.
     res_ch_ok = _eval([_valid_row(lito1="DI", lito2="DI", lito3="DIO_1")], proyecto="Chalcobamba")
     assert res_ch_ok.findings == []
@@ -298,7 +313,9 @@ def test_resistance_weathering_matrix_and_rugosity_jrc_table():
 
     res_adv = _eval([_valid_row(resistencia="R4", intemperismo="HWA", rqd_m=0.9)])
     assert "lgg.resistencia.CRU.1" in _codes(res_adv)
-    # R1+SWD, R1+MWM, R2+UWF, R3+HWA are now accepted without warning
+    # R0+HWA, R1+SWD, R1+MWM, R2+UWF, R3+HWA are now accepted without warning; R0+SWD still warns
+    assert "lgg.resistencia.CRU.1" not in _codes(_eval([_valid_row(resistencia="R0", intemperismo="HWA", rqd_m=0.9)]))
+    assert "lgg.resistencia.CRU.1" in _codes(_eval([_valid_row(resistencia="R0", intemperismo="SWD", rqd_m=0.9)]))
     assert "lgg.resistencia.CRU.1" not in _codes(_eval([_valid_row(resistencia="R1", intemperismo="SWD", rqd_m=0.9)]))
     assert "lgg.resistencia.CRU.1" not in _codes(_eval([_valid_row(resistencia="R1", intemperismo="MWM", rqd_m=0.9)]))
     assert "lgg.resistencia.CRU.1" not in _codes(_eval([_valid_row(resistencia="R2", intemperismo="UWF", rqd_m=0.9)]))
@@ -328,6 +345,17 @@ def test_turno_back_only_when_column_present_and_mixed_minus_one_fracs():
     assert "lgg.frac_nat.COD.5" in codes_mixed
     assert "lgg.frac_nat.COD.7" not in codes_mixed
     assert "lgg.frac_nat.COD.8" not in codes_mixed
+
+    # frac_nat=0 with all three bins=-1 warns via COD.13/.14 instead of ALERTA COD.5
+    row_zero_m1 = _valid_row(frac_nat=0, frac_buz30=-1, frac_buz60=-1, frac_buz90=-1)
+    res_zero_m1_f = _eval([row_zero_m1], op=Operation.PREVIEW)
+    res_zero_m1_b = _eval([row_zero_m1], op=Operation.EXCEL_REVIEW)
+    assert "lgg.frac_nat.COD.13" in _codes(res_zero_m1_f)
+    assert "lgg.frac_nat.COD.5" not in _codes(res_zero_m1_f)
+    assert res_zero_m1_f.can_save is True
+    assert "frac_nat.COD.14" in _codes(res_zero_m1_b)
+    # Mixed (0, -1, 0, -1) remains ALERTA (COD.5)
+    assert "lgg.frac_nat.COD.5" in _codes(_eval([_valid_row(frac_nat=0, frac_buz30=-1, frac_buz60=0, frac_buz90=-1)]))
 
 
 def test_geologo_and_campana_normalization_and_dependency_gating():

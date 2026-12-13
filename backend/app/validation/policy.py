@@ -179,3 +179,36 @@ def resolve_project_key(proyecto: Optional[str], taladro: Optional[str] = None) 
         if any(tal.startswith(a) for a in aliases):
             return pkey
     return "ferrobamba"
+
+
+def find_other_project_with_lito(
+    policy: PolicyCatalogs, current_key: str, level: int, code: Any
+) -> Optional[ProjectLithologyIndex]:
+    """Return another project catalog containing `code` at `lito{level}`, if any."""
+    set_attr = f"lito{level}_set"
+    for pkey, idx in policy.projects.items():
+        if pkey != current_key and code in getattr(idx, set_attr):
+            return idx
+    return None
+
+
+def find_other_project_with_l1_l2(
+    policy: PolicyCatalogs, current_key: str, lito1: str, lito2: str
+) -> Optional[ProjectLithologyIndex]:
+    """Return another project catalog where `(lito1, lito2)` is a valid cascade pair."""
+    pair = (lito1, lito2)
+    for pkey, idx in policy.projects.items():
+        if pkey != current_key and pair in idx.pairs_l1_l2:
+            return idx
+    return None
+
+
+def find_other_project_with_triple(
+    policy: PolicyCatalogs, current_key: str, lito1: str, lito2: str, lito3: str
+) -> Optional[ProjectLithologyIndex]:
+    """Return another project catalog where `(lito1, lito2, lito3)` is valid."""
+    triple = (lito1, lito2, lito3)
+    for pkey, idx in policy.projects.items():
+        if pkey != current_key and triple in idx.triples:
+            return idx
+    return None

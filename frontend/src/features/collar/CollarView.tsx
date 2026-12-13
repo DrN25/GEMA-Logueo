@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
-import { MapPin, Edit2, Lock, Plus, X, Info } from 'lucide-react';
-import ExcelImportModal from '../../components/common/ExcelImportModal';
+import { MapPin, Edit2, Lock, Plus, X, Info, FileSpreadsheet } from 'lucide-react';
+import ExcelImportModal, { type ExcelImportType } from '../../components/common/ExcelImportModal';
 import SectionHeader from '../../components/ui/SectionHeader';
 import SurveyTableSection from './components/SurveyTableSection';
 import RenameTaladroModal from './components/RenameTaladroModal';
@@ -86,7 +86,9 @@ export default function CollarSurveyForm({
   const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
   const [pendingProjectChange, setPendingProjectChange] = useState<ConcreteProject | null>(null);
   const [tempName, setTempName] = useState(safeCollar.name || '');
-  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [activeImportType, setActiveImportType] = useState<
+    Extract<ExcelImportType, 'SURVEY' | 'COLLAR_PROYECTADO' | 'COLLAR_OFICIAL'> | null
+  >(null);
   const [renameNotification, setRenameNotification] = useState<{ oldName: string; newName: string } | null>(null);
 
   useEffect(() => {
@@ -482,10 +484,21 @@ export default function CollarSurveyForm({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* REGISTRO DE COLLAR PROYECTADO */}
         <div className="glass-panel p-5 rounded-xl border border-navy-800/80 space-y-4 bg-navy-900/10">
-          <h3 className="text-xs font-bold text-cyan-400 uppercase tracking-widest border-b border-navy-800 pb-2 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
-            REGISTRO DE COLLAR PROYECTADO
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-navy-800 pb-2">
+            <h3 className="text-xs font-bold text-cyan-400 uppercase tracking-widest flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+              REGISTRO DE COLLAR PROYECTADO
+            </h3>
+            <button
+              type="button"
+              onClick={() => setActiveImportType('COLLAR_PROYECTADO')}
+              className="flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 hover:bg-emerald-500/20 active:scale-95 text-emerald-400 px-3 py-1 rounded-lg text-xs font-bold transition-all shadow-sm cursor-pointer"
+              title="Importar coordenadas proyectadas desde Excel"
+            >
+              <FileSpreadsheet size={14} />
+              <span>Importar Excel</span>
+            </button>
+          </div>
 
           <div className="grid grid-cols-2 gap-4">
             {/* Este Proyectado */}
@@ -571,10 +584,21 @@ export default function CollarSurveyForm({
 
         {/* REGISTRO DE COLLAR OFICIAL */}
         <div className="glass-panel p-5 rounded-xl border border-navy-800/80 space-y-4 bg-navy-900/10">
-          <h3 className="text-xs font-bold text-emerald-400 uppercase tracking-widest border-b border-navy-800 pb-2 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-            REGISTRO DE COLLAR OFICIAL
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-navy-800 pb-2">
+            <h3 className="text-xs font-bold text-emerald-400 uppercase tracking-widest flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+              REGISTRO DE COLLAR OFICIAL
+            </h3>
+            <button
+              type="button"
+              onClick={() => setActiveImportType('COLLAR_OFICIAL')}
+              className="flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 hover:bg-emerald-500/20 active:scale-95 text-emerald-400 px-3 py-1 rounded-lg text-xs font-bold transition-all shadow-sm cursor-pointer"
+              title="Importar coordenadas oficiales desde Excel"
+            >
+              <FileSpreadsheet size={14} />
+              <span>Importar Excel</span>
+            </button>
+          </div>
 
           <div className="grid grid-cols-2 gap-4">
             {/* Este Oficial */}
@@ -670,18 +694,44 @@ export default function CollarSurveyForm({
         onSurveyBlur={handleSurveyBlur}
         onAddRow={addSurveyRow}
         onDeleteRow={deleteSurveyRow}
-        onOpenImportModal={() => setIsImportModalOpen(true)}
+        onOpenImportModal={() => setActiveImportType('SURVEY')}
       />
 
-      <ExcelImportModal
-        isOpen={isImportModalOpen}
-        onClose={() => setIsImportModalOpen(false)}
-        activeTaladroName={safeCollar.name}
-        importType="SURVEY"
-        onImport={(importedRows: any[]) => {
-          onSurveysChange(importedRows);
-        }}
-      />
+      {activeImportType && (
+        <ExcelImportModal
+          isOpen={true}
+          onClose={() => setActiveImportType(null)}
+          activeTaladroName={safeCollar.name}
+          importType={activeImportType}
+          onImport={(importedRows: any[]) => {
+            if (activeImportType === 'SURVEY') {
+              onSurveysChange(importedRows);
+              return;
+            }
+            const imported = importedRows[0];
+            if (!imported) return;
+            if (activeImportType === 'COLLAR_PROYECTADO') {
+              onCollarChange({
+                ...safeCollar,
+                ...(imported.este !== undefined ? { collar_este_proyectado: imported.este } : {}),
+                ...(imported.norte !== undefined ? { collar_norte_proyectado: imported.norte } : {}),
+                ...(imported.cota !== undefined ? { collar_cota_proyectado: imported.cota } : {}),
+                ...(imported.eoh !== undefined ? { prof_final_eoh_proyectada: imported.eoh } : {}),
+                ...(imported.comentarios !== undefined ? { comentarios_proyectado: imported.comentarios } : {}),
+              });
+            } else if (activeImportType === 'COLLAR_OFICIAL') {
+              onCollarChange({
+                ...safeCollar,
+                ...(imported.este !== undefined ? { collar_este: imported.este } : {}),
+                ...(imported.norte !== undefined ? { collar_norte: imported.norte } : {}),
+                ...(imported.cota !== undefined ? { collar_cota: imported.cota } : {}),
+                ...(imported.eoh !== undefined ? { prof_final_eoh: imported.eoh } : {}),
+                ...(imported.comentarios !== undefined ? { comentarios: imported.comentarios } : {}),
+              });
+            }
+          }}
+        />
+      )}
 
       <RenameTaladroModal
         isOpen={isRenameModalOpen}

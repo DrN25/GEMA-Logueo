@@ -142,11 +142,20 @@ export function parseEstProfundidadManualInput(raw: any): {
   return { accept: true, value: roundHalfUpEst(num, 2) };
 }
 
-function applyMatchedRunToRow<T extends Record<string, any>>(row: T, match: EstCorridaLike): T {
+function applyMatchedRunToRow<T extends Record<string, any>>(
+  row: T,
+  match: EstCorridaLike,
+  options?: { preserveExistingDureza?: boolean }
+): T {
   const lito1 = String(match.lito1 ?? '').trim().toUpperCase();
   const lito2 = String(match.lito2 ?? '').trim().toUpperCase();
   const lito3 = String(match.lito3 ?? '').trim().toUpperCase();
-  const dureza = normalizeEstStrengthOrKeep(match.resistencia);
+  const inheritedDureza = normalizeEstStrengthOrKeep(match.resistencia);
+  const preserveExistingDureza = options?.preserveExistingDureza ?? false;
+  const dureza =
+    preserveExistingDureza && !isBlankValue(row.dureza_pared)
+      ? row.dureza_pared
+      : inheritedDureza;
   const deNum = Number(match.de);
   const aNum = Number(match.a);
   return {
@@ -231,19 +240,20 @@ export function syncStructuralRowOnDepthChange<T extends Record<string, any>>(
 export function syncStructuralRowsWithCorridas<T extends Record<string, any>>(
   discs: T[],
   corridas: EstCorridaLike[],
-  options?: { clearOrphans?: boolean }
+  options?: { clearOrphans?: boolean; preserveExistingDureza?: boolean }
 ): T[] {
   const clearOrphans = options?.clearOrphans ?? false;
+  const matchOpts = { preserveExistingDureza: options?.preserveExistingDureza ?? false };
   return discs.map((disc) => {
     const exactMatch = matchCorridaExactInterval(disc.de, disc.a, corridas);
     if (isNoDataValue(disc.profundidad)) {
-      return exactMatch ? applyMatchedRunToRow(disc, exactMatch) : disc;
+      return exactMatch ? applyMatchedRunToRow(disc, exactMatch, matchOpts) : disc;
     }
     const depth = Number(disc.profundidad);
     if (!isBlankValue(disc.profundidad) && Number.isFinite(depth) && depth >= 0) {
       const match = findMatchingLggRunByDepth(depth, corridas);
       if (match) {
-        return applyMatchedRunToRow(disc, match);
+        return applyMatchedRunToRow(disc, match, matchOpts);
       }
       return clearOrphans ? clearLinkedRunFields(disc) : disc;
     }

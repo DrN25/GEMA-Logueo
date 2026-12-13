@@ -191,7 +191,7 @@ export default function DiscardModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white bg-navy-950 hover:bg-navy-850 border border-navy-800 transition-all active:scale-95"
+                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-navy-950 hover:bg-navy-850 border border-navy-800 transition-all active:scale-95"
               >
                 Cancelar
               </button>
