@@ -33,5 +33,11 @@ describe('Phase 12 Structural Hydration Preserves Measured Wall Strength', () =>
     expect(saveModalSrc).toContain('bg-rose-50 dark:bg-rose-950/80');
     expect(saveModalSrc).toContain('text-rose-900 dark:text-rose-100');
     expect(saveModalSrc).toContain('text-violet-950 dark:text-violet-100');
+
+    const rmrChartsSrc = readFileSync(path.join(srcRoot, 'features/rmr/components/RmrCharts.tsx'), 'utf8');
+    expect(rmrChartsSrc).toContain('FloatingTooltip');
+    expect(rmrChartsSrc).toContain('cell-bien-full');
+    expect(rmrChartsSrc).toContain('cell-ph-full');
+    expect(rmrChartsSrc).not.toContain('chartRect.left');
   });
 });
