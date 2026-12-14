@@ -220,6 +220,7 @@ interface SiButtonProps {
   title?: string;
   label?: string;
   size?: 'xs' | 'md';
+  tabIndex?: number;
   className?: string;
 }
 
@@ -231,6 +232,7 @@ export function SiButton({
   title,
   label = 'S/I',
   size = 'md',
+  tabIndex,
   className = '',
 }: SiButtonProps) {
   const sizeCls =
@@ -240,6 +242,7 @@ export function SiButton({
   return (
     <button
       type="button"
+      tabIndex={tabIndex ?? (size === 'xs' ? -1 : 0)}
       disabled={disabled}
       onClick={onClick}
       aria-pressed={active}

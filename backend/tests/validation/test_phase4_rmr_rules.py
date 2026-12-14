@@ -367,3 +367,39 @@ def test_calculator_and_excel_rmr_integration():
     assert "presencia_agua.CAL.1" not in codes
     assert "rmr_herencia.CRU.2" not in codes
     assert "rmr_herencia.CRU.1" not in codes
+
+
+def test_calculator_si_minus_one_scores_zero_without_error():
+    base = {
+        "de": 0.0, "a": 1.2, "rec_m": 0.8, "rqd_m": 0.7, "lrf_m": 0.0,
+        "frac_nat": 0, "abertura": 2.0, "rugosidad": 2, "espesor": 2.0,
+        "lito1": "OVD", "resistencia": "R1", "tipo_est1": "JN",
+        "intemperismo": "SWD", "relleno1": "ca", "agua_obs": "DPH",
+    }
+    # Caso SE con abertura=-1, espesor=-1, relleno1='-1'
+    res_se = calculate_row_rmr({**base, "tipo_est1": "SE", "abertura": -1, "espesor": -1, "relleno1": "-1"})
+    assert "error" not in res_se
+    assert res_se["scores"]["juntas_76"] == 0
+    assert res_se["scores"]["juntas_89"] == 0
+
+    # relleno1='-1' con espesor=0 aporta 0
+    res_rel = calculate_row_rmr({**base, "abertura": 0, "espesor": 0, "relleno1": "-1"})
+    assert "error" not in res_rel
+    assert res_rel["scores"]["relleno_76"] == 0
+    assert res_rel["scores"]["relleno_89"] == 0
+
+    # relleno mineral con espesor=-1 aporta 0
+    res_esp = calculate_row_rmr({**base, "espesor": -1, "relleno1": "ca"})
+    assert "error" not in res_esp
+    assert res_esp["scores"]["relleno_76"] == 0
+    assert res_esp["scores"]["relleno_89"] == 0
+
+    # resistencia='-1' y rugosidad=-1 aportan 0
+    res_rr = calculate_row_rmr({**base, "resistencia": "-1", "rugosidad": -1})
+    assert "error" not in res_rr
+    assert res_rr["scores"]["resistencia"] == 0
+    assert res_rr["scores"]["rugosidad_76"] == 0
+
+    # Celda vacía o rqd_m=-1 siguen dando error
+    assert "error" in calculate_row_rmr({**base, "espesor": ""})
+    assert "error" in calculate_row_rmr({**base, "rqd_m": -1})

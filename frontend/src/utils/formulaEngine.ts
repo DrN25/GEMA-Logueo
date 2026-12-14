@@ -90,7 +90,8 @@ export function calculateApertureRating89(apertureMm: number): number {
 export function calculateFillingRating76(fillingCode: string, thicknessMm: number): number {
   const fClass = getFillingClass(fillingCode);
   if (fClass === null) return 0;
-  if (thicknessMm === 0 || fClass === 3) return 5;
+  if (fClass === 3 || thicknessMm === 0) return 5;
+  if (thicknessMm < 0) return 0;
   if (fClass === 2) {
     return thicknessMm <= 5 ? 4 : 2;
   } else {
@@ -101,7 +102,8 @@ export function calculateFillingRating76(fillingCode: string, thicknessMm: numbe
 export function calculateFillingRating89(fillingCode: string, thicknessMm: number): number {
   const fClass = getFillingClass(fillingCode);
   if (fClass === null) return 0;
-  if (thicknessMm === 0 || fClass === 3) return 6;
+  if (fClass === 3 || thicknessMm === 0) return 6;
+  if (thicknessMm < 0) return 0;
   if (fClass === 2) {
     return thicknessMm <= 5 ? 4 : 2;
   } else {
@@ -131,23 +133,31 @@ export function getRockClass(rmrScore: number): string {
 export function calculateRowRmr(row: any, waterTableM: number = 97.0) {
   try {
     // --- DETECCIÓN DE DATOS INCOMPLETOS O VACÍOS ---
-    // Nota: small_frag_m y jrc10 no se usan en el cálculo de RMR (según Excel de validación)
-    // y small_frag_m viene como -1.0 por defecto de BD cuando no se registra.
-    const numericFields = ['de', 'a', 'rec_m', 'rqd_m', 'lrf_m', 'frac_nat', 'abertura', 'rugosidad', 'espesor'];
-    for (const key of numericFields) {
-      const val = parseFloat(row[key]);
-      if (key === 'abertura' && val === -1) {
-        continue; // En Excel, abertura=-1 anula el puntaje de juntas sin invalidar la fila
+    // Nota: small_frag_m y jrc10 no se usan en el cálculo de RMR (según Excel de validación).
+    // Celdas vacías ("", null, NaN) o métricas/agua/lito1 en -1 suspenden con ERR;
+    // -1 (S/I) en parámetros geomecánicos (resistencia, tipo_est1, abertura, rugosidad, relleno1, espesor, intemperismo)
+    // aporta 0 al sub-rating correspondiente sin invalidar la corrida.
+    const requiredNumeric = ['de', 'a', 'rec_m', 'rqd_m', 'lrf_m', 'frac_nat', 'abertura', 'rugosidad', 'espesor'];
+    const noSiNumeric = new Set(['de', 'a', 'rec_m', 'rqd_m', 'lrf_m', 'frac_nat']);
+    for (const key of requiredNumeric) {
+      const raw = row[key];
+      if (raw === undefined || raw === null || String(raw).trim() === '') {
+        return { error: "Datos incompletos" };
       }
-      if (val === undefined || val === null || isNaN(val) || val === -1) {
-        return { error: "Datos incompletos" }; // Retorno controlado sin lanzar excepciones
+      const val = parseFloat(raw);
+      if (!Number.isFinite(val)) {
+        return { error: "Datos incompletos" };
+      }
+      if (val < 0 && (val !== -1 || noSiNumeric.has(key))) {
+        return { error: "Datos incompletos" };
       }
     }
 
     const stringFields = ['lito1', 'resistencia', 'tipo_est1', 'intemperismo', 'relleno1', 'agua_obs'];
+    const noSiString = new Set(['lito1', 'agua_obs']);
     for (const key of stringFields) {
-      const val = row[key];
-      if (val === undefined || val === null || val === "" || val === "-1") {
+      const norm = normCode(row[key]);
+      if (!norm || norm === '-' || (norm === '-1' && noSiString.has(key))) {
         return { error: "Datos incompletos" };
       }
     }
@@ -180,20 +190,21 @@ export function calculateRowRmr(row: any, waterTableM: number = 97.0) {
     const aperture = parseFloat(row.abertura);
     const roughness = parseInt(row.rugosidad);
     const filling = row.relleno1;
+    const fillingNorm = normCode(filling);
     const thickness = parseFloat(row.espesor);
     const weathering = normCode(row.intemperismo);
 
-    if (STRENGTH_RATINGS[strength] === undefined || strength === '-1') {
+    if (STRENGTH_RATINGS[strength] === undefined) {
       return { error: "Resistencia inválida" };
     }
     if (aperture >= 0) {
-      if (ROUGHNESS_RATINGS_76[roughness] === undefined || roughness === -1) {
+      if (ROUGHNESS_RATINGS_76[roughness] === undefined) {
         return { error: "Rugosidad inválida" };
       }
-      if (getFillingClass(filling) === null) {
+      if (fillingNorm !== '-1' && getFillingClass(filling) === null) {
         return { error: "Relleno inválido" };
       }
-      if (WEATHERING_RATINGS_76[weathering] === undefined || weathering === '-1') {
+      if (WEATHERING_RATINGS_76[weathering] === undefined) {
         return { error: "Intemperismo inválido" };
       }
     }

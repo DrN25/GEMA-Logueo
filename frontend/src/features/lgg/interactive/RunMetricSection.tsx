@@ -3,6 +3,7 @@ import { Ruler, AlertTriangle, CheckCircle2, Wand2 } from 'lucide-react';
 import type { Corrida } from '../useLggState';
 import type { ValidationAlert } from '../../../types/validation';
 import { roundHalfUp } from '../../../utils/numericCell';
+import { FormulaTooltipTrigger } from '../../../components/common/FormulaTooltip';
 import PolicyNumericField from './PolicyNumericField';
 import { ComputedField, SectionCard, SubBlockHeader, type ComputedTone } from './stationUi';
 import {
@@ -19,7 +20,7 @@ interface RunMetricSectionProps {
   onChangeField: (field: keyof Corrida, value: any) => void;
 }
 
-type BalanceSegmentKey = 'rqd' | 'lrf' | 'frag' | 'unclassified' | 'loss';
+type BalanceSegmentKey = 'rec' | 'rqd' | 'lrf' | 'frag' | 'unclassified' | 'loss';
 
 function focusFieldById(fieldId: string) {
   if (typeof document === 'undefined') return;
@@ -73,6 +74,26 @@ export default function RunMetricSection({
             ? 'warning'
             : 'danger';
 
+  const recBarColorCls =
+    recTone === 'excellent'
+      ? 'bg-emerald-500'
+      : recTone === 'good'
+        ? 'bg-cyan-500'
+        : recTone === 'warning'
+          ? 'bg-amber-500'
+          : 'bg-red-500';
+
+  const recLabelColorCls =
+    recTone === 'excellent'
+      ? 'text-emerald-400'
+      : recTone === 'good'
+        ? 'text-cyan-400'
+        : recTone === 'warning'
+          ? 'text-amber-400'
+          : recTone === 'danger'
+            ? 'text-red-400'
+            : 'text-slate-400';
+
   const rqdTone: ComputedTone = balance.rqdExceedsRec ? 'danger' : rqdClass.tone;
 
   const frfNum = balance.frf === '' ? null : Number(balance.frf);
@@ -120,6 +141,7 @@ export default function RunMetricSection({
 
   const canAutoCompleteFrag =
     suggestedSmallFrag !== null &&
+    suggestedSmallFrag > 1e-4 &&
     balance.rqd !== null &&
     balance.rqd + suggestedSmallFrag <= (balance.rec ?? 0) + 1e-6 &&
     (balance.smallFrag === null ||
@@ -137,8 +159,11 @@ export default function RunMetricSection({
   const pctOfPerf = (meters: number) =>
     perfVal > 0 ? roundHalfUp((meters / perfVal) * 100, 1) : 0;
 
+  const recWidthPct = perfVal > 0 ? (clampedRec / perfVal) * 100 : 0;
+  const lossWidthPct = perfVal > 0 ? (clampedLoss / perfVal) * 100 : 0;
+
   const segments: {
-    key: BalanceSegmentKey;
+    key: Exclude<BalanceSegmentKey, 'rec'>;
     label: string;
     meters: number;
     widthPct: number;
@@ -183,7 +208,7 @@ export default function RunMetricSection({
       meters: Math.max(0, remainingM ?? 0),
       widthPct: perfVal > 0 ? (clampedUnclassified / perfVal) * 100 : 0,
       pctPerf: pctOfPerf(Math.max(0, remainingM ?? 0)),
-      colorCls: 'bg-amber-400/45 border-x border-dashed border-amber-500/80',
+      colorCls: 'bg-amber-400/50 border-x border-dashed border-amber-500/80',
       dotCls: 'bg-amber-400',
       fieldId: 'lgg-station-field-small_frag_m',
     },
@@ -191,7 +216,7 @@ export default function RunMetricSection({
       key: 'loss',
       label: 'Pérdida perforación',
       meters: Math.max(0, roundHalfUp(perfVal - recVal, 2)),
-      widthPct: perfVal > 0 ? (clampedLoss / perfVal) * 100 : 0,
+      widthPct: lossWidthPct,
       pctPerf: pctOfPerf(Math.max(0, perfVal - recVal)),
       colorCls: 'lgg-loss-striped',
       dotCls: 'lgg-loss-striped border border-slate-500/60',
@@ -211,13 +236,13 @@ export default function RunMetricSection({
       ariaLabel="Sección 1: Recuperación y RQD"
       className={showBarModal ? 'z-30' : ''}
     >
-      {/* Split interno estilo Mapeo: items-start para que las 4 tarjetas derechas no se estiren */}
+      {/* Split interno estilo Mapeo: Izquierda Tramo+Balance | Derecha 4 pares */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 items-start">
-        {/* Sub-columna Izquierda (5 cols): Tramo compacto + Barra RQD/Balance adaptativa con popover */}
+        {/* Sub-columna Izquierda (5 cols): Tramo compacto + Pista dual Recuperado / Desglose */}
         <div className="xl:col-span-5 flex flex-col gap-2.5 min-w-0">
           <div className="lgg-subblock-surface rounded-xl border p-2.5 space-y-2">
             <SubBlockHeader title="Tramo de Corrida" />
-            <div className="grid grid-cols-3 gap-2 items-start">
+            <div className="grid grid-cols-1 sm:grid-cols-[minmax(74px,0.88fr)_minmax(120px,1.45fr)_minmax(74px,0.88fr)] gap-2 items-start">
               <PolicyNumericField
                 id="lgg-station-field-de"
                 label="Desde"
@@ -243,6 +268,7 @@ export default function RunMetricSection({
                 field="a"
                 value={corrida.a}
                 step={0.1}
+                showStepper
                 compact
                 dynamicMin={aBounds.min}
                 dynamicMax={aBounds.max}
@@ -254,36 +280,47 @@ export default function RunMetricSection({
                 onCommit={(v) => onChangeField('a', v)}
               />
 
-              <ComputedField
-                compact
-                accent="cyan"
-                label="Perforado"
-                value={balance.perf !== null ? balance.perf.toFixed(2) : '—'}
-                unit="m"
-                tone={
-                  balance.exceedsMaxRun || (balance.perf !== null && balance.perf <= 0)
-                    ? 'danger'
-                    : 'normal'
-                }
-                title="Longitud perforada = Hasta − Desde (máx. 1.60 m)"
-              />
+              <FormulaTooltipTrigger
+                formulaId="lgg_perf"
+                params={{
+                  de: balance.de ?? '—',
+                  a: balance.a ?? '—',
+                  val: balance.perf !== null ? balance.perf.toFixed(2) : '—',
+                }}
+                position="bottom"
+                enabled={balance.de !== null && balance.a !== null}
+              >
+                <ComputedField
+                  compact
+                  accent="cyan"
+                  label="Perforado"
+                  value={balance.perf !== null ? balance.perf.toFixed(2) : '—'}
+                  unit="m"
+                  tone={
+                    balance.exceedsMaxRun || (balance.perf !== null && balance.perf <= 0)
+                      ? 'danger'
+                      : 'normal'
+                  }
+                />
+              </FormulaTooltipTrigger>
             </div>
           </div>
 
-          {/* Barra física interactiva compacta con popover flotante (no limita la altura de la sección) */}
-          <div
-            className="relative lgg-subblock-surface rounded-xl border p-2.5 space-y-2"
-            onMouseEnter={() => setBarHovered(true)}
-            onMouseLeave={() => {
-              setBarHovered(false);
-              setHoveredSegment(null);
-            }}
-          >
+          {/* Barra dual (Recuperado destacado arriba + Desglose abajo). Modal solo sobre las líneas */}
+          <div className="lgg-subblock-surface rounded-xl border p-2.5 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-xs font-bold text-slate-400">RQD:</span>
-                <span className={`text-sm font-black tabular-nums ${rqdClass.textColor}`}>
-                  {balance.rqdPct !== null ? `${balance.rqdPct}% · ${rqdClass.label}` : 'S/D'}
+              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-xs">
+                <span>
+                  <span className="font-bold text-slate-400">Rec: </span>
+                  <strong className={`font-black tabular-nums ${recLabelColorCls}`}>
+                    {balance.recPct !== null ? `${balance.recPct.toFixed(0)}%` : 'S/D'}
+                  </strong>
+                </span>
+                <span>
+                  <span className="font-bold text-slate-400">RQD: </span>
+                  <strong className={`font-black tabular-nums ${rqdClass.textColor}`}>
+                    {balance.rqdPct !== null ? `${balance.rqdPct}% · ${rqdClass.label}` : 'S/D'}
+                  </strong>
                 </span>
               </div>
 
@@ -300,33 +337,133 @@ export default function RunMetricSection({
               ) : classifiedKnown && balance.rec !== null ? (
                 <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-400">
                   <CheckCircle2 size={12} />
-                  <span>Balance exacto</span>
+                  <span>Exacto</span>
                 </span>
               ) : null}
             </div>
 
+            {/* Zona estricta de hover: solo sobre las líneas de barra */}
             <div
-              role="group"
-              aria-label="Distribución física de la corrida sobre longitud perforada"
-              className="w-full h-3.5 rounded-full bg-navy-900/75 border border-navy-800 overflow-hidden flex"
+              className="relative space-y-1 py-0.5"
+              onMouseEnter={() => setBarHovered(true)}
+              onMouseLeave={() => {
+                setBarHovered(false);
+                setHoveredSegment(null);
+              }}
             >
-              {segments.map((seg) =>
-                seg.widthPct > 0 ? (
+              {/* Pista 1: Recuperado total vs Pérdida */}
+              <div
+                role="group"
+                aria-label="Barra de recuperación total sobre perforado"
+                className="w-full h-2 rounded-full bg-navy-900/75 border border-navy-800 overflow-hidden flex"
+              >
+                {recWidthPct > 0 && (
                   <button
-                    key={seg.key}
                     type="button"
-                    onMouseEnter={() => setHoveredSegment(seg.key)}
+                    tabIndex={-1}
+                    onMouseEnter={() => setHoveredSegment('rec')}
                     onMouseLeave={() => setHoveredSegment(null)}
-                    onFocus={() => setHoveredSegment(seg.key)}
-                    onBlur={() => setHoveredSegment(null)}
-                    onClick={() => focusFieldById(seg.fieldId)}
-                    style={{ width: `${seg.widthPct}%` }}
-                    aria-label={`${seg.label}: ${seg.meters.toFixed(2)} m (${seg.pctPerf}% de Perforado)`}
-                    className={`h-full transition-opacity duration-150 cursor-pointer focus:outline-none ${seg.colorCls} ${
-                      hoveredSegment && hoveredSegment !== seg.key ? 'opacity-45' : 'opacity-100'
+                    onClick={() => focusFieldById('lgg-station-field-rec_m')}
+                    style={{ width: `${recWidthPct}%` }}
+                    aria-label={`Recuperado total: ${recVal.toFixed(2)} m (${pctOfPerf(recVal)}%)`}
+                    className={`h-full transition-opacity duration-150 cursor-pointer focus:outline-none ${recBarColorCls} ${
+                      hoveredSegment && hoveredSegment !== 'rec' ? 'opacity-55' : 'opacity-100'
                     }`}
                   />
-                ) : null
+                )}
+                {lossWidthPct > 0 && (
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onMouseEnter={() => setHoveredSegment('loss')}
+                    onMouseLeave={() => setHoveredSegment(null)}
+                    onClick={() => focusFieldById('lgg-station-field-rec_m')}
+                    style={{ width: `${lossWidthPct}%` }}
+                    aria-label={`Pérdida de recuperación: ${Math.max(0, roundHalfUp(perfVal - recVal, 2)).toFixed(2)} m`}
+                    className="h-full lgg-loss-striped cursor-pointer focus:outline-none"
+                  />
+                )}
+              </div>
+
+              {/* Pista 2: Composición (RQD, LRF, Frag <10, Sin clasif.) */}
+              <div
+                role="group"
+                aria-label="Desglose físico del testigo"
+                className="w-full h-2.5 rounded-full bg-navy-900/75 border border-navy-800 overflow-hidden flex"
+              >
+                {segments.map((seg) =>
+                  seg.widthPct > 0 ? (
+                    <button
+                      key={seg.key}
+                      type="button"
+                      tabIndex={-1}
+                      onMouseEnter={() => setHoveredSegment(seg.key)}
+                      onMouseLeave={() => setHoveredSegment(null)}
+                      onClick={() => focusFieldById(seg.fieldId)}
+                      style={{ width: `${seg.widthPct}%` }}
+                      aria-label={`${seg.label}: ${seg.meters.toFixed(2)} m (${seg.pctPerf}% de Perforado)`}
+                      className={`h-full transition-opacity duration-150 cursor-pointer focus:outline-none ${seg.colorCls} ${
+                        hoveredSegment && hoveredSegment !== seg.key ? 'opacity-45' : 'opacity-100'
+                      }`}
+                    />
+                  ) : null
+                )}
+              </div>
+
+              {showBarModal && perfVal > 0 && (
+                <div
+                  role="dialog"
+                  aria-label="Desglose del balance físico"
+                  className="lgg-dropdown-surface lgg-popover-in absolute left-0 right-0 top-full mt-1.5 z-30 rounded-xl border p-2.5 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-slate-400 pb-1 border-b border-navy-800/70">
+                    <span>Balance de testigo</span>
+                    <span className="tabular-nums text-slate-200">{perfVal.toFixed(2)} m (100%)</span>
+                  </div>
+
+                  {/* Fila destacada de Recuperado */}
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => focusFieldById('lgg-station-field-rec_m')}
+                    className={`lgg-menu-item w-full flex items-center justify-between gap-2 px-2 py-1 rounded-md text-xs font-bold tabular-nums border-b border-navy-800/60 pb-1.5 cursor-pointer ${
+                      hoveredSegment === 'rec' ? 'bg-cyan-500/20 text-cyan-300' : 'text-slate-100'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2 min-w-0 truncate">
+                      <span className={`w-2.5 h-2.5 rounded-xs shrink-0 ${recBarColorCls}`} />
+                      <span className="truncate">Recuperado total</span>
+                    </span>
+                    <span className="shrink-0">
+                      {recVal.toFixed(2)} m ({pctOfPerf(recVal)}%)
+                    </span>
+                  </button>
+
+                  <div className="space-y-1">
+                    {segments.map((seg) => {
+                      const active = hoveredSegment === seg.key;
+                      return (
+                        <button
+                          key={seg.key}
+                          type="button"
+                          tabIndex={-1}
+                          onClick={() => focusFieldById(seg.fieldId)}
+                          className={`lgg-menu-item w-full flex items-center justify-between gap-2 px-2 py-1 rounded-md text-xs font-semibold tabular-nums cursor-pointer ${
+                            active ? 'bg-cyan-500/20 text-cyan-300 font-bold' : 'text-slate-200'
+                          }`}
+                        >
+                          <span className="inline-flex items-center gap-2 min-w-0 truncate">
+                            <span className={`w-2.5 h-2.5 rounded-xs shrink-0 ${seg.dotCls}`} />
+                            <span className="truncate">{seg.label}</span>
+                          </span>
+                          <span className="shrink-0">
+                            {seg.meters.toFixed(2)} m ({seg.pctPerf}%)
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               )}
             </div>
 
@@ -335,49 +472,12 @@ export default function RunMetricSection({
                 Rec {balance.rec !== null ? `${balance.rec.toFixed(2)}` : '—'} / Perf{' '}
                 {balance.perf !== null ? `${balance.perf.toFixed(2)} m` : '—'}
               </span>
-              <span className="text-cyan-400 font-bold">Desglose al pasar</span>
+              <span className="text-xs text-slate-400">RQD · LRF · &lt;10</span>
             </div>
-
-            {/* Popover flotante del desglose al pasar cursor / enfocar */}
-            {showBarModal && perfVal > 0 && (
-              <div
-                role="dialog"
-                aria-label="Desglose del balance físico"
-                className="lgg-dropdown-surface lgg-popover-in absolute left-0 right-0 top-full mt-1.5 z-30 rounded-xl border p-2.5 space-y-1.5"
-              >
-                <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-slate-400 pb-1 border-b border-navy-800/70">
-                  <span>Desglose de testigo</span>
-                  <span className="tabular-nums text-slate-200">{perfVal.toFixed(2)} m (100%)</span>
-                </div>
-                <div className="space-y-1">
-                  {segments.map((seg) => {
-                    const active = hoveredSegment === seg.key;
-                    return (
-                      <button
-                        key={seg.key}
-                        type="button"
-                        onClick={() => focusFieldById(seg.fieldId)}
-                        className={`lgg-menu-item w-full flex items-center justify-between gap-2 px-2 py-1 rounded-md text-xs font-semibold tabular-nums cursor-pointer ${
-                          active ? 'bg-cyan-500/20 text-cyan-300 font-bold' : 'text-slate-200'
-                        }`}
-                      >
-                        <span className="inline-flex items-center gap-2 min-w-0 truncate">
-                          <span className={`w-2.5 h-2.5 rounded-xs shrink-0 ${seg.dotCls}`} />
-                          <span className="truncate">{seg.label}</span>
-                        </span>
-                        <span className="shrink-0">
-                          {seg.meters.toFixed(2)} m ({seg.pctPerf}%)
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
           </div>
         </div>
 
-        {/* Sub-columna Derecha (7 cols): 4 tarjetas acopladas compactas (sin hueco inferior) */}
+        {/* Sub-columna Derecha (7 cols): 4 tarjetas acopladas compactas con hover de fórmulas */}
         <div className="xl:col-span-7 xl:border-l xl:border-navy-800/80 xl:pl-4 space-y-2 min-w-0">
           <SubBlockHeader
             title="Longitudes Medidas y Derivados"
@@ -416,15 +516,25 @@ export default function RunMetricSection({
                 alerts={getFieldAlerts(runAlerts, 'rec_m')}
                 onCommit={(v) => onChangeField('rec_m', v)}
               />
-              <ComputedField
-                compact
-                accent="cyan"
-                label="Rec. %"
-                value={balance.recPct !== null ? balance.recPct.toFixed(1) : '—'}
-                unit="%"
-                tone={recTone}
-                title="Porcentaje de recuperación = (Recuperado / Perforado) × 100"
-              />
+              <FormulaTooltipTrigger
+                formulaId="rmr_rec_pct"
+                params={{
+                  rec: balance.rec !== null ? balance.rec.toFixed(2) : 0,
+                  perf: perfVal > 0 ? perfVal.toFixed(2) : 1,
+                  val: balance.recPct !== null ? balance.recPct.toFixed(1) : '—',
+                }}
+                position="bottom"
+                enabled={balance.recPct !== null}
+              >
+                <ComputedField
+                  compact
+                  accent="cyan"
+                  label="Rec. %"
+                  value={balance.recPct !== null ? balance.recPct.toFixed(1) : '—'}
+                  unit="%"
+                  tone={recTone}
+                />
+              </FormulaTooltipTrigger>
             </div>
 
             {/* Par 2: RQD + RQD % */}
@@ -448,15 +558,25 @@ export default function RunMetricSection({
                 alerts={getFieldAlerts(runAlerts, 'rqd_m')}
                 onCommit={(v) => onChangeField('rqd_m', v)}
               />
-              <ComputedField
-                compact
-                accent="emerald"
-                label="RQD %"
-                value={balance.rqdPct !== null ? balance.rqdPct.toFixed(1) : '—'}
-                unit="%"
-                tone={rqdTone}
-                title={`Índice RQD (${rqdClass.label}) = (RQD ≥ 10 cm / Perforado) × 100`}
-              />
+              <FormulaTooltipTrigger
+                formulaId="rmr_rqd_pct"
+                params={{
+                  rqd: balance.rqd !== null ? balance.rqd.toFixed(2) : 0,
+                  perf: perfVal > 0 ? perfVal.toFixed(2) : 1,
+                  val: balance.rqdPct !== null ? balance.rqdPct.toFixed(1) : '—',
+                }}
+                position="bottom"
+                enabled={balance.rqdPct !== null}
+              >
+                <ComputedField
+                  compact
+                  accent="emerald"
+                  label="RQD %"
+                  value={balance.rqdPct !== null ? balance.rqdPct.toFixed(1) : '—'}
+                  unit="%"
+                  tone={rqdTone}
+                />
+              </FormulaTooltipTrigger>
             </div>
 
             {/* Par 3: LRF + FRF */}
@@ -477,17 +597,26 @@ export default function RunMetricSection({
                 alerts={getFieldAlerts(runAlerts, 'lrf_m')}
                 onCommit={(v) => onChangeField('lrf_m', v)}
               />
-              <ComputedField
-                compact
-                accent="amber"
-                label="FRF"
-                value={balance.frf === '' ? '—' : String(balance.frf)}
-                tone={frfTone}
-                title="Factor de Roca Fracturada = floor(LRF_cm / 5) + 1"
-              />
+              <FormulaTooltipTrigger
+                formulaId="lgg_frf"
+                params={{
+                  lrf: balance.lrf !== null ? balance.lrf.toFixed(2) : String(corrida.lrf_m ?? ''),
+                  val: balance.frf === '' ? '—' : balance.frf,
+                }}
+                position="bottom"
+                enabled={balance.frf !== ''}
+              >
+                <ComputedField
+                  compact
+                  accent="amber"
+                  label="FRF"
+                  value={balance.frf === '' ? '—' : String(balance.frf)}
+                  tone={frfTone}
+                />
+              </FormulaTooltipTrigger>
             </div>
 
-            {/* Par 4: Frag < 10 cm + Sin clasificar + completar rápido si aplica */}
+            {/* Par 4: Frag < 10 cm + Sin clasificar */}
             <div className="lgg-subblock-surface rounded-xl border p-2 space-y-1.5">
               <div className="grid grid-cols-[minmax(0,1fr)_82px] gap-2 items-start">
                 <PolicyNumericField
@@ -508,20 +637,32 @@ export default function RunMetricSection({
                   alerts={getFieldAlerts(runAlerts, 'small_frag_m')}
                   onCommit={(v) => onChangeField('small_frag_m', v)}
                 />
-                <ComputedField
-                  compact
-                  accent="cyan"
-                  label="Sin clasif."
-                  value={remainingM !== null ? remainingM.toFixed(2) : '—'}
-                  unit="m"
-                  tone={remainingTone}
-                  title="Remanente por clasificar dentro de Recuperado: Rec − (RQD + LRF + Frag <10)"
-                />
+                <FormulaTooltipTrigger
+                  formulaId="lgg_sum_control"
+                  params={{
+                    rqd: rqdVal.toFixed(2),
+                    lrf: lrfVal.toFixed(2),
+                    small: fragVal.toFixed(2),
+                    val: (balance.sumClassified ?? rqdVal + lrfVal + fragVal).toFixed(2),
+                  }}
+                  position="bottom"
+                  enabled={balance.rec !== null}
+                >
+                  <ComputedField
+                    compact
+                    accent="cyan"
+                    label="Sin clasif."
+                    value={remainingM !== null ? remainingM.toFixed(2) : '—'}
+                    unit="m"
+                    tone={remainingTone}
+                  />
+                </FormulaTooltipTrigger>
               </div>
 
               {canAutoCompleteFrag && (
                 <button
                   type="button"
+                  tabIndex={-1}
                   onClick={() => onChangeField('small_frag_m', suggestedSmallFrag)}
                   className="w-full inline-flex items-center justify-center gap-1 px-2 py-1 rounded-md lgg-btn-cyan border text-xs font-bold cursor-pointer transition-colors"
                   title="Asignar el remanente de Recuperado a Frag. < 10 cm"

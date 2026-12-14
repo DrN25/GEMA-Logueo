@@ -71,6 +71,44 @@ describe('Phase 4 RMR UI derivation, rounding & catalog fixes (04_01)', () => {
     expect(calculateRowRmr({ ...validLggRow, rec_m: 1.6 })).toHaveProperty('error');
     expect(calculateRowRmr({ ...validLggRow, rec_m: 0.8, rqd_m: 1.0 })).toHaveProperty('error');
     expect(calculateRowRmr({ ...validLggRow, rqd_m: -1 })).toHaveProperty('error');
+    expect(calculateRowRmr({ ...validLggRow, resistencia: '' })).toHaveProperty('error');
+    expect(calculateRowRmr({ ...validLggRow, espesor: '' })).toHaveProperty('error');
+  });
+
+  it('treats -1 (S/I) as 0 contribution in geomechanical parameters without invalidating RMR (TC.rmr_juntas.009/.013)', () => {
+    // Caso SE con abertura=-1, espesor=-1 y relleno1='-1': juntas=0 y RMR calcula normal
+    const resSe = calculateRowRmr({
+      ...validLggRow,
+      tipo_est1: 'SE',
+      frac_nat: 0,
+      lrf_m: 0,
+      abertura: -1,
+      rugosidad: 2,
+      espesor: -1,
+      relleno1: '-1',
+    });
+    expect(resSe.error).toBeUndefined();
+    expect(resSe.scores?.juntas_76).toBe(0);
+    expect(resSe.scores?.juntas_89).toBe(0);
+
+    // relleno1='-1' con espesor=0 aporta 0 (no fabrica 5/6)
+    const resRelM1 = calculateRowRmr({ ...validLggRow, abertura: 0, espesor: 0, relleno1: '-1' });
+    expect(resRelM1.error).toBeUndefined();
+    expect(resRelM1.scores?.relleno_76).toBe(0);
+    expect(resRelM1.scores?.relleno_89).toBe(0);
+
+    // espesor=-1 con relleno mineral aporta 0 (no <= 5)
+    const resEspM1 = calculateRowRmr({ ...validLggRow, relleno1: 'ca', espesor: -1 });
+    expect(resEspM1.error).toBeUndefined();
+    expect(resEspM1.scores?.relleno_76).toBe(0);
+    expect(resEspM1.scores?.relleno_89).toBe(0);
+
+    // resistencia='-1' y rugosidad=-1 aportan 0
+    const resResRugM1 = calculateRowRmr({ ...validLggRow, resistencia: '-1', rugosidad: -1 });
+    expect(resResRugM1.error).toBeUndefined();
+    expect(resResRugM1.scores?.resistencia).toBe(0);
+    expect(resResRugM1.scores?.rugosidad_76).toBe(0);
+    expect(resResRugM1.scores?.rugosidad_89).toBe(0);
   });
 
   it('evaluates Bieniawski bandStatus and Priest & Hudson curve per §9 UI rules', () => {

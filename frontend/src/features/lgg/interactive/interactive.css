@@ -413,6 +413,52 @@
   color: #451a03;
 }
 
+.lgg-btn-violet {
+  background-color: rgba(139, 92, 246, 0.12);
+  border-color: rgba(139, 92, 246, 0.45);
+  color: #a78bfa;
+  box-shadow: 0 0 12px rgba(139, 92, 246, 0.14);
+}
+.lgg-btn-violet:hover {
+  background-color: rgba(139, 92, 246, 0.22);
+  border-color: #a78bfa;
+}
+.light .lgg-btn-violet {
+  background-color: #ede9fe;
+  border-color: #7c3aed;
+  color: #2e1065;
+  box-shadow: none;
+}
+.light .lgg-btn-violet:hover {
+  background-color: #ddd6fe;
+  border-color: #6d28d9;
+}
+
+.lgg-qa-group-rose {
+  border-color: rgba(244, 63, 94, 0.50);
+  background-color: rgba(244, 63, 94, 0.08);
+}
+.light .lgg-qa-group-rose {
+  border-color: #e11d48;
+  background-color: #fff1f2;
+}
+.lgg-qa-group-violet {
+  border-color: rgba(139, 92, 246, 0.50);
+  background-color: rgba(139, 92, 246, 0.08);
+}
+.light .lgg-qa-group-violet {
+  border-color: #7c3aed;
+  background-color: #f5f3ff;
+}
+.lgg-qa-group-amber {
+  border-color: rgba(245, 158, 11, 0.50);
+  background-color: rgba(245, 158, 11, 0.08);
+}
+.light .lgg-qa-group-amber {
+  border-color: #d97706;
+  background-color: #fffbeb;
+}
+
 /* Drawer lateral (entrada y salida suaves sin re-layout) */
 .lgg-drawer-backdrop {
   opacity: 0;

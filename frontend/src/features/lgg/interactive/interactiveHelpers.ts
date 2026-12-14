@@ -1,5 +1,6 @@
 import { LOGUEO_POLICY } from '../../../utils/generated/logueoPolicy.generated';
 import { parseScalarState, roundHalfUp } from '../../../utils/numericCell';
+import { normalizeSeverityKey, type QaqcSeverityFilter } from '../../../utils/qaqcHelpers';
 import type { Corrida } from '../useLggState';
 import type { Discontinuidad } from '../../../types/taladro';
 import type { ValidationAlert } from '../../../types/validation';
@@ -137,8 +138,38 @@ export function getFieldAlerts(runAlerts: readonly ValidationAlert[], field: str
   return runAlerts.filter((a) => extractLggAlertFieldName(a) === field);
 }
 
+export type RunSeverityKey = Exclude<QaqcSeverityFilter, 'ALL'>;
+
 export function isBlockingSeverity(type: ValidationAlert['type']): boolean {
   return type === 'CRITICAL' || type === 'CRITICA' || type === 'ALERTA' || type === 'VACIO';
+}
+
+export function partitionRunAlerts(alerts: readonly ValidationAlert[]): {
+  critical: ValidationAlert[];
+  warning: ValidationAlert[];
+  vacio: ValidationAlert[];
+} {
+  const critical: ValidationAlert[] = [];
+  const warning: ValidationAlert[] = [];
+  const vacio: ValidationAlert[] = [];
+  for (const al of alerts) {
+    const sev = normalizeSeverityKey(al.type);
+    if (sev === 'CRITICA') critical.push(al);
+    else if (sev === 'ADVERTENCIA') warning.push(al);
+    else vacio.push(al);
+  }
+  return { critical, warning, vacio };
+}
+
+export function getPredominantRunSeverity(
+  criticalCount: number,
+  vacioCount: number,
+  warningCount: number
+): RunSeverityKey | null {
+  if (criticalCount > 0) return 'CRITICA';
+  if (vacioCount > 0) return 'VACIO';
+  if (warningCount > 0) return 'ADVERTENCIA';
+  return null;
 }
 
 export interface RunMetricBalance {

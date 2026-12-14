@@ -9,7 +9,7 @@ import {
   type NumericFieldSpec,
 } from '../../../utils/numericCell';
 import type { ValidationAlert } from '../../../types/validation';
-import { formatValueForInput, isBlockingSeverity } from './interactiveHelpers';
+import { formatValueForInput, partitionRunAlerts } from './interactiveHelpers';
 import { SiButton } from './stationUi';
 
 interface PolicyNumericFieldProps {
@@ -92,9 +92,11 @@ export default function PolicyNumericField({
 
   const scalar = useMemo(() => parseScalarState(draft), [draft]);
   const isNoData = scalar.status === 'NO_DATA';
-  const blockingAlerts = alerts.filter((a) => isBlockingSeverity(a.type));
-  const warningAlerts = alerts.filter((a) => !isBlockingSeverity(a.type));
-  const primaryAlert = blockingAlerts[0] ?? warningAlerts[0] ?? null;
+  const { critical: criticalAlerts, warning: warningAlerts, vacio: vacioAlerts } = useMemo(
+    () => partitionRunAlerts(alerts),
+    [alerts]
+  );
+  const primaryAlert = criticalAlerts[0] ?? vacioAlerts[0] ?? warningAlerts[0] ?? null;
   const effectiveReadOnly = readOnly || disabled || lockedValue !== undefined;
 
   const commitDraft = (rawText: string) => {
@@ -200,15 +202,17 @@ export default function PolicyNumericField({
   };
 
   const borderTone =
-    blockingAlerts.length > 0 || typingHint
+    criticalAlerts.length > 0 || typingHint
       ? 'border-red-500/80 ring-1 ring-red-500/30'
-      : warningAlerts.length > 0
-        ? 'border-amber-500/80 ring-1 ring-amber-500/25'
-        : isNoData
-          ? 'border-slate-500/80'
-          : lockedValue !== undefined
-            ? 'border-[1.5px] border-dashed'
-            : 'border-navy-800 focus-within:border-cyan-500 focus-within:ring-1 focus-within:ring-cyan-500/30';
+      : vacioAlerts.length > 0
+        ? 'border-violet-500/75 ring-1 ring-violet-500/25'
+        : warningAlerts.length > 0
+          ? 'border-amber-500/80 ring-1 ring-amber-500/25'
+          : isNoData
+            ? 'border-slate-500/80'
+            : lockedValue !== undefined
+              ? 'border-[1.5px] border-dashed'
+              : 'border-navy-800 focus-within:border-cyan-500 focus-within:ring-1 focus-within:ring-cyan-500/30';
 
   const inputSurfaceClass =
     lockedValue !== undefined
@@ -245,6 +249,7 @@ export default function PolicyNumericField({
         {showStepper && !effectiveReadOnly && (
           <button
             type="button"
+            tabIndex={-1}
             onClick={() => handleStep(-1)}
             aria-label={`Disminuir ${label}`}
             className={`${compact ? 'px-1.5' : 'px-2'} flex items-center justify-center border-r border-navy-800 text-slate-300 hover:bg-navy-800/80 active:scale-95 transition-colors cursor-pointer shrink-0`}
@@ -256,6 +261,7 @@ export default function PolicyNumericField({
         <input
           id={id}
           type="text"
+          tabIndex={lockedValue !== undefined ? -1 : undefined}
           inputMode={effectiveSpec?.strict_int || effectiveSpec?.decimals === 0 ? 'numeric' : 'decimal'}
           readOnly={effectiveReadOnly}
           disabled={disabled}
@@ -273,22 +279,27 @@ export default function PolicyNumericField({
               setDraft(formatValueForInput(value));
               setTypingHint(null);
               e.currentTarget.blur();
+            } else if (e.key === 'ArrowUp' && showStepper && !effectiveReadOnly) {
+              e.preventDefault();
+              handleStep(1);
+            } else if (e.key === 'ArrowDown' && showStepper && !effectiveReadOnly) {
+              e.preventDefault();
+              handleStep(-1);
             }
           }}
           onWheel={(e) => e.currentTarget.blur()}
-          aria-invalid={blockingAlerts.length > 0 || Boolean(typingHint)}
+          aria-invalid={criticalAlerts.length > 0 || Boolean(typingHint)}
           aria-describedby={typingHint || primaryAlert ? `${id}-msg` : undefined}
           placeholder={disabled ? 'Bloq.' : isNoData ? '-1' : 'Vacío'}
           className={`w-full min-w-0 bg-transparent ${compact ? 'px-1.5' : 'px-2.5'} font-mono ${
-            highlightHero ? 'py-2 text-lg font-black' : compact ? 'py-1.5 text-sm font-bold' : 'py-2 text-sm font-bold'
-          } tabular-nums text-slate-100 placeholder-slate-500 focus:outline-none ${
-            showStepper && !effectiveReadOnly ? 'text-center' : lockedValue !== undefined ? 'text-center' : 'text-left'
-          } ${effectiveReadOnly ? 'cursor-default' : ''}`}
+            highlightHero ? 'py-2 text-lg font-black' : compact ? 'py-1 text-sm font-bold leading-none' : 'py-1.5 text-sm font-bold leading-none'
+          } tabular-nums text-center text-slate-100 placeholder-slate-500 focus:outline-none ${effectiveReadOnly ? 'cursor-default' : ''}`}
         />
 
         {showStepper && !effectiveReadOnly && (
           <button
             type="button"
+            tabIndex={-1}
             onClick={() => handleStep(1)}
             aria-label={`Aumentar ${label}`}
             className={`${compact ? 'px-1.5' : 'px-2'} flex items-center justify-center border-l border-navy-800 text-slate-300 hover:bg-navy-800/80 active:scale-95 transition-colors cursor-pointer shrink-0`}
@@ -321,7 +332,11 @@ export default function PolicyNumericField({
           id={`${id}-msg`}
           aria-live="polite"
           className={`text-xs font-semibold leading-snug ${
-            blockingAlerts.length > 0 ? 'text-red-500' : 'text-amber-500'
+            criticalAlerts.length > 0
+              ? 'text-red-500'
+              : vacioAlerts.length > 0
+                ? 'text-violet-400'
+                : 'text-amber-500'
           }`}
         >
           {primaryAlert.message}

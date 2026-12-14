@@ -4,6 +4,7 @@ import type { ValidationAlert } from '../../../types/validation';
 import { parseScalarState } from '../../../utils/numericCell';
 import { STRUCTURE_CATALOG } from '../../../utils/catalogData';
 import { SSOT_TIPO_EST1_OPTIONS, SSOT_TIPO_EST2_OPTIONS } from '../lggUiHelpers';
+import { FormulaTooltipTrigger } from '../../../components/common/FormulaTooltip';
 import PolicyNumericField from './PolicyNumericField';
 import { ComputedField, SectionCard, SiButton, SubBlockHeader } from './stationUi';
 import {
@@ -143,15 +144,16 @@ export default function RunStructureSection({
       accent="indigo"
       icon={<GitFork size={18} />}
       title="3. Estructuras y Fracturamiento"
-      subtitle="Tipos dominantes y distribución de fracturas naturales"
+      subtitle="Tipos de estructura y distribución de fracturas naturales"
       badge={est1Val && est1Val !== '-1' ? est1Val : 'ESTRUCTURAS'}
       ariaLabel="Sección 3: Estructuras y Fracturamiento"
     >
       {/* Split interno estilo Mapeo: Izquierda Tipo Est 1 + Tipo Est 2 | Derecha Frac. Naturales + 3 Buzamientos */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 items-start">
         {/* Sub-columna Izquierda (7 cols): Tipo Estructura 1 y Tipo Estructura 2 */}
-        <div className="xl:col-span-7 space-y-3 min-w-0 flex flex-col justify-between">
-          <div className="space-y-1.5">
+        <div className="xl:col-span-7 min-w-0">
+          <div className="lgg-subblock-surface rounded-xl border p-2.5 space-y-2.5">
+            <div className="space-y-1.5">
             <SubBlockHeader
               title="Tipo Estructura 1"
               right={
@@ -287,11 +289,12 @@ export default function RunStructureSection({
               <p className="text-xs font-semibold text-red-500">{est2Alerts[0].message}</p>
             )}
           </div>
+          </div>
         </div>
 
         {/* Sub-columna Derecha (5 cols): Conteo de Fracturas Naturales y 3 Buzamientos */}
-        <div className="xl:col-span-5 xl:border-l xl:border-navy-800/80 xl:pl-4 min-w-0 flex flex-col">
-          <div className="lgg-subblock-surface rounded-xl border p-2.5 space-y-2.5 flex-1 flex flex-col justify-between">
+        <div className="xl:col-span-5 xl:border-l xl:border-navy-800/80 xl:pl-4 min-w-0">
+          <div className="lgg-subblock-surface rounded-xl border p-2.5 space-y-2">
             <SubBlockHeader
               title="Conteo de Fracturas"
               right={
@@ -311,9 +314,9 @@ export default function RunStructureSection({
               }
             />
 
-            {/* Hero Frac. Naturales + Suma Buzamientos en 2 columnas */}
+            {/* Frac. Naturales + Suma Buzamientos en 2 columnas compactas */}
             <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,0.9fr)] gap-2 items-start">
-              <div className="rounded-lg border border-indigo-500/35 bg-indigo-500/[0.06] p-2 space-y-1.5">
+              <div className="rounded-lg border border-indigo-500/35 bg-indigo-500/[0.06] p-1.5">
                 <PolicyNumericField
                   id="lgg-station-field-frac_nat"
                   label="Frac. Naturales"
@@ -321,7 +324,6 @@ export default function RunStructureSection({
                   value={corrida.frac_nat}
                   step={1}
                   showStepper
-                  highlightHero
                   compact
                   lockedValue={fracNatBounds.lockedValue}
                   lockReason={fracNatBounds.lockReason}
@@ -333,24 +335,34 @@ export default function RunStructureSection({
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <ComputedField
-                  compact
-                  accent="indigo"
-                  label="Suma Buz."
-                  value={
-                    fn.status === 'NO_DATA' &&
-                    b30.status === 'NO_DATA' &&
-                    b60.status === 'NO_DATA' &&
-                    b90.status === 'NO_DATA'
-                      ? 'S/I (-1)'
-                      : buzSum !== null
-                        ? String(buzSum)
-                        : '—'
-                  }
-                  tone={fracMismatch ? 'danger' : 'normal'}
-                  title="Suma de fracturas en <30°, 30-60° y >60°"
-                />
+              <div className="space-y-1.5 pt-1.5">
+                <FormulaTooltipTrigger
+                  formulaId="lgg_sum_frac"
+                  params={{
+                    buz30: b30.value ?? 0,
+                    buz60: b60.value ?? 0,
+                    buz90: b90.value ?? 0,
+                    val: buzSum ?? '—',
+                  }}
+                  position="top"
+                >
+                  <ComputedField
+                    compact
+                    accent="indigo"
+                    label="Suma Buz."
+                    value={
+                      fn.status === 'NO_DATA' &&
+                      b30.status === 'NO_DATA' &&
+                      b60.status === 'NO_DATA' &&
+                      b90.status === 'NO_DATA'
+                        ? 'S/I (-1)'
+                        : buzSum !== null
+                          ? String(buzSum)
+                          : '—'
+                    }
+                    tone={fracMismatch ? 'danger' : 'normal'}
+                  />
+                </FormulaTooltipTrigger>
                 {buzSum !== null &&
                   fracNatValid !== buzSum &&
                   est1Upper !== 'SE' &&

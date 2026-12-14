@@ -10,6 +10,7 @@ import {
   getDefaultGeologoForNewRun,
   getFieldAlerts,
   getFilling2Availability,
+  getPredominantRunSeverity,
   getResWeatheringCompat,
   getRunAlerts,
   getRunPhotoKey,
@@ -17,6 +18,7 @@ import {
   getStructure2Availability,
   getSuggestedJrc10ForRugosity,
   hexToRgba,
+  partitionRunAlerts,
   resolveDynamicLggFieldBounds,
 } from '../../src/features/lgg/interactive/interactiveHelpers';
 import {
@@ -154,6 +156,10 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     expect(metricSrc).toContain('lgg-dropdown-surface');
     expect(metricSrc).toContain('rqdTone');
     expect(metricSrc).toContain('frfTone');
+    expect(metricSrc).toContain('suggestedSmallFrag > 1e-4');
+    expect(metricSrc).toContain('showStepper');
+    expect(metricSrc).toContain('FormulaTooltipTrigger');
+    expect(metricSrc).toContain('lgg_frf');
     expect(metricSrc).not.toContain('Autocalculado: Hasta');
 
     const litoSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/RunLithologySection.tsx'), 'utf8');
@@ -161,8 +167,10 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     expect(litoSrc).toContain('Factor K');
     expect(litoSrc).toContain('xl:grid-cols-12');
     expect(litoSrc).toContain('xl:border-l');
+    expect(litoSrc).toContain('Clasificación de litología de roca y grado de resistencia ISRM');
     expect(litoSrc).toContain('Clasificación ISRM');
     expect(litoSrc).not.toContain('puntaje ISRM');
+    expect(litoSrc).not.toContain('R×W:');
     expect(litoSrc).not.toContain('Sin selección');
 
     const structPanelSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/RunStructuresPanel.tsx'), 'utf8');
@@ -199,9 +207,11 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     const structSecSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/RunStructureSection.tsx'), 'utf8');
     expect(structSecSrc).toContain('Tipo Estructura 1');
     expect(structSecSrc).toContain('Tipo Estructura 2');
+    expect(structSecSrc).toContain('Tipos de estructura y distribución de fracturas naturales');
     expect(structSecSrc).toContain('SiButton');
     expect(structSecSrc).toContain('getStructure2Availability');
-    expect(structSecSrc).toContain('highlightHero');
+    expect(structSecSrc).toContain('FormulaTooltipTrigger');
+    expect(structSecSrc).toContain('lgg_sum_frac');
     expect(structSecSrc).toContain('xl:grid-cols-12');
     expect(structSecSrc).toContain('xl:border-l');
 
@@ -217,16 +227,27 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
 
     const condSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/RunConditionRmrSection.tsx'), 'utf8');
     expect(condSrc).toContain('5. Intemperismo, Agua y RMR');
+    expect(condSrc).toContain("Meteorización ISRM, presencia de agua y RMR calculado del '76 y '89 de Bieniawski");
+    expect(condSrc).toContain('FormulaTooltipTrigger');
+    expect(condSrc).toContain('rmrChipTone');
     expect(condSrc).toContain('SiButton');
     expect(condSrc).toContain('xl:grid-cols-12');
+    expect(condSrc).toContain('items-stretch');
     expect(condSrc).toContain('xl:border-l');
     expect(condSrc).not.toContain('GeologoCombobox');
 
     const geologoSecSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/RunGeologoNotesSection.tsx'), 'utf8');
     expect(geologoSecSrc).toContain('6. Geólogo y Comentarios');
+    expect(geologoSecSrc).toContain('Responsable del logueo de la corrida y observaciones técnicas');
     expect(geologoSecSrc).toContain('GeologoCombobox');
+    expect(geologoSecSrc).toContain('apiBase={apiBase}');
     expect(geologoSecSrc).toContain('lgg-station-field-geologo');
     expect(geologoSecSrc).toContain('lgg-station-field-comentarios');
+
+    const geoComboSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/GeologoCombobox.tsx'), 'utf8');
+    expect(geoComboSrc).toContain('/api/catalogs/geotecnicos');
+    expect(geoComboSrc).toContain('Crear geólogo');
+    expect(geoComboSrc).toContain('openUp');
 
     const stationSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/LggInteractiveStation.tsx'), 'utf8');
     expect(stationSrc).toContain('<span>Corridas</span>');
@@ -378,5 +399,23 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     expect(formatDepth2(12)).toBe('12.00');
     expect(formatDepth2('5.5')).toBe('5.50');
     expect(formatDepth2('')).toBe('—');
+  });
+
+  it('partitions critical, warning and vacio alerts cleanly and prioritizes predominant status like QA/QC circle', () => {
+    const sample: ValidationAlert[] = [
+      { fieldId: 'lgg-cell-rec_m-0', type: 'CRITICA', message: 'Rec > Perf' },
+      { fieldId: 'lgg-cell-rqd_m-0', type: 'ALERTA', message: 'RQD > Rec' },
+      { fieldId: 'lgg-cell-lito1-0', type: 'VACIO', message: 'Lito 1 vacío' },
+      { fieldId: 'lgg-cell-agua_obs-0', type: 'ADVERTENCIA', message: 'Agua inusual' },
+    ];
+    const parts = partitionRunAlerts(sample);
+    expect(parts.critical).toHaveLength(2);
+    expect(parts.vacio).toHaveLength(1);
+    expect(parts.warning).toHaveLength(1);
+
+    expect(getPredominantRunSeverity(3, 5, 4)).toBe('CRITICA');
+    expect(getPredominantRunSeverity(0, 5, 4)).toBe('VACIO');
+    expect(getPredominantRunSeverity(0, 0, 4)).toBe('ADVERTENCIA');
+    expect(getPredominantRunSeverity(0, 0, 0)).toBeNull();
   });
 });

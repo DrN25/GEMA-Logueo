@@ -8,33 +8,73 @@ interface GeologoComboboxProps {
   value: string;
   placeholder?: string;
   suggestions: string[];
+  apiBase?: string;
   onChange: (value: string) => void;
 }
 
 /**
- * Selector editable de geólogo con menú flotante estilizado (reemplaza el <datalist> nativo).
- * Mantiene el límite de longitud y formato del SSOT de LGG.
+ * Selector editable de geólogo conectado al catálogo dbo.Geotecnicos (patrón MapeadorCombobox de Mapeo).
+ * Permite elegir cualquier geólogo registrado o crear uno nuevo en la base de datos.
  */
 export default function GeologoCombobox({
   id,
   value,
   placeholder = 'Iniciales',
   suggestions,
+  apiBase = '',
   onChange,
 }: GeologoComboboxProps) {
   const [open, setOpen] = useState(false);
-  const [coords, setCoords] = useState({ top: 0, left: 0, width: 220 });
+  const [catalogOptions, setCatalogOptions] = useState<string[]>([]);
+  const [coords, setCoords] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+    openUp: boolean;
+  }>({ top: 0, left: 0, width: 220, maxHeight: 224, openUp: false });
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const geoSpec = useMemo(() => getFieldSpec('lgg', 'geologo'), []);
+  const cleanBase = apiBase ? apiBase.replace(/\/+$/, '') : '';
+
+  useEffect(() => {
+    if (typeof fetch !== 'function') return;
+    const controller = new AbortController();
+    fetch(`${cleanBase}/api/catalogs/geotecnicos`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.geotecnicos)) {
+          setCatalogOptions(
+            data.geotecnicos
+              .map((g: unknown) => String(g ?? '').trim().toUpperCase())
+              .filter((g: string) => g && g !== '-1')
+          );
+        }
+      })
+      .catch(() => {
+        // Fallback silencioso a las sugerencias locales del sondaje
+      });
+    return () => controller.abort();
+  }, [cleanBase]);
 
   const updateCoords = () => {
     if (!containerRef.current) return;
     const r = containerRef.current.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - r.bottom - 8;
+    const spaceAbove = r.top - 8;
+    const openUp = spaceBelow < 220 && spaceAbove > spaceBelow;
+    const maxHeight = Math.max(110, Math.min(224, openUp ? spaceAbove : spaceBelow));
+    const width = Math.min(Math.max(r.width, 210), window.innerWidth - 16);
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
     setCoords({
-      top: r.bottom + 4,
-      left: r.left,
-      width: Math.max(r.width, 190),
+      top: openUp ? undefined : r.bottom + 4,
+      bottom: openUp ? window.innerHeight - r.top + 4 : undefined,
+      left,
+      width,
+      maxHeight,
+      openUp,
     });
   };
 
@@ -67,14 +107,26 @@ export default function GeologoCombobox({
     };
   }, []);
 
+  const allOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of [...catalogOptions, ...suggestions]) {
+      const clean = String(s || '').trim().toUpperCase();
+      if (clean && clean !== '-1' && !/^\d+$/.test(clean)) {
+        set.add(clean);
+      }
+    }
+    return Array.from(set).sort();
+  }, [catalogOptions, suggestions]);
+
   const normalizedQuery = value.trim().toUpperCase();
+  const isNumericQuery = /^\d+$/.test(normalizedQuery);
   const filtered = useMemo(
     () =>
-      suggestions.filter((s) => !normalizedQuery || s.toUpperCase().includes(normalizedQuery)),
-    [suggestions, normalizedQuery]
+      allOptions.filter((s) => !normalizedQuery || s.includes(normalizedQuery)),
+    [allOptions, normalizedQuery]
   );
 
-  const exactMatch = suggestions.some((s) => s.toUpperCase() === normalizedQuery);
+  const exactMatch = allOptions.some((s) => s === normalizedQuery);
 
   const handleSelect = (val: string) => {
     const res = sanitizeTextTyping(val.toUpperCase(), geoSpec);
@@ -82,10 +134,38 @@ export default function GeologoCombobox({
     setOpen(false);
   };
 
+  const handleCreateNew = async () => {
+    if (!normalizedQuery || isNumericQuery || normalizedQuery === '-1') return;
+    const clean = normalizedQuery.slice(0, 25);
+    setCatalogOptions((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
+    handleSelect(clean);
+
+    if (typeof fetch !== 'function') return;
+    try {
+      const res = await fetch(`${cleanBase}/api/catalogs/geotecnicos`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nombre: clean }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && Array.isArray(data.geotecnicos)) {
+          setCatalogOptions(
+            data.geotecnicos
+              .map((g: unknown) => String(g ?? '').trim().toUpperCase())
+              .filter((g: string) => g && g !== '-1')
+          );
+        }
+      }
+    } catch {
+      // El guardado principal de corrida también creará el geólogo si es necesario
+    }
+  };
+
   return (
     <div ref={containerRef} className="relative">
-      <div className="lgg-input-surface flex items-center rounded-lg border overflow-hidden focus-within:border-emerald-500 transition-colors">
-        <span className="pl-2.5 text-emerald-400 shrink-0" aria-hidden="true">
+      <div className="lgg-input-surface h-[34px] flex items-center rounded-lg border overflow-hidden focus-within:border-sky-500 transition-colors">
+        <span className="pl-2.5 text-sky-400 shrink-0" aria-hidden="true">
           <UserCheck size={14} />
         </span>
         <input
@@ -101,16 +181,29 @@ export default function GeologoCombobox({
             if (res.accepted) onChange(res.value);
             if (!open) setOpen(true);
           }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && normalizedQuery) {
+              e.preventDefault();
+              if (exactMatch) {
+                const match = allOptions.find((o) => o === normalizedQuery);
+                if (match) handleSelect(match);
+              } else if (!isNumericQuery) {
+                void handleCreateNew();
+              }
+            } else if (e.key === 'Escape') {
+              setOpen(false);
+            }
+          }}
           placeholder={placeholder}
           maxLength={25}
-          className="w-full min-w-0 bg-transparent px-2 py-2 font-mono text-xs font-black text-slate-100 placeholder-slate-500 focus:outline-none uppercase"
+          className="w-full min-w-0 bg-transparent px-2 py-1 font-mono text-xs font-black text-slate-100 placeholder-slate-500 focus:outline-none uppercase"
         />
         <button
           type="button"
           tabIndex={-1}
           aria-label="Mostrar opciones de geólogo"
           onClick={() => setOpen((v) => !v)}
-          className="px-2 py-2 text-slate-400 hover:text-slate-200 border-l border-navy-800/70 transition-colors cursor-pointer shrink-0"
+          className="px-2 h-full inline-flex items-center text-slate-400 hover:text-slate-200 border-l border-navy-800/70 transition-colors cursor-pointer shrink-0"
         >
           <ChevronDown size={13} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
@@ -123,16 +216,17 @@ export default function GeologoCombobox({
             role="listbox"
             style={{
               position: 'fixed',
-              top: `${coords.top}px`,
+              ...(coords.openUp ? { bottom: `${coords.bottom}px` } : { top: `${coords.top}px` }),
               left: `${coords.left}px`,
               width: `${coords.width}px`,
+              maxHeight: `${coords.maxHeight}px`,
               zIndex: 180,
             }}
-            className="lgg-popover-in lgg-dropdown-surface max-h-52 overflow-y-auto rounded-xl border p-1.5 text-xs"
+            className="lgg-popover-in lgg-dropdown-surface overflow-y-auto rounded-xl border p-1.5 text-xs"
           >
             {filtered.length > 0 ? (
               filtered.map((opt) => {
-                const selected = normalizedQuery === opt.toUpperCase();
+                const selected = normalizedQuery === opt;
                 return (
                   <button
                     key={opt}
@@ -140,31 +234,29 @@ export default function GeologoCombobox({
                     role="option"
                     aria-selected={selected}
                     onClick={() => handleSelect(opt)}
-                    className={`lgg-menu-item w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left font-mono font-bold transition-colors cursor-pointer ${
-                      selected
-                        ? 'bg-emerald-500/15 text-emerald-400'
-                        : 'text-slate-200'
+                    className={`lgg-menu-item w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left font-mono font-bold transition-colors cursor-pointer ${
+                      selected ? 'bg-sky-500/15 text-sky-400' : 'text-slate-200'
                     }`}
                   >
                     <span className="truncate">{opt}</span>
-                    {selected && <Check size={13} className="shrink-0 text-emerald-400" />}
+                    {selected && <Check size={13} className="shrink-0 text-sky-400" />}
                   </button>
                 );
               })
             ) : (
               <div className="px-2.5 py-2 text-xs text-slate-400">
-                Sin geólogos guardados en el sondaje.
+                Sin coincidencias en catálogo.
               </div>
             )}
 
-            {normalizedQuery && !exactMatch && (
+            {normalizedQuery && !exactMatch && !isNumericQuery && normalizedQuery !== '-1' && (
               <button
                 type="button"
-                onClick={() => handleSelect(normalizedQuery)}
-                className="w-full mt-1 pt-1.5 border-t border-navy-800 flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 font-bold text-left cursor-pointer transition-colors"
+                onClick={() => void handleCreateNew()}
+                className="w-full mt-1 pt-1.5 border-t border-navy-800 flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 font-bold text-left cursor-pointer transition-colors"
               >
                 <Plus size={13} className="shrink-0" />
-                <span className="truncate">Usar &quot;{normalizedQuery}&quot;</span>
+                <span className="truncate">Crear geólogo &quot;{normalizedQuery}&quot;</span>
               </button>
             )}
           </div>,

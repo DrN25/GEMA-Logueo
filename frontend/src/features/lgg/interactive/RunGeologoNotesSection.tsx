@@ -11,6 +11,7 @@ interface RunGeologoNotesSectionProps {
   runAlerts: ValidationAlert[];
   geologoSuggestions?: string[];
   defaultGeologo?: string;
+  apiBase?: string;
   onChangeField: (field: keyof Corrida, value: any) => void;
 }
 
@@ -19,6 +20,7 @@ export default function RunGeologoNotesSection({
   runAlerts,
   geologoSuggestions = [],
   defaultGeologo = '',
+  apiBase = '',
   onChangeField,
 }: RunGeologoNotesSectionProps) {
   const commentSpec = getFieldSpec('lgg', 'comentarios');
@@ -32,7 +34,7 @@ export default function RunGeologoNotesSection({
       accent="slate"
       icon={<UserCheck size={18} />}
       title="6. Geólogo y Comentarios"
-      subtitle="Responsable del logueo y observaciones técnicas de la corrida"
+      subtitle="Responsable del logueo de la corrida y observaciones técnicas"
       badge="OBSERVACIONES"
       ariaLabel="Sección 6: Geólogo y Comentarios"
     >
@@ -40,7 +42,7 @@ export default function RunGeologoNotesSection({
         <div className="space-y-1 min-w-0">
           <label
             htmlFor="lgg-station-field-geologo"
-            className="text-xs font-bold text-slate-400 uppercase tracking-wider block"
+            className="min-h-[22px] text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center"
           >
             Geólogo responsable
           </label>
@@ -49,6 +51,7 @@ export default function RunGeologoNotesSection({
             value={geoRaw}
             placeholder={defaultGeologo || 'Iniciales (ej. JCH)...'}
             suggestions={geologoSuggestions}
+            apiBase={apiBase}
             onChange={(val) => onChangeField('geologo', val)}
           />
           {isPureNumericGeo ? (
@@ -63,7 +66,7 @@ export default function RunGeologoNotesSection({
         <div className="space-y-1 min-w-0">
           <label
             htmlFor="lgg-station-field-comentarios"
-            className="text-xs font-bold text-slate-400 uppercase tracking-wider block"
+            className="min-h-[22px] text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center"
           >
             Comentarios de corrida
           </label>
@@ -79,7 +82,7 @@ export default function RunGeologoNotesSection({
               onChangeField('comentarios', e.target.value.replace(/[\r\n]+/g, ' ').trim())
             }
             placeholder="Observaciones de perforación, testigo triturado, fallas o cavidades..."
-            className="lgg-input-surface w-full rounded-lg border px-3 py-2 text-xs font-medium text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-500 transition-colors"
+            className="lgg-input-surface w-full h-[34px] rounded-lg border px-3 py-1 text-xs font-medium text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-500 transition-colors"
           />
           {comAlerts[0] && (
             <p className="text-xs font-semibold text-amber-500">{comAlerts[0].message}</p>

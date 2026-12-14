@@ -16,6 +16,7 @@ import {
   AlertOctagon,
   AlertTriangle,
   CheckCircle2,
+  CircleSlash,
   Layers,
   Table2,
   X,
@@ -23,6 +24,7 @@ import {
 import type { Corrida, CorridaEnriquecida } from '../useLggState';
 import type { Discontinuidad } from '../../../types/taladro';
 import type { ValidationAlert } from '../../../types/validation';
+import type { QaqcSeverityFilter } from '../../../utils/qaqcHelpers';
 import { FullscreenModal } from '../../../components/ui/FullscreenModal';
 import BoreholeCoreColumn from './BoreholeCoreColumn';
 import RunPhotoCard from './RunPhotoCard';
@@ -37,10 +39,11 @@ import RunGeologoNotesSection from './RunGeologoNotesSection';
 import {
   extractLggAlertFieldName,
   formatDepth2,
+  getPredominantRunSeverity,
   getRunAlerts,
   getRunPhotoKey,
   getRunStructuralMatches,
-  isBlockingSeverity,
+  partitionRunAlerts,
   type RunPhotoInfo,
 } from './interactiveHelpers';
 
@@ -126,6 +129,7 @@ export default function LggInteractiveStation({
   const [leftPaneWidth, setLeftPaneWidth] = useState(272);
   const [leftContainerWidth, setLeftContainerWidth] = useState(272);
   const [showAlertsPopover, setShowAlertsPopover] = useState(false);
+  const [alertSeverityFilter, setAlertSeverityFilter] = useState<QaqcSeverityFilter>('ALL');
   const [photosByKey, setPhotosByKey] = useState<Record<string, RunPhotoInfo>>({});
   const [highlightedDiscIdx, setHighlightedDiscIdx] = useState<number | null>(null);
   const isResizingRef = useRef(false);
@@ -326,8 +330,10 @@ export default function LggInteractiveStation({
     () => (activeIndex >= 0 ? getRunAlerts(alerts, activeIndex) : []),
     [alerts, activeIndex]
   );
-  const blockingCount = runAlerts.filter((a) => isBlockingSeverity(a.type)).length;
-  const warningCount = runAlerts.length - blockingCount;
+  const { critical: criticalAlerts, warning: warningAlerts, vacio: ssotVacioAlerts } = useMemo(
+    () => partitionRunAlerts(runAlerts),
+    [runAlerts]
+  );
   const emptyFields = useMemo(() => {
     if (!activeCorrida) return [];
     const alertedFields = new Set(
@@ -339,7 +345,30 @@ export default function LggInteractiveStation({
       return raw === '' || raw === null || raw === undefined || String(raw).trim() === '';
     });
   }, [activeCorrida, runAlerts]);
-  const hasObservations = blockingCount > 0 || warningCount > 0 || emptyFields.length > 0;
+  const criticalCount = criticalAlerts.length;
+  const warningCount = warningAlerts.length;
+  const vacioCount = ssotVacioAlerts.length + emptyFields.length;
+  const totalObsCount = criticalCount + warningCount + vacioCount;
+  const predominantSeverity = getPredominantRunSeverity(criticalCount, vacioCount, warningCount);
+  const hasObservations = predominantSeverity !== null;
+
+  const activeAlertFilter: QaqcSeverityFilter =
+    alertSeverityFilter === 'CRITICA' && criticalCount === 0
+      ? 'ALL'
+      : alertSeverityFilter === 'ADVERTENCIA' && warningCount === 0
+        ? 'ALL'
+        : alertSeverityFilter === 'VACIO' && vacioCount === 0
+          ? 'ALL'
+          : alertSeverityFilter;
+
+  const handleSegmentSeverityClick = (sev: Exclude<QaqcSeverityFilter, 'ALL'>) => {
+    if (showAlertsPopover && activeAlertFilter === sev) {
+      setShowAlertsPopover(false);
+      return;
+    }
+    setAlertSeverityFilter(sev);
+    setShowAlertsPopover(true);
+  };
 
   const structuralMatches = useMemo(
     () => getRunStructuralMatches(activeCorrida, discontinuidades),
@@ -509,80 +538,209 @@ export default function LggInteractiveStation({
             </button>
           </div>
 
-          {/* Indicador junto a Corrida: solo se muestra cuando hay errores, advertencias o vacíos */}
-          {hasObservations && (
+          {/* Grupo clickable QA/QC junto a Corrida: color y tipo predominante (Crítica > Vacío > Advertencia) + desglose */}
+          {hasObservations && predominantSeverity && (
             <div ref={alertsMenuRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setShowAlertsPopover((v) => !v)}
-                aria-expanded={showAlertsPopover}
-                className={`inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg border text-xs font-black transition-colors cursor-pointer ${
-                  blockingCount > 0
-                    ? 'lgg-btn-rose'
-                    : warningCount > 0
-                      ? 'lgg-btn-amber'
-                      : 'lgg-toggle-idle'
+              <div
+                role="group"
+                aria-label="Observaciones QA/QC de la corrida"
+                className={`inline-flex items-stretch h-9 rounded-lg border overflow-hidden transition-colors ${
+                  predominantSeverity === 'CRITICA'
+                    ? 'lgg-qa-group-rose'
+                    : predominantSeverity === 'VACIO'
+                      ? 'lgg-qa-group-violet'
+                      : 'lgg-qa-group-amber'
                 }`}
-                title="Ver alertas, advertencias o campos vacíos de esta corrida"
               >
-                {blockingCount > 0 ? (
-                  <AlertOctagon size={14} />
-                ) : (
-                  <AlertTriangle size={14} />
-                )}
-                <span>
-                  {blockingCount > 0
-                    ? `${blockingCount} alerta(s)`
-                    : warningCount > 0
-                      ? `${warningCount} adv.`
-                      : `${emptyFields.length} vacío(s)`}
-                </span>
-              </button>
+                {(() => {
+                  const ordered: {
+                    key: Exclude<QaqcSeverityFilter, 'ALL'>;
+                    count: number;
+                    predLabel: string;
+                    title: string;
+                    cls: string;
+                    icon: typeof AlertOctagon;
+                  }[] = [
+                    {
+                      key: 'CRITICA',
+                      count: criticalCount,
+                      predLabel: criticalCount === 1 ? 'Crítica' : 'Críticas',
+                      title: `${criticalCount} alerta(s) crítica(s). Clic para revisar`,
+                      cls: 'lgg-btn-rose',
+                      icon: AlertOctagon,
+                    },
+                    {
+                      key: 'VACIO',
+                      count: vacioCount,
+                      predLabel: vacioCount === 1 ? 'Vacío' : 'Vacíos',
+                      title: `${vacioCount} campo(s) vacío(s). Clic para completar`,
+                      cls: 'lgg-btn-violet',
+                      icon: CircleSlash,
+                    },
+                    {
+                      key: 'ADVERTENCIA',
+                      count: warningCount,
+                      predLabel: 'Adv.',
+                      title: `${warningCount} advertencia(s). Clic para revisar`,
+                      cls: 'lgg-btn-amber',
+                      icon: AlertTriangle,
+                    },
+                  ];
+                  const activeSegments = ordered.filter((s) => s.count > 0);
+                  return activeSegments.map((seg, idx) => {
+                    const Icon = seg.icon;
+                    const isPredominant = seg.key === predominantSeverity;
+                    const isFilterSelected = showAlertsPopover && activeAlertFilter === seg.key;
+                    return (
+                      <button
+                        key={seg.key}
+                        type="button"
+                        onClick={() => handleSegmentSeverityClick(seg.key)}
+                        aria-expanded={showAlertsPopover}
+                        aria-pressed={isFilterSelected}
+                        title={seg.title}
+                        className={`${seg.cls} inline-flex items-center gap-1 h-full px-2.5 text-xs font-black transition-colors cursor-pointer ${
+                          idx > 0 ? 'border-l' : ''
+                        } ${isFilterSelected ? 'brightness-110' : ''}`}
+                      >
+                        <Icon size={13} className="shrink-0" />
+                        <span className="tabular-nums">{seg.count}</span>
+                        {isPredominant && <span className="hidden sm:inline">{seg.predLabel}</span>}
+                      </button>
+                    );
+                  });
+                })()}
+              </div>
 
               {showAlertsPopover && (
-                <div className="lgg-popover-in lgg-dropdown-surface absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-80 max-w-[90vw] z-50 rounded-xl border p-3 space-y-2">
-                  <p className="text-xs font-black text-slate-200 border-b border-navy-800 pb-1.5">
-                    Observaciones en {runLabel}
-                  </p>
-                  <div className="max-h-60 overflow-y-auto space-y-1.5">
-                    {runAlerts.map((al, i) => {
-                      const fName = extractLggAlertFieldName(al);
-                      const blocking = isBlockingSeverity(al.type);
-                      return (
-                        <button
-                          key={i}
-                          type="button"
-                          onClick={() => focusStationField(fName)}
-                          className={`w-full text-left p-2 rounded-lg border text-xs cursor-pointer transition-colors ${
-                            blocking
-                              ? 'border-rose-500/40 bg-rose-500/15 text-rose-400 hover:bg-rose-500/20'
-                              : 'border-amber-500/40 bg-amber-500/15 text-amber-400 hover:bg-amber-500/20'
-                          }`}
-                        >
-                          <span className="font-bold uppercase mr-1">{fName || 'Campo'}:</span>
-                          <span>{al.message}</span>
-                        </button>
-                      );
-                    })}
+                <div className="lgg-popover-in lgg-dropdown-surface absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-80 max-w-[92vw] z-50 rounded-xl border p-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 border-b border-navy-800 pb-2">
+                    <p className="text-xs font-black text-slate-200">
+                      Observaciones en {runLabel}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setAlertSeverityFilter('ALL')}
+                      className={`text-xs font-bold px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${
+                        activeAlertFilter === 'ALL'
+                          ? 'bg-cyan-500/20 border-cyan-500/50 text-cyan-300'
+                          : 'lgg-toggle-idle'
+                      }`}
+                    >
+                      Todas ({totalObsCount})
+                    </button>
+                  </div>
 
-                    {emptyFields.length > 0 && (
-                      <div className="pt-1 space-y-1">
-                        <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400 block">
-                          Campos vacíos ({emptyFields.length})
-                        </span>
-                        <div className="flex flex-wrap gap-1">
-                          {emptyFields.map((f) => (
+                  {/* Filtros por severidad con colores QA/QC (Rojo / Amarillo / Morado) */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {criticalCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setAlertSeverityFilter((p) => (p === 'CRITICA' ? 'ALL' : 'CRITICA'))}
+                        aria-pressed={activeAlertFilter === 'CRITICA'}
+                        className={`lgg-btn-rose px-2 py-0.5 rounded-md border text-xs font-bold cursor-pointer transition-all ${
+                          activeAlertFilter === 'CRITICA' ? 'ring-2 ring-rose-400' : 'opacity-80 hover:opacity-100'
+                        }`}
+                      >
+                        {criticalCount} Crít.
+                      </button>
+                    )}
+                    {warningCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setAlertSeverityFilter((p) => (p === 'ADVERTENCIA' ? 'ALL' : 'ADVERTENCIA'))}
+                        aria-pressed={activeAlertFilter === 'ADVERTENCIA'}
+                        className={`lgg-btn-amber px-2 py-0.5 rounded-md border text-xs font-bold cursor-pointer transition-all ${
+                          activeAlertFilter === 'ADVERTENCIA' ? 'ring-2 ring-amber-400' : 'opacity-80 hover:opacity-100'
+                        }`}
+                      >
+                        {warningCount} Adv.
+                      </button>
+                    )}
+                    {vacioCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setAlertSeverityFilter((p) => (p === 'VACIO' ? 'ALL' : 'VACIO'))}
+                        aria-pressed={activeAlertFilter === 'VACIO'}
+                        className={`lgg-btn-violet px-2 py-0.5 rounded-md border text-xs font-bold cursor-pointer transition-all ${
+                          activeAlertFilter === 'VACIO' ? 'ring-2 ring-violet-400' : 'opacity-80 hover:opacity-100'
+                        }`}
+                      >
+                        {vacioCount} Vacío
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="max-h-60 overflow-y-auto space-y-1.5 pr-0.5">
+                    {(activeAlertFilter === 'ALL' || activeAlertFilter === 'CRITICA') &&
+                      criticalAlerts.map((al, i) => {
+                        const fName = extractLggAlertFieldName(al);
+                        return (
+                          <button
+                            key={`crit-${i}`}
+                            type="button"
+                            onClick={() => focusStationField(fName)}
+                            className="w-full text-left p-2 rounded-lg border border-rose-500/40 bg-rose-500/15 text-rose-400 hover:bg-rose-500/20 text-xs cursor-pointer transition-colors"
+                          >
+                            <span className="font-bold uppercase mr-1">{fName || 'Campo'}:</span>
+                            <span>{al.message}</span>
+                          </button>
+                        );
+                      })}
+
+                    {(activeAlertFilter === 'ALL' || activeAlertFilter === 'ADVERTENCIA') &&
+                      warningAlerts.map((al, i) => {
+                        const fName = extractLggAlertFieldName(al);
+                        return (
+                          <button
+                            key={`adv-${i}`}
+                            type="button"
+                            onClick={() => focusStationField(fName)}
+                            className="w-full text-left p-2 rounded-lg border border-amber-500/40 bg-amber-500/15 text-amber-400 hover:bg-amber-500/20 text-xs cursor-pointer transition-colors"
+                          >
+                            <span className="font-bold uppercase mr-1">{fName || 'Campo'}:</span>
+                            <span>{al.message}</span>
+                          </button>
+                        );
+                      })}
+
+                    {(activeAlertFilter === 'ALL' || activeAlertFilter === 'VACIO') && (
+                      <>
+                        {ssotVacioAlerts.map((al, i) => {
+                          const fName = extractLggAlertFieldName(al);
+                          return (
                             <button
-                              key={f.key}
+                              key={`vac-${i}`}
                               type="button"
-                              onClick={() => focusStationField(f.key)}
-                              className="lgg-toggle-idle px-2 py-1 rounded-md border text-xs font-bold cursor-pointer hover:border-amber-500/60"
+                              onClick={() => focusStationField(fName)}
+                              className="w-full text-left p-2 rounded-lg border border-violet-500/40 bg-violet-500/15 text-violet-400 hover:bg-violet-500/20 text-xs cursor-pointer transition-colors"
                             >
-                              {f.label}
+                              <span className="font-bold uppercase mr-1">{fName || 'Campo'}:</span>
+                              <span>{al.message}</span>
                             </button>
-                          ))}
-                        </div>
-                      </div>
+                          );
+                        })}
+
+                        {emptyFields.length > 0 && (
+                          <div className="pt-1 space-y-1">
+                            <span className="text-xs font-extrabold uppercase tracking-wider text-violet-400 block">
+                              Campos por completar ({emptyFields.length})
+                            </span>
+                            <div className="flex flex-wrap gap-1">
+                              {emptyFields.map((f) => (
+                                <button
+                                  key={f.key}
+                                  type="button"
+                                  onClick={() => focusStationField(f.key)}
+                                  className="px-2 py-1 rounded-md border border-violet-500/40 bg-violet-500/15 text-violet-400 hover:bg-violet-500/20 text-xs font-bold cursor-pointer transition-colors"
+                                >
+                                  {f.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
@@ -948,6 +1106,7 @@ export default function LggInteractiveStation({
               runAlerts={runAlerts}
               geologoSuggestions={geologoSuggestions}
               defaultGeologo={activeTaladroGeologo}
+              apiBase={apiBase}
               onChangeField={(field, val) => onCellChange(activeIndex, field, val)}
             />
           </div>

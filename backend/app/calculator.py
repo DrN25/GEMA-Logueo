@@ -102,8 +102,10 @@ def calculate_filling_rating_76(filling_code: str, thickness_mm: float) -> int:
     f_class = resolve_filling_class(filling_code)
     if f_class is None:
         return 0
-    if thickness_mm == 0 or f_class == 3:
+    if f_class == 3 or thickness_mm == 0:
         return 5
+    if thickness_mm < 0:
+        return 0
     if f_class == 2:  # Relleno Duro
         return 4 if thickness_mm <= 5 else 2
     return 2 if thickness_mm <= 5 else 0
@@ -112,8 +114,10 @@ def calculate_filling_rating_89(filling_code: str, thickness_mm: float) -> int:
     f_class = resolve_filling_class(filling_code)
     if f_class is None:
         return 0
-    if thickness_mm == 0 or f_class == 3:
+    if f_class == 3 or thickness_mm == 0:
         return 6
+    if thickness_mm < 0:
+        return 0
     if f_class == 2:  # Relleno Duro
         return 4 if thickness_mm <= 5 else 2
     return 2 if thickness_mm <= 5 else 0
@@ -150,26 +154,33 @@ def calculate_row_rmr(data: Dict[str, Any], water_table_m: float = 97.0) -> Dict
         if perf <= 0 or perf > 1.6:
             return {"error": "Longitud de corrida inválida (debe ser > 0 y <= 1.6m)"}
 
-        # Validar que TODOS los campos requeridos estén completos (-1 / None / "")
-        # Mismos campos que el frontend (formulaEngine.calculateRowRmr) para que
-        # nunca se persista un RMR que el usuario no vio. lito3, small_frag_m y jrc10 NO se exigen
-        # (combinaciones sin lito3 son válidas y small_frag_m/jrc10 no se usan en RMR según Excel).
+        # Validar que campos vacíos suspendan con error; -1 (S/I) aporta 0 en parámetros geomecánicos
+        # (resistencia, tipo_est1, abertura, rugosidad, relleno1, espesor, intemperismo), mientras campos
+        # métricos/agua/lito1 siguen siendo obligatorios y no admiten -1.
         required_numeric = (
             "de", "a", "rec_m", "rqd_m", "lrf_m",
             "frac_nat", "abertura", "rugosidad", "espesor",
         )
+        no_si_numeric = {"de", "a", "rec_m", "rqd_m", "lrf_m", "frac_nat"}
         required_string = (
             "lito1", "resistencia", "tipo_est1", "intemperismo", "relleno1", "agua_obs",
         )
+        no_si_string = {"lito1", "agua_obs"}
         for key in required_numeric:
             v = data.get(key)
-            if key == "abertura" and (v == -1 or (isinstance(v, str) and v.strip() == "-1")):
-                continue  # En Excel, abertura=-1 anula el puntaje de juntas sin invalidar la fila
-            if v is None or v == -1 or (isinstance(v, str) and v.strip() in ("", "-1")):
+            if v is None or (isinstance(v, str) and v.strip() == ""):
+                return {"error": "Fila incompleta: campo obligatorio vacío"}
+            try:
+                num_v = float(v)
+            except (TypeError, ValueError):
+                return {"error": "Fila incompleta: campo obligatorio vacío"}
+            if math.isnan(num_v):
+                return {"error": "Fila incompleta: campo obligatorio vacío"}
+            if num_v < 0 and (num_v != -1 or key in no_si_numeric):
                 return {"error": "Fila incompleta: campo obligatorio vacío"}
         for key in required_string:
-            v = data.get(key)
-            if v is None or v == -1 or (isinstance(v, str) and v.strip() in ("", "-1", "-")):
+            norm = _norm_code(data.get(key))
+            if norm in ("", "-") or (norm == "-1" and key in no_si_string):
                 return {"error": "Fila incompleta: campo obligatorio vacío"}
 
         rec_m = float(data.get("rec_m", 0.0))
@@ -191,18 +202,19 @@ def calculate_row_rmr(data: Dict[str, Any], water_table_m: float = 97.0) -> Dict
         
         strength = _norm_code(data.get("resistencia", ""))
         aperture = float(data.get("abertura", 0.0))
-        roughness = int(data.get("rugosidad", 1))
+        roughness = int(float(data.get("rugosidad", 1)))
         filling = data.get("relleno1", "")
+        filling_norm = _norm_code(filling)
         thickness = float(data.get("espesor", 0.0))
         weathering = _norm_code(data.get("intemperismo", ""))
-        if strength not in STRENGTH_RATINGS or strength in (-1, "-1", ""):
+        if strength not in STRENGTH_RATINGS or strength == "":
             return {"error": f"Resistencia fuera de catálogo: {strength}"}
         if aperture >= 0:
-            if roughness not in ROUGHNESS_RATINGS_76 or roughness == -1:
+            if roughness not in ROUGHNESS_RATINGS_76:
                 return {"error": f"Rugosidad fuera de catálogo: {roughness}"}
-            if resolve_filling_class(filling) is None:
+            if filling_norm != "-1" and resolve_filling_class(filling) is None:
                 return {"error": f"Relleno fuera de catálogo: {filling}"}
-            if weathering not in WEATHERING_RATINGS_76 or weathering in (-1, "-1", ""):
+            if weathering not in WEATHERING_RATINGS_76 or weathering == "":
                 return {"error": f"Intemperismo fuera de catálogo: {weathering}"}
         
         # 1. Resistencia Matrix Score

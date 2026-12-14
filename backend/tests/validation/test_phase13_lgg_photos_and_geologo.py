@@ -1,8 +1,14 @@
 """Pruebas backend para fotografías de cajas LGG y soporte de geólogo/photo_key por corrida."""
 from __future__ import annotations
 
+from datetime import datetime
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
+from app import models
+from app.database import get_db
 from app.main import app
 from app.routers import lgg_photos
 from app.schemas import CorridaSchema
@@ -116,3 +122,54 @@ def test_promote_draft_photos_and_corrida_schema_per_run_geologo(tmp_path, monke
     assert c1.geologo == "JPEREZ"
     assert c2.geologo == "MLOPEZ"
     assert c1.photo_key == "draft_abc123"
+
+
+def test_geotecnicos_catalog_list_create_and_validation():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    ).execution_options(schema_translate_map={"dbo": None, "cat": None, "plt": None})
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    models.Base.metadata.create_all(bind=engine)
+
+    db = TestingSessionLocal()
+    try:
+        db.add_all([
+            models.Geotecnico(NombreCompleto="jch", Estado="Activo", FechaRegistro=datetime.now()),
+            models.Geotecnico(NombreCompleto="RD/RB", Estado="Activo", FechaRegistro=datetime.now()),
+            models.Geotecnico(NombreCompleto="1234", Estado="Activo", FechaRegistro=datetime.now()),
+        ])
+        db.commit()
+    finally:
+        db.close()
+
+    def _override_get_db():
+        s = TestingSessionLocal()
+        try:
+            yield s
+        finally:
+            s.close()
+
+    app.dependency_overrides[get_db] = _override_get_db
+    try:
+        with TestClient(app) as client:
+            res_get = client.get("/api/catalogs/geotecnicos")
+            assert res_get.status_code == 200
+            assert res_get.json()["geotecnicos"] == ["JCH", "RD/RB"]
+
+            res_post = client.post("/api/catalogs/geotecnicos", json={"nombre": "  mlopez  "})
+            assert res_post.status_code == 200
+            assert res_post.json()["geologo"] == "MLOPEZ"
+            assert res_post.json()["geotecnicos"] == ["JCH", "MLOPEZ", "RD/RB"]
+
+            # Duplicado insensible a mayúsculas no crea fila extra
+            res_dup = client.post("/api/catalogs/geotecnicos", json={"nombre": "JCH"})
+            assert res_dup.status_code == 200
+            assert res_dup.json()["geotecnicos"] == ["JCH", "MLOPEZ", "RD/RB"]
+
+            # Rechaza códigos numéricos puros o -1
+            assert client.post("/api/catalogs/geotecnicos", json={"nombre": "9999"}).status_code == 400
+            assert client.post("/api/catalogs/geotecnicos", json={"nombre": "-1"}).status_code == 400
+    finally:
+        app.dependency_overrides.pop(get_db, None)

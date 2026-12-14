@@ -251,6 +251,7 @@ export default function RunJointSection({
                   id="lgg-station-field-jrc10"
                   type="text"
                   readOnly
+                  tabIndex={-1}
                   disabled={jrcState.status === 'LOCKED_NO_RUG' && jrcScalar.status === 'EMPTY'}
                   value={jrcDisplayValue}
                   aria-readonly="true"

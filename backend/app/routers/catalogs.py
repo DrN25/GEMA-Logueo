@@ -1,3 +1,4 @@
+import datetime
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -131,6 +132,8 @@ def get_catalogs(db: Session = Depends(get_db)):
         except Exception:
             pass
 
+        geotecnicos_list = _list_geotecnicos(db)
+
         return {
             "resistencia": resistencia,
             "estructuras": estructuras,
@@ -145,7 +148,8 @@ def get_catalogs(db: Session = Depends(get_db)):
             "tabla_litologia": tabla_litologia,
             "turnos": turnos_list,
             "campanas": campanas_list,
-            "proyectos": proyectos_list
+            "proyectos": proyectos_list,
+            "geotecnicos": geotecnicos_list
         }
 
     except Exception as e:
@@ -225,4 +229,66 @@ def create_campana(payload: CampanaCreatePayload, db: Session = Depends(get_db))
     return {
         "campana": created.NombreCampaña.strip(),
         "campanas": get_dynamic_campanas_list(db, ensure_current_year=True),
+    }
+
+
+_INVALID_GEO_TOKENS = {"", "-1", "NONE", "NULL", "N/A", "NA", "NAN"}
+
+
+def _list_geotecnicos(db: Session) -> list[str]:
+    try:
+        rows = db.query(models.Geotecnico).all()
+    except Exception:
+        return []
+    seen: dict[str, str] = {}
+    for g in rows:
+        raw = str(getattr(g, "NombreCompleto", "") or "").strip()
+        upper = raw.upper()
+        if not raw or upper in _INVALID_GEO_TOKENS or upper.isdigit():
+            continue
+        if upper not in seen:
+            seen[upper] = upper
+    return sorted(seen.values())
+
+
+@router.get("/geotecnicos")
+def get_geotecnicos(db: Session = Depends(get_db)):
+    """Retorna la lista ordenada de geólogos/geotécnicos registrados en dbo.Geotecnicos."""
+    return {"geotecnicos": _list_geotecnicos(db)}
+
+
+class GeotecnicoCreatePayload(BaseModel):
+    nombre: str
+
+
+@router.post("/geotecnicos")
+def create_geotecnico(payload: GeotecnicoCreatePayload, db: Session = Depends(get_db)):
+    """Registra un nuevo geólogo en dbo.Geotecnicos o devuelve el existente normalizado."""
+    clean_name = " ".join(str(payload.nombre or "").split()).upper()[:25]
+    if not clean_name or clean_name in _INVALID_GEO_TOKENS or clean_name.isdigit():
+        raise HTTPException(
+            status_code=400,
+            detail="Nombre/iniciales de geólogo inválidos (no vacío, no '-1' ni solo números).",
+        )
+
+    existing = [
+        g
+        for g in db.query(models.Geotecnico).all()
+        if str(getattr(g, "NombreCompleto", "") or "").strip().upper() == clean_name
+    ]
+    if existing:
+        resolved = str(existing[0].NombreCompleto).strip().upper()
+    else:
+        nuevo = models.Geotecnico(
+            NombreCompleto=clean_name,
+            Estado="Activo",
+            FechaRegistro=datetime.datetime.now(),
+        )
+        db.add(nuevo)
+        db.commit()
+        resolved = clean_name
+
+    return {
+        "geologo": resolved,
+        "geotecnicos": _list_geotecnicos(db),
     }

@@ -1,7 +1,6 @@
 import {
   Mountain,
   AlertTriangle,
-  CheckCircle2,
   Hammer,
   ShieldAlert,
   ShieldCheck,
@@ -141,7 +140,7 @@ export default function RunLithologySection({
       accent="amber"
       icon={<Mountain size={18} />}
       title="2. Litología y Resistencia"
-      subtitle="Clasificación petrográfica GEMA y competencia ISRM"
+      subtitle="Clasificación de litología de roca y grado de resistencia ISRM"
       badge={hasGroupColor ? derived.grupo : 'LITOLOGÍA'}
       ariaLabel="Sección 2: Litología y Resistencia ISRM"
       customStyle={
@@ -290,31 +289,7 @@ export default function RunLithologySection({
         {/* Sub-columna Derecha (6 cols): Resistencia ISRM R0-R6 + Descripción autocompletada */}
         <div className="xl:col-span-6 xl:border-l xl:border-navy-800/80 xl:pl-4 min-w-0">
           <div className="lgg-subblock-surface rounded-xl border p-2.5 space-y-2.5">
-            <SubBlockHeader
-              title="Resistencia ISRM (R0–R6)"
-              right={
-                resCompat ? (
-                  <span
-                    className={`inline-flex items-center gap-1 text-xs font-bold ${
-                      resCompat === 'ALERTA'
-                        ? 'text-red-500'
-                        : resCompat === 'ADVERTENCIA'
-                          ? 'text-amber-500'
-                          : 'text-emerald-400'
-                    }`}
-                  >
-                    {resCompat === 'VALIDO' ? (
-                      <CheckCircle2 size={12} />
-                    ) : (
-                      <AlertTriangle size={12} />
-                    )}
-                    <span>
-                      R×W: {resCompat}
-                    </span>
-                  </span>
-                ) : null
-              }
-            />
+            <SubBlockHeader title="Resistencia ISRM (R0–R6)" />
 
             {/* Fila 1: selector de grado R0-R6 + S/I alineado al bloque Litología */}
             <div className="space-y-1">
