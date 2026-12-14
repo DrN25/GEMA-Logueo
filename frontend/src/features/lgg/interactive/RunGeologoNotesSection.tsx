@@ -31,10 +31,10 @@ export default function RunGeologoNotesSection({
     <SectionCard
       accent="slate"
       icon={<UserCheck size={18} />}
-      title="5. Geólogo y Comentarios"
+      title="6. Geólogo y Comentarios"
       subtitle="Responsable del logueo y observaciones técnicas de la corrida"
       badge="OBSERVACIONES"
-      ariaLabel="Sección 5: Geólogo y Comentarios"
+      ariaLabel="Sección 6: Geólogo y Comentarios"
     >
       <div className="grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)] gap-3 items-start">
         <div className="space-y-1 min-w-0">

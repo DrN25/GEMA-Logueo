@@ -1,4 +1,13 @@
-import { Mountain, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import {
+  Mountain,
+  AlertTriangle,
+  CheckCircle2,
+  Hammer,
+  ShieldAlert,
+  ShieldCheck,
+  Pickaxe,
+  CircleDashed,
+} from 'lucide-react';
 import type { Corrida } from '../useLggState';
 import type { ValidationAlert } from '../../../types/validation';
 import {
@@ -49,6 +58,25 @@ const STRENGTH_IDLE_INDICATOR: Record<string, string> = {
   R6: '#059669',
 };
 
+function getStrengthComputedVisual(resCode: string) {
+  if (resCode === 'R0' || resCode === 'R1') {
+    return { surfaceCls: 'lgg-computed-red', Icon: ShieldAlert };
+  }
+  if (resCode === 'R2') {
+    return { surfaceCls: 'lgg-computed-orange', Icon: Hammer };
+  }
+  if (resCode === 'R3') {
+    return { surfaceCls: 'lgg-computed-amber', Icon: Hammer };
+  }
+  if (resCode === 'R4' || resCode === 'R5' || resCode === 'R6') {
+    return { surfaceCls: 'lgg-computed-emerald', Icon: ShieldCheck };
+  }
+  if (resCode === '-1') {
+    return { surfaceCls: 'lgg-computed-slate', Icon: CircleDashed };
+  }
+  return { surfaceCls: 'lgg-item-surface text-slate-400 border-navy-800', Icon: Pickaxe };
+}
+
 export default function RunLithologySection({
   corrida,
   proyecto,
@@ -93,11 +121,20 @@ export default function RunLithologySection({
   const resCode = String(corrida.resistencia ?? '').trim().toUpperCase();
   const resInfo = STRENGTH_CATALOG[resCode];
   const resCompat = getResWeatheringCompat(corrida.resistencia, corrida.intemperismo);
+  const strengthVisual = getStrengthComputedVisual(resCode);
+  const StrengthIcon = strengthVisual.Icon;
 
   const lito1Alerts = getFieldAlerts(runAlerts, 'lito1');
   const lito2Alerts = getFieldAlerts(runAlerts, 'lito2');
   const lito3Alerts = getFieldAlerts(runAlerts, 'lito3');
   const resAlerts = getFieldAlerts(runAlerts, 'resistencia');
+
+  const strengthDescription =
+    resCode === '-1'
+      ? 'S/I (-1) · Sin información registrada'
+      : resInfo
+        ? `${resCode}: ${resInfo.desc}`
+        : 'Selecciona grado ISRM (R0–R6) o S/I';
 
   return (
     <SectionCard
@@ -135,9 +172,9 @@ export default function RunLithologySection({
       }
     >
       {/* Split interno estilo Mapeo: Izquierda Lito 1-3 + Grupo/K | Derecha Resistencia ISRM */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 items-start">
         {/* Sub-columna Izquierda (6 cols): Litologías + Grupo y Factor K */}
-        <div className="xl:col-span-6 space-y-2.5 min-w-0">
+        <div className="xl:col-span-6 min-w-0">
           <div className="lgg-subblock-surface rounded-xl border p-2.5 space-y-2.5">
             <SubBlockHeader title="Clasificación Litológica" />
             <div className="grid grid-cols-3 gap-2">
@@ -182,12 +219,12 @@ export default function RunLithologySection({
                   >
                     <label
                       htmlFor={`lgg-station-field-${item.key}`}
-                      className="text-xs font-bold text-slate-400 uppercase tracking-wider block truncate"
+                      className="min-h-[22px] text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center truncate"
                     >
                       {item.label}
                     </label>
                     <div
-                      className={`lgg-input-surface flex items-stretch rounded-lg border overflow-hidden transition-colors min-h-[34px] ${
+                      className={`lgg-input-surface flex items-stretch rounded-lg border overflow-hidden transition-colors h-[34px] ${
                         hasErr
                           ? 'border-red-500/80 ring-1 ring-red-500/25'
                           : 'focus-within:border-amber-500'
@@ -204,7 +241,7 @@ export default function RunLithologySection({
                         disabled={item.disabled}
                         onChange={(e) => onChangeField(item.key, e.target.value)}
                         aria-invalid={hasErr}
-                        className={`lgg-transparent-select w-full bg-transparent px-2 py-1.5 text-xs font-black text-slate-100 focus:outline-none ${
+                        className={`lgg-transparent-select w-full bg-transparent px-2 py-1 text-xs font-black text-slate-100 focus:outline-none ${
                           item.disabled ? 'cursor-not-allowed' : 'cursor-pointer'
                         }`}
                       >
@@ -250,90 +287,108 @@ export default function RunLithologySection({
           </div>
         </div>
 
-        {/* Sub-columna Derecha (6 cols): Resistencia ISRM R0-R6 + S/I + compatibilidad R×W */}
-        <div className="xl:col-span-6 xl:border-l xl:border-navy-800/80 xl:pl-4 flex flex-col justify-between gap-2.5 min-w-0">
-          <div className="space-y-2">
+        {/* Sub-columna Derecha (6 cols): Resistencia ISRM R0-R6 + Descripción autocompletada */}
+        <div className="xl:col-span-6 xl:border-l xl:border-navy-800/80 xl:pl-4 min-w-0">
+          <div className="lgg-subblock-surface rounded-xl border p-2.5 space-y-2.5">
             <SubBlockHeader
               title="Resistencia ISRM (R0–R6)"
               right={
-                resCode === '-1' ? (
-                  <span className="text-xs font-bold text-slate-400">Sin información (-1)</span>
-                ) : resInfo ? (
-                  <span className="text-xs font-bold text-amber-400 truncate">
-                    {resCode}: {resInfo.desc}
+                resCompat ? (
+                  <span
+                    className={`inline-flex items-center gap-1 text-xs font-bold ${
+                      resCompat === 'ALERTA'
+                        ? 'text-red-500'
+                        : resCompat === 'ADVERTENCIA'
+                          ? 'text-amber-500'
+                          : 'text-emerald-400'
+                    }`}
+                  >
+                    {resCompat === 'VALIDO' ? (
+                      <CheckCircle2 size={12} />
+                    ) : (
+                      <AlertTriangle size={12} />
+                    )}
+                    <span>
+                      R×W: {resCompat}
+                    </span>
                   </span>
                 ) : null
               }
             />
 
-            <div
-              id="lgg-station-field-resistencia"
-              tabIndex={-1}
-              className="flex flex-wrap items-center gap-2 focus:outline-none"
-            >
-              <div className="grid grid-cols-7 gap-1 flex-1 min-w-[230px]">
-                {STRENGTH_CODES.map((code) => {
-                  const active = resCode === code;
-                  const activeClass =
-                    STRENGTH_ACTIVE_CLASS[code] || 'bg-amber-600 text-white border-amber-500';
-                  return (
-                    <button
-                      key={code}
-                      type="button"
-                      onClick={() => onChangeField('resistencia', active ? '' : code)}
-                      aria-pressed={active}
-                      title={`${code} · ${STRENGTH_CATALOG[code]?.desc || code}`}
-                      style={
-                        active
-                          ? undefined
-                          : { borderBottomColor: STRENGTH_IDLE_INDICATOR[code], borderBottomWidth: '3px' }
-                      }
-                      className={`py-2 px-1 rounded-lg border text-xs font-black transition-all active:scale-95 cursor-pointer flex items-center justify-center ${
-                        active ? activeClass : 'lgg-toggle-idle hover:brightness-110'
-                      }`}
-                    >
-                      {code}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="hidden sm:block w-px h-8 bg-navy-800 shrink-0" aria-hidden="true" />
-
-              <SiButton
-                active={resCode === '-1'}
-                onClick={() => onChangeField('resistencia', resCode === '-1' ? '' : '-1')}
-                title="Sin información (-1) para resistencia ISRM"
-              />
-            </div>
-          </div>
-
-          <div className="lgg-subblock-surface rounded-xl border p-2.5 flex items-center gap-2 text-xs">
-            {resAlerts.length > 0 || (resCompat && resCompat !== 'VALIDO') ? (
+            {/* Fila 1: selector de grado R0-R6 + S/I alineado al bloque Litología */}
+            <div className="space-y-1">
+              <span className="min-h-[22px] text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center">
+                Grado de Competencia
+              </span>
               <div
-                className={`flex items-start gap-1.5 font-semibold ${
+                id="lgg-station-field-resistencia"
+                tabIndex={-1}
+                className="flex flex-wrap items-center gap-2 focus:outline-none"
+              >
+                <div className="grid grid-cols-7 gap-1 flex-1 min-w-[230px]">
+                  {STRENGTH_CODES.map((code) => {
+                    const active = resCode === code;
+                    const activeClass =
+                      STRENGTH_ACTIVE_CLASS[code] || 'bg-amber-600 text-white border-amber-500';
+                    return (
+                      <button
+                        key={code}
+                        type="button"
+                        onClick={() => onChangeField('resistencia', active ? '' : code)}
+                        aria-pressed={active}
+                        title={`${code} · ${STRENGTH_CATALOG[code]?.desc || code}`}
+                        style={
+                          active
+                            ? undefined
+                            : { borderBottomColor: STRENGTH_IDLE_INDICATOR[code], borderBottomWidth: '3px' }
+                        }
+                        className={`h-[34px] px-1 rounded-lg border text-xs font-black transition-all active:scale-95 cursor-pointer flex items-center justify-center ${
+                          active ? activeClass : 'lgg-toggle-idle hover:brightness-110'
+                        }`}
+                      >
+                        {code}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden sm:block w-px h-7 bg-navy-800 shrink-0" aria-hidden="true" />
+
+                <SiButton
+                  active={resCode === '-1'}
+                  onClick={() => onChangeField('resistencia', resCode === '-1' ? '' : '-1')}
+                  title="Sin información (-1) para resistencia ISRM"
+                />
+              </div>
+            </div>
+
+            {/* Fila 2: Descripción autocompletada estilizada con icono vectorial */}
+            <div className="space-y-1">
+              <span className="min-h-[22px] text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between gap-2">
+                <span>Clasificación ISRM</span>
+              </span>
+              <div
+                aria-live="polite"
+                className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2.5 flex items-center gap-2 transition-colors ${strengthVisual.surfaceCls}`}
+              >
+                <StrengthIcon size={15} className="shrink-0" aria-hidden="true" />
+                <span className="text-xs font-black truncate">{strengthDescription}</span>
+              </div>
+            </div>
+
+            {(resAlerts.length > 0 || (resCompat && resCompat !== 'VALIDO')) && (
+              <p
+                className={`flex items-start gap-1.5 text-xs font-semibold ${
                   resAlerts.length > 0 || resCompat === 'ALERTA' ? 'text-red-500' : 'text-amber-500'
                 }`}
               >
-                <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+                <AlertTriangle size={13} className="shrink-0 mt-0.5" />
                 <span>
                   {resAlerts[0]?.message ||
-                    `Matriz R × W (${resCode} × ${corrida.intemperismo}): ${resCompat}.`}
+                    `Combinación ${resCode} × ${corrida.intemperismo}: ${resCompat} en matriz ISRM.`}
                 </span>
-              </div>
-            ) : resCode && resCode !== '-1' ? (
-              <div className="flex items-center gap-1.5 font-semibold text-emerald-400">
-                <CheckCircle2 size={14} className="shrink-0" />
-                <span>
-                  {resCompat === 'VALIDO'
-                    ? `Compatibilidad R × W válida (${resCode} × ${corrida.intemperismo}).`
-                    : `${resCode} seleccionada · puntaje ISRM ${resInfo?.score ?? 0}.`}
-                </span>
-              </div>
-            ) : (
-              <span className="text-slate-400 font-medium">
-                Selecciona el grado ISRM (R0–R6) o S/I si falta competencia.
-              </span>
+              </p>
             )}
           </div>
         </div>

@@ -31,6 +31,7 @@ import RunStructuresPanel from './RunStructuresPanel';
 import RunMetricSection from './RunMetricSection';
 import RunLithologySection from './RunLithologySection';
 import RunStructureSection from './RunStructureSection';
+import RunJointSection from './RunJointSection';
 import RunConditionRmrSection from './RunConditionRmrSection';
 import RunGeologoNotesSection from './RunGeologoNotesSection';
 import {
@@ -736,7 +737,7 @@ export default function LggInteractiveStation({
               : 'lgg-toggle-idle'
           }`}
         >
-          Registro (1–5)
+          Registro (1–6)
         </button>
         <button
           type="button"
@@ -899,7 +900,7 @@ export default function LggInteractiveStation({
           <div className="w-1 h-16 rounded-full bg-navy-800 group-hover:bg-cyan-500 group-focus-visible:bg-cyan-400 transition-colors" />
         </div>
 
-        {/* Contenedor Derecho: 1 única columna de Secciones 1 → 5 con grillas internas horizontales */}
+        {/* Contenedor Derecho: 1 única columna de Secciones 1 → 6 con grillas internas horizontales */}
         <div
           className={`${
             mobilePane === 'form' ? 'flex-1' : 'hidden lg:block lg:flex-1'
@@ -928,12 +929,18 @@ export default function LggInteractiveStation({
               onPatchFields={handlePatchActiveFields}
             />
 
+            <RunJointSection
+              corrida={activeCorrida}
+              runAlerts={runAlerts}
+              onChangeField={(field, val) => onCellChange(activeIndex, field, val)}
+              onPatchFields={handlePatchActiveFields}
+            />
+
             <RunConditionRmrSection
               corrida={activeCorrida}
               waterTableM={waterTableM}
               runAlerts={runAlerts}
               onChangeField={(field, val) => onCellChange(activeIndex, field, val)}
-              onPatchFields={handlePatchActiveFields}
             />
 
             <RunGeologoNotesSection

@@ -161,6 +161,8 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     expect(litoSrc).toContain('Factor K');
     expect(litoSrc).toContain('xl:grid-cols-12');
     expect(litoSrc).toContain('xl:border-l');
+    expect(litoSrc).toContain('Clasificación ISRM');
+    expect(litoSrc).not.toContain('puntaje ISRM');
     expect(litoSrc).not.toContain('Sin selección');
 
     const structPanelSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/RunStructuresPanel.tsx'), 'utf8');
@@ -203,18 +205,25 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     expect(structSecSrc).toContain('xl:grid-cols-12');
     expect(structSecSrc).toContain('xl:border-l');
 
+    const jointSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/RunJointSection.tsx'), 'utf8');
+    expect(jointSrc).toContain('4. Condición de Juntas');
+    expect(jointSrc).toContain('getAllowedJrc10State');
+    expect(jointSrc).toContain('getFilling2Availability');
+    expect(jointSrc).toContain('SiButton');
+    expect(jointSrc).toContain('optgroup');
+    expect(jointSrc).toContain('readOnly');
+    expect(jointSrc).toContain('xl:grid-cols-12');
+    expect(jointSrc).toContain('xl:border-l');
+
     const condSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/RunConditionRmrSection.tsx'), 'utf8');
-    expect(condSrc).toContain('getAllowedJrc10State');
-    expect(condSrc).toContain('getFilling2Availability');
+    expect(condSrc).toContain('5. Intemperismo, Agua y RMR');
     expect(condSrc).toContain('SiButton');
-    expect(condSrc).toContain('optgroup');
-    expect(condSrc).toContain('readOnly');
     expect(condSrc).toContain('xl:grid-cols-12');
     expect(condSrc).toContain('xl:border-l');
     expect(condSrc).not.toContain('GeologoCombobox');
 
     const geologoSecSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/RunGeologoNotesSection.tsx'), 'utf8');
-    expect(geologoSecSrc).toContain('5. Geólogo y Comentarios');
+    expect(geologoSecSrc).toContain('6. Geólogo y Comentarios');
     expect(geologoSecSrc).toContain('GeologoCombobox');
     expect(geologoSecSrc).toContain('lgg-station-field-geologo');
     expect(geologoSecSrc).toContain('lgg-station-field-comentarios');
@@ -245,6 +254,7 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     expect(stationSrc).toContain('Vista Tabla');
     expect(stationSrc).toContain('FullscreenModal');
     expect(stationSrc).toContain('RunStructuresPanel');
+    expect(stationSrc).toContain('RunJointSection');
     expect(stationSrc).toContain('RunGeologoNotesSection');
     expect(stationSrc).toContain('useState(272)');
     expect(stationSrc).toContain('whitespace-nowrap');
