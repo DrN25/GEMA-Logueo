@@ -211,29 +211,27 @@ export default function EstOrientationDiagram({
 
   return (
     <>
-      <div className="lgg-core-well rounded-xl border p-2.5 flex flex-col justify-between gap-2 select-none">
-        <div className="flex items-center justify-between gap-1.5 min-w-0">
+      <div className="lgg-core-well rounded-xl border p-2 flex flex-col justify-between gap-1.5 select-none">
+        <div className="flex items-center justify-between gap-1 min-w-0">
           <div className="min-w-0 flex items-center gap-1">
             <Compass size={12} className="text-amber-400 shrink-0" aria-hidden="true" />
             <span className="text-[10px] font-black uppercase tracking-wider text-slate-300 truncate">
-              Diagrama α / β
+              α / β
             </span>
           </div>
           <FullscreenButton
             onClick={() => setFullscreenOpen(true)}
             title="Abrir diagrama interactivo α / β a detalle completo"
+            className="!w-7 !h-7"
           />
         </div>
 
-        <div className="flex items-center justify-center gap-2.5 w-full">
+        <div className="flex items-center justify-center gap-2 w-full">
           {/* Cilindro interactivo Eje Alfa */}
-          <div className="flex flex-col items-center gap-1">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-              Eje α
-            </span>
+          <div className="flex flex-col items-center gap-0.5">
             <svg
-              width="52"
-              height="66"
+              width="44"
+              height="52"
               viewBox="0 0 52 66"
               role="slider"
               aria-label="Selector interactivo de ángulo Alfa"
@@ -245,7 +243,7 @@ export default function EstOrientationDiagram({
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
               onClick={() => isLocked && setFullscreenOpen(true)}
-              className={`touch-none ${
+              className={`w-10 h-12 touch-none ${
                 isLocked ? 'cursor-not-allowed opacity-70' : 'cursor-ns-resize hover:brightness-110'
               }`}
             >
@@ -316,13 +314,10 @@ export default function EstOrientationDiagram({
           </div>
 
           {/* Sección transversal interactiva Beta */}
-          <div className="flex flex-col items-center gap-1">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-              Secc. β
-            </span>
+          <div className="flex flex-col items-center gap-0.5">
             <svg
-              width="58"
-              height="58"
+              width="48"
+              height="48"
               viewBox="0 0 58 58"
               role="slider"
               aria-label="Selector interactivo de ángulo Beta"
@@ -333,7 +328,7 @@ export default function EstOrientationDiagram({
               onPointerMove={(e) => handleBetaPointerMove(e, 58, 58, 29, 29)}
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
-              className={`touch-none ${
+              className={`w-12 h-12 touch-none ${
                 isLocked ? 'cursor-not-allowed opacity-70' : 'cursor-crosshair hover:brightness-110'
               }`}
             >
@@ -402,9 +397,9 @@ export default function EstOrientationDiagram({
           type="button"
           onClick={() => setFullscreenOpen(true)}
           title="Abrir vista ampliada interactiva para ajustar α y β con precisión"
-          className="w-full lgg-item-surface hover:border-cyan-500/60 rounded-lg border px-2 py-1 text-center text-[11px] font-mono font-bold leading-tight tabular-nums transition-colors cursor-pointer"
+          className="w-full lgg-item-surface hover:border-cyan-500/60 rounded-lg border px-1.5 py-1 text-center text-[10px] font-mono font-bold leading-tight tabular-nums transition-colors cursor-pointer"
         >
-          <div>
+          <div className="truncate">
             <span className="text-amber-400">
               α {alfaSt.status === 'NO_DATA' ? 'S/I' : alfaDeg !== null ? `${alfaDeg}°` : '—'}
             </span>
@@ -414,13 +409,13 @@ export default function EstOrientationDiagram({
             </span>
           </div>
           {(dipDeg !== null || azDeg !== null) ? (
-            <span className="block text-[10px] text-slate-300 mt-0.5">
+            <span className="block text-[10px] text-slate-300 truncate">
               {dipDeg !== null ? `${dipDeg}°` : '—'} / {azDeg !== null ? `${azDeg}°` : '—'}
             </span>
           ) : (
-            <span className="inline-flex items-center justify-center gap-1 text-[10px] text-slate-400 mt-0.5 font-sans font-semibold">
+            <span className="inline-flex items-center justify-center gap-1 text-[10px] text-slate-400 font-sans font-semibold">
               {isLocked ? <Lock size={9} /> : <MousePointerClick size={9} />}
-              <span>{isLocked ? 'Bloqueado (SE)' : 'Arrastra o amplía'}</span>
+              <span>{isLocked ? 'Bloq. SE' : 'Arrastrar'}</span>
             </span>
           )}
         </button>

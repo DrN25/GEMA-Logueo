@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import {
   AlertOctagon,
   AlertTriangle,
-  ArrowLeft,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -131,9 +130,6 @@ export default function EstInteractiveStation({
   onExportClick,
   onSwitchToTable,
   onOpenRunInLgg,
-  returnToLggContext = null,
-  onReturnToLgg,
-  onDismissReturnToLgg,
 }: EstInteractiveStationProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [tubeFullscreenOpen, setTubeFullscreenOpen] = useState(false);
@@ -143,8 +139,8 @@ export default function EstInteractiveStation({
   const [dataMenuOpen, setDataMenuOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<'form' | 'core' | 'attach'>('form');
   const [leftNarrowTab, setLeftNarrowTab] = useState<'core' | 'attach'>('core');
-  const [leftPaneWidth, setLeftPaneWidth] = useState(276);
-  const [leftContainerWidth, setLeftContainerWidth] = useState(276);
+  const [leftPaneWidth, setLeftPaneWidth] = useState(272);
+  const [leftContainerWidth, setLeftContainerWidth] = useState(272);
   const [showAlertsPopover, setShowAlertsPopover] = useState(false);
   const [alertSeverityFilter, setAlertSeverityFilter] = useState<QaqcSeverityFilter>('ALL');
   const [photosByKey, setPhotosByKey] = useState<Record<string, EstParentPhotoInfo>>({});
@@ -492,7 +488,7 @@ export default function EstInteractiveStation({
           <button
             type="button"
             onClick={handleAddAndFocus}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold shadow-md cursor-pointer"
+            className="lgg-btn-emerald border inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold shadow-md cursor-pointer"
           >
             <Plus size={15} />
             <span>Registrar primera estructura</span>
@@ -526,18 +522,18 @@ export default function EstInteractiveStation({
       : `${formatDepth2(activeDisc.profundidad)} m`;
 
   return (
-    <div className="lgg-station-canvas flex-1 flex flex-col min-h-0 gap-2.5 rounded-2xl border p-2 sm:p-2.5 overflow-hidden">
+    <div className="lgg-station-canvas est-theme flex-1 flex flex-col min-h-0 gap-2.5 rounded-2xl border p-2 sm:p-2.5 overflow-hidden">
       {/* Barra superior de navegación, estado y acciones de discontinuidad */}
       <header
         aria-label="Controles de estructura"
-        className="relative z-40 shrink-0 glass-panel chrome-dark rounded-2xl border border-navy-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-md"
+        className="relative z-40 shrink-0 glass-panel chrome-dark rounded-2xl border border-navy-800 border-t-2 border-t-[#02a49d] px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-md"
       >
         {/* Bloque 1: Lista + Navegador protagonista + Retorno LGG + QA/QC */}
         <div className="flex flex-wrap items-center gap-2.5" role="group" aria-label="Navegación de estructuras">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            className="lgg-btn-cyan inline-flex items-center gap-2 h-9 px-2.5 rounded-lg border text-xs font-black transition-colors cursor-pointer shrink-0"
+            className="lgg-btn-petrol inline-flex items-center gap-2 h-9 px-2.5 rounded-lg border text-xs font-black transition-colors cursor-pointer shrink-0"
             title="Abrir lista completa de estructuras"
           >
             <List size={15} className="shrink-0" />
@@ -573,10 +569,10 @@ export default function EstInteractiveStation({
               <ChevronLeft size={15} />
             </button>
 
-            <div className="w-[100px] sm:w-[296px] h-full px-3 inline-flex items-center justify-center sm:justify-between gap-2 tabular-nums whitespace-nowrap overflow-hidden shrink-0">
+            <div className="w-[100px] sm:w-[328px] h-full px-3 inline-flex items-center justify-center sm:justify-between gap-2 tabular-nums whitespace-nowrap overflow-hidden shrink-0">
               <div className="inline-flex items-baseline gap-1 shrink-0">
                 <span className="hidden sm:inline text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                  Est.
+                  ESTRUCTURA
                 </span>
                 <span className="text-sm font-black text-slate-100 tracking-tight">
                   #{activeIndex + 1}
@@ -612,30 +608,6 @@ export default function EstInteractiveStation({
               <ChevronsRight size={15} />
             </button>
           </div>
-
-          {returnToLggContext && onReturnToLgg && (
-            <div className="inline-flex items-center h-9 rounded-lg border border-cyan-500/40 bg-cyan-500/10 overflow-hidden">
-              <button
-                type="button"
-                onClick={onReturnToLgg}
-                className="inline-flex items-center gap-1.5 h-full px-2.5 text-xs font-bold text-cyan-400 hover:bg-cyan-500/20 transition-colors cursor-pointer"
-                title={`Volver a ${returnToLggContext.corridaLabel} en LGG`}
-              >
-                <ArrowLeft size={13} />
-                <span className="hidden md:inline">Volver a {returnToLggContext.corridaLabel}</span>
-              </button>
-              {onDismissReturnToLgg && (
-                <button
-                  type="button"
-                  onClick={onDismissReturnToLgg}
-                  aria-label="Ocultar botón de retorno a LGG"
-                  className="px-1.5 h-full border-l border-cyan-500/30 text-slate-400 hover:text-slate-200 cursor-pointer"
-                >
-                  <X size={13} />
-                </button>
-              )}
-            </div>
-          )}
 
           {hasObservations && (
             <div ref={alertsMenuRef} className="relative shrink-0">
@@ -697,7 +669,7 @@ export default function EstInteractiveStation({
               </div>
 
               {showAlertsPopover && (
-                <div className="lgg-popover-in lgg-dropdown-surface absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-80 max-w-[92vw] z-50 rounded-xl border p-3 space-y-2.5">
+                <div className="lgg-popover-in lgg-dropdown-surface fixed left-3 right-3 top-28 sm:top-full sm:left-auto sm:right-0 sm:absolute sm:mt-1.5 sm:w-80 sm:max-w-[92vw] z-50 rounded-xl border p-3 space-y-2.5">
                   <div className="flex items-center justify-between gap-2 border-b border-navy-800 pb-2">
                     <p className="text-xs font-black text-slate-200">
                       Observaciones en {estLabel}
@@ -861,7 +833,7 @@ export default function EstInteractiveStation({
             {addMenuOpen && (
               <div
                 role="menu"
-                className="lgg-popover-in lgg-dropdown-surface absolute right-0 top-full mt-1.5 w-60 z-50 rounded-xl border p-1.5 space-y-1"
+                className="lgg-popover-in lgg-dropdown-surface absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 w-60 max-w-[calc(100vw-1.5rem)] z-50 rounded-xl border p-1.5 space-y-1"
               >
                 <span className="px-2.5 pt-1 pb-0.5 block text-xs font-extrabold uppercase tracking-wider text-slate-400">
                   Opciones de creación
@@ -913,7 +885,7 @@ export default function EstInteractiveStation({
             {dataMenuOpen && (
               <div
                 role="menu"
-                className="lgg-popover-in lgg-dropdown-surface absolute right-0 top-full mt-1.5 w-56 z-50 rounded-xl border p-1.5 space-y-1"
+                className="lgg-popover-in lgg-dropdown-surface fixed left-3 right-3 top-32 sm:top-full sm:left-auto sm:right-0 sm:absolute sm:mt-1.5 sm:w-56 z-50 rounded-xl border p-1.5 space-y-1"
               >
                 <span className="px-2.5 pt-1 pb-0.5 block text-xs font-extrabold uppercase tracking-wider text-slate-400">
                   Excel LG EST
@@ -971,7 +943,7 @@ export default function EstInteractiveStation({
           type="button"
           onClick={() => setMobilePane('form')}
           className={`flex-1 py-1.5 px-2 rounded-lg border text-xs font-bold cursor-pointer ${
-            mobilePane === 'form' ? 'bg-[#0284c7] text-white border-[#38bdf8]' : 'lgg-toggle-idle'
+            mobilePane === 'form' ? 'lgg-btn-petrol' : 'lgg-toggle-idle'
           }`}
         >
           Registro (1–5)
@@ -980,7 +952,7 @@ export default function EstInteractiveStation({
           type="button"
           onClick={() => setMobilePane('core')}
           className={`flex-1 py-1.5 px-2 rounded-lg border text-xs font-bold cursor-pointer ${
-            mobilePane === 'core' ? 'bg-[#0284c7] text-white border-[#38bdf8]' : 'lgg-toggle-idle'
+            mobilePane === 'core' ? 'lgg-btn-petrol' : 'lgg-toggle-idle'
           }`}
         >
           Sondaje ({discontinuidades.length})
@@ -990,7 +962,7 @@ export default function EstInteractiveStation({
           onClick={() => setMobilePane('attach')}
           className={`flex-1 min-w-0 py-1.5 px-2 rounded-lg border text-xs font-bold whitespace-nowrap truncate cursor-pointer ${
             mobilePane === 'attach'
-              ? 'bg-[#0284c7] text-white border-[#38bdf8]'
+              ? 'lgg-btn-petrol'
               : 'lgg-toggle-idle'
           }`}
         >
@@ -1006,7 +978,7 @@ export default function EstInteractiveStation({
           style={{ '--lgg-left-pane': `${leftPaneWidth}px` } as CSSProperties}
           className={`${
             mobilePane === 'form' ? 'hidden lg:flex' : 'flex w-full'
-          } lgg-station-pane lg:w-[276px] xl:w-[var(--lgg-left-pane)] glass-panel rounded-2xl border border-navy-800 bg-navy-950/25 p-2.5 flex-col gap-2.5 shrink-0 min-h-0 overflow-hidden`}
+          } lgg-station-pane lg:w-[272px] xl:w-[var(--lgg-left-pane)] glass-panel rounded-2xl border border-navy-800 bg-navy-950/25 p-2.5 flex-col gap-2.5 flex-1 lg:flex-none lg:shrink-0 min-h-0 overflow-hidden`}
         >
           {leftContainerWidth < 396 && (
             <div className="hidden lg:grid lg:grid-cols-[auto_minmax(0,1fr)] gap-1.5 shrink-0">
@@ -1014,7 +986,7 @@ export default function EstInteractiveStation({
                 type="button"
                 onClick={() => setLeftNarrowTab('core')}
                 className={`py-1.5 px-2.5 rounded-lg border text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                  leftNarrowTab === 'core' ? 'lgg-btn-cyan' : 'lgg-toggle-idle'
+                  leftNarrowTab === 'core' ? 'lgg-btn-petrol' : 'lgg-toggle-idle'
                 }`}
               >
                 Sondaje
@@ -1024,7 +996,7 @@ export default function EstInteractiveStation({
                 onClick={() => setLeftNarrowTab('attach')}
                 title="Corrida LGG asociada y fotografía de caja"
                 className={`py-1.5 px-2 rounded-lg border text-xs font-bold whitespace-nowrap truncate cursor-pointer transition-colors ${
-                  leftNarrowTab === 'attach' ? 'lgg-btn-cyan' : 'lgg-toggle-idle'
+                  leftNarrowTab === 'attach' ? 'lgg-btn-petrol' : 'lgg-toggle-idle'
                 }`}
               >
                 Corrida + Foto
@@ -1095,19 +1067,32 @@ export default function EstInteractiveStation({
           </div>
         </aside>
 
-        {/* Divisor arrastrable */}
+        {/* Separador accesible idéntico al de LGG */}
         <div
           role="separator"
           aria-orientation="vertical"
-          aria-label="Redimensionar panel izquierdo"
+          aria-label="Redimensionar contenedor del sondaje"
+          aria-valuenow={leftPaneWidth}
+          aria-valuemin={252}
+          aria-valuemax={560}
+          tabIndex={0}
           onMouseDown={(e) => {
             e.preventDefault();
             isResizingRef.current = true;
           }}
-          className="hidden xl:flex items-center justify-center w-2.5 shrink-0 cursor-col-resize group select-none"
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowLeft') {
+              e.preventDefault();
+              setLeftPaneWidth((w) => Math.max(252, w - 16));
+            } else if (e.key === 'ArrowRight') {
+              e.preventDefault();
+              setLeftPaneWidth((w) => Math.min(560, w + 16));
+            }
+          }}
+          className="hidden xl:flex w-3 shrink-0 items-center justify-center cursor-col-resize group focus:outline-none select-none"
           title="Arrastra para ampliar o compactar el panel del sondaje"
         >
-          <span className="w-1 h-12 rounded-full bg-navy-700/70 group-hover:bg-cyan-500 transition-colors" />
+          <div className="w-1 h-16 rounded-full bg-navy-800 group-hover:bg-cyan-500 group-focus-visible:bg-cyan-400 transition-colors" />
         </div>
 
         {/* Panel Derecho: 1 columna limpia de tarjetas (1 -> 5) */}

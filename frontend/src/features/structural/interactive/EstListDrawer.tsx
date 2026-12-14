@@ -167,7 +167,7 @@ export default function EstListDrawer({
               </div>
               <div className="flex items-center gap-1.5 text-xs">
                 <span
-                  className="inline-block w-2.5 h-2.5 rounded-xs border border-slate-500 shrink-0"
+                  className="inline-block w-2.5 h-2.5 rounded-xs border border-navy-700 shrink-0"
                   style={{ backgroundColor: litoStyle?.bg || '#64748b' }}
                 />
                 <span className="font-bold text-slate-200 truncate">{litoCode || 'Sin lito'}</span>

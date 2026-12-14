@@ -458,6 +458,120 @@
   border-color: #6d28d9;
 }
 
+.lgg-btn-indigo {
+  background-color: rgba(99, 102, 241, 0.14);
+  border-color: rgba(129, 140, 248, 0.48);
+  color: #a5b4fc;
+  box-shadow: 0 0 12px rgba(99, 102, 241, 0.14);
+}
+.lgg-btn-indigo:hover {
+  background-color: rgba(99, 102, 241, 0.24);
+  border-color: #818cf8;
+}
+.lgg-btn-indigo .lgg-btn-tag {
+  background-color: rgba(99, 102, 241, 0.24);
+  border-color: rgba(129, 140, 248, 0.42);
+  color: #c7d2fe;
+}
+.light .lgg-btn-indigo {
+  background-color: #c7d2fe;
+  border-color: #4f46e5;
+  color: #1e1b4b;
+  box-shadow: none;
+}
+.light .lgg-btn-indigo:hover {
+  background-color: #a5b4fc;
+  border-color: #4338ca;
+}
+.light .lgg-btn-indigo .lgg-btn-tag {
+  background-color: #a5b4fc;
+  border-color: #4338ca;
+  color: #1e1b4b;
+}
+
+.lgg-btn-petrol {
+  background-color: rgba(11, 104, 128, 0.22);
+  border-color: rgba(34, 184, 207, 0.48);
+  color: #67e8f9;
+  box-shadow: 0 0 12px rgba(11, 104, 128, 0.16);
+}
+.lgg-btn-petrol:hover {
+  background-color: rgba(11, 104, 128, 0.34);
+  border-color: #22d3ee;
+}
+.lgg-btn-petrol .lgg-btn-tag {
+  background-color: rgba(11, 104, 128, 0.34);
+  border-color: rgba(34, 184, 207, 0.44);
+  color: #a5f3fc;
+}
+.light .lgg-btn-petrol {
+  background-color: #cbe8ef;
+  border-color: #0b6880;
+  color: #074152;
+  box-shadow: none;
+}
+.light .lgg-btn-petrol:hover {
+  background-color: #a9dce8;
+  border-color: #085164;
+}
+.light .lgg-btn-petrol .lgg-btn-tag {
+  background-color: #a9dce8;
+  border-color: #0b6880;
+  color: #074152;
+}
+
+/* Identidad visual sutil y descansada para LG Estructural (.est-theme):
+   sub-tarjetas y controles permanecen neutros; lienzo, navegador y botones adoptan matiz petróleo/#02A49D sutil */
+.lgg-station-canvas.est-theme {
+  background-color: #040c0f;
+  border-color: #15353d;
+}
+.light .lgg-station-canvas.est-theme {
+  background-color: #e0eded;
+  border-color: #aec7c9;
+}
+
+.est-theme .lgg-run-hero {
+  background-color: #0a1a20;
+  border-color: #244a54;
+}
+.light .est-theme .lgg-run-hero {
+  background-color: #dde8ec;
+  border-color: #88aeb8;
+}
+
+.est-theme .lgg-run-depth-tag {
+  background-color: #112830;
+  border-color: #2d5a66;
+  color: #e2f3f5;
+}
+.light .est-theme .lgg-run-depth-tag {
+  background-color: #ffffff;
+  border-color: #88aeb8;
+  color: #0b414a;
+}
+
+.est-theme .lgg-btn-emerald {
+  background-color: rgba(2, 164, 157, 0.14);
+  border-color: rgba(2, 164, 157, 0.48);
+  color: #2dd4bf;
+  box-shadow: 0 0 12px rgba(2, 164, 157, 0.12);
+}
+.est-theme .lgg-btn-emerald:hover {
+  background-color: rgba(2, 164, 157, 0.24);
+  border-color: #2dd4bf;
+}
+.light .est-theme .lgg-btn-emerald {
+  background-color: #b7eae7;
+  border-color: #02a49d;
+  color: #044542;
+  box-shadow: none;
+}
+.light .est-theme .lgg-btn-emerald:hover {
+  background-color: #93deda;
+  border-color: #017d78;
+}
+
 .lgg-qa-group-rose {
   border-color: rgba(244, 63, 94, 0.50);
   background-color: rgba(244, 63, 94, 0.08);

@@ -727,7 +727,7 @@ export default function LggInteractiveStation({
               </div>
 
               {showAlertsPopover && (
-                <div className="lgg-popover-in lgg-dropdown-surface absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-80 max-w-[92vw] z-50 rounded-xl border p-3 space-y-2.5">
+                <div className="lgg-popover-in lgg-dropdown-surface fixed left-3 right-3 top-28 sm:top-full sm:left-auto sm:right-0 sm:absolute sm:mt-1.5 sm:w-80 sm:max-w-[92vw] z-50 rounded-xl border p-3 space-y-2.5">
                   <div className="flex items-center justify-between gap-2 border-b border-navy-800 pb-2">
                     <p className="text-xs font-black text-slate-200">
                       Observaciones en {runLabel}
@@ -894,7 +894,7 @@ export default function LggInteractiveStation({
             {addMenuOpen && (
               <div
                 role="menu"
-                className="lgg-popover-in lgg-dropdown-surface absolute right-0 top-full mt-1.5 w-60 z-50 rounded-xl border p-1.5 space-y-1"
+                className="lgg-popover-in lgg-dropdown-surface absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 w-60 max-w-[calc(100vw-1.5rem)] z-50 rounded-xl border p-1.5 space-y-1"
               >
                 <span className="px-2.5 pt-1 pb-0.5 block text-xs font-extrabold uppercase tracking-wider text-slate-400">
                   Opciones de creación
@@ -948,7 +948,7 @@ export default function LggInteractiveStation({
             {dataMenuOpen && (
               <div
                 role="menu"
-                className="lgg-popover-in lgg-dropdown-surface absolute right-0 top-full mt-1.5 w-56 z-50 rounded-xl border p-1.5 space-y-1"
+                className="lgg-popover-in lgg-dropdown-surface fixed left-3 right-3 top-32 sm:top-full sm:left-auto sm:right-0 sm:absolute sm:mt-1.5 sm:w-56 z-50 rounded-xl border p-1.5 space-y-1"
               >
                 <span className="px-2.5 pt-1 pb-0.5 block text-xs font-extrabold uppercase tracking-wider text-slate-400">
                   Excel de corridas
@@ -1044,7 +1044,7 @@ export default function LggInteractiveStation({
           style={{ '--lgg-left-pane': `${leftPaneWidth}px` } as CSSProperties}
           className={`${
             mobilePane === 'form' ? 'hidden lg:flex' : 'flex w-full'
-          } lgg-station-pane lg:w-[272px] xl:w-[var(--lgg-left-pane)] glass-panel rounded-2xl border border-navy-800 bg-navy-950/25 p-2.5 flex-col gap-2.5 shrink-0 min-h-0 overflow-hidden`}
+          } lgg-station-pane lg:w-[272px] xl:w-[var(--lgg-left-pane)] glass-panel rounded-2xl border border-navy-800 bg-navy-950/25 p-2.5 flex-col gap-2.5 flex-1 lg:flex-none lg:shrink-0 min-h-0 overflow-hidden`}
         >
           {/* En desktop angosto (< 356 px) conmuta entre Sondaje a altura total y Estructuras + Foto en 1 sola fila */}
           {leftContainerWidth < 356 && (

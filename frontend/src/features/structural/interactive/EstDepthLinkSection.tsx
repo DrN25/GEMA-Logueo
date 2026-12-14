@@ -194,7 +194,7 @@ export default function EstDepthLinkSection({
 
   return (
     <SectionCard
-      accent="cyan"
+      accent="teal"
       icon={<Compass size={18} />}
       title="1. Profundidad y Tramo LGG"
       subtitle="Cota puntual de la discontinuidad y herencia automática desde LGG"

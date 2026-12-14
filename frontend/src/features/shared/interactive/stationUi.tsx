@@ -1,13 +1,14 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { CircleDashed } from 'lucide-react';
 
-export type StationAccent = 'cyan' | 'amber' | 'indigo' | 'emerald' | 'slate';
+export type StationAccent = 'cyan' | 'amber' | 'indigo' | 'emerald' | 'teal' | 'slate';
 
 const ACCENT_HEX: Record<StationAccent, string> = {
   cyan: '#06b6d4',
   amber: '#f59e0b',
   indigo: '#6366f1',
   emerald: '#10b981',
+  teal: '#02a49d',
   slate: '#0ea5e9',
 };
 
@@ -44,6 +45,12 @@ const ACCENT: Record<
     badge: 'border-emerald-500/45 bg-emerald-500/15 text-emerald-400',
     borderLeft: 'border-l-emerald-500',
     computedCls: 'lgg-computed-emerald',
+  },
+  teal: {
+    icon: 'bg-teal-500/15 text-teal-400 border-teal-500/35',
+    badge: 'border-teal-500/45 bg-teal-500/15 text-teal-400',
+    borderLeft: 'border-l-teal-500',
+    computedCls: 'lgg-computed-cyan',
   },
   slate: {
     icon: 'bg-sky-500/15 text-sky-400 border-sky-500/35',

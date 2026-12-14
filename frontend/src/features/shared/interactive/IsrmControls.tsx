@@ -36,8 +36,8 @@ const STRENGTH_ACTIVE_CLASS: Record<string, string> = {
   R0: 'bg-red-600 text-white border-red-500 shadow-sm',
   R1: 'bg-red-600 text-white border-red-500 shadow-sm',
   R2: 'bg-orange-600 text-white border-orange-500 shadow-sm',
-  R3: 'bg-amber-600 text-white border-amber-500 shadow-sm',
-  R4: 'bg-lime-600 text-white border-lime-500 shadow-sm',
+  R3: 'bg-amber-700 text-white border-amber-600 shadow-sm',
+  R4: 'bg-lime-700 text-white border-lime-600 shadow-sm',
   R5: 'bg-emerald-600 text-white border-emerald-500 shadow-sm',
   R6: 'bg-emerald-700 text-white border-emerald-600 shadow-sm',
 };
@@ -55,7 +55,7 @@ const STRENGTH_IDLE_INDICATOR: Record<string, string> = {
 const WEATHERING_ACTIVE: Record<string, string> = {
   UWF: 'bg-emerald-600 text-white border-emerald-500',
   SWD: 'bg-emerald-600 text-white border-emerald-500',
-  MWM: 'bg-amber-600 text-white border-amber-500',
+  MWM: 'bg-amber-700 text-white border-amber-600',
   HWA: 'bg-orange-600 text-white border-orange-500',
   CWC: 'bg-red-600 text-white border-red-500',
   RS: 'bg-red-600 text-white border-red-500',
@@ -164,7 +164,7 @@ export function StrengthIsrmSelector({
           tabIndex={-1}
           className={`flex flex-wrap items-center gap-2 focus:outline-none ${disabled ? 'opacity-55' : ''}`}
         >
-          <div className="grid grid-cols-7 gap-1 flex-1 min-w-[230px]">
+          <div className="grid grid-cols-4 sm:grid-cols-7 gap-1 w-full sm:w-auto sm:flex-1 min-w-0">
             {STRENGTH_CODES.map((code) => {
               const active = resCode === code;
               const activeClass =
@@ -272,7 +272,7 @@ export function WeatheringIsrmSelector({
         tabIndex={-1}
         className={`flex flex-wrap items-center gap-1.5 focus:outline-none ${disabled ? 'opacity-55' : ''}`}
       >
-        <div className="grid grid-cols-6 gap-1 flex-1 min-w-[220px]">
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 w-full sm:w-auto sm:flex-1 min-w-0">
           {WEATHERING_CODES.map((code) => {
             const active = intVal === code;
             return (
@@ -359,7 +359,7 @@ export function WaterIsrmSelector({
         tabIndex={-1}
         className={`flex flex-wrap items-center gap-1.5 focus:outline-none ${disabled ? 'opacity-55' : ''}`}
       >
-        <div className="grid grid-cols-5 gap-1 flex-1 min-w-[200px]">
+        <div className="grid grid-cols-3 sm:grid-cols-5 gap-1 w-full sm:w-auto sm:flex-1 min-w-0">
           {WATER_CODES.map((code) => {
             const active = aguaVal === code;
             return (
@@ -464,11 +464,11 @@ export function RugosityJrcSelector({
         />
 
         <div id={rugId} tabIndex={-1} className="flex flex-wrap items-center gap-1.5 focus:outline-none">
-          <div className="grid grid-cols-3 gap-1.5 flex-1 min-w-[215px]">
+          <div className="grid grid-cols-3 gap-1.5 w-full sm:w-auto sm:flex-1 min-w-0">
             {RUGOSITY_GROUPS.map((grp) => (
               <div
                 key={grp.label}
-                className="lgg-item-surface rounded-lg border p-1 flex flex-col gap-1"
+                className="lgg-item-surface rounded-lg border p-1 flex flex-col gap-1 min-w-0"
               >
                 <span className="text-xs font-bold text-slate-400 text-center truncate">
                   {grp.label}

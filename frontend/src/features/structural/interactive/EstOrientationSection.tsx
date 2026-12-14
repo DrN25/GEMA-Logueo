@@ -90,11 +90,11 @@ export default function EstOrientationSection({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 items-stretch">
         {/* Sub-columna Izquierda (6 cols): Alfa, Beta, Dip, Azimuth + Diagrama interactivo α/β */}
         <div className="xl:col-span-6 flex flex-col min-w-0">
-          <div className="lgg-subblock-surface flex-1 rounded-xl border p-2.5 flex flex-col justify-between gap-2.5">
+          <div className="lgg-subblock-surface flex-1 rounded-xl border p-2.5 flex flex-col justify-start gap-2">
             <SubBlockHeader title="Ángulos Medidos y Orientados" />
 
-            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_168px] gap-2.5 items-stretch">
-              <div className="grid grid-cols-2 gap-2.5 items-start">
+            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_152px] gap-2.5 items-stretch">
+              <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5 items-start">
                 <PolicyNumericField
                   id="est-station-field-alfa"
                   policyModule="est"
@@ -209,7 +209,7 @@ export default function EstOrientationSection({
               tabIndex={-1}
               className="flex flex-wrap items-center gap-2 focus:outline-none"
             >
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 flex-1 min-w-[220px]">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 w-full sm:w-auto sm:flex-1 min-w-0">
                 {FORMA_NUMERIC_CODES.map((code) => {
                   const active = formaVal === code;
                   const meta = FORMA_SHORT_LABELS[code];
@@ -224,7 +224,7 @@ export default function EstOrientationSection({
                       title={`${meta.code} - ${meta.name}`}
                       className={`h-[36px] px-2.5 rounded-lg border text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center justify-between gap-1.5 ${
                         active
-                          ? 'bg-amber-600 text-white border-amber-500 shadow-sm'
+                          ? 'bg-amber-700 text-white border-amber-600 shadow-sm'
                           : isSuggested
                             ? 'lgg-toggle-idle border-emerald-500/60 hover:border-emerald-400'
                             : 'lgg-toggle-idle hover:border-amber-500/50'

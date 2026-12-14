@@ -1312,12 +1312,16 @@ export default function BoreholeCoreColumn({
   const axisStroke = darkMode ? '#64748b' : '#475569';
   const tickText = darkMode ? '#cbd5e1' : '#334155';
   const coreBorder = darkMode ? '#64748b' : '#475569';
-  const ringColor = '#06b6d4';
+  const ringColor = isStructureFocus ? '#02a49d' : '#06b6d4';
 
   const crumbBase =
     'flex-1 inline-flex items-center justify-center gap-1 h-7 px-1.5 rounded-md text-xs font-bold border transition-colors cursor-pointer';
-  const crumbIdle = 'lgg-toggle-idle hover:border-cyan-500/50 hover:text-cyan-400';
-  const crumbActive = 'border-cyan-500/60 bg-cyan-500/15 text-cyan-400';
+  const crumbIdle = isStructureFocus
+    ? 'lgg-toggle-idle hover:border-teal-500/50 hover:text-teal-400'
+    : 'lgg-toggle-idle hover:border-cyan-500/50 hover:text-cyan-400';
+  const crumbActive = isStructureFocus
+    ? 'lgg-btn-petrol'
+    : 'border-cyan-500/60 bg-cyan-500/15 text-cyan-400';
 
   const trimmedName = (sondajeName || '').trim();
   let lastDividerY = -Infinity;

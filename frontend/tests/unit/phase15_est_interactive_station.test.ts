@@ -265,7 +265,18 @@ describe('Phase 15 - LG EST interactive station helpers & wiring', () => {
     expect(runPhotoSrc).not.toContain('bg-[#0f172a]/85');
 
     expect(stationSrc).toContain('leftContainerWidth >= 396');
+    expect(stationSrc).toContain('lg:w-[272px]');
+    expect(stationSrc).toContain('bg-navy-800 group-hover:bg-cyan-500');
+    expect(stationSrc).not.toContain('Volver a {returnToLggContext.corridaLabel}');
     expect(stationSrc).toContain('layout="fullscreen-grid"');
+    expect(stationSrc).toContain('est-theme');
+    expect(stationSrc).toContain('lgg-btn-petrol');
+    expect(stationSrc).toContain('ESTRUCTURA');
+
+    const cssSrc = readSrc('features/shared/interactive/interactive.css');
+    expect(cssSrc).toContain('.est-theme');
+    expect(cssSrc).toContain('.lgg-btn-petrol');
+    expect(cssSrc).toContain('#02a49d');
 
     const listCardSrc = readSrc('features/shared/interactive/CorridaStructuresListCard.tsx');
     expect(listCardSrc).toContain('parseScalarState');
@@ -344,5 +355,37 @@ describe('Phase 15 - LG EST interactive station helpers & wiring', () => {
     const cascaded = applyEstLithoCascadeOnRow(customDisc, 'lito1', 'OVD', 'Ferrobamba');
     expect(cascaded.lito1).toBe('OVD');
     expect(cascaded.litologia).toBe('OVD');
+  });
+
+  it('enforces responsive mobile grids, viewport-safe popovers, and high-contrast ISRM states', () => {
+    const isrmSrc = readSrc('features/shared/interactive/IsrmControls.tsx');
+    expect(isrmSrc).toContain('grid-cols-4 sm:grid-cols-7');
+    expect(isrmSrc).toContain('grid-cols-3 sm:grid-cols-6');
+    expect(isrmSrc).toContain('grid-cols-3 sm:grid-cols-5');
+    expect(isrmSrc).not.toContain('min-w-[230px]');
+    expect(isrmSrc).not.toContain('min-w-[220px]');
+    expect(isrmSrc).not.toContain('min-w-[200px]');
+    expect(isrmSrc).not.toContain('min-w-[215px]');
+    expect(isrmSrc).toContain('bg-lime-700 text-white');
+    expect(isrmSrc).toContain('bg-amber-700 text-white');
+
+    const orientationSrc = readSrc('features/structural/interactive/EstOrientationSection.tsx');
+    expect(orientationSrc).toContain('grid-cols-1 min-[360px]:grid-cols-2');
+    expect(orientationSrc).not.toContain('min-w-[220px]');
+    expect(orientationSrc).toContain('bg-amber-700 text-white');
+
+    for (const stationFile of [
+      'features/structural/interactive/EstInteractiveStation.tsx',
+      'features/lgg/interactive/LggInteractiveStation.tsx',
+    ]) {
+      const src = readSrc(stationFile);
+      expect(src).toContain('fixed left-3 right-3 top-28 sm:top-full sm:left-auto sm:right-0 sm:absolute');
+      expect(src).toContain('fixed left-3 right-3 top-32 sm:top-full sm:left-auto sm:right-0 sm:absolute');
+      expect(src).toContain('max-w-[calc(100vw-1.5rem)]');
+      expect(src).toContain('flex-1 lg:flex-none lg:shrink-0');
+    }
+
+    const estSrc = readSrc('features/structural/interactive/EstInteractiveStation.tsx');
+    expect(estSrc).toContain('lgg-btn-emerald border inline-flex');
   });
 });

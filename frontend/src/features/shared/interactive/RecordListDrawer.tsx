@@ -81,7 +81,7 @@ export default function RecordListDrawer({
             onClick={onClose}
             tabIndex={isOpen ? 0 : -1}
             aria-label={closeAriaLabel}
-            className="p-1.5 rounded-lg border border-navy-700 text-slate-300 hover:bg-navy-800 cursor-pointer"
+            className="p-1.5 rounded-lg border border-navy-700 text-slate-300 hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50 cursor-pointer"
           >
             <X size={16} />
           </button>
