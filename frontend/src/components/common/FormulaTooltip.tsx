@@ -62,6 +62,17 @@ export const FORMULA_DEFS: Record<string, FormulaDef> = {
     }
   },
 
+  lgg_unclassified: {
+    title: "Sin clasificar (Balance Físico)",
+    equation: "Sin clasif. = Rec(m) − [RQD(m) + LRF(m) + Frag<10(m)]",
+    description: "Metraje de longitud recuperada aún pendiente de asignar entre RQD, LRF y Fragmentos < 10 cm (0.00 m indica balance exacto; < 0 indica exceso).",
+    inputs: ["Long. Recuperada (m)", "∑ Frag's ≥ 10 cm (m)", "Long. Roca Fracturada (m)", "∑ Frag's < 10 cm (m)"],
+    calcExplanation: (p) => {
+      if (!p) return "";
+      return `${p.rec ?? '—'} − (${p.rqd ?? '—'} + ${p.lrf ?? '—'} + ${p.small ?? '—'}) = ${p.val ?? '—'} m`;
+    }
+  },
+
   lgg_sum_control_check: {
     title: "QA/QC — Balance Físico LR/(RQD+LRF)",
     equation: "Validez = (∑ ≤ Perf.) ∧ (RQD ≤ LR)",

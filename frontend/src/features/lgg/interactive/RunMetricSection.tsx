@@ -121,7 +121,7 @@ export default function RunMetricSection({
     balance.smallFrag !== null;
 
   const remainingM =
-    balance.rec !== null
+    classifiedKnown && balance.rec !== null
       ? roundHalfUp(balance.rec - (rqdVal + lrfVal + fragVal), 2)
       : null;
 
@@ -638,15 +638,16 @@ export default function RunMetricSection({
                   onCommit={(v) => onChangeField('small_frag_m', v)}
                 />
                 <FormulaTooltipTrigger
-                  formulaId="lgg_sum_control"
+                  formulaId="lgg_unclassified"
                   params={{
+                    rec: recVal.toFixed(2),
                     rqd: rqdVal.toFixed(2),
                     lrf: lrfVal.toFixed(2),
                     small: fragVal.toFixed(2),
-                    val: (balance.sumClassified ?? rqdVal + lrfVal + fragVal).toFixed(2),
+                    val: remainingM !== null ? remainingM.toFixed(2) : '—',
                   }}
                   position="bottom"
-                  enabled={balance.rec !== null}
+                  enabled={remainingM !== null}
                 >
                   <ComputedField
                     compact

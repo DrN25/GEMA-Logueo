@@ -589,7 +589,6 @@ export default function LggInteractiveStation({
                   const activeSegments = ordered.filter((s) => s.count > 0);
                   return activeSegments.map((seg, idx) => {
                     const Icon = seg.icon;
-                    const isPredominant = seg.key === predominantSeverity;
                     const isFilterSelected = showAlertsPopover && activeAlertFilter === seg.key;
                     return (
                       <button
@@ -598,6 +597,7 @@ export default function LggInteractiveStation({
                         onClick={() => handleSegmentSeverityClick(seg.key)}
                         aria-expanded={showAlertsPopover}
                         aria-pressed={isFilterSelected}
+                        aria-label={`${seg.count} ${seg.predLabel}`}
                         title={seg.title}
                         className={`${seg.cls} inline-flex items-center gap-1 h-full px-2.5 text-xs font-black transition-colors cursor-pointer ${
                           idx > 0 ? 'border-l' : ''
@@ -605,7 +605,6 @@ export default function LggInteractiveStation({
                       >
                         <Icon size={13} className="shrink-0" />
                         <span className="tabular-nums">{seg.count}</span>
-                        {isPredominant && <span className="hidden sm:inline">{seg.predLabel}</span>}
                       </button>
                     );
                   });
