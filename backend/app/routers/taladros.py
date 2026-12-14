@@ -23,7 +23,7 @@ from app.core.projects import (
 from app.validation.adapters.payload_adapter import snapshot_from_payload
 from app.validation.contracts import Operation
 from app.validation.service import ValidationService, get_validation_service
-from app.routers.lgg_photos import promote_draft_photos
+from app.routers.lgg_photos import delete_sondaje_photos, promote_draft_photos, rename_sondaje_photos
 
 router = APIRouter(
     prefix="/api/taladros",
@@ -832,12 +832,21 @@ def save_taladro(
             engine.migrate_ensayos_plt(sondaje_id, campana_id, plt_list)
 
             db.commit()
+            if taladro.original_name and taladro.original_name.strip().upper() != taladro.name.strip().upper():
+                try:
+                    rename_sondaje_photos(taladro.original_name, taladro.name, draft_photo_map)
+                except Exception as rename_exc:
+                    print(f"Advertencia renombrando fotos de caja {taladro.original_name} -> {taladro.name}: {rename_exc}")
             if draft_photo_map:
                 try:
                     promote_draft_photos(taladro.name, draft_photo_map)
                 except Exception as photo_exc:
                     print(f"Advertencia promoviendo fotos de caja para {taladro.name}: {photo_exc}")
-            return {"status": "success", "message": f"Taladro {taladro.name} migrado y guardado con éxito en GEMA ({canonical_proj})"}
+            return {
+                "status": "success",
+                "message": f"Taladro {taladro.name} migrado y guardado con éxito en GEMA ({canonical_proj})",
+                "photo_key_map": {k: f"id_{v}" for k, v in (draft_photo_map or {}).items()},
+            }
 
         except IntegrityError as ie:
             db.rollback()
@@ -873,6 +882,10 @@ def delete_taladro(
     try:
         db.delete(s)
         db.commit()
+        try:
+            delete_sondaje_photos(name)
+        except Exception as photo_exc:
+            print(f"Advertencia eliminando fotos de caja para {name}: {photo_exc}")
         return {"status": "success", "message": f"Taladro {name} y todas sus dependencias eliminadas correctamente de GEMA"}
     except Exception as e:
         db.rollback()

@@ -2,14 +2,21 @@ import React, { useRef, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Camera, Maximize2, Trash2, RefreshCw, X, AlertCircle } from 'lucide-react';
 import type { RunPhotoInfo } from './interactiveHelpers';
+import {
+  markPhotoDeletedDraft,
+  updatePhotoCaptionDraft,
+  upsertPhotoDraft,
+} from '../../../utils/photoDraftStore';
 
 interface RunPhotoCardProps {
   sondajeName: string;
   runKey: string;
   runLabel: string;
   photoInfo?: RunPhotoInfo;
+  serverHasPhoto?: boolean;
   apiBase: string;
   onPhotoUpdated: (runKey: string, info: RunPhotoInfo | null) => void;
+  onDraftActivity?: () => void;
 }
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
@@ -19,8 +26,10 @@ export default function RunPhotoCard({
   runKey,
   runLabel,
   photoInfo,
+  serverHasPhoto = false,
   apiBase,
   onPhotoUpdated,
+  onDraftActivity,
 }: RunPhotoCardProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [captionDraft, setCaptionDraft] = useState(photoInfo?.caption || '');
@@ -44,7 +53,9 @@ export default function RunPhotoCard({
 
   const cleanBase = apiBase ? apiBase.replace(/\/+$/, '') : '';
   const resolveImgUrl = (rawUrl: string) =>
-    rawUrl.startsWith('http') ? rawUrl : `${cleanBase}${rawUrl}`;
+    rawUrl.startsWith('http') || rawUrl.startsWith('blob:') || rawUrl.startsWith('data:')
+      ? rawUrl
+      : `${cleanBase}${rawUrl}`;
 
   const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -59,26 +70,20 @@ export default function RunPhotoCard({
     setUploading(true);
     setErrorMsg(null);
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      if (captionDraft.trim()) {
-        formData.append('caption', captionDraft.trim());
-      }
-      const res = await fetch(
-        `${cleanBase}/api/lgg-photos/${encodeURIComponent(sondajeName)}/${encodeURIComponent(runKey)}`,
-        { method: 'POST', body: formData }
-      );
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || `Error HTTP ${res.status}`);
-      }
-      const data = await res.json();
+      const nextCaption = captionDraft.trim() || `${runLabel}`;
+      await upsertPhotoDraft(sondajeName, runKey, file, nextCaption, file.name);
+      const previewUrl =
+        typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+          ? URL.createObjectURL(file)
+          : '';
       onPhotoUpdated(runKey, {
-        url: resolveImgUrl(data.url),
-        caption: data.caption || captionDraft.trim() || `${runLabel}`,
+        url: previewUrl,
+        caption: nextCaption,
+        pendingSync: true,
       });
+      onDraftActivity?.();
     } catch (err: any) {
-      setErrorMsg(err?.message || 'No se pudo subir la fotografía.');
+      setErrorMsg(err?.message || 'No se pudo guardar el borrador local de la fotografía.');
     } finally {
       setUploading(false);
     }
@@ -89,17 +94,11 @@ export default function RunPhotoCard({
     const trimmed = captionDraft.trim();
     if (trimmed === (photoInfo.caption || '')) return;
     try {
-      await fetch(
-        `${cleanBase}/api/lgg-photos/${encodeURIComponent(sondajeName)}/${encodeURIComponent(runKey)}/caption`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ caption: trimmed }),
-        }
-      );
-      onPhotoUpdated(runKey, { ...photoInfo, caption: trimmed });
+      await updatePhotoCaptionDraft(sondajeName, runKey, trimmed);
+      onPhotoUpdated(runKey, { ...photoInfo, caption: trimmed, pendingSync: true });
+      onDraftActivity?.();
     } catch {
-      setErrorMsg('No se pudo actualizar la descripción de la foto.');
+      setErrorMsg('No se pudo actualizar la descripción local de la foto.');
     }
   };
 
@@ -108,16 +107,11 @@ export default function RunPhotoCard({
     setUploading(true);
     setErrorMsg(null);
     try {
-      const res = await fetch(
-        `${cleanBase}/api/lgg-photos/${encodeURIComponent(sondajeName)}/${encodeURIComponent(runKey)}`,
-        { method: 'DELETE' }
-      );
-      if (!res.ok) {
-        throw new Error(`Error HTTP ${res.status}`);
-      }
+      await markPhotoDeletedDraft(sondajeName, runKey, serverHasPhoto);
       onPhotoUpdated(runKey, null);
+      onDraftActivity?.();
     } catch {
-      setErrorMsg('No se pudo eliminar la fotografía.');
+      setErrorMsg('No se pudo marcar la eliminación de la fotografía.');
     } finally {
       setUploading(false);
     }
@@ -133,8 +127,16 @@ export default function RunPhotoCard({
           <Camera size={14} className="text-cyan-400" />
           <span>Foto de Caja</span>
         </h4>
-        <span className="text-xs font-semibold text-slate-400">
-          {photoInfo ? '1 / 1 adjunta' : '0 / 1 (máx. 5 MB)'}
+        <span
+          className={`text-xs font-semibold ${
+            photoInfo?.pendingSync ? 'text-amber-400' : 'text-slate-400'
+          }`}
+        >
+          {photoInfo
+            ? photoInfo.pendingSync
+              ? '1 / 1 · Sin guardar'
+              : '1 / 1 adjunta'
+            : '0 / 1 (máx. 5 MB)'}
         </span>
       </div>
 

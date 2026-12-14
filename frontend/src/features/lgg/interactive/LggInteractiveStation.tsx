@@ -25,8 +25,14 @@ import type { Corrida, CorridaEnriquecida } from '../useLggState';
 import type { Discontinuidad } from '../../../types/taladro';
 import type { ValidationAlert } from '../../../types/validation';
 import type { QaqcSeverityFilter } from '../../../utils/qaqcHelpers';
+import {
+  clearSinglePhotoDraft,
+  getSondajePhotoDrafts,
+  hasSondajePhotoDrafts,
+  mergeServerAndDraftPhotos,
+} from '../../../utils/photoDraftStore';
 import { FullscreenModal } from '../../../components/ui/FullscreenModal';
-import BoreholeCoreColumn from './BoreholeCoreColumn';
+import BoreholeCoreColumn, { RunTelemetryCard, type TooltipStructSummary } from './BoreholeCoreColumn';
 import RunPhotoCard from './RunPhotoCard';
 import RunListDrawer from './RunListDrawer';
 import RunStructuresPanel from './RunStructuresPanel';
@@ -37,6 +43,7 @@ import RunJointSection from './RunJointSection';
 import RunConditionRmrSection from './RunConditionRmrSection';
 import RunGeologoNotesSection from './RunGeologoNotesSection';
 import {
+  STRUCTURE_VISUAL_META,
   computeDrillholeWeightedTcr,
   extractLggAlertFieldName,
   formatDepth2,
@@ -83,6 +90,9 @@ interface LggInteractiveStationProps {
   waterTableM: number;
   darkMode?: boolean;
   activeTaladroName: string;
+  serverTaladroName?: string;
+  photoSyncNonce?: number;
+  onPhotoDraftStateChange?: (hasPendingDrafts: boolean) => void;
   activeTaladroGeologo?: string;
   activeTaladroProyecto?: string;
   profFinalEoh?: number;
@@ -109,6 +119,9 @@ export default function LggInteractiveStation({
   waterTableM,
   darkMode = true,
   activeTaladroName,
+  serverTaladroName,
+  photoSyncNonce = 0,
+  onPhotoDraftStateChange,
   activeTaladroGeologo = '',
   activeTaladroProyecto = '',
   profFinalEoh,
@@ -131,8 +144,10 @@ export default function LggInteractiveStation({
   const [leftContainerWidth, setLeftContainerWidth] = useState(272);
   const [showAlertsPopover, setShowAlertsPopover] = useState(false);
   const [alertSeverityFilter, setAlertSeverityFilter] = useState<QaqcSeverityFilter>('ALL');
+  const [serverPhotosByKey, setServerPhotosByKey] = useState<Record<string, RunPhotoInfo>>({});
   const [photosByKey, setPhotosByKey] = useState<Record<string, RunPhotoInfo>>({});
   const [highlightedDiscIdx, setHighlightedDiscIdx] = useState<number | null>(null);
+  const blobUrlsRef = useRef<string[]>([]);
   const isResizingRef = useRef(false);
   const leftContainerRef = useRef<HTMLElement>(null);
   const addMenuRef = useRef<HTMLDivElement>(null);
@@ -182,42 +197,86 @@ export default function LggInteractiveStation({
     }
   }, [corridas.length, selectedRowIndex, onSelectRow]);
 
-  // Recargar mapa de fotos del sondaje desde el backend (tras cambio de sondaje o guardado de IDs)
+  // Recargar mapa de fotos del sondaje desde backend (usando nombre en servidor si fue renombrado) + borradores IndexedDB
   const persistedIdsSignature = useMemo(
     () => rawCorridas.map((c) => c.id ?? '').join(','),
     [rawCorridas]
   );
 
   useEffect(() => {
+    return () => {
+      if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+        blobUrlsRef.current.forEach((u) => URL.revokeObjectURL(u));
+      }
+      blobUrlsRef.current = [];
+    };
+  }, []);
+
+  useEffect(() => {
     if (!activeTaladroName) {
+      setServerPhotosByKey({});
       setPhotosByKey({});
+      onPhotoDraftStateChange?.(false);
       return;
     }
+    const serverSource = (serverTaladroName || activeTaladroName).trim();
     const cleanBase = apiBase ? apiBase.replace(/\/+$/, '') : '';
     const controller = new AbortController();
-    fetch(`${cleanBase}/api/lgg-photos/${encodeURIComponent(activeTaladroName)}`, {
-      signal: controller.signal,
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && data.photos && typeof data.photos === 'object') {
-          const normalized: Record<string, RunPhotoInfo> = {};
-          for (const [k, v] of Object.entries(data.photos as Record<string, any>)) {
-            if (v && typeof v.url === 'string') {
-              normalized[k] = {
-                url: v.url.startsWith('http') ? v.url : `${cleanBase}${v.url}`,
-                caption: String(v.caption || ''),
-              };
+    let cancelled = false;
+
+    const loadAllPhotos = async () => {
+      let normalizedServer: Record<string, RunPhotoInfo> = {};
+      if (serverSource) {
+        try {
+          const res = await fetch(
+            `${cleanBase}/api/lgg-photos/${encodeURIComponent(serverSource)}`,
+            { signal: controller.signal }
+          );
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.photos && typeof data.photos === 'object') {
+              for (const [k, v] of Object.entries(data.photos as Record<string, any>)) {
+                if (v && typeof v.url === 'string') {
+                  normalizedServer[k] = {
+                    url: v.url.startsWith('http') ? v.url : `${cleanBase}${v.url}`,
+                    caption: String(v.caption || ''),
+                  };
+                }
+              }
             }
           }
-          setPhotosByKey(normalized);
+        } catch {
+          // Silencioso en modo offline o abortado
         }
-      })
-      .catch(() => {
-        // Silencioso en modo offline o abortado
-      });
-    return () => controller.abort();
-  }, [activeTaladroName, apiBase, persistedIdsSignature]);
+      }
+      if (cancelled) return;
+
+      const drafts = await getSondajePhotoDrafts(activeTaladroName).catch(() => []);
+      if (cancelled) return;
+
+      if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+        blobUrlsRef.current.forEach((u) => URL.revokeObjectURL(u));
+      }
+      const { merged, createdBlobUrls } = mergeServerAndDraftPhotos(normalizedServer, drafts);
+      blobUrlsRef.current = createdBlobUrls;
+      setServerPhotosByKey(normalizedServer);
+      setPhotosByKey(merged);
+      onPhotoDraftStateChange?.(drafts.length > 0);
+    };
+
+    void loadAllPhotos();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [
+    activeTaladroName,
+    serverTaladroName,
+    apiBase,
+    persistedIdsSignature,
+    photoSyncNonce,
+    onPhotoDraftStateChange,
+  ]);
 
   // Redimensionado con mouse del panel divisor y detector de ancho efectivo del panel izquierdo
   useEffect(() => {
@@ -294,12 +353,28 @@ export default function LggInteractiveStation({
 
   const confirmDeleteActive = useCallback(() => {
     if (activeIndex < 0) return;
+    const deletedRow = rawCorridas[activeIndex];
+    if (deletedRow && activeTaladroName) {
+      const deletedKey = getRunPhotoKey(deletedRow, activeIndex);
+      if (deletedRow.id == null) {
+        void clearSinglePhotoDraft(activeTaladroName, deletedKey).then(() => {
+          void hasSondajePhotoDrafts(activeTaladroName).then((has) =>
+            onPhotoDraftStateChange?.(has)
+          );
+        });
+        setPhotosByKey((prev) => {
+          const next = { ...prev };
+          delete next[deletedKey];
+          return next;
+        });
+      }
+    }
     const nextTarget = Math.max(0, activeIndex - 1);
     onDeleteCorrida(activeIndex);
     onSelectRow(nextTarget);
     setDeleteModalOpen(false);
     setShowAlertsPopover(false);
-  }, [activeIndex, onDeleteCorrida, onSelectRow]);
+  }, [activeIndex, rawCorridas, activeTaladroName, onDeleteCorrida, onSelectRow, onPhotoDraftStateChange]);
 
   // Atajos de teclado seguros (no interfieren cuando el usuario escribe)
   useEffect(() => {
@@ -376,6 +451,21 @@ export default function LggInteractiveStation({
     [activeCorrida, discontinuidades]
   );
 
+  const activeRunStructSummaries = useMemo<TooltipStructSummary[]>(
+    () =>
+      structuralMatches.map(({ disc }) => {
+        const tipo = String(disc.tipo_estructura || 'EST').trim() || 'EST';
+        const dipRaw = Number(disc.dip);
+        const meta = STRUCTURE_VISUAL_META[tipo] || STRUCTURE_VISUAL_META[tipo.toUpperCase()];
+        return {
+          tipo,
+          dip: Number.isFinite(dipRaw) && dipRaw >= 0 && dipRaw <= 90 ? dipRaw : null,
+          color: meta?.color || '#64748b',
+        };
+      }),
+    [structuralMatches]
+  );
+
   const weightedTcr = useMemo(() => computeDrillholeWeightedTcr(corridas), [corridas]);
 
   const runPhotoKey = getRunPhotoKey(activeCorrida, activeIndex);
@@ -391,13 +481,34 @@ export default function LggInteractiveStation({
   }, [rawCorridas, activeTaladroGeologo]);
 
   const handlePhotoUpdated = (key: string, info: RunPhotoInfo | null) => {
+    if (info?.url && info.url.startsWith('blob:')) {
+      blobUrlsRef.current.push(info.url);
+    }
     setPhotosByKey((prev) => {
+      const prevUrl = prev[key]?.url;
+      if (
+        prevUrl &&
+        prevUrl.startsWith('blob:') &&
+        prevUrl !== info?.url &&
+        typeof URL !== 'undefined' &&
+        typeof URL.revokeObjectURL === 'function'
+      ) {
+        URL.revokeObjectURL(prevUrl);
+        blobUrlsRef.current = blobUrlsRef.current.filter((u) => u !== prevUrl);
+      }
       const next = { ...prev };
       if (info) next[key] = info;
       else delete next[key];
       return next;
     });
   };
+
+  const notifyDraftChanged = useCallback(() => {
+    if (!activeTaladroName) return;
+    void hasSondajePhotoDrafts(activeTaladroName)
+      .then((has) => onPhotoDraftStateChange?.(has))
+      .catch(() => {});
+  }, [activeTaladroName, onPhotoDraftStateChange]);
 
   const focusStationField = (fieldName: string | null) => {
     if (!fieldName) return;
@@ -1027,8 +1138,10 @@ export default function LggInteractiveStation({
                 runKey={runPhotoKey}
                 runLabel={runLabel}
                 photoInfo={photosByKey[runPhotoKey]}
+                serverHasPhoto={Boolean(serverPhotosByKey[runPhotoKey])}
                 apiBase={apiBase}
                 onPhotoUpdated={handlePhotoUpdated}
+                onDraftActivity={notifyDraftChanged}
               />
             </div>
           </div>
@@ -1131,82 +1244,83 @@ export default function LggInteractiveStation({
         isOpen={tubeFullscreenOpen}
         onClose={() => setTubeFullscreenOpen(false)}
         title={`Sondaje ${activeTaladroName}`}
-        subtitle={`${runLabel} · ${activeCorrida.de ?? '—'} → ${activeCorrida.a ?? '—'} m · ${activeTaladroProyecto || 'Sin proyecto'}`}
+        subtitle={`${runLabel} · ${formatDepth2(activeCorrida.de)} → ${formatDepth2(activeCorrida.a)} m · ${activeTaladroProyecto || 'Sin proyecto'}`}
       >
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(320px,1.15fr)_1fr] gap-5 items-start">
-          <BoreholeCoreColumn
-            corridas={corridas}
-            discontinuidades={discontinuidades}
-            selectedIndex={activeIndex}
-            onSelectCorrida={(idx) => {
-              onSelectRow(idx);
-              setHighlightedDiscIdx(null);
-            }}
-            onSelectDiscontinuidad={(discIdx, parentIdx) => {
-              onSelectRow(parentIdx);
-              setHighlightedDiscIdx(discIdx);
-            }}
-            alerts={alerts}
-            sondajeName={activeTaladroName}
-            proyecto={activeTaladroProyecto}
-            profFinalEoh={profFinalEoh}
-            darkMode={darkMode}
-            large
-            initialLevel="SEGMENT"
-          />
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(300px,0.92fr)_minmax(0,1.28fr)] gap-5 items-stretch lg:h-[calc(92vh-9.5rem)] lg:min-h-[480px]">
+          <div className="h-[460px] lg:h-full min-h-0 overflow-hidden">
+            <BoreholeCoreColumn
+              corridas={corridas}
+              discontinuidades={discontinuidades}
+              selectedIndex={activeIndex}
+              onSelectCorrida={(idx) => {
+                onSelectRow(idx);
+                setHighlightedDiscIdx(null);
+              }}
+              onSelectDiscontinuidad={(discIdx, parentIdx) => {
+                onSelectRow(parentIdx);
+                setHighlightedDiscIdx(discIdx);
+              }}
+              alerts={alerts}
+              sondajeName={activeTaladroName}
+              proyecto={activeTaladroProyecto}
+              profFinalEoh={profFinalEoh}
+              darkMode={darkMode}
+              large
+              initialLevel="SEGMENT"
+            />
+          </div>
 
-          <div className="space-y-4">
-            <div className="rounded-xl border border-navy-800 bg-navy-900/55 p-3 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs tabular-nums">
-              <div>
-                <span className="text-slate-400 block">Corrida</span>
-                <strong className="text-slate-100 font-black">#{activeIndex + 1}</strong>
-              </div>
-              <div>
-                <span className="text-slate-400 block">Lito 1</span>
-                <strong className="text-slate-100 font-black">{activeCorrida.lito1 || '—'}</strong>
-              </div>
-              <div>
-                <span className="text-slate-400 block">RQD</span>
-                <strong className="text-cyan-400 font-black">{activeCorrida.rqd_pct}%</strong>
-              </div>
-              <div>
-                <span className="text-slate-400 block">RMR &apos;89</span>
-                <strong className="text-emerald-400 font-black">{activeCorrida.rmr89Score}</strong>
-              </div>
+          <div className="min-h-0 lg:h-full flex flex-col gap-4">
+            <div className="shrink-0">
+              <RunTelemetryCard
+                variant="panel"
+                corrida={activeCorrida}
+                runIndex={activeIndex}
+                runStructs={activeRunStructSummaries}
+                criticalCount={criticalCount}
+                vacioCount={vacioCount}
+                warningCount={warningCount}
+                proyecto={activeTaladroProyecto}
+                darkMode={darkMode}
+              />
             </div>
 
-            <RunStructuresPanel
-              corrida={activeCorrida}
-              corridaIndex={activeIndex}
-              runLabel={runLabel}
-              matches={structuralMatches}
-              highlightedDiscIdx={highlightedDiscIdx}
-              onOpenInEst={
-                onOpenDiscontinuidadInEst
-                  ? (discIdx, fromIdx, lbl) => {
-                      setTubeFullscreenOpen(false);
-                      onOpenDiscontinuidadInEst(discIdx, fromIdx, lbl);
-                    }
-                  : undefined
-              }
-              onCreateInEst={
-                onCreateDiscontinuidadInEst
-                  ? (c, fromIdx, lbl) => {
-                      setTubeFullscreenOpen(false);
-                      onCreateDiscontinuidadInEst(c, fromIdx, lbl);
-                    }
-                  : undefined
-              }
-            />
+            <div className="flex-1 min-h-0 lg:overflow-y-auto pr-1 space-y-4">
+              <RunStructuresPanel
+                corrida={activeCorrida}
+                corridaIndex={activeIndex}
+                runLabel={runLabel}
+                matches={structuralMatches}
+                highlightedDiscIdx={highlightedDiscIdx}
+                onOpenInEst={
+                  onOpenDiscontinuidadInEst
+                    ? (discIdx, fromIdx, lbl) => {
+                        setTubeFullscreenOpen(false);
+                        onOpenDiscontinuidadInEst(discIdx, fromIdx, lbl);
+                      }
+                    : undefined
+                }
+                onCreateInEst={
+                  onCreateDiscontinuidadInEst
+                    ? (c, fromIdx, lbl) => {
+                        setTubeFullscreenOpen(false);
+                        onCreateDiscontinuidadInEst(c, fromIdx, lbl);
+                      }
+                    : undefined
+                }
+              />
 
-            <RunPhotoCard
-              sondajeName={activeTaladroName}
-              runKey={runPhotoKey}
-              runLabel={runLabel}
-              photoInfo={photosByKey[runPhotoKey]}
-              apiBase={apiBase}
-              onPhotoUpdated={handlePhotoUpdated}
-            />
+              <RunPhotoCard
+                sondajeName={activeTaladroName}
+                runKey={runPhotoKey}
+                runLabel={runLabel}
+                photoInfo={photosByKey[runPhotoKey]}
+                serverHasPhoto={Boolean(serverPhotosByKey[runPhotoKey])}
+                apiBase={apiBase}
+                onPhotoUpdated={handlePhotoUpdated}
+                onDraftActivity={notifyDraftChanged}
+              />
+            </div>
           </div>
         </div>
       </FullscreenModal>

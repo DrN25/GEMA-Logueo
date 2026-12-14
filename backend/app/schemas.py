@@ -137,6 +137,10 @@ class EnsayoPltSchema(BaseModel):
 
 class TaladroSchema(BaseModel):
     name: str = Field(..., description="Código único del taladro (ej. FEGT25-001)")
+    original_name: Optional[str] = Field(
+        default=None,
+        description="Nombre anterior cuando se renombra el sondaje antes de guardar",
+    )
     proyecto: str
     geologo: str
     diametro: str

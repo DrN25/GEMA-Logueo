@@ -65,6 +65,13 @@ import { calculateRowRmr } from './utils/formulaEngine';
 import { computeTaladroHash } from './utils/hashUtils';
 import { computeTaladroDiff, computeAllTaladrosDiff, type TaladroDiffSummary } from './utils/diffUtils';
 import {
+  clearSinglePhotoDraft,
+  clearSondajePhotoDrafts,
+  getSondajePhotoDrafts,
+  hasSondajePhotoDrafts,
+  moveSondajePhotoDrafts,
+} from './utils/photoDraftStore';
+import {
   addPendingTaladro,
   removePendingTaladro,
   getUnsavedTaladros,
@@ -103,6 +110,73 @@ export type { EnsayoPlt };
 
 const API_BASE = import.meta.env.VITE_API_BASE || "";
 
+async function flushPhotoDraftsAfterSave(
+  sondajeName: string,
+  apiBase: string,
+  photoKeyMap: Record<string, string>,
+  canonicalCorridas: Corrida[] = []
+): Promise<boolean> {
+  const drafts = await getSondajePhotoDrafts(sondajeName).catch(() => []);
+  if (drafts.length === 0) return true;
+  const cleanBase = apiBase ? apiBase.replace(/\/+$/, '') : '';
+  const resolveTargetKey = (draftRunKey: string): string => {
+    if (photoKeyMap[draftRunKey]) return photoKeyMap[draftRunKey];
+    if (draftRunKey.startsWith('temp_')) {
+      const num = draftRunKey.slice(5);
+      const matched = canonicalCorridas.find((c) => String(c.corrida) === num && c.id != null);
+      if (matched?.id != null) return `id_${matched.id}`;
+    }
+    return draftRunKey;
+  };
+  let allOk = true;
+  for (const draft of drafts) {
+    const targetKey = resolveTargetKey(draft.runKey);
+    try {
+      if (draft.action === 'delete') {
+        const res = await fetch(
+          `${cleanBase}/api/lgg-photos/${encodeURIComponent(sondajeName)}/${encodeURIComponent(targetKey)}`,
+          { method: 'DELETE' }
+        );
+        if (!res.ok) {
+          allOk = false;
+          continue;
+        }
+        await clearSinglePhotoDraft(sondajeName, draft.runKey);
+      } else if (draft.action === 'caption') {
+        const res = await fetch(
+          `${cleanBase}/api/lgg-photos/${encodeURIComponent(sondajeName)}/${encodeURIComponent(targetKey)}/caption`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ caption: draft.caption }),
+          }
+        );
+        if (!res.ok) {
+          allOk = false;
+          continue;
+        }
+        await clearSinglePhotoDraft(sondajeName, draft.runKey);
+      } else if (draft.action === 'upsert' && draft.blob) {
+        const fd = new FormData();
+        fd.append('file', draft.blob, draft.filename || 'caja.jpg');
+        if (draft.caption) fd.append('caption', draft.caption);
+        const res = await fetch(
+          `${cleanBase}/api/lgg-photos/${encodeURIComponent(sondajeName)}/${encodeURIComponent(targetKey)}`,
+          { method: 'POST', body: fd }
+        );
+        if (!res.ok) {
+          allOk = false;
+          continue;
+        }
+        await clearSinglePhotoDraft(sondajeName, draft.runKey);
+      }
+    } catch {
+      allOk = false;
+    }
+  }
+  return allOk;
+}
+
 export default function App() {
   const [currentView, setCurrentView] = useState<string>(() => {
     return localStorage.getItem('geolog_active_view') || 'dashboard';
@@ -127,6 +201,8 @@ export default function App() {
   const [originalName, setOriginalName] = useState<string | null>(() => {
     return localStorage.getItem('geolog_active_taladro_name') || null;
   });
+  const [hasPendingPhotoDrafts, setHasPendingPhotoDrafts] = useState<boolean>(false);
+  const [photoSyncNonce, setPhotoSyncNonce] = useState<number>(0);
 
   // Theme and UI States (modo claro por defecto, persistido en localStorage)
   const [darkMode, setDarkMode] = useState<boolean>(() => getStoredDarkMode());
@@ -1427,6 +1503,7 @@ export default function App() {
     setCachedTaladro(trimmedNewName, updatedTal);
     localStorage.removeItem(getTaladroStorageKey(oldName));
     moveStoredLggRunIndex(oldName, trimmedNewName);
+    void moveSondajePhotoDrafts(oldName, trimmedNewName);
 
     if (isTaladroPending(oldName)) {
       removePendingTaladro(oldName);
@@ -1671,6 +1748,11 @@ export default function App() {
     if (isPureLocal) {
       discardLocalTaladro(name);
       removeStoredLggRunIndex(name);
+      void clearSondajePhotoDrafts(name);
+      if (activeTaladro?.name === name) {
+        setHasPendingPhotoDrafts(false);
+        setPhotoSyncNonce((n) => n + 1);
+      }
       const updatedSummaries = taladros.filter(t => t.name !== name);
       setTaladros(updatedSummaries);
       safeSetItem('geolog_taladros_summaries', JSON.stringify(updatedSummaries));
@@ -1692,6 +1774,11 @@ export default function App() {
     evictTaladro(name);
     removePendingTaladro(name);
     removeStoredLggRunIndex(name);
+    void clearSondajePhotoDrafts(name);
+    if (activeTaladro?.name === name) {
+      setHasPendingPhotoDrafts(false);
+      setPhotoSyncNonce((n) => n + 1);
+    }
     setUnsavedTaladrosCount(getUnsavedTaladros().length);
 
     try {
@@ -1785,17 +1872,27 @@ export default function App() {
 
     try {
       // 3. POST atómico al backend (todo o nada) con alcance de proyecto
+      const savePayload =
+        originalName && originalName !== activeTaladro.name
+          ? { ...activeTaladro, original_name: originalName }
+          : activeTaladro;
       const res = await fetch(`${API_BASE}/api/taladros`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           ...buildProjectScopeHeaders(effectiveScope),
         },
-        body: JSON.stringify(activeTaladro)
+        body: JSON.stringify(savePayload)
       });
 
       if (res.ok) {
-        // 4. Si hubo rename, borrar el viejo en BD y en localStorage
+        const saveData = await res.json().catch(() => ({}));
+        const photoKeyMap: Record<string, string> =
+          saveData && typeof saveData.photo_key_map === 'object' && saveData.photo_key_map
+            ? saveData.photo_key_map
+            : {};
+
+        // 4. Si hubo rename, borrar el viejo en BD y en localStorage (la carpeta de fotos ya se movió en POST)
         if (originalName && originalName !== activeTaladro.name) {
           try {
             await fetch(`${API_BASE}/api/taladros/${encodeURIComponent(originalName)}`, {
@@ -1807,6 +1904,7 @@ export default function App() {
           }
           discardLocalTaladro(originalName);
           removeStoredLggRunIndex(originalName);
+          void clearSondajePhotoDrafts(originalName);
         }
 
         // 5. Calcular revisión de cambios
@@ -1827,6 +1925,17 @@ export default function App() {
           console.warn("No se pudo rehidratar desde BD tras guardar; usando estado local:", reloadErr);
         }
 
+        // 5c. Sincronizar borradores locales de fotografías (IndexedDB) contra los IDs finales
+        await flushPhotoDraftsAfterSave(
+          canonicalTaladro.name,
+          API_BASE,
+          photoKeyMap,
+          canonicalTaladro.corridas || []
+        );
+        const stillPendingPhotos = await hasSondajePhotoDrafts(canonicalTaladro.name).catch(() => false);
+        setHasPendingPhotoDrafts(stillPendingPhotos);
+        setPhotoSyncNonce((n) => n + 1);
+
         // 6. Actualizar snapshot hash y snapshot data
         const newSnapshot = JSON.parse(JSON.stringify(canonicalTaladro));
         const newHash = computeTaladroHash(canonicalTaladro);
@@ -1836,7 +1945,7 @@ export default function App() {
         setCachedSnapshotHash(canonicalTaladro.name, newHash);
         setOriginalName(canonicalTaladro.name);
         originProjectBeforeEditRef.current = null;
-        setSyncStatus('synced');
+        setSyncStatus(stillPendingPhotos ? 'unsaved' : 'synced');
         removePendingTaladro(canonicalTaladro.name);
         setUnsavedTaladrosCount(getUnsavedTaladros().length);
         setSyncMessage("Cambios guardados y revisados con éxito en SQL Server.");
@@ -1958,6 +2067,17 @@ export default function App() {
                 body: JSON.stringify(taladroData)
               });
               if (res.ok) {
+                const saveData = await res.json().catch(() => ({}));
+                const photoKeyMap: Record<string, string> =
+                  saveData && typeof saveData.photo_key_map === 'object' && saveData.photo_key_map
+                    ? saveData.photo_key_map
+                    : {};
+                await flushPhotoDraftsAfterSave(
+                  name,
+                  API_BASE,
+                  photoKeyMap,
+                  taladroData.corridas || []
+                );
                 savedCount++;
                 removePendingTaladro(name);
                 const dbSnapshot = JSON.parse(JSON.stringify(taladroData));
@@ -1973,11 +2093,16 @@ export default function App() {
           }
         }
 
-        if (activeTaladro && isTaladroPending(activeTaladro.name) === false) {
-          const newHash = computeTaladroHash(activeTaladro);
-          setDbSnapshotData(JSON.parse(JSON.stringify(activeTaladro)));
-          setDbSnapshotHash(newHash);
-          setSyncStatus('synced');
+        if (activeTaladro) {
+          const stillPendingPhotos = await hasSondajePhotoDrafts(activeTaladro.name).catch(() => false);
+          setHasPendingPhotoDrafts(stillPendingPhotos);
+          setPhotoSyncNonce((n) => n + 1);
+          if (isTaladroPending(activeTaladro.name) === false) {
+            const newHash = computeTaladroHash(activeTaladro);
+            setDbSnapshotData(JSON.parse(JSON.stringify(activeTaladro)));
+            setDbSnapshotHash(newHash);
+            setSyncStatus(stillPendingPhotos ? 'unsaved' : 'synced');
+          }
         }
         setUnsavedTaladrosCount(getUnsavedTaladros().length);
 
@@ -2008,6 +2133,7 @@ export default function App() {
       let discardedActiveDraft = false;
 
       for (const name of unsavedNames) {
+        void clearSondajePhotoDrafts(name);
         const snapRaw = localStorage.getItem(getSnapshotStorageKey(name));
         if (snapRaw) {
           try {
@@ -2040,6 +2166,14 @@ export default function App() {
           }
         }
       }
+      if (activeTaladro) {
+        void clearSondajePhotoDrafts(activeTaladro.name);
+        if (originalName && originalName !== activeTaladro.name) {
+          void clearSondajePhotoDrafts(originalName);
+        }
+      }
+      setHasPendingPhotoDrafts(false);
+      setPhotoSyncNonce((n) => n + 1);
       setUnsavedTaladrosCount(0);
       setSyncStatus('synced');
       setSyncMessage("Todos los cambios no guardados han sido descartados.");
@@ -2067,6 +2201,12 @@ export default function App() {
     } else {
       if (!activeTaladro) return;
       const name = activeTaladro.name;
+      void clearSondajePhotoDrafts(name);
+      if (originalName && originalName !== name) {
+        void clearSondajePhotoDrafts(originalName);
+      }
+      setHasPendingPhotoDrafts(false);
+      setPhotoSyncNonce((n) => n + 1);
 
       let snap = dbSnapshotData;
       if (!snap) {
@@ -2088,17 +2228,25 @@ export default function App() {
 
       if (snap) {
         const restored = JSON.parse(JSON.stringify(snap));
+        const restoredName = restored.name || name;
+        if (originalName && originalName !== name) {
+          discardLocalTaladro(name);
+          removeStoredLggRunIndex(name);
+        }
         const restoredHash = computeTaladroHash(restored);
         setActiveTaladro(restored);
+        setOriginalName(restoredName);
         setDbSnapshotData(restored);
         setDbSnapshotHash(restoredHash);
-        setCachedTaladro(name, restored);
-        setCachedSnapshotData(name, restored);
-        setCachedSnapshotHash(name, restoredHash);
+        setCachedTaladro(restoredName, restored);
+        setCachedSnapshotData(restoredName, restored);
+        setCachedSnapshotHash(restoredName, restoredHash);
         removePendingTaladro(name);
+        removePendingTaladro(restoredName);
         clearTaladroValidation(name);
+        clearTaladroValidation(restoredName);
         setSyncStatus('synced');
-        setSyncMessage(`Cambios descartados. Se restauró la versión de la base de datos para ${name}.`);
+        setSyncMessage(`Cambios descartados. Se restauró la versión de la base de datos para ${restoredName}.`);
 
         if (recordedOrigin && recordedOrigin !== selectedProject && taladroMatchesProjectScope(restored.proyecto, recordedOrigin)) {
           applyProjectScopeChange(recordedOrigin, { immediate: true });
@@ -2109,6 +2257,7 @@ export default function App() {
         discardLocalTaladro(name);
         removeStoredLggRunIndex(name);
         setActiveTaladro(null);
+        setOriginalName(null);
         setDbSnapshotHash(null);
         setDbSnapshotData(null);
         setCurrentView('dashboard');
@@ -2121,6 +2270,25 @@ export default function App() {
       setUnsavedTaladrosCount(getUnsavedTaladros().length);
     }
   };
+
+  // ─── SINCRONIZACIÓN DE ESTADO PENDIENTE DE BORRADORES DE FOTOS (IndexedDB) ─────
+  useEffect(() => {
+    let cancelled = false;
+    if (!activeTaladro?.name) {
+      setHasPendingPhotoDrafts(false);
+      return;
+    }
+    hasSondajePhotoDrafts(activeTaladro.name)
+      .then((has) => {
+        if (!cancelled) setHasPendingPhotoDrafts(has);
+      })
+      .catch(() => {
+        if (!cancelled) setHasPendingPhotoDrafts(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTaladro?.name, photoSyncNonce]);
 
   // ─── DIRTY STATE DETECTION CON SNAPSHOT HASH (debounced 300ms) ───────────────
   useEffect(() => {
@@ -2144,7 +2312,7 @@ export default function App() {
 
     const timer = setTimeout(() => {
       const currentHash = computeTaladroHash(activeTaladro);
-      const isDirty = String(currentHash) !== String(dbSnapshotHash);
+      const isDirty = String(currentHash) !== String(dbSnapshotHash) || hasPendingPhotoDrafts;
       setSyncStatus(isDirty ? 'unsaved' : 'synced');
       if (isDirty) {
         addPendingTaladro(activeTaladro.name);
@@ -2154,7 +2322,7 @@ export default function App() {
       setUnsavedTaladrosCount(getUnsavedTaladros().length);
     }, 300);
     return () => clearTimeout(timer);
-  }, [activeTaladro, dbSnapshotHash, taladros]);
+  }, [activeTaladro, dbSnapshotHash, taladros, hasPendingPhotoDrafts]);
 
   // ─── AUTO-SAVE A LOCALSTORAGE (debounced 1s) ─────────────────────────────────
   useEffect(() => {
@@ -2612,6 +2780,9 @@ export default function App() {
                   waterTableM={activeTaladro.nivel_freatico ?? 97.0}
                   darkMode={darkMode}
                   activeTaladroName={activeTaladro.name}
+                  serverTaladroName={originalName || activeTaladro.name}
+                  photoSyncNonce={photoSyncNonce}
+                  onPhotoDraftStateChange={setHasPendingPhotoDrafts}
                   existingTaladrosNames={taladros.map(t => t.name)}
                   checkNameExists={checkNameExists}
                   activeTaladroGeologo={activeTaladro.geologo}

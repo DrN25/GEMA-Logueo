@@ -22,6 +22,9 @@ interface LggViewProps {
   waterTableM: number;
   darkMode?: boolean;
   activeTaladroName: string;
+  serverTaladroName?: string;
+  photoSyncNonce?: number;
+  onPhotoDraftStateChange?: (hasPendingDrafts: boolean) => void;
   existingTaladrosNames?: string[];
   checkNameExists?: (name: string) => Promise<boolean>;
   activeTaladroGeologo?: string;
@@ -67,6 +70,9 @@ export default function LggView({
   waterTableM,
   darkMode = true,
   activeTaladroName,
+  serverTaladroName,
+  photoSyncNonce = 0,
+  onPhotoDraftStateChange,
   existingTaladrosNames = [],
   activeTaladroGeologo = "",
   activeTaladroProyecto = "",
@@ -232,6 +238,9 @@ export default function LggView({
           waterTableM={waterTableM}
           darkMode={darkMode}
           activeTaladroName={activeTaladroName}
+          serverTaladroName={serverTaladroName}
+          photoSyncNonce={photoSyncNonce}
+          onPhotoDraftStateChange={onPhotoDraftStateChange}
           activeTaladroGeologo={activeTaladroGeologo}
           activeTaladroProyecto={activeTaladroProyecto}
           profFinalEoh={profFinalEoh}

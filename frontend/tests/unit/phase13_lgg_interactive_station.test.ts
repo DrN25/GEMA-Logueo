@@ -37,6 +37,15 @@ import {
   removeStoredLggRunIndex,
   setStoredLggRunIndex,
 } from '../../src/utils/storageManager';
+import {
+  clearSondajePhotoDrafts,
+  getSondajePhotoDrafts,
+  hasSondajePhotoDrafts,
+  makePhotoDraftId,
+  mergeServerAndDraftPhotos,
+  moveSondajePhotoDrafts,
+  type PhotoDraftRecord,
+} from '../../src/utils/photoDraftStore';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -478,5 +487,59 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
         value: prevStorage,
       });
     }
+  });
+
+  it('merges server run photos with IndexedDB draft overlays and verifies UI/fullscreen/draft wiring', async () => {
+    const serverPhotos = {
+      id_10: { url: '/api/uploads/lgg_cajas/FE25-001/id_10.jpg', caption: 'Caja 10' },
+      id_11: { url: '/api/uploads/lgg_cajas/FE25-001/id_11.jpg', caption: 'Caja 11' },
+      id_12: { url: '/api/uploads/lgg_cajas/FE25-001/id_12.jpg', caption: 'Caja 12' },
+    };
+    const fakeBlob = new Blob(['demo'], { type: 'image/png' });
+    const drafts: PhotoDraftRecord[] = [
+      { id: makePhotoDraftId('FE25-001', 'id_10'), sondaje: 'FE25-001', runKey: 'id_10', action: 'delete', caption: '', updatedAt: 1 },
+      { id: makePhotoDraftId('FE25-001', 'id_11'), sondaje: 'FE25-001', runKey: 'id_11', action: 'caption', caption: 'Caja 11 editada', updatedAt: 2 },
+      { id: makePhotoDraftId('FE25-001', 'draft_99'), sondaje: 'FE25-001', runKey: 'draft_99', action: 'upsert', caption: 'Nueva caja 99', blob: fakeBlob, updatedAt: 3 },
+    ];
+
+    const { merged, createdBlobUrls } = mergeServerAndDraftPhotos(
+      serverPhotos,
+      drafts,
+      () => 'blob://fake-draft-99'
+    );
+    expect(merged.id_10).toBeUndefined();
+    expect(merged.id_11).toEqual({
+      url: '/api/uploads/lgg_cajas/FE25-001/id_11.jpg',
+      caption: 'Caja 11 editada',
+      pendingSync: true,
+    });
+    expect(merged.id_12).toEqual(serverPhotos.id_12);
+    expect(merged.draft_99).toEqual({
+      url: 'blob://fake-draft-99',
+      caption: 'Nueva caja 99',
+      pendingSync: true,
+    });
+    expect(createdBlobUrls).toEqual(['blob://fake-draft-99']);
+
+    // Node safety guard when IndexedDB is unavailable
+    expect(await getSondajePhotoDrafts('FE25-001')).toEqual([]);
+    expect(await hasSondajePhotoDrafts('FE25-001')).toBe(false);
+    await expect(moveSondajePhotoDrafts('A', 'B')).resolves.toBeUndefined();
+    await expect(clearSondajePhotoDrafts('A')).resolves.toBeUndefined();
+
+    const coreSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/BoreholeCoreColumn.tsx'), 'utf8');
+    expect(coreSrc).toContain('export function RunTelemetryCard');
+    expect(coreSrc).toContain("variant?: 'tooltip' | 'panel'");
+    expect(coreSrc).toContain("large ? 'w-full h-full max-w-full max-h-full'");
+
+    const stationSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/LggInteractiveStation.tsx'), 'utf8');
+    expect(stationSrc).toContain('<RunTelemetryCard');
+    expect(stationSrc).toContain('variant="panel"');
+    expect(stationSrc).toContain('serverTaladroName');
+
+    const photoCardSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/RunPhotoCard.tsx'), 'utf8');
+    expect(photoCardSrc).toContain('upsertPhotoDraft');
+    expect(photoCardSrc).toContain('markPhotoDeletedDraft');
+    expect(photoCardSrc).not.toContain('/api/lgg-photos/');
   });
 });

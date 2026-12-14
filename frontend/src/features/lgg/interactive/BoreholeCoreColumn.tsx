@@ -8,7 +8,7 @@ import type { ValidationAlert } from '../../../types/validation';
 import { resolveLithologyStyleEntry } from '../../../utils/catalogData';
 import { parseScalarState } from '../../../utils/numericCell';
 import { FullscreenButton } from '../../../components/ui/FullscreenModal';
-import { STRUCTURE_VISUAL_META, getRunAlerts, isBlockingSeverity } from './interactiveHelpers';
+import { STRUCTURE_VISUAL_META, getPredominantRunSeverity, getRunAlerts, partitionRunAlerts } from './interactiveHelpers';
 import './interactive.css';
 
 type ZoomLevel = 'ALL' | 'SEGMENT' | 'RUN';
@@ -78,18 +78,31 @@ interface BoreholeCoreColumnProps {
   onOpenFullscreen?: () => void;
 }
 
-interface TooltipStructSummary {
+export interface TooltipStructSummary {
   tipo: string;
   dip: number | null;
   color: string;
+}
+
+export interface RunTelemetryCardProps {
+  corrida: CorridaEnriquecida;
+  runIndex: number;
+  runStructs: TooltipStructSummary[];
+  criticalCount: number;
+  vacioCount: number;
+  warningCount: number;
+  proyecto?: string;
+  darkMode?: boolean;
+  variant?: 'tooltip' | 'panel';
 }
 
 interface TooltipAnchor {
   corrida: CorridaEnriquecida;
   runIndex: number;
   runStructs: TooltipStructSummary[];
-  blocking: number;
-  warnings: number;
+  criticalCount: number;
+  vacioCount: number;
+  warningCount: number;
   x: number;
   y: number;
 }
@@ -298,18 +311,18 @@ function useFloatingPosition(x: number, y: number) {
   return ref;
 }
 
-function CoreBandTooltip({
-  anchor,
+/** Tarjeta técnica compartida entre el tooltip flotante del cilindro y la vista fija en pantalla completa. */
+export function RunTelemetryCard({
+  corrida,
+  runIndex,
+  runStructs,
+  criticalCount,
+  vacioCount,
+  warningCount,
   proyecto,
-  darkMode,
-}: {
-  anchor: TooltipAnchor;
-  proyecto?: string;
-  darkMode: boolean;
-}) {
-  const { corrida, runIndex, runStructs, blocking, warnings, x, y } = anchor;
-  const ref = useFloatingPosition(x, y);
-
+  darkMode = true,
+  variant = 'tooltip',
+}: RunTelemetryCardProps) {
   const litoStyle = resolveLithologyStyleEntry(corrida.lito1, proyecto);
   const aRaw: unknown = corrida.a;
   const aNum = aRaw !== '' && aRaw !== null && aRaw !== undefined ? Number(aRaw) : NaN;
@@ -324,26 +337,40 @@ function CoreBandTooltip({
   const recTone = getRecTone(recNum, darkMode);
   const rqdTone = getRqdTone(rqdNum, darkMode);
   const rmrTone = getRmrTone(corrida.rmr89Score, corrida.rmr89Class, darkMode);
-  const recMeterVal = String(corrida.rec_m ?? '').trim() !== '' ? `${corrida.rec_m} m` : '—';
 
-  const statusBadge =
-    blocking > 0
-      ? darkMode
-        ? 'bg-[#350d16] text-[#fb7185] border-[#f43f5e]/50'
-        : 'bg-[#fff1f2] text-[#be123c] border-[#e11d48]'
-      : warnings > 0
-        ? darkMode
-          ? 'bg-[#2c1f07] text-[#fbbf24] border-[#f59e0b]/50'
-          : 'bg-[#fffbeb] text-[#b45309] border-[#d97706]'
-        : darkMode
-          ? 'bg-[#062c22] text-[#34d399] border-[#10b981]/50'
-          : 'bg-[#ecfdf5] text-[#047857] border-[#10b981]';
+  const recScalar = parseScalarState(corrida.rec_m);
+  const recMeterVal =
+    recScalar.status === 'VALID' && recScalar.value !== null
+      ? `${recScalar.value.toFixed(2)} m`
+      : recScalar.status === 'NO_DATA'
+        ? 'S/I'
+        : '—';
 
-  return createPortal(
+  const isPanel = variant === 'panel';
+  const visibleStructs = isPanel ? runStructs : runStructs.slice(0, 4);
+  const hiddenCount = isPanel ? 0 : Math.max(0, runStructs.length - visibleStructs.length);
+  const totalAlerts = criticalCount + vacioCount + warningCount;
+
+  const badgeTone = {
+    critical: darkMode
+      ? 'bg-[#350d16] text-[#fb7185] border-[#f43f5e]/50'
+      : 'bg-[#fff1f2] text-[#be123c] border-[#e11d48]',
+    vacio: darkMode
+      ? 'bg-[#2e1065]/75 text-[#d8b4fe] border-[#a855f7]/50'
+      : 'bg-[#faf5ff] text-[#7e22ce] border-[#9333ea]',
+    warning: darkMode
+      ? 'bg-[#2c1f07] text-[#fbbf24] border-[#f59e0b]/50'
+      : 'bg-[#fffbeb] text-[#b45309] border-[#d97706]',
+    ok: darkMode
+      ? 'bg-[#062c22] text-[#34d399] border-[#10b981]/50'
+      : 'bg-[#ecfdf5] text-[#047857] border-[#10b981]',
+  };
+
+  return (
     <div
-      ref={ref}
-      role="tooltip"
-      className={`lgg-popover-in fixed z-[170] w-72 rounded-2xl border overflow-hidden shadow-2xl pointer-events-none ${
+      className={`rounded-2xl border overflow-hidden ${
+        isPanel ? 'w-full shadow-lg' : 'w-72 shadow-2xl'
+      } ${
         darkMode
           ? 'bg-[#0b1324] border-[#334155] text-[#f1f5f9]'
           : 'bg-white border-[#cbd5e1] text-[#0f172a]'
@@ -352,11 +379,13 @@ function CoreBandTooltip({
       {/* Banda superior con color litológico */}
       <div className="h-1.5 w-full" style={{ backgroundColor: litoStyle?.bg || '#64748b' }} />
 
-      <div className="p-3.5 space-y-2.5">
+      <div className={isPanel ? 'p-4 space-y-3' : 'p-3.5 space-y-2.5'}>
         {/* Cabecera */}
         <div className="flex items-center justify-between gap-2 pb-2 border-b border-current/10">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-sm font-black tracking-tight">Corrida #{runIndex + 1}</span>
+            <span className={`${isPanel ? 'text-base' : 'text-sm'} font-black tracking-tight`}>
+              Corrida #{runIndex + 1}
+            </span>
             <span
               className={`px-1.5 py-0.5 rounded text-xs font-mono font-bold ${
                 darkMode ? 'bg-[#172542] text-[#93c5fd]' : 'bg-[#eff6ff] text-[#1d4ed8]'
@@ -370,61 +399,98 @@ function CoreBandTooltip({
           </span>
         </div>
 
-        {/* Litología combinada */}
-        <div className="flex items-center gap-2">
-          <span
-            className="inline-block w-3.5 h-3.5 rounded-sm border border-slate-500 shrink-0"
-            style={{ backgroundColor: litoStyle?.bg || '#94a3b8' }}
-          />
-          <div className="flex items-baseline gap-1.5 min-w-0">
-            <span className="text-sm font-black truncate">{corrida.lito1 || 'Sin litología'}</span>
-            {[corrida.lito2, corrida.lito3].filter(Boolean).length > 0 && (
-              <span className="text-xs font-semibold opacity-75 truncate">
-                · {[corrida.lito2, corrida.lito3].filter(Boolean).join(' / ')}
+        {/* Litología combinada + contexto adicional en vista fija */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className="inline-block w-3.5 h-3.5 rounded-sm border border-slate-500 shrink-0"
+              style={{ backgroundColor: litoStyle?.bg || '#94a3b8' }}
+            />
+            <div className="flex items-baseline gap-1.5 min-w-0">
+              <span className={`${isPanel ? 'text-base' : 'text-sm'} font-black truncate`}>
+                {corrida.lito1 || 'Sin litología'}
               </span>
-            )}
+              {[corrida.lito2, corrida.lito3].filter(Boolean).length > 0 && (
+                <span className="text-xs font-semibold opacity-75 truncate">
+                  · {[corrida.lito2, corrida.lito3].filter(Boolean).join(' / ')}
+                </span>
+              )}
+            </div>
           </div>
+
+          {isPanel && (corrida.resistencia || corrida.geologo) && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              {corrida.resistencia && corrida.resistencia !== '-1' && (
+                <span
+                  className={`px-2 py-0.5 rounded-md text-[11px] font-bold border ${
+                    darkMode
+                      ? 'bg-[#172542] border-[#334155] text-slate-200'
+                      : 'bg-slate-100 border-slate-300 text-slate-800'
+                  }`}
+                >
+                  {corrida.resistencia}
+                </span>
+              )}
+              {corrida.geologo && (
+                <span
+                  className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-bold border ${
+                    darkMode
+                      ? 'bg-[#0f172a] border-[#334155] text-cyan-300'
+                      : 'bg-sky-50 border-sky-200 text-sky-800'
+                  }`}
+                >
+                  {corrida.geologo}
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Tarjetas métricas coloreadas por estado (escalas reales GEMA, sin etiquetas inventadas) */}
-        <div className="grid grid-cols-3 gap-2 tabular-nums">
-          <div className={`rounded-xl border px-2.5 py-2 flex flex-col justify-between gap-1 ${recTone.box}`}>
-            <div className="flex items-center justify-between gap-1">
-              <span className="text-xs font-bold opacity-80">Rec.</span>
-              <span className={`text-xs font-mono font-bold ${recTone.text}`}>{recMeterVal}</span>
-            </div>
-            <span className={`block text-base font-black leading-tight ${recTone.text}`}>
+        {/* Tarjetas métricas coloreadas por estado con alineación uniforme */}
+        <div className="grid grid-cols-3 gap-2 tabular-nums items-stretch">
+          <div className={`rounded-xl border px-2.5 py-2 flex flex-col justify-between gap-1 min-w-0 ${recTone.box}`}>
+            <span className="block text-xs font-bold opacity-80 leading-none">Rec.</span>
+            <span className={`block ${isPanel ? 'text-lg' : 'text-base'} font-black leading-tight ${recTone.text}`}>
               {corrida.rec_pct ?? '—'}%
             </span>
-            <div className={`h-1 w-full rounded-full overflow-hidden ${darkMode ? 'bg-white/10' : 'bg-black/10'}`}>
-              <div
-                className={`h-full rounded-full ${recTone.bar}`}
-                style={{ width: `${Number.isFinite(recNum) ? clamp(recNum, 0, 100) : 0}%` }}
-              />
+            <div className="space-y-1">
+              <div className={`h-1 w-full rounded-full overflow-hidden ${darkMode ? 'bg-white/10' : 'bg-black/10'}`}>
+                <div
+                  className={`h-full rounded-full ${recTone.bar}`}
+                  style={{ width: `${Number.isFinite(recNum) ? clamp(recNum, 0, 100) : 0}%` }}
+                />
+              </div>
+              <span className={`block text-[11px] font-mono font-bold leading-none ${recTone.text}`}>
+                {recMeterVal}
+              </span>
             </div>
           </div>
 
-          <div className={`rounded-xl border px-2.5 py-2 flex flex-col justify-between gap-0.5 ${rqdTone.box}`}>
-            <span className="block text-xs font-bold opacity-80">RQD</span>
-            <span className={`block text-base font-black leading-tight ${rqdTone.text}`}>
+          <div className={`rounded-xl border px-2.5 py-2 flex flex-col justify-between gap-1 min-w-0 ${rqdTone.box}`}>
+            <span className="block text-xs font-bold opacity-80 leading-none">RQD</span>
+            <span className={`block ${isPanel ? 'text-lg' : 'text-base'} font-black leading-tight ${rqdTone.text}`}>
               {corrida.rqd_pct ?? '—'}%
             </span>
-            <span className={`block text-xs font-bold truncate ${rqdTone.text}`}>{rqdTone.tag}</span>
+            <span className={`block text-xs font-bold leading-none truncate ${rqdTone.text}`}>
+              {rqdTone.tag}
+            </span>
           </div>
 
-          <div className={`rounded-xl border px-2.5 py-2 flex flex-col justify-between gap-0.5 ${rmrTone.box}`}>
-            <span className="block text-xs font-bold opacity-80">RMR &apos;89</span>
-            <span className={`block text-base font-black leading-tight ${rmrTone.text}`}>
+          <div className={`rounded-xl border px-2.5 py-2 flex flex-col justify-between gap-1 min-w-0 ${rmrTone.box}`}>
+            <span className="block text-xs font-bold opacity-80 leading-none">RMR &apos;89</span>
+            <span className={`block ${isPanel ? 'text-lg' : 'text-base'} font-black leading-tight ${rmrTone.text}`}>
               {corrida.rmr89Score}
             </span>
-            <span className={`block text-xs font-bold truncate ${rmrTone.text}`}>{rmrTone.tag}</span>
+            <span className={`block text-xs font-bold leading-none truncate ${rmrTone.text}`}>
+              {rmrTone.tag}
+            </span>
           </div>
         </div>
 
         {/* Estructuras del tramo */}
         {runStructs.length > 0 && (
           <div className="flex flex-wrap items-center gap-1 pt-0.5">
-            {runStructs.slice(0, 4).map((st, i) => (
+            {visibleStructs.map((st, i) => (
               <span
                 key={i}
                 className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-bold ${
@@ -438,22 +504,73 @@ function CoreBandTooltip({
                 <span>{st.dip !== null ? `${st.tipo} ${Math.round(st.dip)}°` : st.tipo}</span>
               </span>
             ))}
-            {runStructs.length > 4 && (
-              <span className="text-xs font-bold opacity-75">+{runStructs.length - 4} más</span>
+            {hiddenCount > 0 && (
+              <span className="text-xs font-bold opacity-75">+{hiddenCount} más</span>
             )}
           </div>
         )}
 
         {/* Estado final QA/QC */}
-        <div className="flex items-center justify-between gap-2 pt-1 border-t border-current/10 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-current/10 text-xs">
           <span className="font-semibold opacity-80">
             {runStructs.length} estructura{runStructs.length === 1 ? '' : 's'}
           </span>
-          <span className={`px-2 py-0.5 rounded-full border font-black ${statusBadge}`}>
-            {blocking > 0 ? `${blocking} alerta(s)` : warnings > 0 ? `${warnings} adv.` : 'Sin alertas'}
-          </span>
+          <div className="flex flex-wrap items-center gap-1">
+            {totalAlerts === 0 ? (
+              <span className={`px-2 py-0.5 rounded-full border font-black ${badgeTone.ok}`}>
+                Sin alertas
+              </span>
+            ) : (
+              <>
+                {criticalCount > 0 && (
+                  <span className={`px-2 py-0.5 rounded-full border font-black ${badgeTone.critical}`}>
+                    {criticalCount} crít.
+                  </span>
+                )}
+                {vacioCount > 0 && (
+                  <span className={`px-2 py-0.5 rounded-full border font-black ${badgeTone.vacio}`}>
+                    {vacioCount} vacío
+                  </span>
+                )}
+                {warningCount > 0 && (
+                  <span className={`px-2 py-0.5 rounded-full border font-black ${badgeTone.warning}`}>
+                    {warningCount} adv.
+                  </span>
+                )}
+              </>
+            )}
+          </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function CoreBandTooltip({
+  anchor,
+  proyecto,
+  darkMode,
+}: {
+  anchor: TooltipAnchor;
+  proyecto?: string;
+  darkMode: boolean;
+}) {
+  const { corrida, runIndex, runStructs, criticalCount, vacioCount, warningCount, x, y } = anchor;
+  const ref = useFloatingPosition(x, y);
+
+  return createPortal(
+    <div ref={ref} role="tooltip" className="lgg-popover-in fixed z-[170] pointer-events-none">
+      <RunTelemetryCard
+        corrida={corrida}
+        runIndex={runIndex}
+        runStructs={runStructs}
+        criticalCount={criticalCount}
+        vacioCount={vacioCount}
+        warningCount={warningCount}
+        proyecto={proyecto}
+        darkMode={darkMode}
+        variant="tooltip"
+      />
     </div>,
     document.body
   );
@@ -839,9 +956,7 @@ export default function BoreholeCoreColumn({
     <section
       aria-label="Perfil interactivo del sondaje"
       onKeyDown={handleContainerKeyDown}
-      className={`lgg-subblock-surface rounded-xl border p-2.5 flex flex-col gap-2 min-h-0 ${
-        large ? '' : 'h-full'
-      }`}
+      className="lgg-subblock-surface rounded-xl border p-2.5 flex flex-col gap-2 h-full min-h-0"
     >
       <div className="flex items-center justify-between gap-1.5 min-w-0 shrink-0">
         <h4 className="text-xs font-black uppercase tracking-wider text-slate-100 truncate">
@@ -888,7 +1003,9 @@ export default function BoreholeCoreColumn({
 
       <div
         ref={wrapRef}
-        className="lgg-core-well w-full flex-1 min-h-[240px] rounded-lg border p-1 overflow-hidden flex items-center justify-center"
+        className={`lgg-core-well w-full flex-1 rounded-lg border p-1 overflow-hidden flex items-center justify-center ${
+          large ? 'min-h-0' : 'min-h-[240px]'
+        }`}
       >
         <svg
           key={level}
@@ -897,7 +1014,7 @@ export default function BoreholeCoreColumn({
           role="group"
           aria-label="Tubo de testigo con litología y estructuras"
           className={`lgg-zoom-in mx-auto block select-none ${
-            large ? 'w-full h-auto max-h-[calc(100vh-14rem)]' : 'w-full h-full max-h-[560px]'
+            large ? 'w-full h-full max-w-full max-h-full' : 'w-full h-full max-h-[560px]'
           }`}
         >
           <defs>
@@ -998,8 +1115,8 @@ export default function BoreholeCoreColumn({
               const style = resolveLithologyStyleEntry(c.lito1, proyecto);
               const bgHex = style?.bg || '#64748b';
               const runAlerts = level === 'ALL' ? [] : getRunAlerts(alerts, idx);
-              const blocking = runAlerts.filter((al) => isBlockingSeverity(al.type)).length;
-              const warnings = runAlerts.length - blocking;
+              const { critical, warning, vacio } = partitionRunAlerts(runAlerts);
+              const predominant = getPredominantRunSeverity(critical.length, vacio.length, warning.length);
 
               const drawDivider = shouldDrawRunDivider(idx, bh, y0 - lastDividerY);
               if (drawDivider) lastDividerY = y0;
@@ -1018,15 +1135,15 @@ export default function BoreholeCoreColumn({
                   onClick={() => handleBandClick(idx)}
                   onKeyDown={(e) => handleBandKeyDown(e, idx)}
                   onPointerEnter={(e) => {
-                    const ra = getRunAlerts(alerts, idx);
-                    const bl = ra.filter((al) => isBlockingSeverity(al.type)).length;
+                    const part = partitionRunAlerts(getRunAlerts(alerts, idx));
                     setStructTooltip(null);
                     setTooltip({
                       corrida: c,
                       runIndex: idx,
                       runStructs: getRunStructSummaries(b.de, b.a),
-                      blocking: bl,
-                      warnings: ra.length - bl,
+                      criticalCount: part.critical.length,
+                      vacioCount: part.vacio.length,
+                      warningCount: part.warning.length,
                       x: e.clientX,
                       y: e.clientY,
                     });
@@ -1062,8 +1179,22 @@ export default function BoreholeCoreColumn({
                     />
                   )}
 
-                  {(blocking > 0 || warnings > 0) && (
-                    <rect x={colX - 4.5} y={y0} width={3.5} height={bh} rx={1.5} fill={blocking > 0 ? '#ef4444' : '#f59e0b'} pointerEvents="none" />
+                  {predominant && (
+                    <rect
+                      x={colX - 4.5}
+                      y={y0}
+                      width={3.5}
+                      height={bh}
+                      rx={1.5}
+                      fill={
+                        predominant === 'CRITICA'
+                          ? '#ef4444'
+                          : predominant === 'VACIO'
+                            ? '#a855f7'
+                            : '#eab308'
+                      }
+                      pointerEvents="none"
+                    />
                   )}
 
                   {bh >= 15 && (c.lito1 || b.isDraft) && (

@@ -173,3 +173,37 @@ def test_geotecnicos_catalog_list_create_and_validation():
             assert client.post("/api/catalogs/geotecnicos", json={"nombre": "-1"}).status_code == 400
     finally:
         app.dependency_overrides.pop(get_db, None)
+
+
+def test_rename_and_delete_sondaje_photos_remaps_keys_and_captions(tmp_path, monkeypatch):
+    test_dir = tmp_path / "lgg_cajas"
+    monkeypatch.setattr(lgg_photos, "LGG_CAJAS_DIR", test_dir)
+    client = TestClient(app)
+
+    assert client.post(
+        "/api/lgg-photos/OLD25-001/id_101",
+        files={"file": ("c1.jpg", b"jpgbytes", "image/jpeg")},
+        data={"caption": "Caja 1 antigua"},
+    ).status_code == 200
+    assert client.post(
+        "/api/lgg-photos/OLD25-001/draft_abc",
+        files={"file": ("c2.png", b"pngbytes", "image/png")},
+        data={"caption": "Caja 2 borrador"},
+    ).status_code == 200
+
+    moved = lgg_photos.rename_sondaje_photos(
+        "OLD25-001",
+        "NEW25-001",
+        {"id_101": 5001, "draft_abc": 5002},
+    )
+    assert moved == 2
+    assert not (test_dir / "OLD25-001").exists()
+    assert (test_dir / "NEW25-001" / "id_5001.jpg").is_file()
+    assert (test_dir / "NEW25-001" / "id_5002.png").is_file()
+
+    listed = client.get("/api/lgg-photos/NEW25-001").json()["photos"]
+    assert listed["id_5001"]["caption"] == "Caja 1 antigua"
+    assert listed["id_5002"]["caption"] == "Caja 2 borrador"
+
+    lgg_photos.delete_sondaje_photos("NEW25-001")
+    assert not (test_dir / "NEW25-001").exists()

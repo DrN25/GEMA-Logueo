@@ -47,6 +47,7 @@ export const ROUGHNESS_LABELS: Record<number, string> = {
 export interface RunPhotoInfo {
   url: string;
   caption: string;
+  pendingSync?: boolean;
 }
 
 export function getRunPhotoKey(corrida: Partial<Corrida> | null | undefined, fallbackIdx?: number): string {

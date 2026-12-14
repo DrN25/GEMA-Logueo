@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import time
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -227,3 +228,72 @@ def promote_draft_photos(sondaje_code: str, draft_to_id: Dict[str, int]) -> int:
     if promoted > 0:
         _write_metadata(dir_path, metadata)
     return promoted
+
+
+def rename_sondaje_photos(
+    old_sondaje: str,
+    new_sondaje: str,
+    key_remap: Optional[Dict[str, int]] = None,
+) -> int:
+    """Mueve la carpeta de fotografías tras renombrar un sondaje y remapea claves antiguas/borrador a los nuevos IDs."""
+    try:
+        old_safe, old_dir = _sondaje_dir(old_sondaje)
+        new_safe, new_dir = _sondaje_dir(new_sondaje)
+    except HTTPException:
+        return 0
+
+    if old_safe == new_safe or not old_dir.exists():
+        return 0
+
+    new_dir.mkdir(parents=True, exist_ok=True)
+    old_meta = _read_metadata(old_dir)
+    old_captions = old_meta.get("captions", {})
+    new_meta = _read_metadata(new_dir)
+    new_captions = new_meta.setdefault("captions", {})
+
+    moved = 0
+    handled_stems: set[str] = set()
+
+    for entry in sorted(old_dir.iterdir()):
+        if not entry.is_file() or entry.name == "metadata.json":
+            continue
+        ext = entry.suffix.lstrip(".").lower()
+        if ext not in ALLOWED_IMAGE_EXTS:
+            continue
+        stem = entry.stem
+        handled_stems.add(stem)
+        mapped_id = key_remap.get(stem) if key_remap else None
+        target_key = f"id_{int(mapped_id)}" if mapped_id is not None else stem
+
+        for candidate_ext in ALLOWED_IMAGE_EXTS:
+            existing_target = new_dir / f"{target_key}.{candidate_ext}"
+            if existing_target.is_file():
+                existing_target.unlink()
+
+        shutil.move(str(entry), str(new_dir / f"{target_key}.{ext}"))
+        if stem in old_captions:
+            new_captions[target_key] = old_captions[stem]
+        moved += 1
+
+    for stem, cap_val in old_captions.items():
+        if stem in handled_stems:
+            continue
+        mapped_id = key_remap.get(stem) if key_remap else None
+        target_key = f"id_{int(mapped_id)}" if mapped_id is not None else stem
+        new_captions.setdefault(target_key, cap_val)
+
+    if moved > 0 or new_captions:
+        _write_metadata(new_dir, new_meta)
+
+    shutil.rmtree(old_dir, ignore_errors=True)
+    return moved
+
+
+def delete_sondaje_photos(sondaje_code: str) -> None:
+    """Elimina la carpeta de fotografías de un sondaje borrado definitivamente."""
+    try:
+        _, dir_path = _sondaje_dir(sondaje_code)
+    except HTTPException:
+        return
+    if dir_path.exists():
+        shutil.rmtree(dir_path, ignore_errors=True)

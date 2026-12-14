@@ -303,8 +303,13 @@ class GemaMigrationEngine:
                 used_ids.add(target.LogueoGeneralID)
 
             raw_photo_key = str(c.get("photo_key") or "").strip()
-            if raw_photo_key.startswith("draft_"):
+            if raw_photo_key:
                 draft_photo_targets.append((raw_photo_key, target))
+            if cid is not None:
+                draft_photo_targets.append((f"id_{int(cid)}", target))
+            corrida_num_raw = c.get("corrida")
+            if corrida_num_raw is not None and not raw_photo_key:
+                draft_photo_targets.append((f"temp_{corrida_num_raw}", target))
 
             l1_id = self.resolve_lito(c.get("lito1"))
             l2_id = self.resolve_lito(c.get("lito2"))
@@ -446,11 +451,16 @@ class GemaMigrationEngine:
                 self.db.delete(v)
 
         self.db.flush()
-        return {
-            draft_key: int(row_obj.LogueoGeneralID)
-            for draft_key, row_obj in draft_photo_targets
-            if row_obj.LogueoGeneralID is not None
-        }
+        photo_map: dict[str, int] = {}
+        for draft_key, row_obj in draft_photo_targets:
+            if row_obj.LogueoGeneralID is None:
+                continue
+            new_id = int(row_obj.LogueoGeneralID)
+            # Evitar mapear id_<X> -> <X> cuando la corrida mantuvo su mismo ID
+            if draft_key == f"id_{new_id}":
+                continue
+            photo_map[draft_key] = new_id
+        return photo_map
 
     def migrate_discontinuidades(
         self,
