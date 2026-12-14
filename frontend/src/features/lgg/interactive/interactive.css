@@ -76,6 +76,63 @@
   background-color: #cbd5e1;
 }
 
+/* Botón dedicado S/I (-1 · Sin Información): borde discontinuo neutro inactivo, pizarra definida al activarse */
+.lgg-si-btn {
+  background-color: rgba(15, 29, 51, 0.72);
+  border-color: rgba(100, 116, 139, 0.78);
+  border-style: dashed;
+  color: #cbd5e1;
+}
+.lgg-si-btn:hover:not(:disabled) {
+  background-color: #162a47;
+  border-color: #94a3b8;
+  color: #f8fafc;
+}
+.lgg-si-btn.active {
+  background-color: #475569;
+  border-color: #94a3b8;
+  border-style: solid;
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+.light .lgg-si-btn {
+  background-color: #f1f5f9;
+  border-color: #64748b;
+  border-style: dashed;
+  color: #334155;
+}
+.light .lgg-si-btn:hover:not(:disabled) {
+  background-color: #e2e8f0;
+  border-color: #475569;
+  color: #0f172a;
+}
+.light .lgg-si-btn.active {
+  background-color: #334155;
+  border-color: #1e293b;
+  border-style: solid;
+  color: #ffffff;
+}
+
+/* Patrón rayado sutil para pérdida de recuperación en barra física */
+.lgg-loss-striped {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(148, 163, 184, 0.28),
+    rgba(148, 163, 184, 0.28) 5px,
+    rgba(15, 23, 42, 0.08) 5px,
+    rgba(15, 23, 42, 0.08) 10px
+  );
+}
+.light .lgg-loss-striped {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(100, 116, 139, 0.25),
+    rgba(100, 116, 139, 0.25) 5px,
+    rgba(226, 232, 240, 0.8) 5px,
+    rgba(226, 232, 240, 0.8) 10px
+  );
+}
+
 .lgg-nav-shell {
   background-color: #091221;
   border-color: #334155;

@@ -1,14 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Minus, Plus, Ban } from 'lucide-react';
+import { Minus, Plus, Lock, Wand2 } from 'lucide-react';
 import {
   confirmNumericWithSpec,
   getFieldSpec,
   roundHalfUp,
   sanitizeNumericTyping,
   parseScalarState,
+  type NumericFieldSpec,
 } from '../../../utils/numericCell';
 import type { ValidationAlert } from '../../../types/validation';
 import { formatValueForInput, isBlockingSeverity } from './interactiveHelpers';
+import { SiButton } from './stationUi';
 
 interface PolicyNumericFieldProps {
   id: string;
@@ -21,8 +23,19 @@ interface PolicyNumericFieldProps {
   step?: number;
   showStepper?: boolean;
   readOnly?: boolean;
+  disabled?: boolean;
+  disabledReason?: string;
+  dynamicMin?: number;
+  dynamicMax?: number;
+  lockedValue?: number;
+  lockReason?: string;
+  fixValue?: number;
+  fixLabel?: string;
+  rejectBetween?: { gt: number; lt: number; message: string };
+  allowMinusOneOverride?: boolean;
   helperText?: string;
   compact?: boolean;
+  highlightHero?: boolean;
 }
 
 export default function PolicyNumericField({
@@ -36,10 +49,36 @@ export default function PolicyNumericField({
   step = 0.05,
   showStepper = false,
   readOnly = false,
+  disabled = false,
+  disabledReason,
+  dynamicMin,
+  dynamicMax,
+  lockedValue,
+  lockReason,
+  fixValue,
+  fixLabel,
+  rejectBetween,
+  allowMinusOneOverride,
   helperText,
   compact = false,
+  highlightHero = false,
 }: PolicyNumericFieldProps) {
-  const spec = useMemo(() => getFieldSpec('lgg', field), [field]);
+  const baseSpec = useMemo(() => getFieldSpec('lgg', field), [field]);
+  const effectiveSpec = useMemo<NumericFieldSpec | null>(() => {
+    if (!baseSpec) return null;
+    const min =
+      dynamicMin !== undefined
+        ? Math.max(baseSpec.min ?? -Infinity, dynamicMin)
+        : baseSpec.min;
+    const max =
+      dynamicMax !== undefined
+        ? Math.min(baseSpec.max ?? Infinity, dynamicMax)
+        : baseSpec.max;
+    const allowMinusOne =
+      allowMinusOneOverride !== undefined ? allowMinusOneOverride : baseSpec.allow_minus_one;
+    return { ...baseSpec, min, max, allow_minus_one: allowMinusOne };
+  }, [baseSpec, dynamicMin, dynamicMax, allowMinusOneOverride]);
+
   const [draft, setDraft] = useState<string>(() => formatValueForInput(value));
   const [typingHint, setTypingHint] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
@@ -56,15 +95,27 @@ export default function PolicyNumericField({
   const blockingAlerts = alerts.filter((a) => isBlockingSeverity(a.type));
   const warningAlerts = alerts.filter((a) => !isBlockingSeverity(a.type));
   const primaryAlert = blockingAlerts[0] ?? warningAlerts[0] ?? null;
+  const effectiveReadOnly = readOnly || disabled || lockedValue !== undefined;
 
   const commitDraft = (rawText: string) => {
-    if (!spec) {
+    if (!effectiveSpec) {
       onCommit(rawText.trim() === '' ? '' : (Number(rawText) as number));
       return;
     }
-    const res = confirmNumericWithSpec(rawText, spec);
+    const res = confirmNumericWithSpec(rawText, effectiveSpec);
     if (!res.ok) {
       setTypingHint(res.message || 'Valor fuera de especificación.');
+      setDraft(formatValueForInput(value));
+      return;
+    }
+    if (
+      rejectBetween &&
+      res.status === 'VALID' &&
+      res.value !== null &&
+      res.value > rejectBetween.gt &&
+      res.value < rejectBetween.lt
+    ) {
+      setTypingHint(rejectBetween.message);
       setDraft(formatValueForInput(value));
       return;
     }
@@ -80,12 +131,13 @@ export default function PolicyNumericField({
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (effectiveReadOnly) return;
     const nextRaw = e.target.value;
-    if (!spec) {
+    if (!effectiveSpec) {
       setDraft(nextRaw);
       return;
     }
-    const check = sanitizeNumericTyping(nextRaw, spec);
+    const check = sanitizeNumericTyping(nextRaw, effectiveSpec);
     if (!check.accepted) {
       setTypingHint(check.message || 'Entrada no permitida.');
       return;
@@ -95,7 +147,7 @@ export default function PolicyNumericField({
   };
 
   const handleToggleNoData = () => {
-    if (readOnly || !spec?.allow_minus_one) return;
+    if (effectiveReadOnly || !effectiveSpec?.allow_minus_one) return;
     setTypingHint(null);
     if (isNoData) {
       setDraft('');
@@ -107,76 +159,95 @@ export default function PolicyNumericField({
   };
 
   const handleStep = (direction: -1 | 1) => {
-    if (readOnly || !spec) return;
+    if (effectiveReadOnly || !effectiveSpec) return;
     setTypingHint(null);
-    const decimals = spec.decimals ?? 2;
+    const decimals = effectiveSpec.decimals ?? 2;
     const currentValid =
       scalar.status === 'VALID' && scalar.value !== null ? scalar.value : null;
-    const base = currentValid !== null ? currentValid : 0;
-    const candidate =
-      currentValid === null && direction > 0 && spec.strict_int
-        ? 1
-        : roundHalfUp(base + direction * step, decimals);
+    const minBound = effectiveSpec.min ?? 0;
+    const maxBound = effectiveSpec.max;
+    const base = currentValid !== null ? currentValid : minBound;
+    let candidate =
+      currentValid === null && direction > 0 && effectiveSpec.strict_int
+        ? Math.max(1, minBound)
+        : currentValid === null && minBound > 0
+          ? minBound
+          : roundHalfUp(base + direction * step, decimals);
 
-    const minBound = spec.min ?? 0;
+    if (
+      rejectBetween &&
+      candidate > rejectBetween.gt &&
+      candidate < rejectBetween.lt
+    ) {
+      candidate = direction > 0 ? rejectBetween.lt : rejectBetween.gt;
+    }
+
     if (candidate < minBound) {
-      setDraft(String(minBound));
-      onCommit(minBound);
+      const clampedMin = roundHalfUp(minBound, decimals);
+      setDraft(String(clampedMin));
+      onCommit(clampedMin);
       return;
     }
-    if (spec.max !== undefined && candidate > spec.max) {
-      setTypingHint(`El máximo permitido es ${spec.max}.`);
+    if (maxBound !== undefined && candidate > maxBound) {
+      const clampedMax = roundHalfUp(maxBound, decimals);
+      setTypingHint(`El máximo permitido aquí es ${clampedMax}.`);
+      setDraft(String(clampedMax));
+      onCommit(clampedMax);
       return;
     }
     setDraft(String(candidate));
     onCommit(candidate);
   };
 
-  const borderTone = blockingAlerts.length > 0 || typingHint
-    ? 'border-red-500/80 ring-1 ring-red-500/30'
-    : warningAlerts.length > 0
-      ? 'border-amber-500/80 ring-1 ring-amber-500/25'
+  const borderTone =
+    blockingAlerts.length > 0 || typingHint
+      ? 'border-red-500/80 ring-1 ring-red-500/30'
+      : warningAlerts.length > 0
+        ? 'border-amber-500/80 ring-1 ring-amber-500/25'
+        : isNoData
+          ? 'border-slate-500/80'
+          : lockedValue !== undefined
+            ? 'border-cyan-500/40 border-dashed'
+            : 'border-navy-800 focus-within:border-cyan-500 focus-within:ring-1 focus-within:ring-cyan-500/30';
+
+  const inputSurfaceClass =
+    lockedValue !== undefined
+      ? 'bg-cyan-500/[0.06] border-dashed'
       : isNoData
-        ? 'border-slate-500/70'
-        : 'border-navy-800 focus-within:border-cyan-500 focus-within:ring-1 focus-within:ring-cyan-500/30';
+        ? 'lgg-input-surface opacity-90'
+        : 'lgg-input-surface';
 
   return (
-    <div className="flex flex-col gap-1 min-w-0">
+    <div className={`flex flex-col gap-1 min-w-0 ${disabled ? 'opacity-55' : ''}`}>
       <div className="flex items-center justify-between gap-1.5 min-w-0">
         <label
           htmlFor={id}
-          className="text-xs font-bold text-slate-400 uppercase tracking-wider truncate"
+          className="text-xs font-bold text-slate-400 uppercase tracking-wider truncate flex items-center gap-1"
         >
-          {label}
-          {unit && <span className="ml-1 font-semibold text-slate-500 normal-case">({unit})</span>}
+          <span className="truncate">{label}</span>
+          {unit && <span className="font-semibold text-slate-500 normal-case">({unit})</span>}
+          {lockedValue !== undefined && <Lock size={11} className="text-cyan-400 shrink-0" />}
         </label>
-        {spec?.allow_minus_one && !readOnly && (
-          <button
-            type="button"
+        {effectiveSpec?.allow_minus_one && !effectiveReadOnly && (
+          <SiButton
+            size="xs"
+            active={isNoData}
             onClick={handleToggleNoData}
-            aria-pressed={isNoData}
-            title={isNoData ? 'Quitar marcador Sin Información (-1)' : 'Marcar Sin Información (-1)'}
-            className={`shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-bold border transition-colors cursor-pointer ${
-              isNoData
-                ? 'bg-[#475569] text-white border-[#334155]'
-                : 'lgg-toggle-idle hover:border-slate-500'
-            }`}
-          >
-            <Ban size={11} />
-            <span>S/I</span>
-          </button>
+            title={isNoData ? 'Quitar Sin Información (-1)' : 'Marcar Sin Información (-1)'}
+          />
         )}
       </div>
 
       <div
-        className={`lgg-input-surface flex items-stretch rounded-lg border overflow-hidden transition-colors ${borderTone}`}
+        title={disabled ? disabledReason : lockedValue !== undefined ? lockReason : undefined}
+        className={`${inputSurfaceClass} flex items-stretch rounded-lg border overflow-hidden transition-colors ${borderTone}`}
       >
-        {showStepper && !readOnly && (
+        {showStepper && !effectiveReadOnly && (
           <button
             type="button"
             onClick={() => handleStep(-1)}
             aria-label={`Disminuir ${label}`}
-            className="px-2.5 flex items-center justify-center border-r border-navy-800 text-slate-300 hover:bg-navy-800/80 active:scale-95 transition-colors cursor-pointer shrink-0"
+            className="px-2 flex items-center justify-center border-r border-navy-800 text-slate-300 hover:bg-navy-800/80 active:scale-95 transition-colors cursor-pointer shrink-0"
           >
             <Minus size={13} />
           </button>
@@ -185,17 +256,18 @@ export default function PolicyNumericField({
         <input
           id={id}
           type="text"
-          inputMode={spec?.strict_int || spec?.decimals === 0 ? 'numeric' : 'decimal'}
-          readOnly={readOnly}
-          value={draft}
+          inputMode={effectiveSpec?.strict_int || effectiveSpec?.decimals === 0 ? 'numeric' : 'decimal'}
+          readOnly={effectiveReadOnly}
+          disabled={disabled}
+          value={isNoData && !focused ? 'S/I (-1)' : draft}
           onFocus={() => setFocused(true)}
           onBlur={() => {
             setFocused(false);
-            if (!readOnly) commitDraft(draft);
+            if (!effectiveReadOnly) commitDraft(draft);
           }}
           onChange={handleInputChange}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !readOnly) {
+            if (e.key === 'Enter' && !effectiveReadOnly) {
               e.currentTarget.blur();
             } else if (e.key === 'Escape') {
               setDraft(formatValueForInput(value));
@@ -206,25 +278,39 @@ export default function PolicyNumericField({
           onWheel={(e) => e.currentTarget.blur()}
           aria-invalid={blockingAlerts.length > 0 || Boolean(typingHint)}
           aria-describedby={typingHint || primaryAlert ? `${id}-msg` : undefined}
-          placeholder={isNoData ? '-1' : 'Vacío'}
+          placeholder={disabled ? 'Bloq.' : isNoData ? '-1' : 'Vacío'}
           className={`w-full min-w-0 bg-transparent px-2.5 font-mono ${
-            compact ? 'py-1.5 text-sm' : 'py-2 text-sm'
-          } font-bold tabular-nums text-slate-100 placeholder-slate-500 focus:outline-none ${
-            showStepper ? 'text-center' : 'text-left'
-          } ${readOnly ? 'opacity-80 cursor-default' : ''}`}
+            highlightHero ? 'py-2 text-lg font-black' : compact ? 'py-1.5 text-sm font-bold' : 'py-2 text-sm font-bold'
+          } tabular-nums text-slate-100 placeholder-slate-500 focus:outline-none ${
+            showStepper && !effectiveReadOnly ? 'text-center' : lockedValue !== undefined ? 'text-center' : 'text-left'
+          } ${effectiveReadOnly ? 'cursor-default' : ''}`}
         />
 
-        {showStepper && !readOnly && (
+        {showStepper && !effectiveReadOnly && (
           <button
             type="button"
             onClick={() => handleStep(1)}
             aria-label={`Aumentar ${label}`}
-            className="px-2.5 flex items-center justify-center border-l border-navy-800 text-slate-300 hover:bg-navy-800/80 active:scale-95 transition-colors cursor-pointer shrink-0"
+            className="px-2 flex items-center justify-center border-l border-navy-800 text-slate-300 hover:bg-navy-800/80 active:scale-95 transition-colors cursor-pointer shrink-0"
           >
             <Plus size={13} />
           </button>
         )}
       </div>
+
+      {fixValue !== undefined && fixLabel && (
+        <button
+          type="button"
+          onClick={() => {
+            setTypingHint(null);
+            onCommit(fixValue);
+          }}
+          className="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-md bg-amber-500/15 border border-amber-500/45 text-amber-400 hover:bg-amber-500/25 text-xs font-bold cursor-pointer transition-colors"
+        >
+          <Wand2 size={11} />
+          <span>{fixLabel}</span>
+        </button>
+      )}
 
       {typingHint ? (
         <p id={`${id}-msg`} aria-live="polite" className="text-xs font-semibold text-red-500 leading-snug">
@@ -240,6 +326,8 @@ export default function PolicyNumericField({
         >
           {primaryAlert.message}
         </p>
+      ) : disabled && disabledReason ? (
+        <p className="text-xs text-slate-400 leading-snug">{disabledReason}</p>
       ) : helperText ? (
         <p className="text-xs text-slate-400 leading-snug">{helperText}</p>
       ) : null}

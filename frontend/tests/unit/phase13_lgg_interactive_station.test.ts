@@ -4,13 +4,20 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   computeRunMetricBalance,
+  formatDepth2,
+  getAllowedJrc10State,
+  getContrastTextForHex,
   getDefaultGeologoForNewRun,
   getFieldAlerts,
+  getFilling2Availability,
   getResWeatheringCompat,
   getRunAlerts,
   getRunPhotoKey,
   getRunStructuralMatches,
+  getStructure2Availability,
   getSuggestedJrc10ForRugosity,
+  hexToRgba,
+  resolveDynamicLggFieldBounds,
 } from '../../src/features/lgg/interactive/interactiveHelpers';
 import {
   computeRunZoomWindow,
@@ -159,7 +166,9 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     const uiSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/stationUi.tsx'), 'utf8');
     expect(uiSrc).toContain('glass-panel');
     expect(uiSrc).toContain('border-l-4');
-    expect(uiSrc).toContain('AUTO');
+    expect(uiSrc).not.toContain('>AUTO<');
+    expect(uiSrc).toContain('SiButton');
+    expect(uiSrc).toContain('CircleDashed');
 
     const cssSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/interactive.css'), 'utf8');
     expect(cssSrc).not.toContain('.lgg-toolbar');
@@ -167,15 +176,34 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     expect(cssSrc).toContain('.lgg-input-surface');
     expect(cssSrc).toContain('.lgg-btn-cyan');
     expect(cssSrc).toContain('.lgg-btn-rose');
+    expect(cssSrc).toContain('.lgg-si-btn');
+    expect(cssSrc).toContain('.lgg-loss-striped');
 
     const coreSrcCheck = readFileSync(path.join(srcRoot, 'features/lgg/interactive/BoreholeCoreColumn.tsx'), 'utf8');
     expect(coreSrcCheck).not.toContain('Clase I');
     expect(coreSrcCheck).not.toContain('Óptima');
     expect(coreSrcCheck).not.toContain('Crítica');
 
+    const structSecSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/RunStructureSection.tsx'), 'utf8');
+    expect(structSecSrc).toContain('Tipo Estructura 1');
+    expect(structSecSrc).toContain('Tipo Estructura 2');
+    expect(structSecSrc).toContain('SiButton');
+    expect(structSecSrc).toContain('getStructure2Availability');
+    expect(structSecSrc).toContain('highlightHero');
+
     const condSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/RunConditionRmrSection.tsx'), 'utf8');
-    expect(condSrc).toContain('GeologoCombobox');
-    expect(condSrc).toContain('lgg-station-field-geologo');
+    expect(condSrc).toContain('getAllowedJrc10State');
+    expect(condSrc).toContain('getFilling2Availability');
+    expect(condSrc).toContain('SiButton');
+    expect(condSrc).toContain('optgroup');
+    expect(condSrc).toContain('readOnly');
+    expect(condSrc).not.toContain('GeologoCombobox');
+
+    const geologoSecSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/RunGeologoNotesSection.tsx'), 'utf8');
+    expect(geologoSecSrc).toContain('5. Geólogo y Comentarios');
+    expect(geologoSecSrc).toContain('GeologoCombobox');
+    expect(geologoSecSrc).toContain('lgg-station-field-geologo');
+    expect(geologoSecSrc).toContain('lgg-station-field-comentarios');
 
     const stationSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/LggInteractiveStation.tsx'), 'utf8');
     expect(stationSrc).toContain('<span>Corridas</span>');
@@ -203,6 +231,9 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     expect(stationSrc).toContain('Vista Tabla');
     expect(stationSrc).toContain('FullscreenModal');
     expect(stationSrc).toContain('RunStructuresPanel');
+    expect(stationSrc).toContain('RunGeologoNotesSection');
+    expect(stationSrc).toContain('ResizeObserver');
+    expect(stationSrc).toContain("mobilePane === 'attach'");
     expect(stationSrc).toContain('role="separator"');
     expect(stationSrc).not.toContain('orientacion');
     expect(stationSrc).not.toContain('Q de Barton');
@@ -233,5 +264,92 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     expect(win.center).toBeCloseTo(100.6, 4);
     expect(win.span).toBeGreaterThanOrEqual(1.8);
     expect(win.span).toBeLessThanOrEqual(4.5);
+  });
+
+  it('enforces preventive dynamic bounds for de, a, recovery/RQD, cwf espesor, and SE/parity fractures', () => {
+    const prevRun: Partial<Corrida> = { de: 0, a: 1.4 };
+    const firstDe = resolveDynamicLggFieldBounds('de', { de: 0.5 }, null, true);
+    expect(firstDe.lockedValue).toBe(0);
+    expect(firstDe.fixValue).toBe(0);
+
+    const contDe = resolveDynamicLggFieldBounds('de', { de: 1.5 }, prevRun, false);
+    expect(contDe.lockedValue).toBe(1.4);
+    expect(contDe.fixValue).toBe(1.4);
+
+    const alignedDe = resolveDynamicLggFieldBounds('de', { de: 1.4 }, prevRun, false);
+    expect(alignedDe.lockedValue).toBe(1.4);
+    expect(alignedDe.fixValue).toBeUndefined();
+
+    const aBounds = resolveDynamicLggFieldBounds('a', { de: 10.0, a: 12.2 }, prevRun, false);
+    expect(aBounds.min).toBe(10.01);
+    expect(aBounds.max).toBe(11.6);
+    expect(aBounds.fixValue).toBe(11.6);
+
+    const recBounds = resolveDynamicLggFieldBounds('rec_m', { de: 10, a: 11.2, rec_m: 1.5 });
+    expect(recBounds.max).toBe(1.2);
+    expect(recBounds.fixValue).toBe(1.2);
+
+    const rqdBounds = resolveDynamicLggFieldBounds('rqd_m', { de: 10, a: 11.2, rec_m: 1.1, rqd_m: 0.05 });
+    expect(rqdBounds.max).toBe(1.1);
+    expect(rqdBounds.rejectBetween).toMatchObject({ gt: 0, lt: 0.1 });
+    expect(rqdBounds.fixValue).toBe(0.1);
+
+    const fragBounds = resolveDynamicLggFieldBounds('small_frag_m', {
+      de: 10,
+      a: 11.2,
+      rec_m: 1.1,
+      rqd_m: 0.8,
+      small_frag_m: 0.5,
+    });
+    expect(fragBounds.max).toBe(0.3);
+    expect(fragBounds.fixValue).toBe(0.3);
+
+    const cwfEsp = resolveDynamicLggFieldBounds('espesor', { relleno1: 'cwf', espesor: 0.5 });
+    expect(cwfEsp.lockedValue).toBe(0);
+    expect(cwfEsp.allowMinusOneOverride).toBe(false);
+    expect(cwfEsp.fixValue).toBe(0);
+
+    const normalEsp = resolveDynamicLggFieldBounds('espesor', {
+      tipo_est1: 'JN',
+      relleno1: 'OX',
+      abertura: 0.4,
+      espesor: 0.9,
+    });
+    expect(normalEsp.max).toBe(0.4);
+    expect(normalEsp.fixValue).toBe(0.4);
+
+    const seFrac = resolveDynamicLggFieldBounds('frac_nat', { tipo_est1: 'SE', frac_nat: 2 });
+    expect(seFrac.lockedValue).toBe(0);
+    expect(seFrac.fixValue).toBe(0);
+
+    const siDip = resolveDynamicLggFieldBounds('frac_buz30', { frac_nat: -1, frac_buz30: 0 });
+    expect(siDip.disabled).toBe(true);
+    expect(siDip.lockedValue).toBe(-1);
+  });
+
+  it('derives JRC10 allowed buttons, secondary lock states, contrast colors, and 2-decimal depths', () => {
+    expect(getAllowedJrc10State('')).toEqual({ status: 'LOCKED_NO_RUG', allowed: [] });
+    expect(getAllowedJrc10State(-1)).toEqual({ status: 'ONLY_SI', allowed: [-1] });
+    expect(getAllowedJrc10State(1)).toEqual({ status: 'OPTIONS', allowed: [19] });
+    expect(getAllowedJrc10State(7)).toEqual({ status: 'OPTIONS', allowed: [5, 7] });
+
+    expect(getStructure2Availability('')).toEqual({ lockedToSi: true, blockedCode: null });
+    expect(getStructure2Availability('SE')).toEqual({ lockedToSi: true, blockedCode: null });
+    expect(getStructure2Availability('-1')).toEqual({ lockedToSi: true, blockedCode: null });
+    expect(getStructure2Availability('JN')).toEqual({ lockedToSi: false, blockedCode: 'JN' });
+
+    expect(getFilling2Availability('')).toEqual({ lockedToSi: true, blockedCode: null });
+    expect(getFilling2Availability('cwf')).toEqual({ lockedToSi: true, blockedCode: null });
+    expect(getFilling2Availability('-1')).toEqual({ lockedToSi: true, blockedCode: null });
+    expect(getFilling2Availability('ox')).toEqual({ lockedToSi: false, blockedCode: 'OX' });
+
+    expect(getContrastTextForHex('#7030A0')).toBe('#ffffff');
+    expect(getContrastTextForHex('#FF6699')).toBe('#0f172a');
+    expect(getContrastTextForHex('#BBFFFF')).toBe('#0f172a');
+    expect(hexToRgba('#FF6699', 0.08)).toBe('rgba(255, 102, 153, 0.08)');
+
+    expect(formatDepth2(12)).toBe('12.00');
+    expect(formatDepth2('5.5')).toBe('5.50');
+    expect(formatDepth2('')).toBe('—');
   });
 });

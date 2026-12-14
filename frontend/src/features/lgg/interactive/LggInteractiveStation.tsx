@@ -32,8 +32,10 @@ import RunMetricSection from './RunMetricSection';
 import RunLithologySection from './RunLithologySection';
 import RunStructureSection from './RunStructureSection';
 import RunConditionRmrSection from './RunConditionRmrSection';
+import RunGeologoNotesSection from './RunGeologoNotesSection';
 import {
   extractLggAlertFieldName,
+  formatDepth2,
   getRunAlerts,
   getRunPhotoKey,
   getRunStructuralMatches,
@@ -69,6 +71,7 @@ interface LggInteractiveStationProps {
   selectedRowIndex: number | null;
   onSelectRow: (index: number) => void;
   onCellChange: (index: number, field: keyof Corrida, value: any) => void;
+  onRowPatch?: (index: number, patch: Partial<Corrida>) => void;
   onAddCorrida: () => number;
   onInsertCorrida: (index: number) => number;
   onDeleteCorrida: (index: number) => void;
@@ -94,6 +97,7 @@ export default function LggInteractiveStation({
   selectedRowIndex,
   onSelectRow,
   onCellChange,
+  onRowPatch,
   onAddCorrida,
   onInsertCorrida,
   onDeleteCorrida,
@@ -116,12 +120,15 @@ export default function LggInteractiveStation({
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [dataMenuOpen, setDataMenuOpen] = useState(false);
-  const [mobilePane, setMobilePane] = useState<'form' | 'tube'>('form');
-  const [leftPaneWidth, setLeftPaneWidth] = useState(268);
+  const [mobilePane, setMobilePane] = useState<'form' | 'core' | 'attach'>('form');
+  const [leftNarrowTab, setLeftNarrowTab] = useState<'core' | 'attach'>('core');
+  const [leftPaneWidth, setLeftPaneWidth] = useState(416);
+  const [leftContainerWidth, setLeftContainerWidth] = useState(416);
   const [showAlertsPopover, setShowAlertsPopover] = useState(false);
   const [photosByKey, setPhotosByKey] = useState<Record<string, RunPhotoInfo>>({});
   const [highlightedDiscIdx, setHighlightedDiscIdx] = useState<number | null>(null);
   const isResizingRef = useRef(false);
+  const leftContainerRef = useRef<HTMLElement>(null);
   const addMenuRef = useRef<HTMLDivElement>(null);
   const dataMenuRef = useRef<HTMLDivElement>(null);
   const alertsMenuRef = useRef<HTMLDivElement>(null);
@@ -206,11 +213,11 @@ export default function LggInteractiveStation({
     return () => controller.abort();
   }, [activeTaladroName, apiBase, persistedIdsSignature]);
 
-  // Redimensionado con mouse del panel divisor
+  // Redimensionado con mouse del panel divisor y detector de ancho efectivo del panel izquierdo
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
       if (!isResizingRef.current) return;
-      setLeftPaneWidth((prev) => Math.max(236, Math.min(380, prev + e.movementX)));
+      setLeftPaneWidth((prev) => Math.max(252, Math.min(540, prev + e.movementX)));
     };
     const onUp = () => {
       isResizingRef.current = false;
@@ -222,6 +229,34 @@ export default function LggInteractiveStation({
       window.removeEventListener('mouseup', onUp);
     };
   }, []);
+
+  useEffect(() => {
+    const el = leftContainerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.contentRect.width > 0) {
+          setLeftContainerWidth(entry.contentRect.width);
+        }
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [corridas.length]);
+
+  const handlePatchActiveFields = useCallback(
+    (patch: Partial<Corrida>) => {
+      if (activeIndex < 0) return;
+      if (onRowPatch) {
+        onRowPatch(activeIndex, patch);
+        return;
+      }
+      for (const [field, val] of Object.entries(patch)) {
+        onCellChange(activeIndex, field as keyof Corrida, val);
+      }
+    },
+    [activeIndex, onCellChange, onRowPatch]
+  );
 
   const handleAddAndFocus = useCallback(() => {
     const newIdx = onAddCorrida();
@@ -447,7 +482,7 @@ export default function LggInteractiveStation({
                 <span className="text-xs font-bold text-slate-400">/{corridas.length}</span>
               </div>
               <span className="lgg-run-depth-tag hidden sm:inline-flex items-center px-2 py-0.5 rounded-md border font-mono text-xs font-bold shrink-0">
-                {activeCorrida.de ?? '—'}–{String(activeCorrida.a ?? '').trim() ? `${activeCorrida.a}m` : 'Pend.'}
+                {formatDepth2(activeCorrida.de)}–{String(activeCorrida.a ?? '').trim() ? `${formatDepth2(activeCorrida.a)}m` : 'Pend.'}
               </span>
             </div>
 
@@ -690,89 +725,161 @@ export default function LggInteractiveStation({
         </div>
       </header>
 
-      {/* Selector móvil (< lg) entre Formulario y Tubo/Foto */}
-      <div className="relative z-10 flex lg:hidden gap-2 shrink-0">
+      {/* Selector móvil (< lg) entre Registro, Sondaje y Estructuras/Foto */}
+      <div className="relative z-10 flex lg:hidden gap-1.5 shrink-0">
         <button
           type="button"
           onClick={() => setMobilePane('form')}
-          className={`flex-1 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${
+          className={`flex-1 py-1.5 px-2 rounded-lg border text-xs font-bold cursor-pointer ${
             mobilePane === 'form'
               ? 'bg-[#0284c7] text-white border-[#38bdf8]'
               : 'lgg-toggle-idle'
           }`}
         >
-          Formulario de Corrida
+          Registro (1–5)
         </button>
         <button
           type="button"
-          onClick={() => setMobilePane('tube')}
-          className={`flex-1 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${
-            mobilePane === 'tube'
+          onClick={() => setMobilePane('core')}
+          className={`flex-1 py-1.5 px-2 rounded-lg border text-xs font-bold cursor-pointer ${
+            mobilePane === 'core'
               ? 'bg-[#0284c7] text-white border-[#38bdf8]'
               : 'lgg-toggle-idle'
           }`}
         >
-          Tubo ({corridas.length}) y Foto
+          Sondaje ({corridas.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobilePane('attach')}
+          className={`flex-1 py-1.5 px-2 rounded-lg border text-xs font-bold cursor-pointer ${
+            mobilePane === 'attach'
+              ? 'bg-[#0284c7] text-white border-[#38bdf8]'
+              : 'lgg-toggle-idle'
+          }`}
+        >
+          Estruc. ({structuralMatches.length}) y Foto
         </button>
       </div>
 
-      {/* Split-Pane Principal (z-0 explícito debajo del header z-40) */}
+      {/* Split-Pane Principal: Izquierda [Sondaje + Estructuras + Foto] | Derecha [1 columna 1->5] */}
       <div className="relative z-0 flex-1 flex min-h-0 gap-2 lg:gap-0 overflow-hidden">
-        {/* Columna Izquierda: Tubo Testigo + Estructuras del tramo + Foto de Caja */}
-        <div
+        {/* Contenedor Izquierdo unificado */}
+        <aside
+          ref={leftContainerRef}
+          aria-label="Sondaje, estructuras del tramo y fotografía"
           style={{ '--lgg-left-pane': `${leftPaneWidth}px` } as CSSProperties}
           className={`${
-            mobilePane === 'tube' ? 'flex w-full' : 'hidden lg:flex'
-          } lg:w-[var(--lgg-left-pane)] flex-col gap-3 overflow-y-auto pr-1 shrink-0 min-h-0`}
+            mobilePane === 'form' ? 'hidden lg:flex' : 'flex w-full'
+          } lg:w-[272px] xl:w-[var(--lgg-left-pane)] glass-panel rounded-2xl border border-navy-800 bg-navy-950/25 p-2.5 flex-col gap-2.5 shrink-0 min-h-0 overflow-hidden`}
         >
-          <BoreholeCoreColumn
-            corridas={corridas}
-            discontinuidades={discontinuidades}
-            selectedIndex={activeIndex}
-            onSelectCorrida={(idx) => {
-              onSelectRow(idx);
-              setHighlightedDiscIdx(null);
-            }}
-            onSelectDiscontinuidad={(discIdx, parentIdx) => {
-              onSelectRow(parentIdx);
-              setHighlightedDiscIdx(discIdx);
-            }}
-            alerts={alerts}
-            sondajeName={activeTaladroName}
-            proyecto={activeTaladroProyecto}
-            profFinalEoh={profFinalEoh}
-            darkMode={darkMode}
-            onOpenFullscreen={() => setTubeFullscreenOpen(true)}
-          />
+          {/* En desktop angosto (< 356 px) conmuta entre Sondaje a altura total y Estructuras/Foto */}
+          {leftContainerWidth < 356 && (
+            <div className="hidden lg:flex gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setLeftNarrowTab('core')}
+                className={`flex-1 py-1 px-2 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                  leftNarrowTab === 'core' ? 'lgg-btn-cyan' : 'lgg-toggle-idle'
+                }`}
+              >
+                Sondaje
+              </button>
+              <button
+                type="button"
+                onClick={() => setLeftNarrowTab('attach')}
+                className={`flex-1 py-1 px-2 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                  leftNarrowTab === 'attach' ? 'lgg-btn-cyan' : 'lgg-toggle-idle'
+                }`}
+              >
+                Estruc. ({structuralMatches.length}) y Foto
+              </button>
+            </div>
+          )}
 
-          <RunStructuresPanel
-            corrida={activeCorrida}
-            corridaIndex={activeIndex}
-            runLabel={runLabel}
-            matches={structuralMatches}
-            highlightedDiscIdx={highlightedDiscIdx}
-            onOpenInEst={onOpenDiscontinuidadInEst}
-            onCreateInEst={onCreateDiscontinuidadInEst}
-          />
+          <div
+            className={`flex-1 min-h-0 ${
+              leftContainerWidth >= 356
+                ? 'grid grid-cols-1 lg:grid-cols-[176px_minmax(0,1fr)] gap-2.5'
+                : 'flex flex-col gap-2.5'
+            }`}
+          >
+            {/* Pista 1: Tubo de testigo a altura completa (nunca recortado verticalmente) */}
+            <div
+              className={`min-h-0 h-full flex-col ${
+                mobilePane === 'core'
+                  ? 'flex'
+                  : mobilePane === 'attach'
+                    ? 'hidden lg:flex'
+                    : leftContainerWidth >= 356 || leftNarrowTab === 'core'
+                      ? 'flex'
+                      : 'hidden'
+              }`}
+            >
+              <BoreholeCoreColumn
+                corridas={corridas}
+                discontinuidades={discontinuidades}
+                selectedIndex={activeIndex}
+                onSelectCorrida={(idx) => {
+                  onSelectRow(idx);
+                  setHighlightedDiscIdx(null);
+                }}
+                onSelectDiscontinuidad={(discIdx, parentIdx) => {
+                  onSelectRow(parentIdx);
+                  setHighlightedDiscIdx(discIdx);
+                }}
+                alerts={alerts}
+                sondajeName={activeTaladroName}
+                proyecto={activeTaladroProyecto}
+                profFinalEoh={profFinalEoh}
+                darkMode={darkMode}
+                onOpenFullscreen={() => setTubeFullscreenOpen(true)}
+              />
+            </div>
 
-          <RunPhotoCard
-            sondajeName={activeTaladroName}
-            runKey={runPhotoKey}
-            runLabel={runLabel}
-            photoInfo={photosByKey[runPhotoKey]}
-            apiBase={apiBase}
-            onPhotoUpdated={handlePhotoUpdated}
-          />
-        </div>
+            {/* Pista 2: Estructuras del tramo (arriba) + Foto de caja (abajo) */}
+            <div
+              className={`min-h-0 h-full flex-col gap-2.5 overflow-y-auto pr-0.5 ${
+                mobilePane === 'attach'
+                  ? 'flex'
+                  : mobilePane === 'core'
+                    ? 'hidden lg:flex'
+                    : leftContainerWidth >= 356 || leftNarrowTab === 'attach'
+                      ? 'flex'
+                      : 'hidden'
+              }`}
+            >
+              <RunStructuresPanel
+                corrida={activeCorrida}
+                corridaIndex={activeIndex}
+                runLabel={runLabel}
+                matches={structuralMatches}
+                highlightedDiscIdx={highlightedDiscIdx}
+                className="flex-1 min-h-0"
+                onOpenInEst={onOpenDiscontinuidadInEst}
+                onCreateInEst={onCreateDiscontinuidadInEst}
+              />
 
-        {/* Separador accesible de paneles en desktop (WCAG 2.5.7 teclado + mouse) */}
+              <RunPhotoCard
+                sondajeName={activeTaladroName}
+                runKey={runPhotoKey}
+                runLabel={runLabel}
+                photoInfo={photosByKey[runPhotoKey]}
+                apiBase={apiBase}
+                onPhotoUpdated={handlePhotoUpdated}
+              />
+            </div>
+          </div>
+        </aside>
+
+        {/* Separador accesible de paneles en desktop xl+ */}
         <div
           role="separator"
           aria-orientation="vertical"
-          aria-label="Redimensionar columna del tubo testigo"
+          aria-label="Redimensionar contenedor del sondaje"
           aria-valuenow={leftPaneWidth}
-          aria-valuemin={236}
-          aria-valuemax={380}
+          aria-valuemin={252}
+          aria-valuemax={540}
           tabIndex={0}
           onMouseDown={() => {
             isResizingRef.current = true;
@@ -780,27 +887,28 @@ export default function LggInteractiveStation({
           onKeyDown={(e) => {
             if (e.key === 'ArrowLeft') {
               e.preventDefault();
-              setLeftPaneWidth((w) => Math.max(236, w - 16));
+              setLeftPaneWidth((w) => Math.max(252, w - 16));
             } else if (e.key === 'ArrowRight') {
               e.preventDefault();
-              setLeftPaneWidth((w) => Math.min(380, w + 16));
+              setLeftPaneWidth((w) => Math.min(540, w + 16));
             }
           }}
-          className="hidden lg:flex w-3 shrink-0 items-center justify-center cursor-col-resize group focus:outline-none"
+          className="hidden xl:flex w-3 shrink-0 items-center justify-center cursor-col-resize group focus:outline-none"
         >
           <div className="w-1 h-16 rounded-full bg-navy-800 group-hover:bg-cyan-500 group-focus-visible:bg-cyan-400 transition-colors" />
         </div>
 
-        {/* Panel Derecho: 4 Tarjetas por Dominio */}
+        {/* Contenedor Derecho: 1 única columna de Secciones 1 → 5 con grillas internas horizontales */}
         <div
           className={`${
             mobilePane === 'form' ? 'flex-1' : 'hidden lg:block lg:flex-1'
-          } min-w-0 overflow-y-auto pl-0 lg:pl-1 pr-1 pb-1`}
+          } min-w-0 overflow-y-auto pl-0 lg:pl-1 xl:pl-0 pr-1 pb-2`}
         >
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5 items-stretch">
+          <div className="flex flex-col gap-3">
             <RunMetricSection
               corrida={activeCorrida}
               prevCorrida={prevCorrida}
+              corridaIndex={activeIndex}
               runAlerts={runAlerts}
               onChangeField={(field, val) => onCellChange(activeIndex, field, val)}
             />
@@ -816,11 +924,19 @@ export default function LggInteractiveStation({
               corrida={activeCorrida}
               runAlerts={runAlerts}
               onChangeField={(field, val) => onCellChange(activeIndex, field, val)}
+              onPatchFields={handlePatchActiveFields}
             />
 
             <RunConditionRmrSection
               corrida={activeCorrida}
               waterTableM={waterTableM}
+              runAlerts={runAlerts}
+              onChangeField={(field, val) => onCellChange(activeIndex, field, val)}
+              onPatchFields={handlePatchActiveFields}
+            />
+
+            <RunGeologoNotesSection
+              corrida={activeCorrida}
               runAlerts={runAlerts}
               geologoSuggestions={geologoSuggestions}
               defaultGeologo={activeTaladroGeologo}

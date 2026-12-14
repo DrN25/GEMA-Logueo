@@ -314,8 +314,9 @@ function CoreBandTooltip({
   const aRaw: unknown = corrida.a;
   const aNum = aRaw !== '' && aRaw !== null && aRaw !== undefined ? Number(aRaw) : NaN;
   const deNum = Number(corrida.de);
+  const deLabel = Number.isFinite(deNum) ? deNum.toFixed(2) : String(corrida.de ?? '—');
   const hasHasta = Number.isFinite(aNum) && Number.isFinite(deNum) && aNum > deNum;
-  const hastaLabel = hasHasta ? `${aNum} m` : 'Pend.';
+  const hastaLabel = hasHasta ? `${aNum.toFixed(2)} m` : 'Pend.';
   const perfLen = hasHasta ? `${(aNum - deNum).toFixed(2)} m` : '—';
 
   const recNum = parseFloat(String(corrida.rec_pct ?? ''));
@@ -365,7 +366,7 @@ function CoreBandTooltip({
             </span>
           </div>
           <span className="text-xs font-mono font-bold tabular-nums opacity-80 shrink-0">
-            {corrida.de} → {hastaLabel}
+            {deLabel} → {hastaLabel}
           </span>
         </div>
 
@@ -838,9 +839,11 @@ export default function BoreholeCoreColumn({
     <section
       aria-label="Perfil interactivo del sondaje"
       onKeyDown={handleContainerKeyDown}
-      className="glass-panel rounded-2xl border border-navy-800 bg-navy-900/50 p-3 space-y-2.5"
+      className={`lgg-subblock-surface rounded-xl border p-2.5 flex flex-col gap-2 min-h-0 ${
+        large ? '' : 'h-full'
+      }`}
     >
-      <div className="flex items-center justify-between gap-2 min-w-0">
+      <div className="flex items-center justify-between gap-1.5 min-w-0 shrink-0">
         <h4 className="text-xs font-black uppercase tracking-wider text-slate-100 truncate">
           {trimmedName ? `SONDAJE ${trimmedName}` : 'SONDAJE'}
         </h4>
@@ -850,7 +853,7 @@ export default function BoreholeCoreColumn({
       </div>
 
       {/* Control jerárquico explícito de zoom: Todo > Zoom > #N */}
-      <nav aria-label="Nivel de zoom" className="flex items-center gap-1">
+      <nav aria-label="Nivel de zoom" className="flex items-center gap-1 shrink-0">
         <button
           type="button"
           onClick={() => setLevel('ALL')}
@@ -885,15 +888,16 @@ export default function BoreholeCoreColumn({
 
       <div
         ref={wrapRef}
-        className="lgg-subblock-surface w-full rounded-xl border p-1 overflow-hidden"
+        className="w-full flex-1 min-h-[240px] rounded-lg border border-navy-800 bg-navy-950/60 p-1 overflow-hidden flex items-center justify-center"
       >
         <svg
           key={level}
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+          preserveAspectRatio="xMidYMid meet"
           role="group"
           aria-label="Tubo de testigo con litología y estructuras"
-          className={`lgg-zoom-in mx-auto block w-full h-auto select-none ${
-            large ? 'max-h-[calc(100vh-14rem)]' : 'max-h-[560px]'
+          className={`lgg-zoom-in mx-auto block select-none ${
+            large ? 'w-full h-auto max-h-[calc(100vh-14rem)]' : 'w-full h-full max-h-[560px]'
           }`}
         >
           <defs>

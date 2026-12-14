@@ -126,10 +126,10 @@ export default function RunPhotoCard({
   return (
     <section
       aria-label="Fotografía de caja de la corrida"
-      className="rounded-xl border border-navy-800 bg-navy-900/50 p-3 space-y-2.5"
+      className="lgg-subblock-surface rounded-xl border p-2.5 space-y-2 shrink-0"
     >
       <div className="flex items-center justify-between gap-2">
-        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
+        <h4 className="text-xs font-black uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
           <Camera size={14} className="text-cyan-400" />
           <span>Foto de Caja</span>
         </h4>
@@ -197,7 +197,7 @@ export default function RunPhotoCard({
               if (e.key === 'Enter') e.currentTarget.blur();
             }}
             placeholder="Nota o número de caja (ej. Caja 04 · seco)..."
-            className="w-full rounded-lg border border-navy-700 bg-navy-950/75 px-2.5 py-1.5 text-xs font-medium text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+            className="lgg-input-surface w-full rounded-lg border px-2.5 py-1.5 text-xs font-medium text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
           />
         </div>
       ) : (
@@ -205,7 +205,7 @@ export default function RunPhotoCard({
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={uploading || !sondajeName}
-          className="w-full aspect-[16/7] rounded-lg border-2 border-dashed border-navy-700 hover:border-cyan-500/60 bg-navy-950/40 hover:bg-navy-950/80 flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-cyan-400 transition-colors cursor-pointer disabled:opacity-50"
+          className="lgg-input-surface w-full aspect-[16/7] rounded-lg border-2 border-dashed border-navy-700 hover:border-cyan-500/60 flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-cyan-400 transition-colors cursor-pointer disabled:opacity-50"
         >
           {uploading ? (
             <RefreshCw size={18} className="animate-spin text-cyan-400" />

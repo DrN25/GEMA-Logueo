@@ -349,6 +349,32 @@ export function useLggState({
     onCorridasChange(updated);
   }, [corridas, onCorridasChange, proyecto]);
 
+  // Actualización atómica de múltiples campos de una corrida (cascadas interactivas sin cierres obsoletos)
+  const patchCorridaRow = useCallback((index: number, patch: Partial<Corrida>) => {
+    let nextRows = corridas;
+    for (const [k, rawVal] of Object.entries(patch)) {
+      const field = k as keyof Corrida;
+      let nextValue: any = rawVal;
+      const numericFields: (keyof Corrida)[] = [
+        'jrc10', 'rugosidad', 'de', 'a', 'rec_m', 'rqd_m', 'lrf_m', 'small_frag_m',
+        'frac_nat', 'frac_buz30', 'frac_buz60', 'frac_buz90', 'abertura', 'espesor',
+      ];
+      if (numericFields.includes(field)) {
+        if (rawVal === '' || rawVal === null || rawVal === undefined) {
+          nextValue = '';
+        } else {
+          const parsed = Number(String(rawVal).trim());
+          nextValue = Number.isFinite(parsed) ? parsed : String(rawVal).trim();
+        }
+      } else if (field === 'geologo') {
+        const cleaned = String(rawVal ?? '').replace(/[\r\n]+/g, ' ').trim().toUpperCase().slice(0, 25);
+        nextValue = cleaned === '' || cleaned === 'NONE' || cleaned === 'NULL' || cleaned === 'NAN' || cleaned === 'N/A' ? '' : cleaned;
+      }
+      nextRows = applyLggCascadeOnCellChange(nextRows, index, String(field), nextValue, proyecto);
+    }
+    onCorridasChange(nextRows);
+  }, [corridas, onCorridasChange, proyecto]);
+
   return {
     corridasEnriquecidas,
     filteredCorridas,
@@ -367,6 +393,7 @@ export function useLggState({
     addCorridaRow,
     deleteCorridaRow,
     insertCorridaRow,
-    handleCellChange
+    handleCellChange,
+    patchCorridaRow,
   };
 }

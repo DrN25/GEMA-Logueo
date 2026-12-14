@@ -108,7 +108,8 @@ export default function LggView({
     addCorridaRow,
     deleteCorridaRow,
     insertCorridaRow,
-    handleCellChange
+    handleCellChange,
+    patchCorridaRow,
   } = useLggState({
     corridas,
     onCorridasChange,
@@ -224,6 +225,7 @@ export default function LggView({
           selectedRowIndex={selectedRowIndex}
           onSelectRow={onSelectRow}
           onCellChange={handleCellChange}
+          onRowPatch={patchCorridaRow}
           onAddCorrida={addCorridaRow}
           onInsertCorrida={insertCorridaRow}
           onDeleteCorrida={deleteCorridaRow}

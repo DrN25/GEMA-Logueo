@@ -1,14 +1,24 @@
-import { Mountain, AlertTriangle, Ban } from 'lucide-react';
+import { Mountain, AlertTriangle } from 'lucide-react';
 import type { Corrida } from '../useLggState';
 import type { ValidationAlert } from '../../../types/validation';
-import { STRENGTH_CATALOG, resolveLithologyStyleEntry } from '../../../utils/catalogData';
+import {
+  LITHOLOGY_GROUP_COLORS,
+  STRENGTH_CATALOG,
+  normalizeLithologyGroup,
+  resolveLithologyStyleEntry,
+} from '../../../utils/catalogData';
 import {
   SSOT_RESISTENCIA_OPTIONS,
   getProjectLithologyOptions,
   resolveLithologyDerived,
 } from '../lggUiHelpers';
-import { ComputedField, SectionCard, SubBlockHeader } from './stationUi';
-import { getFieldAlerts, getResWeatheringCompat } from './interactiveHelpers';
+import { ComputedField, SectionCard, SiButton, SubBlockHeader } from './stationUi';
+import {
+  getContrastTextForHex,
+  getFieldAlerts,
+  getResWeatheringCompat,
+  hexToRgba,
+} from './interactiveHelpers';
 
 interface RunLithologySectionProps {
   corrida: Corrida;
@@ -17,15 +27,26 @@ interface RunLithologySectionProps {
   onChangeField: (field: keyof Corrida, value: any) => void;
 }
 
+const STRENGTH_CODES = SSOT_RESISTENCIA_OPTIONS.filter((c) => c !== '-1');
+
 const STRENGTH_ACTIVE_CLASS: Record<string, string> = {
   R0: 'bg-red-600 text-white border-red-500 shadow-sm',
   R1: 'bg-red-600 text-white border-red-500 shadow-sm',
   R2: 'bg-orange-600 text-white border-orange-500 shadow-sm',
   R3: 'bg-amber-600 text-white border-amber-500 shadow-sm',
-  R4: 'bg-amber-600 text-white border-amber-500 shadow-sm',
+  R4: 'bg-lime-600 text-white border-lime-500 shadow-sm',
   R5: 'bg-emerald-600 text-white border-emerald-500 shadow-sm',
-  R6: 'bg-emerald-600 text-white border-emerald-500 shadow-sm',
-  '-1': 'bg-[#475569] text-white border-[#334155]',
+  R6: 'bg-emerald-700 text-white border-emerald-600 shadow-sm',
+};
+
+const STRENGTH_IDLE_INDICATOR: Record<string, string> = {
+  R0: '#ef4444',
+  R1: '#f87171',
+  R2: '#fb923c',
+  R3: '#f59e0b',
+  R4: '#84cc16',
+  R5: '#10b981',
+  R6: '#059669',
 };
 
 export default function RunLithologySection({
@@ -40,11 +61,35 @@ export default function RunLithologySection({
     corrida.lito2
   );
 
-  const l1List = corrida.lito1 && !lito1Options.includes(corrida.lito1) ? [corrida.lito1, ...lito1Options] : lito1Options;
-  const l2List = corrida.lito2 && !lito2Options.includes(corrida.lito2) ? [corrida.lito2, ...lito2Options] : lito2Options;
-  const l3List = corrida.lito3 && !lito3Options.includes(corrida.lito3) ? [corrida.lito3, ...lito3Options] : lito3Options;
+  const l1Clean = String(corrida.lito1 ?? '').trim();
+  const l2Clean = String(corrida.lito2 ?? '').trim();
+  const l3Clean = String(corrida.lito3 ?? '').trim();
+
+  const l1List = l1Clean && !lito1Options.includes(l1Clean) ? [l1Clean, ...lito1Options] : lito1Options;
+  const l2List = l2Clean && !lito2Options.includes(l2Clean) ? [l2Clean, ...lito2Options] : lito2Options;
+  const l3List = l3Clean && !lito3Options.includes(l3Clean) ? [l3Clean, ...lito3Options] : lito3Options;
+
+  const isLito2Disabled = (!l1Clean || l1Clean === '-1') && !l2Clean;
+  const isLito3Disabled =
+    (!l1Clean || l1Clean === '-1' || !l2Clean || l2Clean === '-1') && !l3Clean;
 
   const derived = resolveLithologyDerived(corrida.lito1, corrida.lito2, corrida.lito3, proyecto);
+  const groupKey = normalizeLithologyGroup(derived.grupo);
+  const hasGroupColor = derived.grupo !== '—' && groupKey !== 'DESCONOCIDO';
+  const groupPalette = LITHOLOGY_GROUP_COLORS[groupKey];
+  const lito1Style = resolveLithologyStyleEntry(corrida.lito1, proyecto);
+  const tintHex = hasGroupColor ? groupPalette.bg : lito1Style?.bg || null;
+
+  const groupContrastText = hasGroupColor ? getContrastTextForHex(groupPalette.bg) : undefined;
+  const groupBoxStyle = hasGroupColor
+    ? {
+        backgroundColor: groupPalette.bg,
+        borderColor: groupPalette.solid,
+        borderStyle: 'solid' as const,
+      }
+    : undefined;
+  const groupTextStyle = hasGroupColor ? { color: groupContrastText } : undefined;
+
   const resCode = String(corrida.resistencia ?? '').trim().toUpperCase();
   const resInfo = STRENGTH_CATALOG[resCode];
   const resCompat = getResWeatheringCompat(corrida.resistencia, corrida.intemperismo);
@@ -60,25 +105,78 @@ export default function RunLithologySection({
       icon={<Mountain size={18} />}
       title="2. Litología y Resistencia"
       subtitle="Clasificación petrográfica GEMA y competencia ISRM"
-      badge="LITOLOGÍA"
+      badge={hasGroupColor ? derived.grupo : 'LITOLOGÍA'}
       ariaLabel="Sección 2: Litología y Resistencia ISRM"
-      className="h-full"
+      customStyle={
+        tintHex
+          ? {
+              backgroundColor: hexToRgba(tintHex, 0.08),
+              borderLeftColor: tintHex,
+            }
+          : undefined
+      }
+      iconStyle={
+        hasGroupColor
+          ? {
+              backgroundColor: groupPalette.bg,
+              borderColor: groupPalette.solid,
+              color: groupContrastText,
+            }
+          : undefined
+      }
+      badgeStyle={
+        hasGroupColor
+          ? {
+              backgroundColor: groupPalette.bg,
+              borderColor: groupPalette.solid,
+              color: groupContrastText,
+            }
+          : undefined
+      }
     >
-      {/* Bloque Litológico estilo Mapeo por Ventana */}
-      <div className="lgg-subblock-surface rounded-xl border p-3 space-y-3">
-        <SubBlockHeader title="Clasificación Litológica" />
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      {/* Clasificación litológica y derivados en 1 fila compacta horizontal */}
+      <div className="lgg-subblock-surface rounded-xl border p-3 space-y-2">
+        <SubBlockHeader title="Clasificación Litológica y Dominio" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5 items-start">
           {(
             [
-              { key: 'lito1' as const, label: 'Lito 1', val: corrida.lito1 || '', opts: l1List, alerts: lito1Alerts },
-              { key: 'lito2' as const, label: 'Lito 2', val: corrida.lito2 || '', opts: l2List, alerts: lito2Alerts },
-              { key: 'lito3' as const, label: 'Lito 3', val: corrida.lito3 || '', opts: l3List, alerts: lito3Alerts },
+              {
+                key: 'lito1' as const,
+                label: 'Lito 1',
+                val: l1Clean,
+                opts: l1List,
+                alerts: lito1Alerts,
+                disabled: false,
+                disabledTitle: '',
+              },
+              {
+                key: 'lito2' as const,
+                label: 'Lito 2',
+                val: l2Clean,
+                opts: l2List,
+                alerts: lito2Alerts,
+                disabled: isLito2Disabled,
+                disabledTitle: 'Selecciona Lito 1 primero',
+              },
+              {
+                key: 'lito3' as const,
+                label: 'Lito 3',
+                val: l3Clean,
+                opts: l3List,
+                alerts: lito3Alerts,
+                disabled: isLito3Disabled,
+                disabledTitle: 'Selecciona Lito 1 y Lito 2 primero',
+              },
             ] as const
           ).map((item) => {
             const style = resolveLithologyStyleEntry(item.val, proyecto);
             const hasErr = item.alerts.length > 0;
             return (
-              <div key={item.key} className="space-y-1 min-w-0">
+              <div
+                key={item.key}
+                className={`space-y-1 min-w-0 ${item.disabled ? 'opacity-55' : ''}`}
+                title={item.disabled ? item.disabledTitle : style?.name || item.label}
+              >
                 <label
                   htmlFor={`lgg-station-field-${item.key}`}
                   className="text-xs font-bold text-slate-400 uppercase tracking-wider block truncate"
@@ -86,25 +184,26 @@ export default function RunLithologySection({
                   {item.label}
                 </label>
                 <div
-                  className={`lgg-input-surface flex items-stretch rounded-lg border overflow-hidden transition-colors ${
+                  className={`lgg-input-surface flex items-stretch rounded-lg border overflow-hidden transition-colors min-h-[34px] ${
                     hasErr ? 'border-red-500/80 ring-1 ring-red-500/25' : 'focus-within:border-amber-500'
                   }`}
                 >
                   <span
-                    className="w-3 shrink-0 border-r border-navy-800"
+                    className="w-3 shrink-0 border-r border-navy-800 transition-colors"
                     style={{ backgroundColor: style?.bg || '#64748b' }}
-                    title={style?.name || item.label}
                     aria-hidden="true"
                   />
                   <select
                     id={`lgg-station-field-${item.key}`}
                     value={item.val}
+                    disabled={item.disabled}
                     onChange={(e) => onChangeField(item.key, e.target.value)}
                     aria-invalid={hasErr}
-                    title={style?.name || item.label}
-                    className="lgg-transparent-select w-full bg-transparent px-2.5 py-2 text-xs font-black text-slate-100 focus:outline-none cursor-pointer"
+                    className={`lgg-transparent-select w-full bg-transparent px-2 py-1.5 text-xs font-black text-slate-100 focus:outline-none ${
+                      item.disabled ? 'cursor-not-allowed' : 'cursor-pointer'
+                    }`}
                   >
-                    <option value="">—</option>
+                    <option value="">{item.disabled ? 'Bloq.' : '—'}</option>
                     {item.opts.map((opt) => (
                       <option key={opt} value={opt}>
                         {opt}
@@ -113,80 +212,93 @@ export default function RunLithologySection({
                   </select>
                 </div>
                 {hasErr && (
-                  <p className="text-xs font-semibold text-red-400 leading-snug">{item.alerts[0].message}</p>
+                  <p className="text-xs font-semibold text-red-500 leading-snug">{item.alerts[0].message}</p>
                 )}
               </div>
             );
           })}
-        </div>
 
-        {/* Derivados automáticos del catálogo litológico */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
           <ComputedField
+            compact
             accent="amber"
             label="Grupo Litológico"
             value={derived.grupo}
+            boxStyle={groupBoxStyle}
+            textStyle={groupTextStyle}
+            title={`Grupo petrográfico oficial: ${derived.grupo}`}
           />
+
           <ComputedField
+            compact
             accent="amber"
             label={`Factor K${proyecto ? ` (${proyecto})` : ''}`}
             value={derived.factorKDisplay}
+            boxStyle={groupBoxStyle}
+            textStyle={groupTextStyle}
+            title="Factor K heredado según combinación Lito 1/2/3 y proyecto"
           />
         </div>
       </div>
 
-      {/* Grado de resistencia ISRM R0-R6 + S/I (-1) */}
+      {/* Grado de resistencia ISRM R0-R6 agrupados + botón S/I separado */}
       <div className="space-y-2 border-t border-navy-800/80 pt-3">
         <SubBlockHeader
-          title="Resistencia ISRM"
+          title="Resistencia ISRM (R0–R6)"
           right={
-            resInfo && (
+            resCode === '-1' ? (
+              <span className="text-xs font-bold text-slate-400">Sin información (-1)</span>
+            ) : resInfo ? (
               <span className="text-xs font-bold text-amber-400 truncate">
                 {resCode}: {resInfo.desc}
               </span>
-            )
+            ) : null
           }
         />
 
         <div
           id="lgg-station-field-resistencia"
           tabIndex={-1}
-          className="grid grid-cols-4 sm:grid-cols-8 gap-1.5 focus:outline-none"
+          className="flex flex-wrap items-center gap-2 focus:outline-none"
         >
-          {SSOT_RESISTENCIA_OPTIONS.map((code) => {
-            const active = resCode === code;
-            const isNoData = code === '-1';
-            const activeClass = STRENGTH_ACTIVE_CLASS[code] || 'bg-amber-600 text-white border-amber-500';
-            return (
-              <button
-                key={code}
-                type="button"
-                onClick={() => onChangeField('resistencia', active ? '' : code)}
-                aria-pressed={active}
-                title={isNoData ? 'Sin información (-1)' : STRENGTH_CATALOG[code]?.desc || code}
-                className={`py-2 px-1.5 rounded-lg border text-xs font-black transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1 ${
-                  active
-                    ? activeClass
-                    : 'lgg-toggle-idle hover:border-amber-500/60'
-                }`}
-              >
-                {isNoData ? (
-                  <>
-                    <Ban size={11} />
-                    <span>S/I</span>
-                  </>
-                ) : (
-                  code
-                )}
-              </button>
-            );
-          })}
+          <div className="grid grid-cols-7 gap-1 flex-1 min-w-[260px]">
+            {STRENGTH_CODES.map((code) => {
+              const active = resCode === code;
+              const activeClass = STRENGTH_ACTIVE_CLASS[code] || 'bg-amber-600 text-white border-amber-500';
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => onChangeField('resistencia', active ? '' : code)}
+                  aria-pressed={active}
+                  title={`${code} · ${STRENGTH_CATALOG[code]?.desc || code}`}
+                  style={
+                    active
+                      ? undefined
+                      : { borderBottomColor: STRENGTH_IDLE_INDICATOR[code], borderBottomWidth: '3px' }
+                  }
+                  className={`py-1.5 px-1 rounded-lg border text-xs font-black transition-all active:scale-95 cursor-pointer flex items-center justify-center ${
+                    active ? activeClass : 'lgg-toggle-idle hover:brightness-110'
+                  }`}
+                >
+                  {code}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="hidden sm:block w-px h-7 bg-navy-800 shrink-0" aria-hidden="true" />
+
+          <SiButton
+            active={resCode === '-1'}
+            onClick={() => onChangeField('resistencia', resCode === '-1' ? '' : '-1')}
+            title="Sin información (-1) para resistencia ISRM"
+          />
         </div>
 
         {(resAlerts.length > 0 || (resCompat && resCompat !== 'VALIDO')) && (
           <div
             className={`flex items-start gap-1.5 text-xs font-semibold ${
-              resAlerts.length > 0 || resCompat === 'ALERTA' ? 'text-red-400' : 'text-amber-400'
+              resAlerts.length > 0 || resCompat === 'ALERTA' ? 'text-red-500' : 'text-amber-500'
             }`}
           >
             <AlertTriangle size={13} className="shrink-0 mt-0.5" />
