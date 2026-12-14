@@ -70,6 +70,7 @@ const EST_CHECK_FIELDS: { key: keyof Discontinuidad; label: string }[] = [
 ];
 
 interface EstInteractiveStationProps {
+  isActive?: boolean;
   discontinuidades: Discontinuidad[];
   corridas: Corrida[];
   alerts: ValidationAlert[];
@@ -107,6 +108,7 @@ function getRunPhotoLookupKey(corrida: Partial<Corrida> | null | undefined, fall
 }
 
 export default function EstInteractiveStation({
+  isActive = true,
   discontinuidades,
   corridas,
   alerts,
@@ -187,13 +189,14 @@ export default function EstInteractiveStation({
   const activeDisc = activeIndex >= 0 ? discontinuidades[activeIndex] : null;
 
   useEffect(() => {
+    if (!isActive) return;
     if (
       discontinuidades.length > 0 &&
       (selectedRowIndex === null || selectedRowIndex >= discontinuidades.length)
     ) {
       onSelectRow(Math.max(0, Math.min(discontinuidades.length - 1, selectedRowIndex ?? 0)));
     }
-  }, [discontinuidades.length, selectedRowIndex, onSelectRow]);
+  }, [isActive, discontinuidades.length, selectedRowIndex, onSelectRow]);
 
   const persistedCorridaIdsSig = useMemo(
     () => corridas.map((c) => c.id ?? '').join(','),
@@ -338,6 +341,7 @@ export default function EstInteractiveStation({
   }, [activeIndex, onDeleteDiscontinuidad]);
 
   useEffect(() => {
+    if (!isActive) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const isEditing =
@@ -360,7 +364,7 @@ export default function EstInteractiveStation({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeIndex, discontinuidades.length, handleAddAndFocus, onSelectRow]);
+  }, [isActive, activeIndex, discontinuidades.length, handleAddAndFocus, onSelectRow]);
 
   const estAlerts = useMemo(
     () => (activeIndex >= 0 ? getEstAlerts(alerts, activeIndex) : []),
@@ -1106,6 +1110,8 @@ export default function EstInteractiveStation({
             <EstDepthLinkSection
               disc={activeDisc}
               corridas={corridas}
+              discontinuidades={discontinuidades}
+              currentIndex={activeIndex}
               matchedRun={matchedRun}
               proyecto={activeTaladroProyecto}
               estAlerts={estAlerts}

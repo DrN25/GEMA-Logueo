@@ -1315,7 +1315,7 @@ export default function BoreholeCoreColumn({
   const ringColor = isStructureFocus ? '#02a49d' : '#06b6d4';
 
   const crumbBase =
-    'flex-1 inline-flex items-center justify-center gap-1 h-7 px-1.5 rounded-md text-xs font-bold border transition-colors cursor-pointer';
+    'flex-1 whitespace-nowrap inline-flex items-center justify-center gap-1 h-7 px-1.5 rounded-md text-xs font-bold border transition-colors cursor-pointer';
   const crumbIdle = isStructureFocus
     ? 'lgg-toggle-idle hover:border-teal-500/50 hover:text-teal-400'
     : 'lgg-toggle-idle hover:border-cyan-500/50 hover:text-cyan-400';
@@ -1375,7 +1375,7 @@ export default function BoreholeCoreColumn({
               : `Acercar a Corrida #${selectedIndex + 1}`
           }
         >
-          <span>{isStructureFocus ? `Est. #${selectedDiscIndex + 1}` : `#${selectedIndex + 1}`}</span>
+          <span>{`#${(isStructureFocus ? selectedDiscIndex : selectedIndex) + 1}`}</span>
         </button>
       </nav>
 

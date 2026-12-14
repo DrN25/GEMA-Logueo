@@ -76,6 +76,18 @@ export function normalizeEstStrengthOrKeep(val: any): string {
   return trimmed;
 }
 
+export function normalizeEstGeotecnico(val: unknown): string {
+  const cleaned = String(val ?? '')
+    .replace(/[\r\n]+/g, ' ')
+    .trim()
+    .toUpperCase()
+    .slice(0, 25);
+  if (!cleaned || cleaned === 'NONE' || cleaned === 'NULL' || cleaned === 'NAN' || cleaned === 'N/A') {
+    return '';
+  }
+  return cleaned;
+}
+
 export function isNoDataValue(val: any): boolean {
   return val === -1 || String(val ?? '').trim() === '-1';
 }
@@ -120,6 +132,118 @@ export function findMatchingLggRunByDepth<T extends EstCorridaLike>(
     return Number.isFinite(cDe) && Number.isFinite(cA) && cA > cDe && Math.abs(d - cA) <= eps;
   });
   return closing ?? null;
+}
+
+export function findBoundaryMatchingLggRuns<T extends EstCorridaLike>(
+  depth: number,
+  corridas: T[]
+): {
+  closing: { corrida: T; index: number } | null;
+  opening: { corrida: T; index: number } | null;
+} {
+  if (!Number.isFinite(depth) || depth < 0 || !Array.isArray(corridas) || corridas.length === 0) {
+    return { closing: null, opening: null };
+  }
+  const d = roundHalfUpEst(depth, 2);
+  const eps = 1e-6;
+  let closing: { corrida: T; index: number } | null = null;
+  let opening: { corrida: T; index: number } | null = null;
+
+  for (let i = 0; i < corridas.length; i++) {
+    const c = corridas[i];
+    const cDe = Number(c.de);
+    const cA = Number(c.a);
+    if (!Number.isFinite(cDe) || !Number.isFinite(cA) || cA <= cDe) continue;
+    if (Math.abs(d - cA) <= eps) {
+      closing = { corrida: c, index: i };
+    }
+    if (!opening && Math.abs(d - cDe) <= eps) {
+      opening = { corrida: c, index: i };
+    }
+  }
+
+  return { closing, opening };
+}
+
+export function suggestNextEstDepth<T extends EstCorridaLike>(
+  corridas: readonly T[],
+  existingDiscs: readonly { profundidad?: unknown }[]
+): number | '' {
+  const used = new Set<string>();
+  let lastValidDepth: number | null = null;
+  for (const row of existingDiscs) {
+    const raw = row?.profundidad;
+    if (raw === undefined || raw === null || String(raw).trim() === '') continue;
+    const num = Number(raw);
+    if (Number.isFinite(num) && num >= 0) {
+      const r = roundHalfUpEst(num, 2);
+      used.add(r.toFixed(2));
+      lastValidDepth = r;
+    }
+  }
+
+  if (lastValidDepth === null) {
+    if (corridas.length === 0) return '';
+    const firstDe = roundHalfUpEst(Number(corridas[0].de), 2);
+    if (!Number.isFinite(firstDe)) return '';
+    return used.has(firstDe.toFixed(2)) ? '' : firstDe;
+  }
+
+  const maxA = corridas.reduce((acc, c) => {
+    const aNum = Number(c.a);
+    return Number.isFinite(aNum) && aNum > acc ? aNum : acc;
+  }, -Infinity);
+  const limit = Number.isFinite(maxA) && maxA > 0 ? roundHalfUpEst(maxA, 2) : 999.99;
+
+  let candidate = roundHalfUpEst(lastValidDepth + 0.1, 2);
+  for (let iter = 0; iter < 250 && candidate <= limit + 1e-6; iter++) {
+    if (corridas.length > 0) {
+      const match = findMatchingLggRunByDepth(candidate, [...corridas]);
+      if (!match) {
+        const nextRun = corridas.find((c) => {
+          const cDe = Number(c.de);
+          const cA = Number(c.a);
+          return Number.isFinite(cDe) && Number.isFinite(cA) && cA > cDe && cDe > candidate - 1e-6;
+        });
+        if (!nextRun) break;
+        candidate = roundHalfUpEst(Number(nextRun.de), 2);
+      }
+    }
+    if (!used.has(candidate.toFixed(2))) {
+      return candidate;
+    }
+    candidate = roundHalfUpEst(candidate + 0.1, 2);
+  }
+
+  return '';
+}
+
+export function applyRunAssignmentToRow<T extends Record<string, any>>(
+  row: T,
+  targetRun: EstCorridaLike,
+  prevRun?: EstCorridaLike | null
+): T {
+  const prevL1 = prevRun ? String(prevRun.lito1 ?? '').trim().toUpperCase() : '';
+  const prevL2 = prevRun ? String(prevRun.lito2 ?? '').trim().toUpperCase() : '';
+  const prevL3 = prevRun ? String(prevRun.lito3 ?? '').trim().toUpperCase() : '';
+  const curL1 = String(row.lito1 ?? row.litologia ?? '').trim().toUpperCase();
+  const curL2 = String(row.lito2 ?? '').trim().toUpperCase();
+  const curL3 = String(row.lito3 ?? '').trim().toUpperCase();
+
+  const customLitos =
+    Boolean(prevRun) &&
+    ((Boolean(curL1) && curL1 !== prevL1) ||
+      (Boolean(curL2) && curL2 !== prevL2) ||
+      (Boolean(curL3) && curL3 !== prevL3));
+
+  const prevRes = prevRun ? normalizeEstStrengthOrKeep(prevRun.resistencia) : '';
+  const curDureza = normalizeEstStrengthOrKeep(row.dureza_pared);
+  const customDureza = Boolean(prevRun) && Boolean(curDureza) && curDureza !== prevRes;
+
+  return applyMatchedRunToRow(row, targetRun, {
+    preserveExistingLitos: customLitos,
+    preserveExistingDureza: customDureza,
+  });
 }
 
 export function parseEstProfundidadManualInput(raw: any): {
@@ -305,6 +429,19 @@ export function syncStructuralRowsWithCorridas<T extends Record<string, any>>(
     }
     const depth = Number(disc.profundidad);
     if (!isBlankValue(disc.profundidad) && Number.isFinite(depth) && depth >= 0) {
+      if (exactMatch) {
+        const exDe = Number(exactMatch.de);
+        const exA = Number(exactMatch.a);
+        const dRound = roundHalfUpEst(depth, 2);
+        if (
+          Number.isFinite(exDe) &&
+          Number.isFinite(exA) &&
+          dRound >= exDe - 1e-6 &&
+          dRound <= exA + 1e-6
+        ) {
+          return applyMatchedRunToRow(disc, exactMatch, matchOpts);
+        }
+      }
       const match = findMatchingLggRunByDepth(depth, corridas);
       if (match) {
         return applyMatchedRunToRow(disc, match, matchOpts);

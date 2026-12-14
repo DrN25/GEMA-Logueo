@@ -612,22 +612,19 @@ def get_taladro(
     corr_de = [float(c.IntervaloDe) for c in db_corridas]
     corr_a = [float(c.IntervaloA) for c in db_corridas]
     corr_num = [c.NumeroRegistro for c in db_corridas]
-    interval_map = {(d, a): num for d, a, num in zip(corr_de, corr_a, corr_num)}
+    interval_map = {(round(d, 2), round(a, 2)): num for d, a, num in zip(corr_de, corr_a, corr_num)}
 
     for d in db_discs:
         prof = float(d.Profundidad) if d.Profundidad is not None else None
-        corrida_num = 1
-        if prof is not None:
+        exact_key = (round(float(d.IntervaloDe), 2), round(float(d.IntervaloA), 2))
+        corrida_num = interval_map.get(exact_key)
+        if corrida_num is None and prof is not None:
             for i, de_ in enumerate(corr_de):
                 if de_ <= prof <= corr_a[i]:
                     corrida_num = corr_num[i]
                     break
-            else:
-                corrida_num = interval_map.get(
-                    (round(float(d.IntervaloDe), 2), round(float(d.IntervaloA), 2)), 1)
-        else:
-            corrida_num = interval_map.get(
-                (round(float(d.IntervaloDe), 2), round(float(d.IntervaloA), 2)), 1)
+        if corrida_num is None:
+            corrida_num = 1
 
         l1_code = lito_map.get(d.Litologia1ID, "")
         l2_code = lito_map.get(d.Litologia2ID, "")

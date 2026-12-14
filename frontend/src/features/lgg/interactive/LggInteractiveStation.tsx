@@ -77,6 +77,7 @@ const RUN_CHECK_FIELDS: { key: keyof Corrida; label: string }[] = [
 ];
 
 interface LggInteractiveStationProps {
+  isActive?: boolean;
   corridas: CorridaEnriquecida[];
   rawCorridas: Corrida[];
   discontinuidades: Discontinuidad[];
@@ -106,6 +107,7 @@ interface LggInteractiveStationProps {
 }
 
 export default function LggInteractiveStation({
+  isActive = true,
   corridas,
   rawCorridas,
   discontinuidades,
@@ -191,12 +193,13 @@ export default function LggInteractiveStation({
   const activeCorrida = activeIndex >= 0 ? corridas[activeIndex] : null;
   const prevCorrida = activeIndex > 0 ? rawCorridas[activeIndex - 1] : null;
 
-  // Sincroniza selección inicial cuando hay corridas pero selectedRowIndex era null
+  // Sincroniza selección inicial cuando la estación está activa y hay corridas pero selectedRowIndex era null/fuera de rango
   useEffect(() => {
+    if (!isActive) return;
     if (corridas.length > 0 && (selectedRowIndex === null || selectedRowIndex >= corridas.length)) {
       onSelectRow(Math.max(0, Math.min(corridas.length - 1, selectedRowIndex ?? 0)));
     }
-  }, [corridas.length, selectedRowIndex, onSelectRow]);
+  }, [isActive, corridas.length, selectedRowIndex, onSelectRow]);
 
   // Recargar mapa de fotos del sondaje desde backend (usando nombre en servidor si fue renombrado) + borradores IndexedDB
   const persistedIdsSignature = useMemo(
@@ -377,8 +380,9 @@ export default function LggInteractiveStation({
     setShowAlertsPopover(false);
   }, [activeIndex, rawCorridas, activeTaladroName, onDeleteCorrida, onSelectRow, onPhotoDraftStateChange]);
 
-  // Atajos de teclado seguros (no interfieren cuando el usuario escribe)
+  // Atajos de teclado seguros (solo activos cuando la vista LGG está visible)
   useEffect(() => {
+    if (!isActive) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const isEditing =
@@ -401,7 +405,7 @@ export default function LggInteractiveStation({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeIndex, corridas.length, handleAddAndFocus, onSelectRow]);
+  }, [isActive, activeIndex, corridas.length, handleAddAndFocus, onSelectRow]);
 
   const runAlerts = useMemo(
     () => (activeIndex >= 0 ? getRunAlerts(alerts, activeIndex) : []),

@@ -225,21 +225,23 @@ export default function App() {
     mq.addEventListener('change', handleChange);
     return () => mq.removeEventListener('change', handleChange);
   }, []);
-  const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(() => {
+  const [selectedLggRowIndex, setSelectedLggRowIndex] = useState<number | null>(() => {
     if (currentView === 'lgg' && activeTaladro?.name) {
       return getStoredLggRunIndex(activeTaladro.name, activeTaladro.corridas?.length ?? 0);
     }
     return null;
   });
+  const [selectedEstRowIndex, setSelectedEstRowIndex] = useState<number | null>(null);
+  const [selectedPltRowIndex, setSelectedPltRowIndex] = useState<number | null>(null);
   const handleSelectLggRow = useCallback((index: number) => {
-    setSelectedRowIndex(index);
+    setSelectedLggRowIndex(index);
     if (currentView === 'lgg' && activeTaladro?.name) {
       setStoredLggRunIndex(activeTaladro.name, index);
     }
   }, [currentView, activeTaladro?.name]);
   useEffect(() => {
     if (currentView === 'lgg' && activeTaladro?.name) {
-      setSelectedRowIndex(getStoredLggRunIndex(activeTaladro.name, activeTaladro.corridas?.length ?? 0));
+      setSelectedLggRowIndex(getStoredLggRunIndex(activeTaladro.name, activeTaladro.corridas?.length ?? 0));
     }
   }, [currentView, activeTaladro?.name]);
   const [lggReturnContext, setLggReturnContext] = useState<{
@@ -1348,7 +1350,9 @@ export default function App() {
         if (shouldSwitchView) {
           setCurrentView('collar');
         }
-        setSelectedRowIndex(getStoredLggRunIndex(taladroToActivate.name, taladroToActivate.corridas?.length ?? 0));
+        setSelectedLggRowIndex(getStoredLggRunIndex(taladroToActivate.name, taladroToActivate.corridas?.length ?? 0));
+        setSelectedEstRowIndex((taladroToActivate.discontinuidades?.length ?? 0) > 0 ? 0 : null);
+        setSelectedPltRowIndex(null);
       } else {
         throw new Error("HTTP " + res.status);
       }
@@ -1439,7 +1443,9 @@ export default function App() {
       if (shouldSwitchView) {
         setCurrentView('collar');
       }
-      setSelectedRowIndex(getStoredLggRunIndex(name, restoredCorridasLen));
+      setSelectedLggRowIndex(getStoredLggRunIndex(name, restoredCorridasLen));
+      setSelectedEstRowIndex(null);
+      setSelectedPltRowIndex(null);
     } finally {
       if (selectSeq === selectTaladroReqSeqRef.current) {
         setIsLoadingTaladro(false);
@@ -2409,11 +2415,17 @@ export default function App() {
       }
     }
 
-    // Sincronizar la selección global de fila de inmediato para habilitar los inputs correspondientes
+    // Sincronizar la selección del módulo destino de inmediato para habilitar los inputs correspondientes
     if (index !== null) {
-      setSelectedRowIndex(index);
-      if (idPrefix === 'lgg-cell' && activeTaladro?.name) {
-        setStoredLggRunIndex(activeTaladro.name, index);
+      if (idPrefix === 'lgg-cell') {
+        setSelectedLggRowIndex(index);
+        if (activeTaladro?.name) {
+          setStoredLggRunIndex(activeTaladro.name, index);
+        }
+      } else if (idPrefix === 'struct-cell') {
+        setSelectedEstRowIndex(index);
+      } else if (idPrefix === 'plt-cell') {
+        setSelectedPltRowIndex(index);
       }
       if (idPrefix === 'lgg-cell' && fieldName) {
         setTimeout(() => {
@@ -2790,11 +2802,12 @@ export default function App() {
               {/* Vista Logueo Geotécnico General (LGG) */}
               <div className={currentView === 'lgg' ? "flex-1 flex flex-col min-h-0" : "hidden"}>
                 <LggView
+                  isActive={currentView === 'lgg'}
                   corridas={activeTaladro.corridas}
                   discontinuidades={activeTaladro.discontinuidades}
                   alerts={activeAlerts}
                   onCorridasChange={handleCorridasChange}
-                  selectedRowIndex={selectedRowIndex}
+                  selectedRowIndex={selectedLggRowIndex}
                   onSelectRow={handleSelectLggRow}
                   waterTableM={activeTaladro.nivel_freatico ?? 97.0}
                   darkMode={darkMode}
@@ -2820,8 +2833,8 @@ export default function App() {
                   defaultTurno={activeTaladro.turno}
                   onOpenDiscontinuidadInEst={(discIndex, fromCorridaIdx, corridaLabel) => {
                     setLggReturnContext({ corridaIndex: fromCorridaIdx, corridaLabel });
+                    setSelectedEstRowIndex(discIndex);
                     setCurrentView('lgest');
-                    setSelectedRowIndex(discIndex);
                     setTimeout(() => {
                       dispatchFocusGridCell({
                         idPrefix: 'struct-cell',
@@ -2871,8 +2884,8 @@ export default function App() {
                     const targetIdx = currentDiscs.length;
                     handleDiscontinuidadesChange([...currentDiscs, newDisc]);
                     setLggReturnContext({ corridaIndex: fromCorridaIdx, corridaLabel });
+                    setSelectedEstRowIndex(targetIdx);
                     setCurrentView('lgest');
-                    setSelectedRowIndex(targetIdx);
                     setTimeout(() => {
                       dispatchFocusGridCell({
                         idPrefix: 'struct-cell',
@@ -2888,6 +2901,7 @@ export default function App() {
               {/* Vista Logueo Estructural */}
               <div className={currentView === 'lgest' ? "flex-1 flex flex-col min-h-0" : "hidden"}>
                 <StructuralView
+                  isActive={currentView === 'lgest'}
                   discontinuidades={activeTaladro.discontinuidades}
                   corridas={activeTaladro.corridas}
                   onDiscontinuidadesChange={handleDiscontinuidadesChange}
@@ -2904,16 +2918,15 @@ export default function App() {
                   darkMode={darkMode}
                   sidebarCollapsed={sidebarCollapsed}
                   onFocusField={handleFocusField}
-                  // --- MEJORA: Sincronizar selección de fila con App.tsx ---
-                  selectedRowIndex={selectedRowIndex}
-                  onSelectRow={setSelectedRowIndex}
+                  selectedRowIndex={selectedEstRowIndex}
+                  onSelectRow={setSelectedEstRowIndex}
                   returnToLggContext={lggReturnContext}
                   onReturnToLgg={() => {
                     if (!lggReturnContext) return;
                     if (activeTaladro?.name) {
                       setStoredLggRunIndex(activeTaladro.name, lggReturnContext.corridaIndex);
                     }
-                    setSelectedRowIndex(lggReturnContext.corridaIndex);
+                    setSelectedLggRowIndex(lggReturnContext.corridaIndex);
                     setCurrentView('lgg');
                     setLggReturnContext(null);
                   }}
@@ -2922,7 +2935,7 @@ export default function App() {
                     if (activeTaladro?.name) {
                       setStoredLggRunIndex(activeTaladro.name, corridaIndex);
                     }
-                    setSelectedRowIndex(corridaIndex);
+                    setSelectedLggRowIndex(corridaIndex);
                     setCurrentView('lgg');
                     setLggReturnContext(null);
                   }}
@@ -2939,9 +2952,8 @@ export default function App() {
                   alerts={activeAlerts}
                   onImportExcel={handleImportPltExcelData}
                   darkMode={darkMode}
-                  // --- MEJORA: Sincronizar selección de fila con App.tsx ---
-                  selectedRowIndex={selectedRowIndex}
-                  onSelectRow={setSelectedRowIndex}
+                  selectedRowIndex={selectedPltRowIndex}
+                  onSelectRow={setSelectedPltRowIndex}
                 />
               </div>
             </>

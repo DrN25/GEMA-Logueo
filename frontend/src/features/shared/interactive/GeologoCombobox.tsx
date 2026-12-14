@@ -16,6 +16,7 @@ interface GeologoComboboxProps {
   policyModule?: PolicyModuleKey;
   policyField?: string;
   disabled?: boolean;
+  disallowNumericAndMinusOne?: boolean;
   onChange: (value: string) => void;
 }
 
@@ -32,6 +33,7 @@ export default function GeologoCombobox({
   policyModule = 'lgg',
   policyField = 'geologo',
   disabled = false,
+  disallowNumericAndMinusOne = false,
   onChange,
 }: GeologoComboboxProps) {
   const [open, setOpen] = useState(false);
@@ -203,6 +205,21 @@ export default function GeologoCombobox({
             const res = sanitizeCandidate(e.target.value);
             if (res.accepted) onChange(res.value);
             if (!open) setOpen(true);
+          }}
+          onBlur={() => {
+            if (disabled) return;
+            const cleaned = value.replace(/[\r\n]+/g, ' ').trim().toUpperCase().slice(0, 25);
+            if (cleaned === 'NONE' || cleaned === 'NULL' || cleaned === 'NAN' || cleaned === 'N/A') {
+              onChange('');
+              return;
+            }
+            if (disallowNumericAndMinusOne && (cleaned === '-1' || /^-?\d+(?:\.\d+)?$/.test(cleaned))) {
+              onChange('');
+              return;
+            }
+            if (cleaned !== value) {
+              onChange(cleaned);
+            }
           }}
           onKeyDown={(e) => {
             if (disabled) return;

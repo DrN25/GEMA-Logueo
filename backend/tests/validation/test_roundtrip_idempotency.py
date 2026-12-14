@@ -670,3 +670,26 @@ def test_sqlserver_regression_parity_geologo_campana_plt_factor_k(isolated_sqlit
     excel_row["geologo"] = None
     excel_findings, _ = evaluate_excel_lgg_runs({"FEGT26-REGPARITY": [excel_row]})
     assert any(f.get("rule_code") == "geologo.OBL.2" for f in excel_findings)
+
+
+def test_boundary_discontinuidad_preserves_exact_corrida_on_roundtrip(isolated_sqlite_client):
+    client, _SessionLocal = isolated_sqlite_client
+    payload = _build_roundtrip_payload("FEGT26-BOUND")
+    base_disc = dict(payload["discontinuidades"][0])
+
+    d_closing = dict(base_disc)
+    d_closing.update({"de": 0.0, "a": 1.5, "corrida": 1, "profundidad": 1.5, "alfa": 40})
+
+    d_opening = dict(base_disc)
+    d_opening.update({"de": 1.5, "a": 3.0, "corrida": 2, "profundidad": 1.5, "alfa": 65})
+
+    payload["discontinuidades"] = [d_closing, d_opening]
+
+    res = client.post("/api/taladros", json=payload)
+    assert res.status_code == 200, res.text
+
+    loaded = client.get("/api/taladros/FEGT26-BOUND").json()
+    discs = loaded["discontinuidades"]
+    assert len(discs) == 2
+    assert (discs[0]["de"], discs[0]["a"], discs[0]["corrida"]) == (0.0, 1.5, 1)
+    assert (discs[1]["de"], discs[1]["a"], discs[1]["corrida"]) == (1.5, 3.0, 2)

@@ -122,6 +122,8 @@ export interface StrengthIsrmSelectorProps {
   value: string;
   onChange: (nextCode: string) => void;
   disabled?: boolean;
+  blockedCodes?: ReadonlySet<string>;
+  blockedReasons?: Record<string, string>;
   label?: string;
   showClassification?: boolean;
   classificationLabel?: string;
@@ -135,6 +137,8 @@ export function StrengthIsrmSelector({
   value,
   onChange,
   disabled = false,
+  blockedCodes,
+  blockedReasons,
   label = 'Grado de Competencia',
   showClassification = true,
   classificationLabel = 'Clasificación ISRM',
@@ -167,23 +171,32 @@ export function StrengthIsrmSelector({
           <div className="grid grid-cols-4 sm:grid-cols-7 gap-1 w-full sm:w-auto sm:flex-1 min-w-0">
             {STRENGTH_CODES.map((code) => {
               const active = resCode === code;
+              const isBlocked = !active && Boolean(blockedCodes?.has(code));
+              const isBtnDisabled = disabled || isBlocked;
               const activeClass =
                 STRENGTH_ACTIVE_CLASS[code] || 'bg-amber-600 text-white border-amber-500';
               return (
                 <button
                   key={code}
                   type="button"
-                  disabled={disabled}
-                  onClick={() => onChange(active ? '' : code)}
+                  disabled={isBtnDisabled}
+                  onClick={() => {
+                    if (active) return;
+                    onChange(code);
+                  }}
                   aria-pressed={active}
-                  title={`${code} · ${STRENGTH_CATALOG[code]?.desc || code}`}
+                  title={
+                    isBlocked && blockedReasons?.[code]
+                      ? blockedReasons[code]
+                      : `${code} · ${STRENGTH_CATALOG[code]?.desc || code}`
+                  }
                   style={
                     active
                       ? undefined
                       : { borderBottomColor: STRENGTH_IDLE_INDICATOR[code], borderBottomWidth: '3px' }
                   }
                   className={`h-[34px] px-1 rounded-lg border text-xs font-black transition-all active:scale-95 flex items-center justify-center ${
-                    disabled ? 'cursor-not-allowed' : 'cursor-pointer'
+                    isBtnDisabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
                   } ${active ? activeClass : 'lgg-toggle-idle hover:brightness-110'}`}
                 >
                   {code}
@@ -238,6 +251,8 @@ export interface WeatheringIsrmSelectorProps {
   onChange: (nextCode: string) => void;
   title?: string;
   disabled?: boolean;
+  blockedCodes?: ReadonlySet<string>;
+  blockedReasons?: Record<string, string>;
   alertMessage?: string | null;
   alertTone?: 'error' | 'warning';
 }
@@ -248,6 +263,8 @@ export function WeatheringIsrmSelector({
   onChange,
   title = 'Intemperismo (ISRM)',
   disabled = false,
+  blockedCodes,
+  blockedReasons,
   alertMessage,
   alertTone = 'error',
 }: WeatheringIsrmSelectorProps) {
@@ -275,16 +292,25 @@ export function WeatheringIsrmSelector({
         <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 w-full sm:w-auto sm:flex-1 min-w-0">
           {WEATHERING_CODES.map((code) => {
             const active = intVal === code;
+            const isBlocked = !active && Boolean(blockedCodes?.has(code));
+            const isBtnDisabled = disabled || isBlocked;
             return (
               <button
                 key={code}
                 type="button"
-                disabled={disabled}
-                onClick={() => onChange(active ? '' : code)}
+                disabled={isBtnDisabled}
+                onClick={() => {
+                  if (active) return;
+                  onChange(code);
+                }}
                 aria-pressed={active}
-                title={`${code} · ${WEATHERING_LABELS[code] || code}`}
+                title={
+                  isBlocked && blockedReasons?.[code]
+                    ? blockedReasons[code]
+                    : `${code} · ${WEATHERING_LABELS[code] || code}`
+                }
                 className={`h-[34px] px-1 rounded-lg border text-xs font-black transition-all active:scale-95 flex items-center justify-center ${
-                  disabled ? 'cursor-not-allowed' : 'cursor-pointer'
+                  isBtnDisabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
                 } ${
                   active
                     ? WEATHERING_ACTIVE[code] || 'bg-emerald-600 text-white border-emerald-500'
@@ -367,7 +393,10 @@ export function WaterIsrmSelector({
                 key={code}
                 type="button"
                 disabled={disabled}
-                onClick={() => onChange(active ? '' : code)}
+                onClick={() => {
+                  if (active) return;
+                  onChange(code);
+                }}
                 aria-pressed={active}
                 title={`${code} · ${GROUNDWATER_CATALOG[code]?.desc || code}`}
                 className={`h-[34px] px-1 rounded-lg border text-xs font-black transition-all active:scale-95 flex items-center justify-center ${
@@ -481,7 +510,10 @@ export function RugosityJrcSelector({
                         key={n}
                         type="button"
                         disabled={disabled}
-                        onClick={() => onSelectRugosity(active ? '' : n)}
+                        onClick={() => {
+                          if (active) return;
+                          onSelectRugosity(n);
+                        }}
                         aria-pressed={active}
                         title={`${n} · ${ROUGHNESS_LABELS[n]}`}
                         className={`py-1 rounded-md border text-xs font-black transition-all active:scale-95 ${
@@ -559,7 +591,10 @@ export function RugosityJrcSelector({
                     key={opt}
                     type="button"
                     disabled={disabled}
-                    onClick={() => onSelectJrc(active ? '' : opt)}
+                    onClick={() => {
+                      if (active) return;
+                      onSelectJrc(opt);
+                    }}
                     aria-pressed={active}
                     className={`px-3 h-[34px] rounded-lg border text-xs font-black tabular-nums transition-all active:scale-95 ${
                       disabled ? 'cursor-not-allowed' : 'cursor-pointer'
@@ -607,6 +642,7 @@ export interface FillingSelectorsProps {
   disabled?: boolean;
   rel1Alert?: string | null;
   rel2Alert?: string | null;
+  inlineNotice?: string | null;
   extraRightSlot?: ReactNode;
 }
 
@@ -620,6 +656,7 @@ export function FillingSelectors({
   disabled = false,
   rel1Alert,
   rel2Alert,
+  inlineNotice,
 }: FillingSelectorsProps) {
   const rel1Raw = String(relleno1 ?? '').trim();
   const rel2Raw = String(relleno2 ?? '').trim();
@@ -792,6 +829,12 @@ export function FillingSelectors({
         </div>
         {rel2Alert && <p className="text-xs font-semibold text-red-500">{rel2Alert}</p>}
       </div>
+      {inlineNotice && (
+        <p className="col-span-2 flex items-start gap-1.5 text-xs font-semibold text-amber-500">
+          <AlertTriangle size={13} className="shrink-0 mt-0.5" />
+          <span>{inlineNotice}</span>
+        </p>
+      )}
     </>
   );
 }

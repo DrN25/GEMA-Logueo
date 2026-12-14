@@ -6,9 +6,14 @@ import { getProjectLithologyOptions } from '../../lgg/lggUiHelpers';
 import PolicyNumericField from '../../shared/interactive/PolicyNumericField';
 import { formatDepth2 } from '../../shared/interactive/sharedInteractiveHelpers';
 import { ComputedField, SectionCard, SubBlockHeader, type ComputedTone } from '../../shared/interactive/stationUi';
-import type { EstCorridaLike } from '../estUiHelpers';
+import {
+  applyRunAssignmentToRow,
+  findBoundaryMatchingLggRuns,
+  type EstCorridaLike,
+} from '../estUiHelpers';
 import type { Discontinuidad } from '../structuralColumns';
 import {
+  findSameDepthStructures,
   getEstFieldAlerts,
   getLggMaxDepth,
   isEstDepthNoDataAllowed,
@@ -18,6 +23,8 @@ import {
 interface EstDepthLinkSectionProps {
   disc: Discontinuidad;
   corridas: EstCorridaLike[];
+  discontinuidades?: readonly Partial<Discontinuidad>[];
+  currentIndex?: number;
   matchedRun: { corrida: EstCorridaLike; index: number } | null;
   proyecto?: string;
   estAlerts: ValidationAlert[];
@@ -29,6 +36,8 @@ interface EstDepthLinkSectionProps {
 export default function EstDepthLinkSection({
   disc,
   corridas,
+  discontinuidades = [],
+  currentIndex = -1,
   matchedRun,
   proyecto,
   estAlerts,
@@ -36,10 +45,21 @@ export default function EstDepthLinkSection({
   onPatchFields,
   onOpenRunInLgg,
 }: EstDepthLinkSectionProps) {
-  const depthBounds = resolveDynamicEstFieldBounds('profundidad', disc, matchedRun?.corrida);
+  const depthBounds = resolveDynamicEstFieldBounds('profundidad', disc, matchedRun?.corrida, corridas);
   const depthState = parseScalarState(disc.profundidad);
   const maxLgg = getLggMaxDepth(corridas);
   const allowNoData = isEstDepthNoDataAllowed(disc);
+  const sameDepthMatches = findSameDepthStructures(disc, discontinuidades, currentIndex);
+  const hasExactSameDepthDup = sameDepthMatches.some((m) => m.isExactDup);
+  const boundaryMatches =
+    depthState.status === 'VALID' && depthState.value !== null && depthState.value >= 0
+      ? findBoundaryMatchingLggRuns(depthState.value, corridas)
+      : { closing: null, opening: null };
+  const isSharedBoundary = Boolean(
+    boundaryMatches.closing &&
+      boundaryMatches.opening &&
+      boundaryMatches.closing.index !== boundaryMatches.opening.index
+  );
 
   const deAlerts = getEstFieldAlerts(estAlerts, 'de');
   const aAlerts = getEstFieldAlerts(estAlerts, 'a');
@@ -197,7 +217,7 @@ export default function EstDepthLinkSection({
       accent="teal"
       icon={<Compass size={18} />}
       title="1. Profundidad y Tramo LGG"
-      subtitle="Cota puntual de la discontinuidad y herencia automática desde LGG"
+      subtitle="Cota de discontinuidad y herencia de tramo y litología desde LGG"
       badge="UBICACIÓN"
       ariaLabel="Sección 1: Profundidad y Tramo LGG"
     >
@@ -226,10 +246,25 @@ export default function EstDepthLinkSection({
               value={disc.profundidad}
               step={0.1}
               showStepper
+              dynamicMax={depthBounds.max}
               allowMinusOneOverride={depthBounds.allowMinusOneOverride}
               alerts={getEstFieldAlerts(estAlerts, 'profundidad')}
               onCommit={(v) => onChangeField('profundidad', v)}
             />
+
+            {sameDepthMatches.length > 0 && (
+              <div className="lgg-computed-amber rounded-lg border px-2.5 py-1.5 flex items-start gap-1.5 text-xs">
+                <AlertTriangle size={13} className="shrink-0 mt-0.5" />
+                <span className="font-semibold leading-snug">
+                  {hasExactSameDepthDup
+                    ? `Posible duplicado con #${sameDepthMatches[0].id} (${sameDepthMatches[0].tipo}) en esta misma cota.`
+                    : `Cota compartida con ${sameDepthMatches
+                        .slice(0, 2)
+                        .map((m) => `#${m.id} ${m.tipo}`)
+                        .join(', ')}${sameDepthMatches.length > 2 ? ` (+${sameDepthMatches.length - 2})` : ''}. Válido si difiere tipo o ángulos.`}
+                </span>
+              </div>
+            )}
 
             <ComputedField
               compact
@@ -305,6 +340,40 @@ export default function EstDepthLinkSection({
                 tone={intervalTone}
               />
             </div>
+
+            {isSharedBoundary && boundaryMatches.closing && boundaryMatches.opening && onPatchFields && (
+              <div className="rounded-lg border border-cyan-500/35 bg-cyan-500/8 px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-slate-300">Límite entre corridas:</span>
+                <div className="inline-flex items-center gap-1">
+                  {[
+                    { tag: 'Cierre', item: boundaryMatches.closing },
+                    { tag: 'Inicio', item: boundaryMatches.opening },
+                  ].map(({ tag, item }) => {
+                    const isSelected = matchedRun?.index === item.index;
+                    return (
+                      <button
+                        key={`${tag}-${item.index}`}
+                        type="button"
+                        onClick={() => {
+                          if (isSelected) return;
+                          onPatchFields(
+                            applyRunAssignmentToRow(disc, item.corrida, matchedRun?.corrida)
+                          );
+                        }}
+                        aria-pressed={isSelected}
+                        className={`px-2 py-0.5 rounded-md border text-[11px] font-black transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'lgg-btn-petrol'
+                            : 'lgg-toggle-idle hover:border-cyan-500/50'
+                        }`}
+                      >
+                        {tag} #{item.index + 1}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {hasIntervalErr && (
               <p className="text-xs font-semibold text-red-500">

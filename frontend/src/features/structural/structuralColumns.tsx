@@ -106,9 +106,9 @@ export function getStructuralColumns({
       isSticky: true,
       stickyLeft: 0,
       headerBgClass: GRID_HEADER_TONE.sticky,
-      getValue: (row) => row.disc.id,
+      getValue: (row) => row.originalIndex + 1,
       renderCell: (row) => (
-        <div className="text-center font-bold text-slate-400 py-1.5">{row.disc.id}</div>
+        <div className="text-center font-bold text-slate-400 py-1.5">{row.originalIndex + 1}</div>
       ),
     },
     {

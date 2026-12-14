@@ -4,7 +4,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   extractEstAlertFieldName,
+  findSameDepthStructures,
   getAllowedFormaState,
+  getBlockedStrengthsForContext,
+  getBlockedWeatheringForStrength,
   getDefaultGeotecnicoForNewEst,
   getEstAlerts,
   getEstDurezaVsLggCompat,
@@ -16,6 +19,10 @@ import {
 } from '../../src/features/structural/interactive/estInteractiveHelpers';
 import {
   applyEstLithoCascadeOnRow,
+  applyRunAssignmentToRow,
+  findBoundaryMatchingLggRuns,
+  normalizeEstGeotecnico,
+  suggestNextEstDepth,
   syncStructuralRowsWithCorridas,
 } from '../../src/features/structural/estUiHelpers';
 import { computeRunTelemetryMetrics } from '../../src/utils/formulaEngine';
@@ -387,5 +394,122 @@ describe('Phase 15 - LG EST interactive station helpers & wiring', () => {
 
     const estSrc = readSrc('features/structural/interactive/EstInteractiveStation.tsx');
     expect(estSrc).toContain('lgg-btn-emerald border inline-flex');
+  });
+
+  it('prevents duplicate next depths, disambiguates shared run boundaries, and guards ISRM contradictions', () => {
+    const corridas = [
+      { corrida: 1, de: 0, a: 1.5, lito1: 'MZB', lito2: 'MZB', lito3: 'MZB_EQ', resistencia: 'R2' },
+      { corrida: 2, de: 1.5, a: 3.0, lito1: 'LMT', lito2: 'GSK', lito3: 'LMT_M', resistencia: 'R4' },
+      { corrida: 3, de: 4.5, a: 6.0, lito1: 'OVD', lito2: 'OVD', lito3: 'OVD', resistencia: 'R1' },
+    ];
+
+    // Suggest next free depth without repeating existing depths and skipping gaps
+    expect(suggestNextEstDepth(corridas, [])).toBe(0);
+    expect(suggestNextEstDepth(corridas, [{ profundidad: 1.4 }])).toBe(1.5);
+    expect(suggestNextEstDepth(corridas, [{ profundidad: 3.0 }])).toBe(4.5);
+    expect(suggestNextEstDepth(corridas, [{ profundidad: 6.0 }])).toBe('');
+
+    // Boundary disambiguation at 1.50 (closing run #1 vs opening run #2)
+    const boundary = findBoundaryMatchingLggRuns(1.5, corridas);
+    expect(boundary.closing?.index).toBe(0);
+    expect(boundary.opening?.index).toBe(1);
+
+    const assignedOpening = applyRunAssignmentToRow(
+      { de: 1.5, a: 3.0, corrida: 2, lito1: 'LMT', lito2: 'GSK', lito3: 'LMT_M', dureza_pared: 'R4' },
+      corridas[0],
+      corridas[1]
+    );
+    expect(assignedOpening).toMatchObject({
+      de: 0,
+      a: 1.5,
+      corrida: 1,
+      lito1: 'MZB',
+      dureza_pared: 'R2',
+    });
+
+    // Preserves customized litho when reassigning boundary run
+    const assignedWithCustomLito = applyRunAssignmentToRow(
+      { de: 1.5, a: 3.0, corrida: 2, lito1: 'HFL', lito2: 'HFL', lito3: 'HFL', dureza_pared: 'R4' },
+      corridas[0],
+      corridas[1]
+    );
+    expect(assignedWithCustomLito).toMatchObject({ de: 0, a: 1.5, corrida: 1, lito1: 'HFL' });
+
+    // Preserves closing boundary choice (#1 [0, 1.5]) when hydrating from DB or syncing LGG
+    const hydratedClosing = syncStructuralRowsWithCorridas(
+      [{ id: 5001, de: 0, a: 1.5, corrida: 1, profundidad: 1.5, lito1: 'MZB', lito2: 'MZB', lito3: 'MZB_EQ', dureza_pared: 'R2' }],
+      corridas,
+      { preserveExistingLitos: true, preserveExistingDureza: true }
+    );
+    expect(hydratedClosing[0]).toMatchObject({ id: 5001, de: 0, a: 1.5, corrida: 1 });
+
+    // Ensures useStructuralState preserves DB PKs on clone/delete
+    const structStateSrc = readSrc('features/structural/useStructuralState.ts');
+    expect(structStateSrc).not.toContain('id: idx + 1');
+    expect(structStateSrc).not.toContain('id: i + 1');
+
+    // Dynamic max EOH bound on profundidad
+    const pBounds = resolveDynamicEstFieldBounds('profundidad', { tipo_estructura: 'JN', lito1: 'MZB' }, corridas[0], corridas);
+    expect(pBounds.max).toBe(6);
+
+    // Same-depth structures detection (distinguishes intersection vs exact duplicate)
+    const sameMatches = findSameDepthStructures(
+      { id: 2, profundidad: 1.5, tipo_estructura: 'JN', alfa: 45, beta: 120 },
+      [
+        { id: 1, profundidad: 1.5, tipo_estructura: 'JN', alfa: 45, beta: 120 },
+        { id: 2, profundidad: 1.5, tipo_estructura: 'JN', alfa: 45, beta: 120 },
+        { id: 3, profundidad: 1.5, tipo_estructura: 'CON', alfa: 30, beta: 90 },
+      ],
+      1
+    );
+    expect(sameMatches).toHaveLength(2);
+    expect(sameMatches[0].isExactDup).toBe(true);
+    expect(sameMatches[1].isExactDup).toBe(false);
+
+    // Extreme ISRM & +3 LGG hardness guards
+    const blockedStrengths = getBlockedStrengthsForContext('RS', 'R1');
+    expect(blockedStrengths.blocked.has('R2')).toBe(true);
+    expect(blockedStrengths.blocked.has('R6')).toBe(true);
+    expect(blockedStrengths.blocked.has('R1')).toBe(false);
+
+    const blockedLggStrengths = getBlockedStrengthsForContext('SWD', 'R2');
+    expect(blockedLggStrengths.blocked.has('R5')).toBe(true);
+    expect(blockedLggStrengths.blocked.has('R4')).toBe(false);
+
+    const blockedWeathering = getBlockedWeatheringForStrength('R4');
+    expect(blockedWeathering.blocked.has('RS')).toBe(true);
+    expect(blockedWeathering.blocked.has('SWD')).toBe(false);
+
+    // Geotecnico normalization consistency
+    expect(normalizeEstGeotecnico('  ta\n ')).toBe('TA');
+    expect(normalizeEstGeotecnico('nan')).toBe('');
+
+    // UI wiring checks
+    const depthLinkUiSrc = readSrc('features/structural/interactive/EstDepthLinkSection.tsx');
+    expect(depthLinkUiSrc).toContain('Límite entre corridas:');
+    expect(depthLinkUiSrc).toContain('Cota de discontinuidad y herencia de tramo y litología desde LGG');
+    expect(depthLinkUiSrc).toContain('lgg-computed-amber');
+
+    const typeStrengthUiSrc = readSrc('features/structural/interactive/EstTypeStrengthSection.tsx');
+    expect(typeStrengthUiSrc).toContain('blockedCodes={strengthGuard.blocked}');
+    expect(typeStrengthUiSrc).toContain('Tipo de estructura y grado de resistencia ISRM');
+
+    const condNotesUiSrc = readSrc('features/structural/interactive/EstConditionNotesSection.tsx');
+    expect(condNotesUiSrc).toContain('disallowNumericAndMinusOne');
+    expect(condNotesUiSrc).toContain('Meteorización ISRM, presencia de agua, geotécnico y observaciones');
+
+    expect(structStateSrc).toContain("profundidad: '' as any");
+
+    // Isolates row selection and active listeners per module so hidden tabs cannot clamp navigation
+    const appSrc = readSrc('App.tsx');
+    expect(appSrc).toContain('selectedLggRowIndex');
+    expect(appSrc).toContain('selectedEstRowIndex');
+    expect(appSrc).toContain('selectedPltRowIndex');
+    expect(appSrc).toContain("isActive={currentView === 'lgg'}");
+    expect(appSrc).toContain("isActive={currentView === 'lgest'}");
+
+    const lggStationSrc = readSrc('features/lgg/interactive/LggInteractiveStation.tsx');
+    expect(lggStationSrc).toContain('if (!isActive) return;');
+    expect(readSrc('features/structural/interactive/EstInteractiveStation.tsx')).toContain('if (!isActive) return;');
   });
 });

@@ -9,7 +9,7 @@ import {
 import { getResWeatheringCompat } from '../../shared/interactive/sharedInteractiveHelpers';
 import { SectionCard, SubBlockHeader } from '../../shared/interactive/stationUi';
 import type { Discontinuidad } from '../structuralColumns';
-import { getEstFieldAlerts } from './estInteractiveHelpers';
+import { getBlockedWeatheringForStrength, getEstFieldAlerts } from './estInteractiveHelpers';
 
 interface EstConditionNotesSectionProps {
   disc: Discontinuidad;
@@ -40,6 +40,7 @@ export default function EstConditionNotesSection({
   const comAlerts = getEstFieldAlerts(estAlerts, 'comentario');
 
   const resCompat = getResWeatheringCompat(disc.dureza_pared, disc.weathering);
+  const weatheringGuard = getBlockedWeatheringForStrength(disc.dureza_pared);
   const wAlertMessage =
     wAlerts[0]?.message ||
     (resCompat && resCompat !== 'VALIDO'
@@ -53,7 +54,7 @@ export default function EstConditionNotesSection({
       accent="slate"
       icon={<Droplets size={18} />}
       title="5. Intemperismo, Agua y Responsable"
-      subtitle="Meteorización ISRM, condición hidrogeológica, geotécnico y observaciones"
+      subtitle="Meteorización ISRM, presencia de agua, geotécnico y observaciones"
       badge="CONDICIÓN"
       ariaLabel="Sección 5: Intemperismo, Agua y Responsable"
     >
@@ -66,6 +67,8 @@ export default function EstConditionNotesSection({
                 id="est-station-field-weathering"
                 value={wVal}
                 onChange={(next) => onChangeField('weathering', next)}
+                blockedCodes={weatheringGuard.blocked}
+                blockedReasons={weatheringGuard.reasons}
                 alertMessage={wAlertMessage}
                 alertTone={wAlertTone}
               />
@@ -105,6 +108,7 @@ export default function EstConditionNotesSection({
                 placeholder={defaultGeotecnico || 'Iniciales (ej. TA)...'}
                 suggestions={geotecnicoSuggestions}
                 apiBase={apiBase}
+                disallowNumericAndMinusOne
                 onChange={(val) => onChangeField('geotecnico', val)}
               />
               {isPureNumericGeo ? (

@@ -148,6 +148,9 @@ export default function EstOrientationSection({
                   showStepper
                   disabled={dipBounds.disabled}
                   disabledReason={dipBounds.disabledReason}
+                  fixValue={dipBounds.fixValue}
+                  fixLabel={dipBounds.fixLabel}
+                  helperText={dipBounds.helperText}
                   dynamicMin={dipBounds.min}
                   dynamicMax={dipBounds.max}
                   alerts={getEstFieldAlerts(estAlerts, 'dip')}
@@ -166,6 +169,9 @@ export default function EstOrientationSection({
                   showStepper
                   disabled={azimuthBounds.disabled}
                   disabledReason={azimuthBounds.disabledReason}
+                  fixValue={azimuthBounds.fixValue}
+                  fixLabel={azimuthBounds.fixLabel}
+                  helperText={azimuthBounds.helperText}
                   dynamicMin={azimuthBounds.min}
                   dynamicMax={azimuthBounds.max}
                   alerts={getEstFieldAlerts(estAlerts, 'azimuth')}
@@ -215,14 +221,30 @@ export default function EstOrientationSection({
                   const meta = FORMA_SHORT_LABELS[code];
                   const isSuggested =
                     formaCompat.status === 'OPTIONS' && formaCompat.allowed.includes(code);
+                  const isBlocked =
+                    !active &&
+                    (formaCompat.status === 'ONLY_SI' ||
+                      (formaCompat.status === 'OPTIONS' && !formaCompat.allowed.includes(code)));
                   return (
                     <button
                       key={code}
                       type="button"
-                      onClick={() => onChangeField('forma', active ? '' : code)}
+                      disabled={isBlocked}
+                      onClick={() => {
+                        if (active) return;
+                        onChangeField('forma', code);
+                      }}
                       aria-pressed={active}
-                      title={`${meta.code} - ${meta.name}`}
-                      className={`h-[36px] px-2.5 rounded-lg border text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center justify-between gap-1.5 ${
+                      title={
+                        isBlocked
+                          ? formaCompat.status === 'ONLY_SI'
+                            ? 'Rugosidad en S/I (-1) requiere Forma S/I (-1)'
+                            : `Incompatible con Rugosidad ${disc.rugosidad} (sugerida: ${formaCompat.allowed.join(', ')})`
+                          : `${meta.code} - ${meta.name}`
+                      }
+                      className={`h-[36px] px-2.5 rounded-lg border text-xs font-bold transition-all active:scale-95 flex items-center justify-between gap-1.5 ${
+                        isBlocked ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
+                      } ${
                         active
                           ? 'bg-amber-700 text-white border-amber-600 shadow-sm'
                           : isSuggested
@@ -245,8 +267,13 @@ export default function EstOrientationSection({
 
               <SiButton
                 active={formaSt.status === 'NO_DATA'}
+                disabled={formaCompat.status === 'OPTIONS' && formaSt.status !== 'NO_DATA'}
                 onClick={() => onChangeField('forma', formaSt.status === 'NO_DATA' ? '' : -1)}
-                title="Sin dato (-1) para Forma"
+                title={
+                  formaCompat.status === 'OPTIONS'
+                    ? `Rugosidad ${disc.rugosidad} espera Forma ${formaCompat.allowed.join(' o ')}`
+                    : 'Sin dato (-1) para Forma'
+                }
               />
             </div>
 

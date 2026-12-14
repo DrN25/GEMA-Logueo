@@ -13,6 +13,7 @@ import LggInteractiveStation from './interactive/LggInteractiveStation';
 import type { Discontinuidad } from '../../types/taladro';
 
 interface LggViewProps {
+  isActive?: boolean;
   corridas: Corrida[];
   discontinuidades?: Discontinuidad[];
   alerts: ValidationAlert[];
@@ -61,6 +62,7 @@ const SUB_TABS = [
 ];
 
 export default function LggView({
+  isActive = true,
   corridas,
   discontinuidades = [],
   alerts,
@@ -224,6 +226,7 @@ export default function LggView({
     <>
       {viewMode === 'interactivo' ? (
         <LggInteractiveStation
+          isActive={isActive}
           corridas={corridasEnriquecidas}
           rawCorridas={corridas}
           discontinuidades={discontinuidades}

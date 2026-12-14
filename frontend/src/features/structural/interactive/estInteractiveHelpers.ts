@@ -98,6 +98,115 @@ export function getEstDurezaVsLggCompat(
   return { diff, status: 'VALIDO' };
 }
 
+export function getBlockedStrengthsForContext(
+  weathering: unknown,
+  lggResistencia?: unknown
+): { blocked: Set<string>; reasons: Record<string, string> } {
+  const blocked = new Set<string>();
+  const reasons: Record<string, string> = {};
+  const wUp = String(weathering ?? '').trim().toUpperCase();
+  const matrix = LOGUEO_POLICY.compatibility.resistance_weathering as Record<
+    string,
+    Record<string, 'VALIDO' | 'ADVERTENCIA' | 'ALERTA'>
+  >;
+  const rRank = parseStrengthRank(lggResistencia);
+
+  for (let i = 0; i <= 6; i++) {
+    const code = `R${i}`;
+    if (wUp && wUp !== '-1' && matrix[code]?.[wUp] === 'ALERTA') {
+      blocked.add(code);
+      reasons[code] = `Contradicción extrema con intemperismo ${wUp} (ALERTA ISRM)`;
+      continue;
+    }
+    if (rRank !== null && i - rRank >= 3) {
+      blocked.add(code);
+      reasons[code] = `Supera en ≥ 3 rangos la resistencia LGG (${lggResistencia})`;
+    }
+  }
+  return { blocked, reasons };
+}
+
+export function getBlockedWeatheringForStrength(durezaPared: unknown): {
+  blocked: Set<string>;
+  reasons: Record<string, string>;
+} {
+  const blocked = new Set<string>();
+  const reasons: Record<string, string> = {};
+  const dUp = String(durezaPared ?? '').trim().toUpperCase();
+  if (!dUp || dUp === '-1') return { blocked, reasons };
+  const matrix = LOGUEO_POLICY.compatibility.resistance_weathering as Record<
+    string,
+    Record<string, 'VALIDO' | 'ADVERTENCIA' | 'ALERTA'>
+  >;
+  const row = matrix[dUp];
+  if (!row) return { blocked, reasons };
+  for (const [wCode, status] of Object.entries(row)) {
+    if (status === 'ALERTA') {
+      blocked.add(wCode);
+      reasons[wCode] = `Contradicción extrema con dureza ${dUp} (ALERTA ISRM)`;
+    }
+  }
+  return { blocked, reasons };
+}
+
+export interface SameDepthMatch {
+  index: number;
+  id: number | string;
+  tipo: string;
+  alfa: unknown;
+  beta: unknown;
+  isExactDup: boolean;
+}
+
+export function findSameDepthStructures(
+  disc: Partial<Discontinuidad> | null | undefined,
+  allDiscs: readonly Partial<Discontinuidad>[],
+  currentIndex: number
+): SameDepthMatch[] {
+  if (!disc) return [];
+  const pSt = parseScalarState(disc.profundidad);
+  if (pSt.status !== 'VALID' || pSt.value === null || pSt.value < 0) return [];
+  const targetDepth = roundHalfUp(pSt.value, 2);
+
+  const curTipo = String(disc.tipo_estructura ?? '').trim().toUpperCase();
+  const curA = asNonNegativeEstNum(disc.alfa);
+  const curB = asNonNegativeEstNum(disc.beta);
+
+  const matches: SameDepthMatch[] = [];
+  for (let i = 0; i < allDiscs.length; i++) {
+    if (i === currentIndex) continue;
+    const other = allDiscs[i];
+    if (!other) continue;
+    const oSt = parseScalarState(other.profundidad);
+    if (oSt.status !== 'VALID' || oSt.value === null || oSt.value < 0) continue;
+    if (Math.abs(roundHalfUp(oSt.value, 2) - targetDepth) > 1e-6) continue;
+
+    const oTipo = String(other.tipo_estructura ?? '').trim().toUpperCase();
+    const oA = asNonNegativeEstNum(other.alfa);
+    const oB = asNonNegativeEstNum(other.beta);
+    const isExactDup =
+      Boolean(curTipo) &&
+      curTipo !== '-1' &&
+      curTipo === oTipo &&
+      curA !== null &&
+      curB !== null &&
+      oA !== null &&
+      oB !== null &&
+      Math.abs(roundHalfUp(curA, 1) - roundHalfUp(oA, 1)) <= 1e-6 &&
+      Math.abs(roundHalfUp(curB, 1) - roundHalfUp(oB, 1)) <= 1e-6;
+
+    matches.push({
+      index: i,
+      id: i + 1,
+      tipo: oTipo || '—',
+      alfa: other.alfa,
+      beta: other.beta,
+      isExactDup,
+    });
+  }
+  return matches;
+}
+
 export interface DynamicEstFieldBounds {
   min?: number;
   max?: number;
@@ -120,7 +229,8 @@ function asNonNegativeEstNum(val: unknown): number | null {
 export function resolveDynamicEstFieldBounds(
   field: keyof Discontinuidad,
   disc: Partial<Discontinuidad> | null | undefined,
-  matchedRun?: EstCorridaLike | null
+  matchedRun?: EstCorridaLike | null,
+  corridas?: readonly EstCorridaLike[]
 ): DynamicEstFieldBounds {
   if (!disc) return {};
   const est = String(disc.tipo_estructura ?? '').trim().toUpperCase();
@@ -140,13 +250,16 @@ export function resolveDynamicEstFieldBounds(
   const betaSt = parseScalarState(disc.beta);
   const alfaVal = asNonNegativeEstNum(disc.alfa);
   const betaVal = asNonNegativeEstNum(disc.beta);
+  const dipVal = asNonNegativeEstNum(disc.dip);
+  const azVal = asNonNegativeEstNum(disc.azimuth);
   const abVal = asNonNegativeEstNum(disc.abertura);
   const espVal = asNonNegativeEstNum(disc.espesor);
 
   if (field === 'profundidad') {
+    const maxLgg = corridas && corridas.length > 0 ? getLggMaxDepth(corridas) : null;
     return {
       min: 0,
-      max: 999.99,
+      max: maxLgg !== null && maxLgg > 0 ? Math.min(999.99, roundHalfUp(maxLgg, 2)) : 999.99,
       allowMinusOneOverride: isEstDepthNoDataAllowed(disc),
     };
   }
@@ -177,7 +290,13 @@ export function resolveDynamicEstFieldBounds(
       };
     }
     if (alfaSt.status === 'NO_DATA') {
-      return { min: 0, max: 360, helperText: 'Alfa está en S/I (-1)' };
+      return {
+        min: 0,
+        max: 360,
+        helperText: 'Alfa está en S/I (-1)',
+        fixValue: betaVal !== null && betaVal >= 0 ? -1 : undefined,
+        fixLabel: betaVal !== null && betaVal >= 0 ? 'Pasar a S/I (-1)' : undefined,
+      };
     }
     return { min: 0, max: 360 };
   }
@@ -186,12 +305,30 @@ export function resolveDynamicEstFieldBounds(
     if (isSe) {
       return { disabled: true, disabledReason: 'No aplica en tipo SE' };
     }
+    if (alfaSt.status === 'NO_DATA' && dipVal !== null && dipVal >= 0) {
+      return {
+        min: 0,
+        max: 90,
+        helperText: 'Alfa está en S/I (-1)',
+        fixValue: -1,
+        fixLabel: 'Pasar a S/I (-1)',
+      };
+    }
     return { min: 0, max: 90 };
   }
 
   if (field === 'azimuth') {
     if (isSe) {
       return { disabled: true, disabledReason: 'No aplica en tipo SE' };
+    }
+    if (betaSt.status === 'NO_DATA' && azVal !== null && azVal >= 0) {
+      return {
+        min: 0,
+        max: 360,
+        helperText: 'Beta está en S/I (-1)',
+        fixValue: -1,
+        fixLabel: 'Pasar a S/I (-1)',
+      };
     }
     return { min: 0, max: 360 };
   }

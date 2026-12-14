@@ -17,6 +17,7 @@ import GeotechModuleLayout from '../../components/layout/GeotechModuleLayout';
 import EstInteractiveStation from './interactive/EstInteractiveStation';
 
 interface StructuralViewProps {
+  isActive?: boolean;
   discontinuidades: Discontinuidad[];
   corridas: Corrida[];
   onDiscontinuidadesChange: (discontinuidades: Discontinuidad[]) => void;
@@ -53,6 +54,7 @@ const SUB_TABS = [
 ];
 
 export default function StructuralView({
+  isActive = true,
   discontinuidades,
   corridas,
   onDiscontinuidadesChange,
@@ -235,6 +237,7 @@ export default function StructuralView({
     <>
       {viewMode === 'interactivo' ? (
         <EstInteractiveStation
+          isActive={isActive}
           discontinuidades={discontinuidades}
           corridas={enrichedCorridas}
           alerts={alerts}

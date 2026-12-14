@@ -108,7 +108,9 @@ describe('Phase 14 - Shared Interactive Layer (LGG + EST)', () => {
     const coreSrc = readFileSync(path.join(sharedDir, 'BoreholeCoreColumn.tsx'), 'utf8');
     expect(coreSrc).toContain("selectedDiscIndex?: number | null");
     expect(coreSrc).toContain("focusMode?: 'run' | 'structure'");
-    expect(coreSrc).toContain("Est. #${selectedDiscIndex + 1}");
+    expect(coreSrc).toContain("Acercar a Est. #${selectedDiscIndex + 1}");
+    expect(coreSrc).toContain("whitespace-nowrap");
+    expect(coreSrc).toContain("`#${(isStructureFocus ? selectedDiscIndex : selectedIndex) + 1}`");
     expect(coreSrc).toContain("if (score === undefined)");
     expect(coreSrc).not.toContain('./interactiveHelpers');
 

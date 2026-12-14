@@ -11,6 +11,7 @@ import { SectionCard, SiButton, SubBlockHeader } from '../../shared/interactive/
 import type { EstCorridaLike } from '../estUiHelpers';
 import type { Discontinuidad } from '../structuralColumns';
 import {
+  getBlockedStrengthsForContext,
   getEstDurezaVsLggCompat,
   getEstFieldAlerts,
 } from './estInteractiveHelpers';
@@ -46,6 +47,8 @@ export default function EstTypeStrengthSection({
 
   const resWeatheringCompat = getResWeatheringCompat(disc.dureza_pared, disc.weathering);
   const lggCompat = getEstDurezaVsLggCompat(disc.dureza_pared, lggRes);
+  const strengthGuard = getBlockedStrengthsForContext(disc.weathering, lggRes);
+  const l1Up = String(disc.lito1 ?? disc.litologia ?? '').trim().toUpperCase();
 
   let durezaAlertMessage: string | null = durezaAlerts[0]?.message ?? null;
   let durezaAlertTone: 'error' | 'warning' = durezaAlerts.length > 0 ? 'error' : 'warning';
@@ -72,6 +75,12 @@ export default function EstTypeStrengthSection({
       });
       return;
     }
+    const isMinusOneDepth =
+      disc.profundidad === -1 || String(disc.profundidad ?? '').trim() === '-1';
+    if (isMinusOneDepth && l1Up !== 'OVD' && l1Up !== 'QT') {
+      onPatchFields({ tipo_estructura: nextCode, profundidad: '' });
+      return;
+    }
     onChangeField('tipo_estructura', nextCode);
   };
 
@@ -80,7 +89,7 @@ export default function EstTypeStrengthSection({
       accent="indigo"
       icon={<GitFork size={18} />}
       title="2. Estructura y Dureza de Pared"
-      subtitle="Clasificación de la discontinuidad y competencia ISRM de la pared"
+      subtitle="Tipo de estructura y grado de resistencia ISRM"
       badge={estCode || 'ESTRUCTURA'}
       ariaLabel="Sección 2: Estructura y Dureza de Pared"
     >
@@ -119,7 +128,10 @@ export default function EstTypeStrengthSection({
                       <button
                         key={code}
                         type="button"
-                        onClick={() => handleSelectStructureType(active ? '' : code)}
+                        onClick={() => {
+                          if (active) return;
+                          handleSelectStructureType(code);
+                        }}
                         aria-pressed={active}
                         title={`${code} · ${desc}`}
                         className={`h-[38px] px-2 rounded-lg border text-xs font-black transition-all active:scale-95 cursor-pointer inline-flex items-center justify-center gap-1.5 ${
@@ -176,6 +188,8 @@ export default function EstTypeStrengthSection({
               id="est-station-field-dureza_pared"
               value={durezaCode}
               onChange={(next) => onChangeField('dureza_pared', next)}
+              blockedCodes={strengthGuard.blocked}
+              blockedReasons={strengthGuard.reasons}
               alertMessage={durezaAlertMessage}
               alertTone={durezaAlertTone}
               siTitle="Sin información (-1) para dureza de pared"

@@ -3,7 +3,10 @@ import type { Discontinuidad, Corrida } from './structuralColumns';
 import {
   applyEstLithoCascadeOnRow,
   findMatchingLggRunByDepth,
+  isNoDataValue,
+  normalizeEstGeotecnico,
   normalizeEstStrengthOrKeep,
+  suggestNextEstDepth,
   syncStructuralRowOnDepthChange,
 } from './estUiHelpers';
 
@@ -92,11 +95,29 @@ export function useStructuralState({
     if (field === 'profundidad') {
       updated[index] = syncStructuralRowOnDepthChange(updated[index], value, corridas);
     } else if (field === 'lito1' || field === 'lito2' || field === 'lito3') {
-      updated[index] = applyEstLithoCascadeOnRow(updated[index], field, value, proyecto);
+      const nextLitoRow = applyEstLithoCascadeOnRow(updated[index], field, value, proyecto);
+      if (field === 'lito1') {
+        const l1Up = String(nextLitoRow.lito1 ?? '').trim().toUpperCase();
+        const estUp = String(nextLitoRow.tipo_estructura ?? '').trim().toUpperCase();
+        if (
+          isNoDataValue(nextLitoRow.profundidad) &&
+          estUp !== 'SE' &&
+          l1Up !== 'OVD' &&
+          l1Up !== 'QT'
+        ) {
+          nextLitoRow.profundidad = '';
+        }
+      }
+      updated[index] = nextLitoRow;
     } else if (field === 'dureza_pared') {
       updated[index] = {
         ...updated[index],
         dureza_pared: normalizeEstStrengthOrKeep(value),
+      };
+    } else if (field === 'geotecnico') {
+      updated[index] = {
+        ...updated[index],
+        geotecnico: normalizeEstGeotecnico(value),
       };
     } else {
       let validatedValue = value;
@@ -162,15 +183,7 @@ export function useStructuralState({
         } else if (field === 'dureza_pared') {
           nextRow.dureza_pared = normalizeEstStrengthOrKeep(rawVal);
         } else if (field === 'geotecnico') {
-          const cleaned = String(rawVal ?? '')
-            .replace(/[\r\n]+/g, ' ')
-            .trim()
-            .toUpperCase()
-            .slice(0, 25);
-          nextRow.geotecnico =
-            cleaned === '' || cleaned === 'NONE' || cleaned === 'NULL' || cleaned === 'NAN' || cleaned === 'N/A'
-              ? ''
-              : cleaned;
+          nextRow.geotecnico = normalizeEstGeotecnico(rawVal);
         } else if (numericCols.includes(field)) {
           if (rawVal === '' || rawVal === null || rawVal === undefined) {
             (nextRow as any)[field] = '';
@@ -198,11 +211,14 @@ export function useStructuralState({
   const addDiscontinuidadRow = useCallback(
     (options?: { depth?: number | string; preset?: 'grid' | 'interactive' }): number => {
       const lastRow = discontinuidades[discontinuidades.length - 1];
-      const newId = lastRow ? lastRow.id + 1 : 1;
+      const newId = 0;
       let initialDepth: number | string = '';
 
+      const isInteractive = options?.preset === 'interactive';
       if (options?.depth !== undefined) {
         initialDepth = options.depth;
+      } else if (isInteractive) {
+        initialDepth = suggestNextEstDepth(corridas, discontinuidades);
       } else if (
         lastRow &&
         lastRow.profundidad !== undefined &&
@@ -220,7 +236,6 @@ export function useStructuralState({
           ? findMatchingLggRunByDepth(numericDepth, corridas)
           : null;
 
-      const isInteractive = options?.preset === 'interactive';
       let defaultGeo = '';
       if (isInteractive) {
         for (let i = discontinuidades.length - 1; i >= 0; i--) {
@@ -273,7 +288,7 @@ export function useStructuralState({
     [discontinuidades, corridas, geologo, onDiscontinuidadesChange, onSelectRow]
   );
 
-  // --- Insertar Fila (Clonación y Reindexación) ---
+  // --- Insertar Fila (Clonación estable sin reescribir IDs de BD) ---
   const insertDiscontinuidadRow = useCallback((index: number): number => {
     const prevRow = discontinuidades[index];
     if (!prevRow) return index;
@@ -296,7 +311,7 @@ export function useStructuralState({
       agua: prevRow.agua,
       forma: prevRow.forma,
       rugosidad: prevRow.rugosidad,
-      profundidad: prevRow.profundidad,
+      profundidad: '' as any,
       alfa: '' as any,
       beta: '' as any,
       dip: '' as any,
@@ -310,20 +325,13 @@ export function useStructuralState({
     const updated = [...discontinuidades];
     updated.splice(index + 1, 0, newRow);
 
-    const reindexed = updated.map((item, idx) => ({
-      ...item,
-      id: idx + 1
-    }));
-
-    onDiscontinuidadesChange(reindexed);
+    onDiscontinuidadesChange(updated);
     return index + 1;
   }, [discontinuidades, onDiscontinuidadesChange]);
 
-  // --- Eliminar Fila ---
+  // --- Eliminar Fila (NO reindexa IDs de BD para preservar UPSERT) ---
   const deleteRow = useCallback((index: number) => {
-    const updated = discontinuidades
-      .filter((_, i) => i !== index)
-      .map((row, i) => ({ ...row, id: i + 1 }));
+    const updated = discontinuidades.filter((_, i) => i !== index);
     onDiscontinuidadesChange(updated);
     onSelectRow(updated.length > 0 ? Math.max(0, Math.min(updated.length - 1, index - 1)) : null);
   }, [discontinuidades, onDiscontinuidadesChange, onSelectRow]);

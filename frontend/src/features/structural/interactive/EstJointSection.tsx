@@ -39,6 +39,36 @@ export default function EstJointSection({
   const rel1Alerts = getEstFieldAlerts(estAlerts, 'relleno1');
   const rel2Alerts = getEstFieldAlerts(estAlerts, 'relleno2');
 
+  const abScalar = parseScalarState(disc.abertura);
+  const espScalar = parseScalarState(disc.espesor);
+  const rel1Clean = String(disc.relleno1 ?? '').trim();
+  const rel1Lower = rel1Clean.toLowerCase();
+  const isMineralRel1 = Boolean(rel1Clean && rel1Clean !== '-1' && rel1Lower !== 'cwf');
+  const isSeType = String(disc.tipo_estructura ?? '').trim().toUpperCase() === 'SE';
+
+  const fillingInlineNotice = (() => {
+    if (isSeType && isMineralRel1) {
+      return 'Tipo SE normalmente no lleva relleno mineral (elige cwf o S/I -1).';
+    }
+    if (
+      isMineralRel1 &&
+      !isSeType &&
+      ((abScalar.status === 'VALID' && abScalar.value === 0) ||
+        (espScalar.status === 'VALID' && espScalar.value === 0))
+    ) {
+      return 'Relleno mineral requiere abertura > 0 y espesor > 0 mm.';
+    }
+    if (
+      (rel1Clean === '-1' || rel1Lower === 'cwf') &&
+      espScalar.status === 'VALID' &&
+      espScalar.value !== null &&
+      espScalar.value > 0
+    ) {
+      return 'Con cwf o S/I (-1), el espesor esperado es 0.00 mm.';
+    }
+    return null;
+  })();
+
   const handleSelectRugosity = (nextVal: number | '') => {
     if (nextVal === '') {
       onPatchFields({ rugosidad: '' as any, jrc10: '' as any });
@@ -169,6 +199,7 @@ export default function EstJointSection({
                 onChangeRel2={(v) => onChangeField('relleno2', v)}
                 rel1Alert={rel1Alerts[0]?.message}
                 rel2Alert={rel2Alerts[0]?.message}
+                inlineNotice={fillingInlineNotice}
               />
             </div>
           </div>
