@@ -92,7 +92,7 @@ export interface IndividualReportData {
 }
 
 export interface IndividualReportFigures {
-  fig1: string;
+  fig1?: string;
   fig2: string;
   fig3: string;
   fig4: string;
@@ -105,7 +105,7 @@ interface IndividualDrillholeReportProps {
   error: string | null;
 }
 
-const TOTAL_PAGES = 6;
+const TOTAL_PAGES = 3;
 
 function ReportPageSheet({
   pageNumber,
@@ -292,7 +292,7 @@ export default function IndividualDrillholeReport({
 
   if (!report || !figures) return null;
 
-  const { meta, sec01, sec02, sec03, sec04, sec05, sec06 } = report;
+  const { meta, sec01, sec02, sec03, sec04, sec05 } = report;
   const fichaItems = (
     sec01.ficha_rows && sec01.ficha_rows.length > 0
       ? sec01.ficha_rows.map((r) => ({ label: r.identificacion, value: r.dato }))
@@ -308,7 +308,7 @@ export default function IndividualDrillholeReport({
         </div>
       )}
 
-      {/* Hoja 1: Carátula institucional 4x4 + 1. Datos generales del sondaje */}
+      {/* Hoja 1: Carátula institucional 4x4 + 1. Datos generales + 2. Registros estructurales */}
       <ReportPageSheet pageNumber={1} meta={meta}>
         <table className="portada-tabla" aria-label="Encabezado técnico del informe">
           <tbody>
@@ -342,28 +342,8 @@ export default function IndividualDrillholeReport({
         <section className="seccion">
           <SectionTitle num="1" title="DATOS GENERALES DEL SONDAJE" />
           <PairsTable items={fichaItems} />
-
-          <SubHeading>1.1 Trayectoria y ubicación del sondaje</SubHeading>
-          <p className="parrafo">{sec01.trajectory_note}</p>
-          {sec01.trajectory_points.length > 0 && (
-            <ReportTable
-              headers={['Prof. (m)', 'Azimut (°)', 'Inclinación (°)', 'Este (m)', 'Norte (m)', 'Cota (m)']}
-              rows={sec01.trajectory_points.slice(0, 8).map((p) => [
-                p.depth.toFixed(2),
-                p.azimuth.toFixed(1),
-                p.dip.toFixed(1),
-                p.este.toFixed(2),
-                p.norte.toFixed(2),
-                p.cota.toFixed(2),
-              ])}
-            />
-          )}
-          <p className="pie-nota">{sec01.fuente_caption}</p>
         </section>
-      </ReportPageSheet>
 
-      {/* Hoja 2: 2. Registros estructurales */}
-      <ReportPageSheet pageNumber={2} meta={meta}>
         <section className="seccion">
           <SectionTitle num="2" title="REGISTROS ESTRUCTURALES" />
           <ReportTable
@@ -389,43 +369,23 @@ export default function IndividualDrillholeReport({
             ])}
           />
           <p className="parrafo">{sec02.resumen_texto}</p>
-          <FigureBlock
-            src={figures.fig1}
-            alt="Figura 1. Registros estructurales por profundidad"
-            caption={sec02.fig1_caption}
-            onExpand={setExpandedImg}
-          />
-          <p className="parrafo">{sec02.conteos_lgg_texto}</p>
         </section>
       </ReportPageSheet>
 
-      {/* Hoja 3: 3. Caracterización de discontinuidades */}
-      <ReportPageSheet pageNumber={3} meta={meta}>
+      {/* Hoja 2: 3. Caracterización de discontinuidades + 4. Logueo geológico y geotécnico (perfil) */}
+      <ReportPageSheet pageNumber={2} meta={meta}>
         <section className="seccion">
           <SectionTitle num="3" title="CARACTERIZACIÓN DE DISCONTINUIDADES" />
           <SubHeading>3.1 Orientación registrada</SubHeading>
           <p className="parrafo">{sec03.orientacion_texto}</p>
           <FigureBlock
             src={figures.fig2}
-            alt="Figura 2. Pares Dip-Azimuth e intemperismo estructural"
+            alt="Figura 1. Pares Dip-Azimuth e intemperismo estructural"
             caption={sec03.fig2_caption}
             onExpand={setExpandedImg}
           />
-
-          <SubHeading>3.2 Condición de las discontinuidades</SubHeading>
-          <ReportTable
-            headers={['Parámetro (LG EST)', 'Distribución de códigos más frecuentes']}
-            rows={sec03.condicion_rows.map((r) => [r.parametro, r.distribucion])}
-          />
-          <p className="parrafo">{sec03.condicion_nota}</p>
-
-          <SubHeading>3.3 Análisis estructural a completar</SubHeading>
-          <p className="parrafo">{sec03.analisis_completar_texto}</p>
         </section>
-      </ReportPageSheet>
 
-      {/* Hoja 4: 4. Logueo geológico y geotécnico */}
-      <ReportPageSheet pageNumber={4} meta={meta}>
         <section className="seccion">
           <SectionTitle num="4" title="LOGUEO GEOLÓGICO Y GEOTÉCNICO" />
           <ReportTable
@@ -441,11 +401,16 @@ export default function IndividualDrillholeReport({
           />
           <FigureBlock
             src={figures.fig3}
-            alt="Figura 3. Perfil LGG por profundidad"
+            alt="Figura 2. Perfil LGG por profundidad"
             caption={sec04.fig3_caption}
             onExpand={setExpandedImg}
           />
+        </section>
+      </ReportPageSheet>
 
+      {/* Hoja 3: 4.1 Litología principal y resistencia + 5. Clasificación geomecánica + Firmas */}
+      <ReportPageSheet pageNumber={3} meta={meta}>
+        <section className="seccion">
           <SubHeading>4.1 Litología principal y resistencia de campo</SubHeading>
           <ReportTable
             headers={['LITO 1', 'Longitud (m)', 'Resistencia ISRM', 'Longitud (m)']}
@@ -454,10 +419,7 @@ export default function IndividualDrillholeReport({
           <p className="parrafo">{sec04.dom_texto}</p>
           <p className="pie-nota">{sec04.formulas_caption}</p>
         </section>
-      </ReportPageSheet>
 
-      {/* Hoja 5: 5. Clasificación geomecánica */}
-      <ReportPageSheet pageNumber={5} meta={meta}>
         <section className="seccion">
           <SectionTitle num="5" title="CLASIFICACIÓN GEOMECÁNICA" />
           <ReportTable
@@ -466,7 +428,7 @@ export default function IndividualDrillholeReport({
           />
           <FigureBlock
             src={figures.fig4}
-            alt="Figura 4. Longitudes por calidad RMR"
+            alt="Figura 3. Longitudes por calidad RMR"
             caption={sec05.fig4_caption}
             onExpand={setExpandedImg}
           />
@@ -476,45 +438,6 @@ export default function IndividualDrillholeReport({
             headers={['Calidad', 'RMR 1976 (m)', 'RMR 1989 (m)']}
             rows={sec05.quality_rows.map((r) => [r.calidad, r.rmr76_str, r.rmr89_str])}
           />
-
-          <SubHeading>5.2 Tramos prioritarios: RMR 1989 ≤ 40</SubHeading>
-          {sec05.priority_rows.length > 0 && (
-            <ReportTable
-              headers={['Desde (m)', 'Hasta (m)', 'RMR 1989 mín.–máx.']}
-              rows={sec05.priority_rows.map((r) => [r.desde, r.hasta, r.rmr_rango])}
-            />
-          )}
-          <p className="parrafo">{sec05.priority_summary}</p>
-          <p className="pie-nota">{sec05.rmr_caption}</p>
-        </section>
-      </ReportPageSheet>
-
-      {/* Hoja 6: 6. Ensayos, QA/QC, conclusiones y firmas */}
-      <ReportPageSheet pageNumber={6} meta={meta}>
-        <section className="seccion">
-          <SectionTitle num="6" title="ENSAYOS, QA/QC Y CONCLUSIONES" />
-          <SubHeading>6.1 Ensayos asociados al sondaje</SubHeading>
-          <p className="parrafo">{sec06.ensayos_intro}</p>
-          {sec06.plt_rows.length > 0 && (
-            <ReportTable
-              headers={['Muestra', 'Tramo (m)', 'Lito', 'Is(50) (MPa)', 'UCS (MPa)', 'ISRM', 'Rotura']}
-              rows={sec06.plt_rows.map((r) => [r.muestra, r.tramo, r.lito, r.is50, r.ucs, r.isrm, r.rotura])}
-            />
-          )}
-          <ReportTable
-            headers={['Ensayo', 'Resultados a vincular']}
-            rows={sec06.ensayos_pendientes_rows.map((r) => [r.ensayo, r.resultados])}
-          />
-
-          <SubHeading>6.2 Control de calidad de registros</SubHeading>
-          <ReportTable
-            headers={['Verificación', 'Resultado']}
-            rows={sec06.qaqc_rows.map((r) => [r.verificacion, r.resultado])}
-          />
-
-          <SubHeading>6.3 Conclusión técnica preliminar</SubHeading>
-          <p className="parrafo">{sec06.conclusion_text}</p>
-          <p className="pie-nota">{sec06.anexos_caption}</p>
 
           <div className="firmas" role="group" aria-label="Firmas técnicas">
             <div className="firma">

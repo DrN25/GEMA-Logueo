@@ -48,7 +48,7 @@ def preview_individual_report(
     payload: Dict[str, Any] = Body(...),
     service: ValidationService = Depends(get_validation_service),
 ):
-    """Calcula las 6 secciones y los 4 gráficos PNG (base64) del Informe Técnico Individual."""
+    """Calcula las 5 secciones y los 3 gráficos PNG (base64) del Informe Técnico Individual."""
     report_data, figures = _prepare_report_bundle(payload, service)
     public_data = {k: v for k, v in report_data.items() if not k.startswith("_")}
     return {

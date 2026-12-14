@@ -79,12 +79,13 @@
 .logueo-reporte-a4 .portada-logo-celda {
   width: 18.8%;
   text-align: center;
-  padding: 8px 6px !important;
+  padding: 6px 6px !important;
 }
 
 .logueo-reporte-a4 .portada-logo {
-  width: 78px;
-  height: 78px;
+  width: 100%;
+  max-width: 102px;
+  height: auto;
   object-fit: contain;
   display: block;
   margin: 0 auto;

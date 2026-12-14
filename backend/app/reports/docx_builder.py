@@ -189,11 +189,13 @@ def _cell_text(
     _fmt_run(p.add_run(str(text)), size=size, bold=bold, color=color)
 
 
-def _add_spacer(doc: Document, after_pt: float = 5.0) -> None:
+def _add_spacer(doc: Document, after_pt: float = 5.0, *, keep_with_next: bool = False) -> None:
     p = doc.add_paragraph()
     p.paragraph_format.space_before = Pt(0)
     p.paragraph_format.space_after = Pt(after_pt)
     p.paragraph_format.line_spacing = 1.0
+    if keep_with_next:
+        p.paragraph_format.keep_with_next = True
 
 
 def _even_widths(n: int) -> List[int]:
@@ -222,7 +224,7 @@ def _add_cover_table(doc: Document, meta: Dict[str, Any]) -> None:
     p_logo.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_logo.paragraph_format.space_after = Pt(0)
     if LOGO_PATH.exists():
-        p_logo.add_run().add_picture(str(LOGO_PATH), width=Inches(0.917))
+        p_logo.add_run().add_picture(str(LOGO_PATH), width=Inches(1.10))
 
     c_mid = table.cell(0, 1).merge(table.cell(3, 1))
     _set_cell_width(c_mid, widths[1])
@@ -287,8 +289,10 @@ def _add_section_bar(doc: Document, title: str) -> None:
     _set_cell_margins(c_right, top=70, bottom=70, left=140, right=140)
     _cell_text(c_left, title, size=10.0, bold=True, color=COLOR_WHITE)
     _cell_text(c_right, "", size=10.0)
+    c_left.paragraphs[0].paragraph_format.keep_with_next = True
+    c_right.paragraphs[0].paragraph_format.keep_with_next = True
 
-    _add_spacer(doc, after_pt=5.0)
+    _add_spacer(doc, after_pt=5.0, keep_with_next=True)
 
 
 def _add_subheading(doc: Document, text: str) -> None:
@@ -299,11 +303,13 @@ def _add_subheading(doc: Document, text: str) -> None:
     _fmt_run(p.add_run(text), size=11.0, bold=True, color=COLOR_INK)
 
 
-def _add_body(doc: Document, text: str) -> None:
+def _add_body(doc: Document, text: str, *, keep_with_next: bool = False) -> None:
     p = doc.add_paragraph()
     p.paragraph_format.space_before = Pt(2)
     p.paragraph_format.space_after = Pt(5)
     p.paragraph_format.line_spacing = 1.15
+    if keep_with_next:
+        p.paragraph_format.keep_with_next = True
     _fmt_run(p.add_run(text), size=10.0, color=COLOR_INK)
 
 
@@ -393,7 +399,7 @@ def _add_data_table(
 
 
 def _add_signatures(doc: Document) -> None:
-    _add_spacer(doc, after_pt=12.0)
+    _add_spacer(doc, after_pt=4.0)
     widths = [5040, 5040]
     table = doc.add_table(rows=1, cols=2)
     _configure_table(table, widths, with_borders=False)
@@ -407,7 +413,7 @@ def _add_signatures(doc: Document) -> None:
     for col_idx, (top_label, role_label) in enumerate(specs):
         cell = row.cells[col_idx]
         _set_cell_width(cell, widths[col_idx])
-        _set_cell_margins(cell, top=60, bottom=60, left=160, right=160)
+        _set_cell_margins(cell, top=30, bottom=20, left=160, right=160)
 
         p1 = cell.paragraphs[0]
         p1.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -417,7 +423,7 @@ def _add_signatures(doc: Document) -> None:
 
         p_line = cell.add_paragraph()
         p_line.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p_line.paragraph_format.space_before = Pt(45)
+        p_line.paragraph_format.space_before = Pt(26)
         p_line.paragraph_format.space_after = Pt(0)
         _border_paragraph(p_line, "top", 6, HEX_BLACK, space=4)
 
@@ -507,34 +513,6 @@ def build_individual_docx_bytes(report_data: Dict[str, Any], figures: Dict[str, 
     ficha_rows = sec01.get("ficha_rows") or sec01.get("rows") or []
     _add_ficha_grid(doc, ficha_rows)
 
-    _add_subheading(doc, "1.1 Trayectoria y ubicación del sondaje")
-    _add_body(doc, sec01["trajectory_note"])
-    if sec01.get("trajectory_points"):
-        pts = sec01["trajectory_points"]
-        if len(pts) > 8:
-            step = max(1, (len(pts) - 2) // 6)
-            sampled = [pts[0]] + pts[1:-1:step][:6] + [pts[-1]]
-        else:
-            sampled = pts
-        _add_data_table(
-            doc,
-            ["Prof. (m)", "Azimut (°)", "Inclinación (°)", "Este (m)", "Norte (m)", "Cota (m)"],
-            [
-                [
-                    f"{p['depth']:.2f}",
-                    f"{p['azimuth']:.1f}",
-                    f"{p['dip']:.1f}",
-                    f"{p['este']:.2f}",
-                    f"{p['norte']:.2f}",
-                    f"{p['cota']:.2f}",
-                ]
-                for p in sampled
-            ],
-            [1400, 1450, 1650, 1950, 1950, 1680],
-            font_pt=8.5,
-        )
-    _add_caption(doc, sec01["fuente_caption"])
-
     # 2. REGISTROS ESTRUCTURALES
     _add_section_bar(doc, "2.  REGISTROS ESTRUCTURALES")
     sec02 = report_data["sec02"]
@@ -558,27 +536,13 @@ def build_individual_docx_bytes(report_data: Dict[str, Any], figures: Dict[str, 
         [1520, 1590, 1930, 1520, 1590, 1930],
     )
     _add_body(doc, sec02["resumen_texto"])
-    _add_figure(doc, figures["fig1"], sec02["fig1_caption"])
-    _add_body(doc, sec02["conteos_lgg_texto"])
 
     # 3. CARACTERIZACIÓN DE DISCONTINUIDADES
     _add_section_bar(doc, "3.  CARACTERIZACIÓN DE DISCONTINUIDADES")
     sec03 = report_data["sec03"]
     _add_subheading(doc, "3.1 Orientación registrada")
-    _add_body(doc, sec03["orientacion_texto"])
+    _add_body(doc, sec03["orientacion_texto"], keep_with_next=True)
     _add_figure(doc, figures["fig2"], sec03["fig2_caption"])
-
-    _add_subheading(doc, "3.2 Condición de las discontinuidades")
-    _add_data_table(
-        doc,
-        ["Parámetro (LG EST)", "Distribución de códigos más frecuentes"],
-        [[r["parametro"], r["distribucion"]] for r in sec03["condicion_rows"]],
-        [3040, 7040],
-    )
-    _add_body(doc, sec03["condicion_nota"])
-
-    _add_subheading(doc, "3.3 Análisis estructural a completar")
-    _add_body(doc, sec03["analisis_completar_texto"])
 
     # 4. LOGUEO GEOLÓGICO Y GEOTÉCNICO
     _add_section_bar(doc, "4.  LOGUEO GEOLÓGICO Y GEOTÉCNICO")
@@ -611,7 +575,7 @@ def build_individual_docx_bytes(report_data: Dict[str, Any], figures: Dict[str, 
         [[r["clasificacion"], r["rango"], r["promedio"]] for r in sec05["summary_rows"]],
         _even_widths(3),
     )
-    _add_figure(doc, figures["fig4"], sec05["fig4_caption"])
+    _add_figure(doc, figures["fig4"], sec05["fig4_caption"], width_inches=5.85)
 
     _add_subheading(doc, "5.1 Calidad del macizo rocoso")
     _add_data_table(
@@ -620,49 +584,6 @@ def build_individual_docx_bytes(report_data: Dict[str, Any], figures: Dict[str, 
         [[r["calidad"], r["rmr76_str"], r["rmr89_str"]] for r in sec05["quality_rows"]],
         _even_widths(3),
     )
-
-    _add_subheading(doc, "5.2 Tramos prioritarios: RMR 1989 ≤ 40")
-    if sec05["priority_rows"]:
-        _add_data_table(
-            doc,
-            ["Desde (m)", "Hasta (m)", "RMR 1989 mín.–máx."],
-            [[r["desde"], r["hasta"], r["rmr_rango"]] for r in sec05["priority_rows"]],
-            _even_widths(3),
-        )
-    _add_body(doc, sec05["priority_summary"])
-    _add_caption(doc, sec05["rmr_caption"])
-
-    # 6. ENSAYOS, QA/QC Y CONCLUSIONES
-    _add_section_bar(doc, "6.  ENSAYOS, QA/QC Y CONCLUSIONES")
-    sec06 = report_data["sec06"]
-    _add_subheading(doc, "6.1 Ensayos asociados al sondaje")
-    _add_body(doc, sec06["ensayos_intro"])
-    if sec06["plt_rows"]:
-        _add_data_table(
-            doc,
-            ["Muestra", "Tramo (m)", "Lito", "Is(50) (MPa)", "UCS (MPa)", "ISRM", "Rotura"],
-            [[r["muestra"], r["tramo"], r["lito"], r["is50"], r["ucs"], r["isrm"], r["rotura"]] for r in sec06["plt_rows"]],
-            [1460, 1660, 1160, 1460, 1460, 1160, 1720],
-            font_pt=8.5,
-        )
-    _add_data_table(
-        doc,
-        ["Ensayo", "Resultados a vincular"],
-        [[r["ensayo"], r["resultados"]] for r in sec06["ensayos_pendientes_rows"]],
-        [3180, 6900],
-    )
-
-    _add_subheading(doc, "6.2 Control de calidad de registros")
-    _add_data_table(
-        doc,
-        ["Verificación", "Resultado"],
-        [[r["verificacion"], r["resultado"]] for r in sec06["qaqc_rows"]],
-        [3200, 6880],
-    )
-
-    _add_subheading(doc, "6.3 Conclusión técnica preliminar")
-    _add_body(doc, sec06["conclusion_text"])
-    _add_caption(doc, sec06["anexos_caption"])
     _add_signatures(doc)
 
     out_buf = io.BytesIO()

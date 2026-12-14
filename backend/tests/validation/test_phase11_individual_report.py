@@ -204,12 +204,13 @@ def test_aggregator_extracts_lgg_geologists_pending_fields_and_sections():
 def test_individual_report_preview_docx_and_pdf_endpoints():
     payload = _sample_taladro_payload()
     with TestClient(app) as client:
-        # 1. Preview JSON + 4 PNG base64 charts
+        # 1. Preview JSON + 3 PNG base64 charts
         res_prev = client.post("/api/reports/individual/preview", json=payload)
         assert res_prev.status_code == 200
         body = res_prev.json()
         assert body["report"]["meta"]["codigo"] == "CHGT25-002"
-        for fig_key in ("fig1", "fig2", "fig3", "fig4"):
+        assert "fig1" not in body["figures"]
+        for fig_key in ("fig2", "fig3", "fig4"):
             assert body["figures"][fig_key].startswith("data:image/png;base64,")
 
         # 2. Export DOCX
@@ -220,10 +221,14 @@ def test_individual_report_preview_docx_and_pdf_endpoints():
             names = zf.namelist()
             assert "word/document.xml" in names
             media_imgs = [n for n in names if n.startswith("word/media/image")]
-            assert len(media_imgs) == 5
+            assert len(media_imgs) == 4
             doc_xml = zf.read("word/document.xml").decode("utf-8")
             assert "CHGT25-002" in doc_xml
-            assert "6.  ENSAYOS, QA/QC Y CONCLUSIONES" in doc_xml
+            assert "5.  CLASIFICACIÓN GEOMECÁNICA" in doc_xml
+            assert "1.1 Trayectoria" not in doc_xml
+            assert "3.2 Condición" not in doc_xml
+            assert "5.2 Tramos prioritarios" not in doc_xml
+            assert "6.  ENSAYOS, QA/QC Y CONCLUSIONES" not in doc_xml
 
         # 3. Export PDF (conversión directa del DOCX)
         res_pdf = client.post("/api/reports/individual/pdf", json=payload)

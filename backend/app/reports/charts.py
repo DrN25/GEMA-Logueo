@@ -372,7 +372,6 @@ def render_figure_4(inputs: Dict[str, Any]) -> bytes:
 def render_all_report_figures(report_data: Dict[str, Any]) -> Dict[str, bytes]:
     inputs = report_data.get("_chart_inputs") or {}
     return {
-        "fig1": render_figure_1(inputs),
         "fig2": render_figure_2(inputs),
         "fig3": render_figure_3(inputs),
         "fig4": render_figure_4(inputs),

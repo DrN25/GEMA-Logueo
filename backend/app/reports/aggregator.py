@@ -434,9 +434,9 @@ def build_individual_report_data(
         },
         {"identificacion": "Profundidad inicial / final logueada (m)", "dato": f"{fmt_es(prof_ini_lgg, 2)} / {fmt_es(prof_fin_lgg, 2)}"},
         {"identificacion": "Longitud total logueada (m)", "dato": fmt_es(total_lgg_m, 2)},
+        {"identificacion": "Tipo / diámetro de testigo", "dato": diametro or "Pendiente"},
         {"identificacion": "Responsables del LGG", "dato": responsables_lgg},
         {"identificacion": "Fecha del logueo", "dato": fecha_registro or "Pendiente"},
-        {"identificacion": "Fecha de emisión", "dato": date.today().strftime("%d/%m/%Y")},
     ]
 
     trajectory_points = _compute_survey_trajectory(collar_este, collar_norte, collar_cota, surveys_sorted)
@@ -819,7 +819,7 @@ def build_individual_report_data(
                 f"{not_in_pair_count} no cumplen dicha condición o no contienen el par. Verificar la convención de Azimuth y la calidad del testigo orientado antes de derivar familias estructurales."
             ),
             "fig2_caption": (
-                "Figura 2. Pares Dip–Azimuth dentro de rango e intemperismo por registro. Sin interpretación de familias ni corrección de sesgo de orientación."
+                "Figura 1. Pares Dip–Azimuth dentro de rango e intemperismo por registro. Sin interpretación de familias ni corrección de sesgo de orientación."
             ),
             "condicion_rows": condition_rows,
             "condicion_nota": " ".join(cond_notes),
@@ -838,7 +838,7 @@ def build_individual_report_data(
                 ),
             },
             "fig3_caption": (
-                f"Figura 3. Perfil por profundidad: litología principal, recuperación, RQD, frecuencia de fracturas y RMR 1976/1989. "
+                f"Figura 2. Perfil por profundidad: litología principal, recuperación, RQD, frecuencia de fracturas y RMR 1976/1989. "
                 f"Elaborado con las {n_runs} corridas del sondaje."
             ),
             "lito_res_paired_rows": lito_res_paired_rows,
@@ -866,7 +866,7 @@ def build_individual_report_data(
                 },
             ],
             "fig4_caption": (
-                "Figura 4. Comparación de longitudes por calidad de roca registrada en RMR 1976 y RMR 1989."
+                "Figura 3. Comparación de longitudes por calidad de roca registrada en RMR 1976 y RMR 1989."
             ),
             "quality_rows": rmr_quality_rows,
             "priority_rows": priority_rows,
