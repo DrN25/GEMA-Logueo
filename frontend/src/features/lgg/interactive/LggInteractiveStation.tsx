@@ -122,8 +122,8 @@ export default function LggInteractiveStation({
   const [dataMenuOpen, setDataMenuOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<'form' | 'core' | 'attach'>('form');
   const [leftNarrowTab, setLeftNarrowTab] = useState<'core' | 'attach'>('core');
-  const [leftPaneWidth, setLeftPaneWidth] = useState(416);
-  const [leftContainerWidth, setLeftContainerWidth] = useState(416);
+  const [leftPaneWidth, setLeftPaneWidth] = useState(272);
+  const [leftContainerWidth, setLeftContainerWidth] = useState(272);
   const [showAlertsPopover, setShowAlertsPopover] = useState(false);
   const [photosByKey, setPhotosByKey] = useState<Record<string, RunPhotoInfo>>({});
   const [highlightedDiscIdx, setHighlightedDiscIdx] = useState<number | null>(null);
@@ -424,7 +424,7 @@ export default function LggInteractiveStation({
   }
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 gap-2.5 overflow-hidden">
+    <div className="lgg-station-canvas flex-1 flex flex-col min-h-0 gap-2.5 rounded-2xl border p-2 sm:p-2.5 overflow-hidden">
       {/* Barra superior de navegación, estado y acciones de corrida (z-40 + chrome-dark consistente con Topbar de Mapeo) */}
       <header
         aria-label="Controles de corrida"
@@ -752,13 +752,13 @@ export default function LggInteractiveStation({
         <button
           type="button"
           onClick={() => setMobilePane('attach')}
-          className={`flex-1 py-1.5 px-2 rounded-lg border text-xs font-bold cursor-pointer ${
+          className={`flex-1 min-w-0 py-1.5 px-2 rounded-lg border text-xs font-bold whitespace-nowrap truncate cursor-pointer ${
             mobilePane === 'attach'
               ? 'bg-[#0284c7] text-white border-[#38bdf8]'
               : 'lgg-toggle-idle'
           }`}
         >
-          Estruc. ({structuralMatches.length}) y Foto
+          Estruc. ({structuralMatches.length}) + Foto
         </button>
       </div>
 
@@ -771,15 +771,15 @@ export default function LggInteractiveStation({
           style={{ '--lgg-left-pane': `${leftPaneWidth}px` } as CSSProperties}
           className={`${
             mobilePane === 'form' ? 'hidden lg:flex' : 'flex w-full'
-          } lg:w-[272px] xl:w-[var(--lgg-left-pane)] glass-panel rounded-2xl border border-navy-800 bg-navy-950/25 p-2.5 flex-col gap-2.5 shrink-0 min-h-0 overflow-hidden`}
+          } lgg-station-pane lg:w-[272px] xl:w-[var(--lgg-left-pane)] glass-panel rounded-2xl border border-navy-800 bg-navy-950/25 p-2.5 flex-col gap-2.5 shrink-0 min-h-0 overflow-hidden`}
         >
-          {/* En desktop angosto (< 356 px) conmuta entre Sondaje a altura total y Estructuras/Foto */}
+          {/* En desktop angosto (< 356 px) conmuta entre Sondaje a altura total y Estructuras + Foto en 1 sola fila */}
           {leftContainerWidth < 356 && (
-            <div className="hidden lg:flex gap-1.5 shrink-0">
+            <div className="hidden lg:grid lg:grid-cols-[auto_minmax(0,1fr)] gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setLeftNarrowTab('core')}
-                className={`flex-1 py-1 px-2 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                className={`py-1.5 px-2.5 rounded-lg border text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   leftNarrowTab === 'core' ? 'lgg-btn-cyan' : 'lgg-toggle-idle'
                 }`}
               >
@@ -788,11 +788,12 @@ export default function LggInteractiveStation({
               <button
                 type="button"
                 onClick={() => setLeftNarrowTab('attach')}
-                className={`flex-1 py-1 px-2 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                title={`Estructuras (${structuralMatches.length}) y Foto de caja`}
+                className={`py-1.5 px-2 rounded-lg border text-xs font-bold whitespace-nowrap truncate cursor-pointer transition-colors ${
                   leftNarrowTab === 'attach' ? 'lgg-btn-cyan' : 'lgg-toggle-idle'
                 }`}
               >
-                Estruc. ({structuralMatches.length}) y Foto
+                Estruc. ({structuralMatches.length}) + Foto
               </button>
             </div>
           )}
@@ -806,7 +807,7 @@ export default function LggInteractiveStation({
           >
             {/* Pista 1: Tubo de testigo a altura completa (nunca recortado verticalmente) */}
             <div
-              className={`min-h-0 h-full flex-col ${
+              className={`min-h-0 flex-1 h-full flex-col ${
                 mobilePane === 'core'
                   ? 'flex'
                   : mobilePane === 'attach'
@@ -839,7 +840,7 @@ export default function LggInteractiveStation({
 
             {/* Pista 2: Estructuras del tramo (arriba) + Foto de caja (abajo) */}
             <div
-              className={`min-h-0 h-full flex-col gap-2.5 overflow-y-auto pr-0.5 ${
+              className={`min-h-0 flex-1 h-full flex-col gap-2.5 overflow-y-auto pr-0.5 ${
                 mobilePane === 'attach'
                   ? 'flex'
                   : mobilePane === 'core'

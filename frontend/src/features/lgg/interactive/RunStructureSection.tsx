@@ -147,207 +147,231 @@ export default function RunStructureSection({
       badge={est1Val && est1Val !== '-1' ? est1Val : 'ESTRUCTURAS'}
       ariaLabel="Sección 3: Estructuras y Fracturamiento"
     >
-      {/* Clasificación estructural uniforme: Tipo Estructura 1 y Tipo Estructura 2 */}
-      <div className="space-y-3">
-        {/* Tipo Estructura 1 */}
-        <div className="space-y-1.5">
-          <SubBlockHeader
-            title="Tipo Estructura 1"
-            right={
-              est1Val === '-1' ? (
-                <span className="text-xs font-bold text-slate-400">Sin información (-1)</span>
-              ) : est1Val && STRUCTURE_CATALOG[est1Val] ? (
-                <span className="text-xs font-bold text-indigo-400 truncate">
-                  {STRUCTURE_CATALOG[est1Val]}
-                </span>
-              ) : null
-            }
-          />
-          <div
-            id="lgg-station-field-tipo_est1"
-            tabIndex={-1}
-            className="flex flex-wrap items-center gap-2 focus:outline-none"
-          >
-            <div className="flex flex-wrap gap-1.5 flex-1 min-w-0">
-              {EST1_VALID_CODES.map((code) => {
-                const active = est1Upper === code.toUpperCase();
-                const meta = STRUCTURE_VISUAL_META[code];
-                const desc = STRUCTURE_CATALOG[code] || code;
-                return (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => handleSelectEst1(code)}
-                    aria-pressed={active}
-                    title={`${code} · ${desc}`}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-black transition-all active:scale-95 cursor-pointer ${
-                      active
-                        ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm'
-                        : 'lgg-toggle-idle hover:border-indigo-500/60'
-                    }`}
-                  >
-                    <span
-                      className="inline-block w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: active ? '#ffffff' : meta?.color || '#94a3b8' }}
-                    />
-                    <span>{code}</span>
-                  </button>
-                );
-              })}
+      {/* Split interno estilo Mapeo: Izquierda Tipo Est 1 + Tipo Est 2 | Derecha Frac. Naturales + 3 Buzamientos */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+        {/* Sub-columna Izquierda (7 cols): Tipo Estructura 1 y Tipo Estructura 2 */}
+        <div className="xl:col-span-7 space-y-3 min-w-0 flex flex-col justify-between">
+          <div className="space-y-1.5">
+            <SubBlockHeader
+              title="Tipo Estructura 1"
+              right={
+                est1Val === '-1' ? (
+                  <span className="text-xs font-bold text-slate-400">Sin información (-1)</span>
+                ) : est1Val && STRUCTURE_CATALOG[est1Val] ? (
+                  <span className="text-xs font-bold text-indigo-400 truncate">
+                    {STRUCTURE_CATALOG[est1Val]}
+                  </span>
+                ) : null
+              }
+            />
+            <div
+              id="lgg-station-field-tipo_est1"
+              tabIndex={-1}
+              className="flex flex-wrap items-center gap-2 focus:outline-none"
+            >
+              <div className="flex flex-wrap gap-1.5 flex-1 min-w-0">
+                {EST1_VALID_CODES.map((code) => {
+                  const active = est1Upper === code.toUpperCase();
+                  const meta = STRUCTURE_VISUAL_META[code];
+                  const desc = STRUCTURE_CATALOG[code] || code;
+                  return (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => handleSelectEst1(code)}
+                      aria-pressed={active}
+                      title={`${code} · ${desc}`}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-black transition-all active:scale-95 cursor-pointer ${
+                        active
+                          ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm'
+                          : 'lgg-toggle-idle hover:border-indigo-500/60'
+                      }`}
+                    >
+                      <span
+                        className="inline-block w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: active ? '#ffffff' : meta?.color || '#94a3b8' }}
+                      />
+                      <span>{code}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="hidden sm:block w-px h-7 bg-navy-800 shrink-0" aria-hidden="true" />
+
+              <SiButton
+                active={est1Val === '-1'}
+                onClick={() => handleSelectEst1('-1')}
+                title="Sin información (-1) para Tipo Estructura 1"
+              />
             </div>
-
-            <div className="hidden sm:block w-px h-7 bg-navy-800 shrink-0" aria-hidden="true" />
-
-            <SiButton
-              active={est1Val === '-1'}
-              onClick={() => handleSelectEst1('-1')}
-              title="Sin información (-1) para Tipo Estructura 1"
-            />
-          </div>
-          {est1Alerts[0] && (
-            <p className="text-xs font-semibold text-red-500">{est1Alerts[0].message}</p>
-          )}
-        </div>
-
-        {/* Tipo Estructura 2: mismo patrón de botones + S/I separado */}
-        <div className="space-y-1.5 border-t border-navy-800/80 pt-2.5">
-          <SubBlockHeader
-            title="Tipo Estructura 2"
-            right={
-              est2Avail.lockedToSi ? (
-                <span className="text-xs font-semibold text-slate-400">
-                  {est1Upper === 'SE'
-                    ? 'Bloqueada por SE (solo S/I)'
-                    : est1Val === '-1'
-                      ? 'Bloqueada por Est. 1 en S/I'
-                      : 'Define Est. 1 primero'}
-                </span>
-              ) : est2Val === '-1' ? (
-                <span className="text-xs font-bold text-slate-400">Sin información (-1)</span>
-              ) : est2Val && STRUCTURE_CATALOG[est2Val] ? (
-                <span className="text-xs font-bold text-indigo-400 truncate">
-                  {STRUCTURE_CATALOG[est2Val]}
-                </span>
-              ) : null
-            }
-          />
-          <div
-            id="lgg-station-field-tipo_est2"
-            tabIndex={-1}
-            className="flex flex-wrap items-center gap-2 focus:outline-none"
-          >
-            <div className="flex flex-wrap gap-1.5 flex-1 min-w-0">
-              {EST2_VALID_CODES.map((code) => {
-                const upper = code.toUpperCase();
-                const active = est2Upper === upper;
-                const isDuplicate = est2Avail.blockedCode === upper;
-                const isDisabled = est2Avail.lockedToSi || isDuplicate;
-                const meta = STRUCTURE_VISUAL_META[code];
-                const desc = isDuplicate
-                  ? `Ya seleccionada en Tipo Estructura 1 (${code})`
-                  : est2Avail.lockedToSi
-                    ? 'No disponible hasta definir una Estructura 1 válida'
-                    : `${code} · ${STRUCTURE_CATALOG[code] || code}`;
-
-                return (
-                  <button
-                    key={code}
-                    type="button"
-                    disabled={isDisabled}
-                    onClick={() => handleSelectEst2(code)}
-                    aria-pressed={active}
-                    title={desc}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-black transition-all ${
-                      active
-                        ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm'
-                        : isDisabled
-                          ? 'lgg-toggle-idle opacity-40 cursor-not-allowed'
-                          : 'lgg-toggle-idle hover:border-indigo-500/60 active:scale-95 cursor-pointer'
-                    }`}
-                  >
-                    <span
-                      className="inline-block w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: active ? '#ffffff' : meta?.color || '#94a3b8' }}
-                    />
-                    <span>{code}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="hidden sm:block w-px h-7 bg-navy-800 shrink-0" aria-hidden="true" />
-
-            <SiButton
-              active={est2Val === '-1'}
-              onClick={() => handleSelectEst2('-1')}
-              title="Sin información (-1) para Tipo Estructura 2"
-            />
-          </div>
-          {est2Alerts[0] && (
-            <p className="text-xs font-semibold text-red-500">{est2Alerts[0].message}</p>
-          )}
-        </div>
-      </div>
-
-      {/* Conteo de fracturas: Hero destacado a la izquierda + 3 sumas por buzamiento a la derecha */}
-      <div className="lgg-subblock-surface rounded-xl border p-3 space-y-2.5">
-        <SubBlockHeader
-          title="Conteo de Fracturas Naturales y Buzamientos"
-          right={
-            fracMismatch ? (
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-red-500">
-                <AlertTriangle size={12} />
-                <span>Descuadre: Suma {buzSum} ≠ Frac. Nat. {fracNatValid}</span>
-              </span>
-            ) : fracNatValid !== null && buzSum === fracNatValid ? (
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-400">
-                <CheckCircle2 size={12} />
-                <span>Cuadre exacto ({fracNatValid})</span>
-              </span>
-            ) : fn.status === 'NO_DATA' ? (
-              <span className="text-xs font-bold text-slate-400">Paridad S/I (-1)</span>
-            ) : null
-          }
-        />
-
-        <div className="grid grid-cols-1 md:grid-cols-[190px_1fr] gap-3 items-stretch">
-          {/* Protagonista: Frac. Naturales */}
-          <div className="rounded-xl border border-indigo-500/35 bg-indigo-500/[0.06] p-2.5 flex flex-col justify-between gap-2">
-            <PolicyNumericField
-              id="lgg-station-field-frac_nat"
-              label="Frac. Naturales"
-              field="frac_nat"
-              value={corrida.frac_nat}
-              step={1}
-              showStepper
-              highlightHero
-              lockedValue={fracNatBounds.lockedValue}
-              lockReason={fracNatBounds.lockReason}
-              fixValue={fracNatBounds.fixValue}
-              fixLabel={fracNatBounds.fixLabel}
-              allowMinusOneOverride={fracNatBounds.allowMinusOneOverride}
-              alerts={getFieldAlerts(runAlerts, 'frac_nat')}
-              onCommit={handleFracNatCommit}
-            />
-
-            {buzSum !== null && fracNatValid !== buzSum && est1Upper !== 'SE' && fn.status !== 'NO_DATA' && (
-              <button
-                type="button"
-                onClick={() => handleFracNatCommit(buzSum)}
-                className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm cursor-pointer transition-colors"
-              >
-                <Wand2 size={12} />
-                <span>Igualar a Suma ({buzSum})</span>
-              </button>
+            {est1Alerts[0] && (
+              <p className="text-xs font-semibold text-red-500">{est1Alerts[0].message}</p>
             )}
           </div>
 
-          {/* 3 sumas de buzamiento + Suma calculada */}
-          <div className="flex flex-col justify-between gap-2.5">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div className="space-y-1.5 border-t border-navy-800/80 pt-2.5">
+            <SubBlockHeader
+              title="Tipo Estructura 2"
+              right={
+                est2Avail.lockedToSi ? (
+                  <span className="text-xs font-semibold text-slate-400">
+                    {est1Upper === 'SE'
+                      ? 'Bloq. por SE'
+                      : est1Val === '-1'
+                        ? 'Bloq. por S/I'
+                        : 'Elige Est. 1'}
+                  </span>
+                ) : est2Val === '-1' ? (
+                  <span className="text-xs font-bold text-slate-400">Sin información (-1)</span>
+                ) : est2Val && STRUCTURE_CATALOG[est2Val] ? (
+                  <span className="text-xs font-bold text-indigo-400 truncate">
+                    {STRUCTURE_CATALOG[est2Val]}
+                  </span>
+                ) : null
+              }
+            />
+            <div
+              id="lgg-station-field-tipo_est2"
+              tabIndex={-1}
+              className="flex flex-wrap items-center gap-2 focus:outline-none"
+            >
+              <div className="flex flex-wrap gap-1.5 flex-1 min-w-0">
+                {EST2_VALID_CODES.map((code) => {
+                  const upper = code.toUpperCase();
+                  const active = est2Upper === upper;
+                  const isDuplicate = est2Avail.blockedCode === upper;
+                  const isDisabled = est2Avail.lockedToSi || isDuplicate;
+                  const meta = STRUCTURE_VISUAL_META[code];
+                  const desc = isDuplicate
+                    ? `Ya seleccionada en Tipo Estructura 1 (${code})`
+                    : est2Avail.lockedToSi
+                      ? 'No disponible hasta definir una Estructura 1 válida'
+                      : `${code} · ${STRUCTURE_CATALOG[code] || code}`;
+
+                  return (
+                    <button
+                      key={code}
+                      type="button"
+                      disabled={isDisabled}
+                      onClick={() => handleSelectEst2(code)}
+                      aria-pressed={active}
+                      title={desc}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-black transition-all ${
+                        active
+                          ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm'
+                          : isDisabled
+                            ? 'lgg-toggle-idle opacity-40 cursor-not-allowed'
+                            : 'lgg-toggle-idle hover:border-indigo-500/60 active:scale-95 cursor-pointer'
+                      }`}
+                    >
+                      <span
+                        className="inline-block w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: active ? '#ffffff' : meta?.color || '#94a3b8' }}
+                      />
+                      <span>{code}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="hidden sm:block w-px h-7 bg-navy-800 shrink-0" aria-hidden="true" />
+
+              <SiButton
+                active={est2Val === '-1'}
+                onClick={() => handleSelectEst2('-1')}
+                title="Sin información (-1) para Tipo Estructura 2"
+              />
+            </div>
+            {est2Alerts[0] && (
+              <p className="text-xs font-semibold text-red-500">{est2Alerts[0].message}</p>
+            )}
+          </div>
+        </div>
+
+        {/* Sub-columna Derecha (5 cols): Conteo de Fracturas Naturales y 3 Buzamientos */}
+        <div className="xl:col-span-5 xl:border-l xl:border-navy-800/80 xl:pl-4 min-w-0 flex flex-col">
+          <div className="lgg-subblock-surface rounded-xl border p-2.5 space-y-2.5 flex-1 flex flex-col justify-between">
+            <SubBlockHeader
+              title="Conteo de Fracturas"
+              right={
+                fracMismatch ? (
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-red-500">
+                    <AlertTriangle size={12} />
+                    <span>Descuadre ({buzSum} ≠ {fracNatValid})</span>
+                  </span>
+                ) : fracNatValid !== null && buzSum === fracNatValid ? (
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-400">
+                    <CheckCircle2 size={12} />
+                    <span>Cuadre ({fracNatValid})</span>
+                  </span>
+                ) : fn.status === 'NO_DATA' ? (
+                  <span className="text-xs font-bold text-slate-400">Paridad S/I</span>
+                ) : null
+              }
+            />
+
+            {/* Hero Frac. Naturales + Suma Buzamientos en 2 columnas */}
+            <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,0.9fr)] gap-2 items-start">
+              <div className="rounded-lg border border-indigo-500/35 bg-indigo-500/[0.06] p-2 space-y-1.5">
+                <PolicyNumericField
+                  id="lgg-station-field-frac_nat"
+                  label="Frac. Naturales"
+                  field="frac_nat"
+                  value={corrida.frac_nat}
+                  step={1}
+                  showStepper
+                  highlightHero
+                  compact
+                  lockedValue={fracNatBounds.lockedValue}
+                  lockReason={fracNatBounds.lockReason}
+                  fixValue={fracNatBounds.fixValue}
+                  fixLabel={fracNatBounds.fixLabel}
+                  allowMinusOneOverride={fracNatBounds.allowMinusOneOverride}
+                  alerts={getFieldAlerts(runAlerts, 'frac_nat')}
+                  onCommit={handleFracNatCommit}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <ComputedField
+                  compact
+                  accent="indigo"
+                  label="Suma Buz."
+                  value={
+                    fn.status === 'NO_DATA' &&
+                    b30.status === 'NO_DATA' &&
+                    b60.status === 'NO_DATA' &&
+                    b90.status === 'NO_DATA'
+                      ? 'S/I (-1)'
+                      : buzSum !== null
+                        ? String(buzSum)
+                        : '—'
+                  }
+                  tone={fracMismatch ? 'danger' : 'normal'}
+                  title="Suma de fracturas en <30°, 30-60° y >60°"
+                />
+                {buzSum !== null &&
+                  fracNatValid !== buzSum &&
+                  est1Upper !== 'SE' &&
+                  fn.status !== 'NO_DATA' && (
+                    <button
+                      type="button"
+                      onClick={() => handleFracNatCommit(buzSum)}
+                      className="w-full inline-flex items-center justify-center gap-1 px-2 py-1 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm cursor-pointer transition-colors"
+                    >
+                      <Wand2 size={11} />
+                      <span>Igualar ({buzSum})</span>
+                    </button>
+                  )}
+              </div>
+            </div>
+
+            {/* 3 sumas de buzamiento compactas en 1 fila */}
+            <div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-navy-800/70">
               <PolicyNumericField
                 id="lgg-station-field-frac_buz30"
-                label="Buz. < 30°"
+                label="Buz. <30°"
                 field="frac_buz30"
                 value={corrida.frac_buz30}
                 step={1}
@@ -366,7 +390,7 @@ export default function RunStructureSection({
 
               <PolicyNumericField
                 id="lgg-station-field-frac_buz60"
-                label="Buz. 30–60°"
+                label="30–60°"
                 field="frac_buz60"
                 value={corrida.frac_buz60}
                 step={1}
@@ -385,7 +409,7 @@ export default function RunStructureSection({
 
               <PolicyNumericField
                 id="lgg-station-field-frac_buz90"
-                label="Buz. > 60°"
+                label=">60°"
                 field="frac_buz90"
                 value={corrida.frac_buz90}
                 step={1}
@@ -401,34 +425,6 @@ export default function RunStructureSection({
                 alerts={getFieldAlerts(runAlerts, 'frac_buz90')}
                 onCommit={(v) => onChangeField('frac_buz90', v)}
               />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-center pt-1 border-t border-navy-800/70">
-              <ComputedField
-                compact
-                accent="indigo"
-                label="Suma Buzamientos"
-                value={
-                  fn.status === 'NO_DATA' && b30.status === 'NO_DATA' && b60.status === 'NO_DATA' && b90.status === 'NO_DATA'
-                    ? 'S/I (-1)'
-                    : buzSum !== null
-                      ? String(buzSum)
-                      : '—'
-                }
-                tone={fracMismatch ? 'danger' : 'normal'}
-                title="Suma de fracturas en <30°, 30-60° y >60°"
-              />
-              <div className="min-h-[34px] rounded-lg border border-navy-800/80 bg-navy-950/35 px-3 flex items-center text-xs font-semibold text-slate-400">
-                {est1Upper === 'SE'
-                  ? 'Bloqueado en 0 por Sin Estructuras (SE)'
-                  : fn.status === 'NO_DATA'
-                    ? 'Buzamientos bloqueados en S/I (-1)'
-                    : fracMismatch
-                      ? 'Debe igualar Frac. Naturales'
-                      : fracNatValid !== null && buzSum === fracNatValid
-                        ? 'Conteo validado correctamente'
-                        : 'Ingresa las 3 frecuencias por buzamiento'}
-              </div>
             </div>
           </div>
         </div>

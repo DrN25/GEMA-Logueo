@@ -36,7 +36,7 @@ export default function RunGeologoNotesSection({
       badge="OBSERVACIONES"
       ariaLabel="Sección 5: Geólogo y Comentarios"
     >
-      <div className="grid grid-cols-1 md:grid-cols-[1fr_2fr] gap-3 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)] gap-3 items-start">
         <div className="space-y-1 min-w-0">
           <label
             htmlFor="lgg-station-field-geologo"

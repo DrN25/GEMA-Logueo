@@ -70,7 +70,7 @@ export default function RunStructuresPanel({
               <div
                 key={`${disc.id ?? 'd'}-${index}`}
                 className={`p-2 rounded-lg border flex items-center justify-between gap-2 text-xs transition-colors ${
-                  isHighlighted ? 'border-cyan-500 bg-cyan-500/15' : 'lgg-input-surface border-navy-800'
+                  isHighlighted ? 'border-cyan-500 bg-cyan-500/15' : 'lgg-item-surface'
                 }`}
               >
                 <div className="flex items-center gap-2 min-w-0">

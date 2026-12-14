@@ -149,11 +149,18 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     expect(metricSrc).toContain('ComputedField');
     expect(metricSrc).toContain('label="Perforado"');
     expect(metricSrc).toContain('label="FRF"');
+    expect(metricSrc).toContain('xl:grid-cols-12');
+    expect(metricSrc).toContain('xl:border-l');
+    expect(metricSrc).toContain('lgg-dropdown-surface');
+    expect(metricSrc).toContain('rqdTone');
+    expect(metricSrc).toContain('frfTone');
     expect(metricSrc).not.toContain('Autocalculado: Hasta');
 
     const litoSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/RunLithologySection.tsx'), 'utf8');
     expect(litoSrc).toContain('ComputedField');
     expect(litoSrc).toContain('Factor K');
+    expect(litoSrc).toContain('xl:grid-cols-12');
+    expect(litoSrc).toContain('xl:border-l');
     expect(litoSrc).not.toContain('Sin selección');
 
     const structPanelSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/RunStructuresPanel.tsx'), 'utf8');
@@ -174,6 +181,9 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     expect(cssSrc).not.toContain('.lgg-toolbar');
     expect(cssSrc).not.toContain('font-size:11px');
     expect(cssSrc).toContain('.lgg-input-surface');
+    expect(cssSrc).toContain('.lgg-station-canvas');
+    expect(cssSrc).toContain('.lgg-core-well');
+    expect(cssSrc).toContain('.lgg-computed-emerald');
     expect(cssSrc).toContain('.lgg-btn-cyan');
     expect(cssSrc).toContain('.lgg-btn-rose');
     expect(cssSrc).toContain('.lgg-si-btn');
@@ -190,6 +200,8 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     expect(structSecSrc).toContain('SiButton');
     expect(structSecSrc).toContain('getStructure2Availability');
     expect(structSecSrc).toContain('highlightHero');
+    expect(structSecSrc).toContain('xl:grid-cols-12');
+    expect(structSecSrc).toContain('xl:border-l');
 
     const condSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/RunConditionRmrSection.tsx'), 'utf8');
     expect(condSrc).toContain('getAllowedJrc10State');
@@ -197,6 +209,8 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     expect(condSrc).toContain('SiButton');
     expect(condSrc).toContain('optgroup');
     expect(condSrc).toContain('readOnly');
+    expect(condSrc).toContain('xl:grid-cols-12');
+    expect(condSrc).toContain('xl:border-l');
     expect(condSrc).not.toContain('GeologoCombobox');
 
     const geologoSecSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/RunGeologoNotesSection.tsx'), 'utf8');
@@ -232,6 +246,9 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     expect(stationSrc).toContain('FullscreenModal');
     expect(stationSrc).toContain('RunStructuresPanel');
     expect(stationSrc).toContain('RunGeologoNotesSection');
+    expect(stationSrc).toContain('useState(272)');
+    expect(stationSrc).toContain('whitespace-nowrap');
+    expect(stationSrc).toContain('Estruc. ({structuralMatches.length}) + Foto');
     expect(stationSrc).toContain('ResizeObserver');
     expect(stationSrc).toContain("mobilePane === 'attach'");
     expect(stationSrc).toContain('role="separator"');

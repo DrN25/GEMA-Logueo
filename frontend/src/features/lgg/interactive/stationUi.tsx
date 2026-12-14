@@ -3,6 +3,14 @@ import { CircleDashed } from 'lucide-react';
 
 export type StationAccent = 'cyan' | 'amber' | 'indigo' | 'emerald' | 'slate';
 
+const ACCENT_HEX: Record<StationAccent, string> = {
+  cyan: '#06b6d4',
+  amber: '#f59e0b',
+  indigo: '#6366f1',
+  emerald: '#10b981',
+  slate: '#0ea5e9',
+};
+
 /** Clases estáticas por acento (Tailwind necesita literales para generarlas). */
 const ACCENT: Record<
   StationAccent,
@@ -10,44 +18,38 @@ const ACCENT: Record<
     icon: string;
     badge: string;
     borderLeft: string;
-    computedBox: string;
-    computedText: string;
+    computedCls: string;
   }
 > = {
   cyan: {
-    icon: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/25',
-    badge: 'border-cyan-500/35 bg-cyan-500/10 text-cyan-400',
+    icon: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/35',
+    badge: 'border-cyan-500/45 bg-cyan-500/15 text-cyan-400',
     borderLeft: 'border-l-cyan-500',
-    computedBox: 'border-cyan-500/45 bg-cyan-500/[0.06]',
-    computedText: 'text-cyan-400',
+    computedCls: 'lgg-computed-cyan',
   },
   amber: {
-    icon: 'bg-amber-500/10 text-amber-400 border-amber-500/25',
-    badge: 'border-amber-500/35 bg-amber-500/10 text-amber-400',
+    icon: 'bg-amber-500/15 text-amber-400 border-amber-500/35',
+    badge: 'border-amber-500/45 bg-amber-500/15 text-amber-400',
     borderLeft: 'border-l-amber-500',
-    computedBox: 'border-amber-500/45 bg-amber-500/[0.06]',
-    computedText: 'text-amber-400',
+    computedCls: 'lgg-computed-amber',
   },
   indigo: {
-    icon: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/25',
-    badge: 'border-indigo-500/35 bg-indigo-500/10 text-indigo-400',
+    icon: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/35',
+    badge: 'border-indigo-500/45 bg-indigo-500/15 text-indigo-400',
     borderLeft: 'border-l-indigo-500',
-    computedBox: 'border-indigo-500/45 bg-indigo-500/[0.06]',
-    computedText: 'text-indigo-400',
+    computedCls: 'lgg-computed-indigo',
   },
   emerald: {
-    icon: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25',
-    badge: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-400',
+    icon: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/35',
+    badge: 'border-emerald-500/45 bg-emerald-500/15 text-emerald-400',
     borderLeft: 'border-l-emerald-500',
-    computedBox: 'border-emerald-500/45 bg-emerald-500/[0.06]',
-    computedText: 'text-emerald-400',
+    computedCls: 'lgg-computed-emerald',
   },
   slate: {
-    icon: 'bg-sky-500/10 text-sky-400 border-sky-500/25',
-    badge: 'border-sky-500/35 bg-sky-500/10 text-sky-400',
+    icon: 'bg-sky-500/15 text-sky-400 border-sky-500/35',
+    badge: 'border-sky-500/45 bg-sky-500/15 text-sky-400',
     borderLeft: 'border-l-sky-500',
-    computedBox: 'border-sky-500/45 bg-sky-500/[0.06]',
-    computedText: 'text-sky-400',
+    computedCls: 'lgg-computed-slate',
   },
 };
 
@@ -92,22 +94,20 @@ export function SectionCard({
     <section
       aria-label={ariaLabel}
       style={Object.keys(restCustomStyle).length > 0 ? restCustomStyle : undefined}
-      className={`lgg-section-card glass-panel flex flex-col relative overflow-hidden rounded-2xl border border-navy-800 bg-navy-950/25 border-l-4 ${a.borderLeft} p-3.5 sm:p-4 shadow-md ${className}`}
+      className={`lgg-section-card glass-panel flex flex-col relative rounded-2xl border border-navy-800 bg-navy-950/25 border-l-4 ${a.borderLeft} p-3.5 sm:p-4 shadow-md ${className}`}
     >
       {customTintBg && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 transition-colors duration-300"
+          className="pointer-events-none absolute inset-0 rounded-2xl transition-colors duration-300"
           style={{ backgroundColor: customTintBg }}
         />
       )}
-      {customLeftAccent && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 w-1 transition-colors duration-300"
-          style={{ backgroundColor: customLeftAccent }}
-        />
-      )}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 left-0 w-1 rounded-l-2xl transition-colors duration-300"
+        style={{ backgroundColor: customLeftAccent || ACCENT_HEX[accent] }}
+      />
       <div className="relative z-10 space-y-3">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-navy-800/80 pb-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -146,20 +146,30 @@ export function SectionCard({
   );
 }
 
+export type ComputedTone = 'normal' | 'excellent' | 'good' | 'warning' | 'orange' | 'danger';
+
 interface ComputedFieldProps {
   accent: StationAccent;
   label: string;
   value: string;
   unit?: string;
-  /** 'danger' fuerza tono rojo (valor fuera de rango), 'warning' tono ámbar. */
-  tone?: 'normal' | 'warning' | 'danger';
+  /** Tono semántico para colorear según estado geotécnico o límite físico. */
+  tone?: ComputedTone;
   title?: string;
   boxStyle?: CSSProperties;
   textStyle?: CSSProperties;
   compact?: boolean;
 }
 
-/** Campo autocalculado (solo lectura): borde discontinuo tintado, sin etiqueta AUTO. */
+const TONE_CLASS: Record<Exclude<ComputedTone, 'normal'>, string> = {
+  excellent: 'lgg-computed-emerald',
+  good: 'lgg-computed-cyan',
+  warning: 'lgg-computed-amber',
+  orange: 'lgg-computed-orange',
+  danger: 'lgg-computed-red',
+};
+
+/** Campo autocalculado (solo lectura): fondo semántico vívido, borde discontinuo y altura alineada al input. */
 export function ComputedField({
   accent,
   label,
@@ -172,42 +182,32 @@ export function ComputedField({
   compact = false,
 }: ComputedFieldProps) {
   const a = ACCENT[accent];
-  const danger = tone === 'danger';
-  const warning = tone === 'warning';
-  const boxCls = danger
-    ? 'border-red-500/55 bg-red-500/[0.08]'
-    : warning
-      ? 'border-amber-500/55 bg-amber-500/[0.08]'
-      : boxStyle
-        ? ''
-        : a.computedBox;
-  const txtCls = danger
-    ? 'text-red-400'
-    : warning
-      ? 'text-amber-400'
-      : textStyle
-        ? ''
-        : a.computedText;
+  const hasSemanticTone = tone !== 'normal';
+  const surfaceCls = hasSemanticTone
+    ? TONE_CLASS[tone]
+    : boxStyle
+      ? ''
+      : a.computedCls;
 
   return (
     <div className="flex flex-col gap-1 min-w-0" title={title}>
-      <span className="text-xs font-bold text-slate-400 uppercase tracking-wider truncate block">
+      <span className="min-h-[22px] text-xs font-bold text-slate-400 uppercase tracking-wider truncate flex items-center">
         {label}
       </span>
       <div
         aria-readonly="true"
-        style={danger || warning ? undefined : boxStyle}
-        className={`rounded-lg border border-dashed px-2.5 ${
-          compact ? 'py-1 min-h-[34px]' : 'py-1.5 min-h-[38px]'
-        } flex items-center justify-center gap-1 font-mono select-text cursor-default ${boxCls}`}
+        style={hasSemanticTone ? undefined : boxStyle}
+        className={`rounded-lg border-[1.5px] border-dashed px-2 ${
+          compact ? 'h-[34px]' : 'h-[38px]'
+        } flex items-center justify-center gap-1 font-mono select-text cursor-default transition-colors ${surfaceCls}`}
       >
         <span
-          style={danger || warning ? undefined : textStyle}
-          className={`text-sm font-black tabular-nums truncate ${txtCls}`}
+          style={hasSemanticTone ? undefined : textStyle}
+          className="text-sm font-black tabular-nums truncate"
         >
           {value}
         </span>
-        {unit && <span className="text-xs font-semibold text-slate-400 font-sans shrink-0">{unit}</span>}
+        {unit && <span className="text-xs font-bold opacity-80 font-sans shrink-0">{unit}</span>}
       </div>
     </div>
   );
@@ -235,7 +235,7 @@ export function SiButton({
 }: SiButtonProps) {
   const sizeCls =
     size === 'xs'
-      ? 'px-1.5 py-0.5 text-xs rounded-md gap-1'
+      ? 'h-[22px] px-1.5 text-xs rounded-md gap-1 leading-none'
       : 'px-2.5 py-1.5 text-xs rounded-xl gap-1.5 min-h-[34px]';
   return (
     <button

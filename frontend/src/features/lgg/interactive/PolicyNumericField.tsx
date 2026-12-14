@@ -207,19 +207,19 @@ export default function PolicyNumericField({
         : isNoData
           ? 'border-slate-500/80'
           : lockedValue !== undefined
-            ? 'border-cyan-500/40 border-dashed'
+            ? 'border-[1.5px] border-dashed'
             : 'border-navy-800 focus-within:border-cyan-500 focus-within:ring-1 focus-within:ring-cyan-500/30';
 
   const inputSurfaceClass =
     lockedValue !== undefined
-      ? 'bg-cyan-500/[0.06] border-dashed'
+      ? 'lgg-computed-cyan'
       : isNoData
         ? 'lgg-input-surface opacity-90'
         : 'lgg-input-surface';
 
   return (
     <div className={`flex flex-col gap-1 min-w-0 ${disabled ? 'opacity-55' : ''}`}>
-      <div className="flex items-center justify-between gap-1.5 min-w-0">
+      <div className="min-h-[22px] flex items-center justify-between gap-1.5 min-w-0">
         <label
           htmlFor={id}
           className="text-xs font-bold text-slate-400 uppercase tracking-wider truncate flex items-center gap-1"
@@ -240,14 +240,14 @@ export default function PolicyNumericField({
 
       <div
         title={disabled ? disabledReason : lockedValue !== undefined ? lockReason : undefined}
-        className={`${inputSurfaceClass} flex items-stretch rounded-lg border overflow-hidden transition-colors ${borderTone}`}
+        className={`${inputSurfaceClass} ${compact ? 'h-[34px]' : highlightHero ? '' : 'h-[38px]'} flex items-stretch rounded-lg border overflow-hidden transition-colors ${borderTone}`}
       >
         {showStepper && !effectiveReadOnly && (
           <button
             type="button"
             onClick={() => handleStep(-1)}
             aria-label={`Disminuir ${label}`}
-            className="px-2 flex items-center justify-center border-r border-navy-800 text-slate-300 hover:bg-navy-800/80 active:scale-95 transition-colors cursor-pointer shrink-0"
+            className={`${compact ? 'px-1.5' : 'px-2'} flex items-center justify-center border-r border-navy-800 text-slate-300 hover:bg-navy-800/80 active:scale-95 transition-colors cursor-pointer shrink-0`}
           >
             <Minus size={13} />
           </button>
@@ -279,7 +279,7 @@ export default function PolicyNumericField({
           aria-invalid={blockingAlerts.length > 0 || Boolean(typingHint)}
           aria-describedby={typingHint || primaryAlert ? `${id}-msg` : undefined}
           placeholder={disabled ? 'Bloq.' : isNoData ? '-1' : 'Vacío'}
-          className={`w-full min-w-0 bg-transparent px-2.5 font-mono ${
+          className={`w-full min-w-0 bg-transparent ${compact ? 'px-1.5' : 'px-2.5'} font-mono ${
             highlightHero ? 'py-2 text-lg font-black' : compact ? 'py-1.5 text-sm font-bold' : 'py-2 text-sm font-bold'
           } tabular-nums text-slate-100 placeholder-slate-500 focus:outline-none ${
             showStepper && !effectiveReadOnly ? 'text-center' : lockedValue !== undefined ? 'text-center' : 'text-left'
@@ -291,7 +291,7 @@ export default function PolicyNumericField({
             type="button"
             onClick={() => handleStep(1)}
             aria-label={`Aumentar ${label}`}
-            className="px-2 flex items-center justify-center border-l border-navy-800 text-slate-300 hover:bg-navy-800/80 active:scale-95 transition-colors cursor-pointer shrink-0"
+            className={`${compact ? 'px-1.5' : 'px-2'} flex items-center justify-center border-l border-navy-800 text-slate-300 hover:bg-navy-800/80 active:scale-95 transition-colors cursor-pointer shrink-0`}
           >
             <Plus size={13} />
           </button>

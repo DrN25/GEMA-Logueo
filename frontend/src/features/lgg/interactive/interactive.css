@@ -26,18 +26,39 @@
 .lgg-popover-in { animation: lgg-popover-in 0.16s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .lgg-modal-in { animation: lgg-modal-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both; }
 
-/* Superficies semánticas: diferencian inputs editables, sub-bloques y botones en modo claro y oscuro */
+/* Superficies semánticas con jerarquía de profundidad clara en modo claro y oscuro */
+.lgg-station-canvas {
+  background-color: #040812;
+  border-color: #162540;
+}
+.light .lgg-station-canvas {
+  background-color: #e3ebf4;
+  border-color: #cbd5e1;
+}
+
+.lgg-section-card,
+.lgg-station-pane {
+  background-color: rgba(10, 20, 38, 0.88);
+  border-color: #1e3354;
+}
+.light .lgg-section-card,
+.light .lgg-station-pane {
+  background-color: #ffffff !important;
+  border-color: #b4c2d4 !important;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.06);
+}
+
 .lgg-input-surface {
-  background-color: rgba(8, 18, 35, 0.88);
+  background-color: rgba(6, 14, 29, 0.92);
   border-color: rgba(51, 65, 85, 0.9);
 }
 .lgg-input-surface:focus-within {
-  background-color: rgba(5, 12, 26, 0.96);
+  background-color: rgba(4, 10, 22, 0.98);
 }
 .light .lgg-input-surface,
 .light select.lgg-input-surface,
 .light input.lgg-input-surface {
-  background-color: #e4eaf1;
+  background-color: #ffffff;
   border-color: #94a3b8;
   color: #0f172a;
 }
@@ -45,18 +66,115 @@
 .light select.lgg-input-surface:focus,
 .light input.lgg-input-surface:focus {
   background-color: #ffffff;
+  border-color: #0284c7;
 }
 .light select.lgg-transparent-select {
   background-color: transparent;
 }
 
 .lgg-subblock-surface {
-  background-color: rgba(14, 27, 48, 0.54);
-  border-color: rgba(30, 58, 95, 0.7);
+  background-color: rgba(15, 29, 52, 0.62);
+  border-color: rgba(38, 66, 107, 0.72);
 }
 .light .lgg-subblock-surface {
-  background-color: #f8fafc;
+  background-color: #eef3f8;
+  border-color: #c5d2e2;
+}
+
+.lgg-core-well {
+  background-color: #060d1b;
+  border-color: #1e3354;
+}
+.light .lgg-core-well {
+  background-color: #dde6f2;
+  border-color: #a9b9ce;
+}
+
+.lgg-item-surface {
+  background-color: rgba(7, 15, 30, 0.72);
+  border-color: #1e3354;
+}
+.light .lgg-item-surface {
+  background-color: #ffffff;
   border-color: #cbd5e1;
+}
+
+/* Campos autocalculados y tarjetas de clasificación RQD / RMR semánticos */
+.lgg-computed-cyan {
+  background-color: rgba(6, 182, 212, 0.14);
+  border-color: rgba(34, 211, 238, 0.65);
+  color: #67e8f9;
+}
+.light .lgg-computed-cyan {
+  background-color: #cffafe;
+  border-color: #0891b2;
+  color: #155e75;
+}
+
+.lgg-computed-emerald {
+  background-color: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.65);
+  color: #6ee7b7;
+}
+.light .lgg-computed-emerald {
+  background-color: #d1fae5;
+  border-color: #059669;
+  color: #065f46;
+}
+
+.lgg-computed-amber {
+  background-color: rgba(245, 158, 11, 0.14);
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fcd34d;
+}
+.light .lgg-computed-amber {
+  background-color: #fef3c7;
+  border-color: #d97706;
+  color: #92400e;
+}
+
+.lgg-computed-orange {
+  background-color: rgba(249, 115, 22, 0.16);
+  border-color: rgba(251, 146, 60, 0.7);
+  color: #fdba74;
+}
+.light .lgg-computed-orange {
+  background-color: #ffedd5;
+  border-color: #ea580c;
+  color: #9a3412;
+}
+
+.lgg-computed-red {
+  background-color: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.72);
+  color: #fca5a5;
+}
+.light .lgg-computed-red {
+  background-color: #fee2e2;
+  border-color: #dc2626;
+  color: #991b1b;
+}
+
+.lgg-computed-indigo {
+  background-color: rgba(99, 102, 241, 0.15);
+  border-color: rgba(129, 140, 248, 0.68);
+  color: #c7d2fe;
+}
+.light .lgg-computed-indigo {
+  background-color: #e0e7ff;
+  border-color: #4f46e5;
+  color: #3730a3;
+}
+
+.lgg-computed-slate {
+  background-color: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.62);
+  color: #7dd3fc;
+}
+.light .lgg-computed-slate {
+  background-color: #e0f2fe;
+  border-color: #0284c7;
+  color: #075985;
 }
 
 .lgg-toggle-idle {

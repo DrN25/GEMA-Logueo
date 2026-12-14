@@ -888,7 +888,7 @@ export default function BoreholeCoreColumn({
 
       <div
         ref={wrapRef}
-        className="w-full flex-1 min-h-[240px] rounded-lg border border-navy-800 bg-navy-950/60 p-1 overflow-hidden flex items-center justify-center"
+        className="lgg-core-well w-full flex-1 min-h-[240px] rounded-lg border p-1 overflow-hidden flex items-center justify-center"
       >
         <svg
           key={level}
