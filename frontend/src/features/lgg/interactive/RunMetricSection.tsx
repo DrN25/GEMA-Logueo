@@ -9,6 +9,7 @@ import { ComputedField, SectionCard, SubBlockHeader, type ComputedTone } from '.
 import {
   computeRunMetricBalance,
   getFieldAlerts,
+  getTcrInterpretation,
   resolveDynamicLggFieldBounds,
 } from './interactiveHelpers';
 
@@ -17,6 +18,7 @@ interface RunMetricSectionProps {
   prevCorrida?: Corrida | null;
   corridaIndex: number;
   runAlerts: ValidationAlert[];
+  weightedTcrPct?: number | null;
   onChangeField: (field: keyof Corrida, value: any) => void;
 }
 
@@ -35,6 +37,7 @@ export default function RunMetricSection({
   prevCorrida,
   corridaIndex,
   runAlerts,
+  weightedTcrPct = null,
   onChangeField,
 }: RunMetricSectionProps) {
   const [barHovered, setBarHovered] = useState(false);
@@ -204,12 +207,12 @@ export default function RunMetricSection({
     },
     {
       key: 'unclassified',
-      label: 'Sin clasificar',
-      meters: Math.max(0, remainingM ?? 0),
+      label: classifiedKnown ? 'Sin clasificar' : 'Sin clasif. (con S/I)',
+      meters: Math.max(0, roundHalfUp(clampedRec - usedInRec, 2)),
       widthPct: perfVal > 0 ? (clampedUnclassified / perfVal) * 100 : 0,
-      pctPerf: pctOfPerf(Math.max(0, remainingM ?? 0)),
-      colorCls: 'bg-amber-400/50 border-x border-dashed border-amber-500/80',
-      dotCls: 'bg-amber-400',
+      pctPerf: pctOfPerf(Math.max(0, roundHalfUp(clampedRec - usedInRec, 2))),
+      colorCls: 'lgg-unclassified-slot',
+      dotCls: 'lgg-unclassified-dot',
       fieldId: 'lgg-station-field-small_frag_m',
     },
     {
@@ -311,9 +314,9 @@ export default function RunMetricSection({
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-xs">
                 <span>
-                  <span className="font-bold text-slate-400">Rec: </span>
+                  <span className="font-bold text-slate-400">TCR: </span>
                   <strong className={`font-black tabular-nums ${recLabelColorCls}`}>
-                    {balance.recPct !== null ? `${balance.recPct.toFixed(0)}%` : 'S/D'}
+                    {balance.tcrPct !== null ? `${balance.tcrPct.toFixed(2)}%` : 'S/D'}
                   </strong>
                 </span>
                 <span>
@@ -472,7 +475,15 @@ export default function RunMetricSection({
                 Rec {balance.rec !== null ? `${balance.rec.toFixed(2)}` : '—'} / Perf{' '}
                 {balance.perf !== null ? `${balance.perf.toFixed(2)} m` : '—'}
               </span>
-              <span className="text-xs text-slate-400">RQD · LRF · &lt;10</span>
+              <span
+                className="text-xs text-slate-400"
+                title="TCR ponderado del sondaje completo: ∑ Recuperado / ∑ Perforado × 100 (solo interfaz)"
+              >
+                TCR Sondaje:{' '}
+                <strong className="text-slate-200 tabular-nums">
+                  {weightedTcrPct !== null ? `${weightedTcrPct.toFixed(2)}%` : '—'}
+                </strong>
+              </span>
             </div>
           </div>
         </div>
@@ -496,8 +507,8 @@ export default function RunMetricSection({
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-start">
-            {/* Par 1: Recuperado + Rec. % */}
-            <div className="lgg-subblock-surface rounded-xl border p-2 grid grid-cols-[minmax(0,1fr)_82px] gap-2 items-start">
+            {/* Par 1: Recuperado + TCR (Rec. %) */}
+            <div className="lgg-subblock-surface rounded-xl border p-2 grid grid-cols-[minmax(0,1fr)_96px] gap-2 items-start">
               <PolicyNumericField
                 id="lgg-station-field-rec_m"
                 label="Recuperado"
@@ -517,20 +528,21 @@ export default function RunMetricSection({
                 onCommit={(v) => onChangeField('rec_m', v)}
               />
               <FormulaTooltipTrigger
-                formulaId="rmr_rec_pct"
+                formulaId="lgg_tcr_pct"
                 params={{
                   rec: balance.rec !== null ? balance.rec.toFixed(2) : 0,
                   perf: perfVal > 0 ? perfVal.toFixed(2) : 1,
-                  val: balance.recPct !== null ? balance.recPct.toFixed(1) : '—',
+                  val: balance.tcrPct !== null ? balance.tcrPct.toFixed(2) : '—',
+                  status: getTcrInterpretation(balance.tcrPct),
                 }}
                 position="bottom"
-                enabled={balance.recPct !== null}
+                enabled={balance.tcrPct !== null}
               >
                 <ComputedField
                   compact
                   accent="cyan"
-                  label="Rec. %"
-                  value={balance.recPct !== null ? balance.recPct.toFixed(1) : '—'}
+                  label="TCR (Rec.%)"
+                  value={balance.tcrPct !== null ? balance.tcrPct.toFixed(2) : '—'}
                   unit="%"
                   tone={recTone}
                 />
@@ -538,7 +550,7 @@ export default function RunMetricSection({
             </div>
 
             {/* Par 2: RQD + RQD % */}
-            <div className="lgg-subblock-surface rounded-xl border p-2 grid grid-cols-[minmax(0,1fr)_82px] gap-2 items-start">
+            <div className="lgg-subblock-surface rounded-xl border p-2 grid grid-cols-[minmax(0,1fr)_96px] gap-2 items-start">
               <PolicyNumericField
                 id="lgg-station-field-rqd_m"
                 label="RQD ≥ 10 cm"
@@ -580,7 +592,7 @@ export default function RunMetricSection({
             </div>
 
             {/* Par 3: LRF + FRF */}
-            <div className="lgg-subblock-surface rounded-xl border p-2 grid grid-cols-[minmax(0,1fr)_82px] gap-2 items-start">
+            <div className="lgg-subblock-surface rounded-xl border p-2 grid grid-cols-[minmax(0,1fr)_96px] gap-2 items-start">
               <PolicyNumericField
                 id="lgg-station-field-lrf_m"
                 label="Roca Fract. (LRF)"
@@ -618,7 +630,7 @@ export default function RunMetricSection({
 
             {/* Par 4: Frag < 10 cm + Sin clasificar */}
             <div className="lgg-subblock-surface rounded-xl border p-2 space-y-1.5">
-              <div className="grid grid-cols-[minmax(0,1fr)_82px] gap-2 items-start">
+              <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-2 items-start">
                 <PolicyNumericField
                   id="lgg-station-field-small_frag_m"
                   label="Frag. < 10 cm"

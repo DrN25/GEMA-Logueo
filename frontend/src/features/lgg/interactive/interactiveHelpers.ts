@@ -182,6 +182,7 @@ export interface RunMetricBalance {
   smallFrag: number | null;
   frf: number | '';
   recPct: number | null;
+  tcrPct: number | null;
   rqdPct: number | null;
   sumClassified: number | null;
   rqdPlusSmall: number | null;
@@ -222,6 +223,7 @@ export function computeRunMetricBalance(
     Math.max(prevDe, de) < Math.min(prevA, a) - 1e-4;
 
   const recPct = perf !== null && perf > 0 && rec !== null ? roundHalfUp((rec / perf) * 100, 1) : null;
+  const tcrPct = perf !== null && perf > 0 && rec !== null ? roundHalfUp((rec / perf) * 100, 2) : null;
   const rqdPct = perf !== null && perf > 0 && rqd !== null ? roundHalfUp((rqd / perf) * 100, 1) : null;
 
   const rqdPlusSmall = rqd !== null && smallFrag !== null ? roundHalfUp(rqd + smallFrag, 2) : null;
@@ -240,6 +242,7 @@ export function computeRunMetricBalance(
     smallFrag,
     frf,
     recPct,
+    tcrPct,
     rqdPct,
     sumClassified,
     rqdPlusSmall,
@@ -254,6 +257,35 @@ export function computeRunMetricBalance(
     sumUnderRec: rec !== null && rec > 0 && sumClassified !== null && sumClassified < rec - 1e-6,
     isZeroRec: rec !== null && rec === 0,
   };
+}
+
+export function getTcrInterpretation(tcrPct: number | null): string {
+  if (tcrPct === null) return '—';
+  if (tcrPct >= 100 - 1e-4) return 'Recuperación completa';
+  if (tcrPct >= 80) return 'Recuperación parcial';
+  return 'Recuperación baja: revisar';
+}
+
+export function computeDrillholeWeightedTcr(corridas: readonly Partial<Corrida>[]): {
+  totalRecM: number;
+  totalPerfM: number;
+  weightedTcrPct: number | null;
+} {
+  let totalRec = 0;
+  let totalPerf = 0;
+  for (const r of corridas) {
+    const de = asNonNegativeNum(r.de);
+    const a = asNonNegativeNum(r.a);
+    const rec = asNonNegativeNum(r.rec_m);
+    if (de !== null && a !== null && a > de && rec !== null) {
+      totalPerf += a - de;
+      totalRec += rec;
+    }
+  }
+  const totalPerfM = roundHalfUp(totalPerf, 2);
+  const totalRecM = roundHalfUp(totalRec, 2);
+  const weightedTcrPct = totalPerfM > 0 ? roundHalfUp((totalRecM / totalPerfM) * 100, 2) : null;
+  return { totalRecM, totalPerfM, weightedTcrPct };
 }
 
 export function getSuggestedJrc10ForRugosity(rugosidad: unknown): number[] {

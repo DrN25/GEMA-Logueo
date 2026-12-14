@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  computeDrillholeWeightedTcr,
   computeRunMetricBalance,
   formatDepth2,
   getAllowedJrc10State,
@@ -17,6 +18,7 @@ import {
   getRunStructuralMatches,
   getStructure2Availability,
   getSuggestedJrc10ForRugosity,
+  getTcrInterpretation,
   hexToRgba,
   partitionRunAlerts,
   resolveDynamicLggFieldBounds,
@@ -29,6 +31,12 @@ import {
 import type { CorridaEnriquecida } from '../../src/features/lgg/useLggState';
 import type { Corrida, Discontinuidad } from '../../src/types/taladro';
 import type { ValidationAlert } from '../../src/types/validation';
+import {
+  getStoredLggRunIndex,
+  moveStoredLggRunIndex,
+  removeStoredLggRunIndex,
+  setStoredLggRunIndex,
+} from '../../src/utils/storageManager';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -417,5 +425,58 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     expect(getPredominantRunSeverity(0, 5, 4)).toBe('VACIO');
     expect(getPredominantRunSeverity(0, 0, 4)).toBe('ADVERTENCIA');
     expect(getPredominantRunSeverity(0, 0, 0)).toBeNull();
+  });
+
+  it('computes 2-decimal run TCR (%) and drillhole weighted TCR without altering -1 sum indeterminacy', () => {
+    const r5 = computeRunMetricBalance({ de: 0, a: 0.6, rec_m: 0.55, rqd_m: 0, lrf_m: 0.6, small_frag_m: -1 });
+    expect(r5.tcrPct).toBe(91.67);
+    expect(r5.sumClassified).toBeNull();
+    expect(getTcrInterpretation(r5.tcrPct)).toBe('Recuperación parcial');
+    expect(getTcrInterpretation(100)).toBe('Recuperación completa');
+    expect(getTcrInterpretation(30)).toBe('Recuperación baja: revisar');
+
+    const weighted = computeDrillholeWeightedTcr([
+      { de: 0, a: 0.6, rec_m: 0.55 },
+      { de: 3.2, a: 4.2, rec_m: 0.3 },
+      { de: 7.1, a: 8.1, rec_m: 1.0 },
+    ]);
+    expect(weighted).toEqual({ totalRecM: 1.85, totalPerfM: 2.6, weightedTcrPct: 71.15 });
+  });
+
+  it('persists, clamps, renames, and clears active LGG run index per drillhole in localStorage', () => {
+    const store = new Map<string, string>();
+    const prevStorage = (globalThis as { localStorage?: Storage }).localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+        setItem: (k: string, v: string) => {
+          store.set(k, String(v));
+        },
+        removeItem: (k: string) => {
+          store.delete(k);
+        },
+      },
+    });
+    try {
+      expect(getStoredLggRunIndex('CHGT25-002', 0)).toBeNull();
+      expect(getStoredLggRunIndex('CHGT25-002', 10)).toBe(0);
+
+      setStoredLggRunIndex('chgt25-002', 7);
+      expect(getStoredLggRunIndex('CHGT25-002', 10)).toBe(7);
+      expect(getStoredLggRunIndex('CHGT25-002', 5)).toBe(4);
+
+      moveStoredLggRunIndex('CHGT25-002', 'CHGT25-002B');
+      expect(getStoredLggRunIndex('CHGT25-002', 10)).toBe(0);
+      expect(getStoredLggRunIndex('CHGT25-002B', 10)).toBe(7);
+
+      removeStoredLggRunIndex('CHGT25-002B');
+      expect(getStoredLggRunIndex('CHGT25-002B', 10)).toBe(0);
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        value: prevStorage,
+      });
+    }
   });
 });

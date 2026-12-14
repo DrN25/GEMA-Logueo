@@ -75,7 +75,11 @@ import {
   setCachedSnapshotData,
   setCachedSnapshotHash,
   getTaladroStorageKey,
-  getSnapshotStorageKey
+  getSnapshotStorageKey,
+  getStoredLggRunIndex,
+  setStoredLggRunIndex,
+  moveStoredLggRunIndex,
+  removeStoredLggRunIndex,
 } from './utils/storageManager';
 import {
   isTaladroPending,
@@ -144,7 +148,23 @@ export default function App() {
     mq.addEventListener('change', handleChange);
     return () => mq.removeEventListener('change', handleChange);
   }, []);
-  const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null);
+  const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(() => {
+    if (currentView === 'lgg' && activeTaladro?.name) {
+      return getStoredLggRunIndex(activeTaladro.name, activeTaladro.corridas?.length ?? 0);
+    }
+    return null;
+  });
+  const handleSelectLggRow = useCallback((index: number) => {
+    setSelectedRowIndex(index);
+    if (currentView === 'lgg' && activeTaladro?.name) {
+      setStoredLggRunIndex(activeTaladro.name, index);
+    }
+  }, [currentView, activeTaladro?.name]);
+  useEffect(() => {
+    if (currentView === 'lgg' && activeTaladro?.name) {
+      setSelectedRowIndex(getStoredLggRunIndex(activeTaladro.name, activeTaladro.corridas?.length ?? 0));
+    }
+  }, [currentView, activeTaladro?.name]);
   const [lggReturnContext, setLggReturnContext] = useState<{
     corridaIndex: number;
     corridaLabel: string;
@@ -1251,16 +1271,18 @@ export default function App() {
         if (shouldSwitchView) {
           setCurrentView('collar');
         }
-        setSelectedRowIndex(0);
+        setSelectedRowIndex(getStoredLggRunIndex(taladroToActivate.name, taladroToActivate.corridas?.length ?? 0));
       } else {
         throw new Error("HTTP " + res.status);
       }
     } catch (e: any) {
       if (e?.name === 'AbortError' || selectSeq !== selectTaladroReqSeqRef.current) return;
       console.warn("Loading taladro offline for name: ", name);
+      let restoredCorridasLen = 0;
       const cachedDraftStr = getCachedTaladroRaw(name);
       if (cachedDraftStr) {
         const parsed = JSON.parse(cachedDraftStr);
+        restoredCorridasLen = Array.isArray(parsed.corridas) ? parsed.corridas.length : 0;
         if (!parsed.ensayos_plt) parsed.ensayos_plt = [];
 
         if (parsed.corridas && parsed.discontinuidades) {
@@ -1340,7 +1362,7 @@ export default function App() {
       if (shouldSwitchView) {
         setCurrentView('collar');
       }
-      setSelectedRowIndex(0);
+      setSelectedRowIndex(getStoredLggRunIndex(name, restoredCorridasLen));
     } finally {
       if (selectSeq === selectTaladroReqSeqRef.current) {
         setIsLoadingTaladro(false);
@@ -1404,6 +1426,7 @@ export default function App() {
 
     setCachedTaladro(trimmedNewName, updatedTal);
     localStorage.removeItem(getTaladroStorageKey(oldName));
+    moveStoredLggRunIndex(oldName, trimmedNewName);
 
     if (isTaladroPending(oldName)) {
       removePendingTaladro(oldName);
@@ -1647,6 +1670,7 @@ export default function App() {
 
     if (isPureLocal) {
       discardLocalTaladro(name);
+      removeStoredLggRunIndex(name);
       const updatedSummaries = taladros.filter(t => t.name !== name);
       setTaladros(updatedSummaries);
       safeSetItem('geolog_taladros_summaries', JSON.stringify(updatedSummaries));
@@ -1667,6 +1691,7 @@ export default function App() {
     safeSetItem('geolog_taladros_summaries', JSON.stringify(updatedSummaries));
     evictTaladro(name);
     removePendingTaladro(name);
+    removeStoredLggRunIndex(name);
     setUnsavedTaladrosCount(getUnsavedTaladros().length);
 
     try {
@@ -1781,6 +1806,7 @@ export default function App() {
             console.error("Failed to delete old taladro after rename:", delErr);
           }
           discardLocalTaladro(originalName);
+          removeStoredLggRunIndex(originalName);
         }
 
         // 5. Calcular revisión de cambios
@@ -2000,9 +2026,11 @@ export default function App() {
             }
           } catch (e) {
             discardLocalTaladro(name);
+            removeStoredLggRunIndex(name);
           }
         } else {
           discardLocalTaladro(name);
+          removeStoredLggRunIndex(name);
           if (activeTaladro && activeTaladro.name.trim().toUpperCase() === name.trim().toUpperCase()) {
             setActiveTaladro(null);
             setDbSnapshotHash(null);
@@ -2079,6 +2107,7 @@ export default function App() {
         }
       } else {
         discardLocalTaladro(name);
+        removeStoredLggRunIndex(name);
         setActiveTaladro(null);
         setDbSnapshotHash(null);
         setDbSnapshotData(null);
@@ -2214,6 +2243,9 @@ export default function App() {
     // Sincronizar la selección global de fila de inmediato para habilitar los inputs correspondientes
     if (index !== null) {
       setSelectedRowIndex(index);
+      if (idPrefix === 'lgg-cell' && activeTaladro?.name) {
+        setStoredLggRunIndex(activeTaladro.name, index);
+      }
       if (idPrefix === 'lgg-cell' && fieldName) {
         setTimeout(() => {
           const stationEl = document.getElementById(`lgg-station-field-${fieldName}`);
@@ -2576,7 +2608,7 @@ export default function App() {
                   alerts={activeAlerts}
                   onCorridasChange={handleCorridasChange}
                   selectedRowIndex={selectedRowIndex}
-                  onSelectRow={setSelectedRowIndex}
+                  onSelectRow={handleSelectLggRow}
                   waterTableM={activeTaladro.nivel_freatico ?? 97.0}
                   darkMode={darkMode}
                   activeTaladroName={activeTaladro.name}
@@ -2682,6 +2714,9 @@ export default function App() {
                   returnToLggContext={lggReturnContext}
                   onReturnToLgg={() => {
                     if (!lggReturnContext) return;
+                    if (activeTaladro?.name) {
+                      setStoredLggRunIndex(activeTaladro.name, lggReturnContext.corridaIndex);
+                    }
                     setSelectedRowIndex(lggReturnContext.corridaIndex);
                     setCurrentView('lgg');
                     setLggReturnContext(null);

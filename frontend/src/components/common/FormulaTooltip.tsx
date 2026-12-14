@@ -162,6 +162,17 @@ export const FORMULA_DEFS: Record<string, FormulaDef> = {
     }
   },
 
+  lgg_tcr_pct: {
+    title: "TCR (%) — Recuperación Total de Testigo",
+    equation: "TCR(%) = (Longitud recuperada (m) / Longitud corrida (m)) × 100",
+    description: "Indicador calculado en interfaz (2 decimales, sin persistir en BD). 100.00% = Completa; ≥80% = Parcial; <80% = Recuperación baja: revisar.",
+    inputs: ["Longitud recuperada (m)", "Longitud corrida / Perforado (m)"],
+    calcExplanation: (p) => {
+      if (!p) return "";
+      return `(${p.rec ?? 0} / ${p.perf ?? 1}) × 100 = ${p.val ?? '—'}% (${p.status ?? '—'})`;
+    }
+  },
+
   rmr_rqd_pct: {
     title: "Rock Quality Designation RQD(%)",
     equation: "RQD(%) = ROUND((RQD(m) / Perf(m)) × 100, 0)",

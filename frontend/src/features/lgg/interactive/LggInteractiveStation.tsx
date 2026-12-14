@@ -37,6 +37,7 @@ import RunJointSection from './RunJointSection';
 import RunConditionRmrSection from './RunConditionRmrSection';
 import RunGeologoNotesSection from './RunGeologoNotesSection';
 import {
+  computeDrillholeWeightedTcr,
   extractLggAlertFieldName,
   formatDepth2,
   getPredominantRunSeverity,
@@ -374,6 +375,8 @@ export default function LggInteractiveStation({
     () => getRunStructuralMatches(activeCorrida, discontinuidades),
     [activeCorrida, discontinuidades]
   );
+
+  const weightedTcr = useMemo(() => computeDrillholeWeightedTcr(corridas), [corridas]);
 
   const runPhotoKey = getRunPhotoKey(activeCorrida, activeIndex);
   const runLabel = activeIndex >= 0 ? `Corrida #${activeIndex + 1}` : 'Sin corrida';
@@ -1069,6 +1072,7 @@ export default function LggInteractiveStation({
               prevCorrida={prevCorrida}
               corridaIndex={activeIndex}
               runAlerts={runAlerts}
+              weightedTcrPct={weightedTcr.weightedTcrPct}
               onChangeField={(field, val) => onCellChange(activeIndex, field, val)}
             />
 

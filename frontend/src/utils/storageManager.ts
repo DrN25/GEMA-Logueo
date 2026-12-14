@@ -39,12 +39,63 @@ export interface EvictionContext {
 export const KEY_TALADRO = (name: string) => `geolog_taladro_${name}`;
 export const KEY_SNAPSHOT = (name: string) => `geolog_snapshot_data_${name}`;
 export const KEY_HASH = (name: string) => `geolog_snapshot_hash_${name}`;
+export const KEY_LGG_RUN = (name: string) => `geolog_lgg_run_${name.trim().toUpperCase()}`;
 export const KEY_UNSAVED = 'geolog_unsaved_taladros';
 
 export const getTaladroStorageKey = KEY_TALADRO;
 export const getSnapshotStorageKey = KEY_SNAPSHOT;
 export const getSnapshotHashStorageKey = KEY_HASH;
 export const getUnsavedStorageKey = () => KEY_UNSAVED;
+
+export function getStoredLggRunIndex(name: string | null | undefined, totalCorridas: number): number | null {
+  if (totalCorridas <= 0) return null;
+  const clean = String(name || '').trim().toUpperCase();
+  if (!clean || typeof localStorage === 'undefined') return 0;
+  try {
+    const raw = localStorage.getItem(KEY_LGG_RUN(clean));
+    if (raw === null) return 0;
+    const parsed = parseInt(raw, 10);
+    if (!Number.isFinite(parsed) || parsed < 0) return 0;
+    return Math.min(parsed, totalCorridas - 1);
+  } catch {
+    return 0;
+  }
+}
+
+export function setStoredLggRunIndex(name: string | null | undefined, index: number): void {
+  const clean = String(name || '').trim().toUpperCase();
+  if (!clean || !Number.isFinite(index) || index < 0 || typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(KEY_LGG_RUN(clean), String(Math.trunc(index)));
+  } catch {
+    // ignorar fallos menores de cuota para no interrumpir navegación
+  }
+}
+
+export function moveStoredLggRunIndex(oldName: string, newName: string): void {
+  const cleanOld = String(oldName || '').trim().toUpperCase();
+  const cleanNew = String(newName || '').trim().toUpperCase();
+  if (!cleanOld || !cleanNew || cleanOld === cleanNew || typeof localStorage === 'undefined') return;
+  try {
+    const existing = localStorage.getItem(KEY_LGG_RUN(cleanOld));
+    if (existing !== null) {
+      localStorage.setItem(KEY_LGG_RUN(cleanNew), existing);
+      localStorage.removeItem(KEY_LGG_RUN(cleanOld));
+    }
+  } catch {
+    // ignorar
+  }
+}
+
+export function removeStoredLggRunIndex(name: string | null | undefined): void {
+  const clean = String(name || '').trim().toUpperCase();
+  if (!clean || typeof localStorage === 'undefined') return;
+  try {
+    localStorage.removeItem(KEY_LGG_RUN(clean));
+  } catch {
+    // ignorar
+  }
+}
 
 /** Claves globales que empiezan con el prefijo geolog_ pero no son taladros individuales. */
 const GLOBAL_KEYS = new Set([

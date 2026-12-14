@@ -9,6 +9,8 @@ import {
   GROUNDWATER_CATALOG,
   normalizeStrength
 } from '../../utils/catalogData';
+import { roundHalfUp } from '../../utils/numericCell';
+import { getTcrInterpretation } from './interactive/interactiveHelpers';
 import {
   asNonNegativeNum,
   computeFrfFromLrf,
@@ -216,6 +218,42 @@ export function getLggColumns({
       type: 'number',
       step: '0.01',
       headerBgClass: blueGroupHeader
+    },
+    {
+      key: 'tcr_pct' as any,
+      label: 'TCR (%)',
+      width: 'w-20',
+      type: 'readonly',
+      headerBgClass: purpleGroupHeader,
+      renderCell: (row) => {
+        const deNum = asNonNegativeNum(row.de);
+        const aNum = asNonNegativeNum(row.a);
+        const recNum = asNonNegativeNum(row.rec_m);
+        const perf = deNum !== null && aNum !== null && aNum > deNum ? parseFloat((aNum - deNum).toFixed(2)) : null;
+        if (perf === null || recNum === null) {
+          return <div className="text-center text-slate-500 py-1.5">—</div>;
+        }
+        const tcr = roundHalfUp((recNum / perf) * 100, 2);
+        const status = getTcrInterpretation(tcr);
+        const toneCls = recNum > perf + 1e-6 || tcr < 60
+          ? 'text-red-400'
+          : tcr >= 95
+            ? 'text-emerald-400'
+            : tcr >= 80
+              ? 'text-cyan-400'
+              : 'text-amber-400';
+        return (
+          <FormulaTooltipTrigger
+            formulaId="lgg_tcr_pct"
+            params={{ rec: recNum.toFixed(2), perf: perf.toFixed(2), val: tcr.toFixed(2), status }}
+            position="bottom"
+          >
+            <div className={`text-center font-bold tabular-nums py-1.5 ${toneCls}`}>
+              {tcr.toFixed(2)}%
+            </div>
+          </FormulaTooltipTrigger>
+        );
+      }
     },
     {
       key: 'rqd_m',
