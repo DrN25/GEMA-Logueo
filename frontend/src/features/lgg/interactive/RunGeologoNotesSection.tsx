@@ -2,8 +2,8 @@ import { UserCheck } from 'lucide-react';
 import type { Corrida } from '../useLggState';
 import type { ValidationAlert } from '../../../types/validation';
 import { getFieldSpec, sanitizeTextTyping } from '../../../utils/numericCell';
-import GeologoCombobox from './GeologoCombobox';
-import { SectionCard } from './stationUi';
+import GeologoCombobox from '../../shared/interactive/GeologoCombobox';
+import { SectionCard } from '../../shared/interactive/stationUi';
 import { getFieldAlerts } from './interactiveHelpers';
 
 interface RunGeologoNotesSectionProps {

@@ -7,15 +7,17 @@ import {
   sanitizeNumericTyping,
   parseScalarState,
   type NumericFieldSpec,
+  type PolicyModuleKey,
 } from '../../../utils/numericCell';
 import type { ValidationAlert } from '../../../types/validation';
-import { formatValueForInput, partitionRunAlerts } from './interactiveHelpers';
+import { formatValueForInput, partitionRunAlerts } from './sharedInteractiveHelpers';
 import { SiButton } from './stationUi';
 
 interface PolicyNumericFieldProps {
   id: string;
   label: string;
   unit?: string;
+  policyModule?: PolicyModuleKey;
   field: string;
   value: unknown;
   onCommit: (nextValue: number | '') => void;
@@ -42,6 +44,7 @@ export default function PolicyNumericField({
   id,
   label,
   unit,
+  policyModule = 'lgg',
   field,
   value,
   onCommit,
@@ -63,7 +66,7 @@ export default function PolicyNumericField({
   compact = false,
   highlightHero = false,
 }: PolicyNumericFieldProps) {
-  const baseSpec = useMemo(() => getFieldSpec('lgg', field), [field]);
+  const baseSpec = useMemo(() => getFieldSpec(policyModule, field), [policyModule, field]);
   const effectiveSpec = useMemo<NumericFieldSpec | null>(() => {
     if (!baseSpec) return null;
     const min =

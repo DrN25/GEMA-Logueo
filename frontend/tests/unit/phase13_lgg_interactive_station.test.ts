@@ -27,7 +27,7 @@ import {
   computeRunZoomWindow,
   resolveRunPlotBounds,
   shouldDrawRunDivider,
-} from '../../src/features/lgg/interactive/BoreholeCoreColumn';
+} from '../../src/features/shared/interactive/BoreholeCoreColumn';
 import type { CorridaEnriquecida } from '../../src/features/lgg/useLggState';
 import type { Corrida, Discontinuidad } from '../../src/types/taladro';
 import type { ValidationAlert } from '../../src/types/validation';
@@ -139,13 +139,13 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     const layoutSrc = readFileSync(path.join(srcRoot, 'components/layout/GeotechModuleLayout.tsx'), 'utf8');
     expect(layoutSrc).toContain('tabBarExtra?: React.ReactNode');
 
-    const numFieldSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/PolicyNumericField.tsx'), 'utf8');
+    const numFieldSrc = readFileSync(path.join(srcRoot, 'features/shared/interactive/PolicyNumericField.tsx'), 'utf8');
     expect(numFieldSrc).toContain('onWheel={(e) => e.currentTarget.blur()}');
     expect(numFieldSrc).toContain('sanitizeNumericTyping');
     expect(numFieldSrc).toContain('confirmNumericWithSpec');
     expect(numFieldSrc).toContain('S/I');
 
-    const coreSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/BoreholeCoreColumn.tsx'), 'utf8');
+    const coreSrc = readFileSync(path.join(srcRoot, 'features/shared/interactive/BoreholeCoreColumn.tsx'), 'utf8');
     expect(coreSrc).toContain('`SONDAJE ${trimmedName}`');
     expect(coreSrc).toContain('stroke="#000000"');
     expect(coreSrc).toContain('<span>Zoom</span>');
@@ -185,7 +185,7 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     expect(litoSrc).toContain('xl:grid-cols-12');
     expect(litoSrc).toContain('xl:border-l');
     expect(litoSrc).toContain('Clasificación de litología de roca y grado de resistencia ISRM');
-    expect(litoSrc).toContain('Clasificación ISRM');
+    expect(litoSrc).toContain('StrengthIsrmSelector');
     expect(litoSrc).not.toContain('puntaje ISRM');
     expect(litoSrc).not.toContain('R×W:');
     expect(litoSrc).not.toContain('Sin selección');
@@ -194,17 +194,19 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     expect(structPanelSrc).toContain('onOpenInEst');
 
     const drawerSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/RunListDrawer.tsx'), 'utf8');
-    expect(drawerSrc).toContain('lgg-drawer-panel');
-    expect(drawerSrc).toContain('lgg-drawer-backdrop');
+    expect(drawerSrc).toContain('RecordListDrawer');
+    const recordDrawerSrc = readFileSync(path.join(srcRoot, 'features/shared/interactive/RecordListDrawer.tsx'), 'utf8');
+    expect(recordDrawerSrc).toContain('lgg-drawer-panel');
+    expect(recordDrawerSrc).toContain('lgg-drawer-backdrop');
 
-    const uiSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/stationUi.tsx'), 'utf8');
+    const uiSrc = readFileSync(path.join(srcRoot, 'features/shared/interactive/stationUi.tsx'), 'utf8');
     expect(uiSrc).toContain('glass-panel');
     expect(uiSrc).toContain('border-l-4');
     expect(uiSrc).not.toContain('>AUTO<');
     expect(uiSrc).toContain('SiButton');
     expect(uiSrc).toContain('CircleDashed');
 
-    const cssSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/interactive.css'), 'utf8');
+    const cssSrc = readFileSync(path.join(srcRoot, 'features/shared/interactive/interactive.css'), 'utf8');
     expect(cssSrc).not.toContain('.lgg-toolbar');
     expect(cssSrc).not.toContain('font-size:11px');
     expect(cssSrc).toContain('.lgg-input-surface');
@@ -216,7 +218,7 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     expect(cssSrc).toContain('.lgg-si-btn');
     expect(cssSrc).toContain('.lgg-loss-striped');
 
-    const coreSrcCheck = readFileSync(path.join(srcRoot, 'features/lgg/interactive/BoreholeCoreColumn.tsx'), 'utf8');
+    const coreSrcCheck = readFileSync(path.join(srcRoot, 'features/shared/interactive/BoreholeCoreColumn.tsx'), 'utf8');
     expect(coreSrcCheck).not.toContain('Clase I');
     expect(coreSrcCheck).not.toContain('Óptima');
     expect(coreSrcCheck).not.toContain('Crítica');
@@ -232,22 +234,28 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     expect(structSecSrc).toContain('xl:grid-cols-12');
     expect(structSecSrc).toContain('xl:border-l');
 
+    const isrmControlsSrc = readFileSync(path.join(srcRoot, 'features/shared/interactive/IsrmControls.tsx'), 'utf8');
+    expect(isrmControlsSrc).toContain('Clasificación ISRM');
+    expect(isrmControlsSrc).toContain('getAllowedJrc10State');
+    expect(isrmControlsSrc).toContain('getFilling2Availability');
+    expect(isrmControlsSrc).toContain('SiButton');
+    expect(isrmControlsSrc).toContain('optgroup');
+    expect(isrmControlsSrc).toContain('readOnly');
+
     const jointSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/RunJointSection.tsx'), 'utf8');
     expect(jointSrc).toContain('4. Condición de Juntas');
-    expect(jointSrc).toContain('getAllowedJrc10State');
-    expect(jointSrc).toContain('getFilling2Availability');
-    expect(jointSrc).toContain('SiButton');
-    expect(jointSrc).toContain('optgroup');
-    expect(jointSrc).toContain('readOnly');
+    expect(jointSrc).toContain('RugosityJrcSelector');
+    expect(jointSrc).toContain('FillingSelectors');
     expect(jointSrc).toContain('xl:grid-cols-12');
     expect(jointSrc).toContain('xl:border-l');
 
     const condSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/RunConditionRmrSection.tsx'), 'utf8');
     expect(condSrc).toContain('5. Intemperismo, Agua y RMR');
     expect(condSrc).toContain("Meteorización ISRM, presencia de agua y RMR calculado del '76 y '89 de Bieniawski");
+    expect(condSrc).toContain('WeatheringIsrmSelector');
+    expect(condSrc).toContain('WaterIsrmSelector');
     expect(condSrc).toContain('FormulaTooltipTrigger');
     expect(condSrc).toContain('rmrChipTone');
-    expect(condSrc).toContain('SiButton');
     expect(condSrc).toContain('xl:grid-cols-12');
     expect(condSrc).toContain('items-stretch');
     expect(condSrc).toContain('xl:border-l');
@@ -261,7 +269,7 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     expect(geologoSecSrc).toContain('lgg-station-field-geologo');
     expect(geologoSecSrc).toContain('lgg-station-field-comentarios');
 
-    const geoComboSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/GeologoCombobox.tsx'), 'utf8');
+    const geoComboSrc = readFileSync(path.join(srcRoot, 'features/shared/interactive/GeologoCombobox.tsx'), 'utf8');
     expect(geoComboSrc).toContain('/api/catalogs/geotecnicos');
     expect(geoComboSrc).toContain('Crear geólogo');
     expect(geoComboSrc).toContain('openUp');
@@ -527,7 +535,7 @@ describe('Phase 13 - LGG Interactive Station & Borehole Core Helpers', () => {
     await expect(moveSondajePhotoDrafts('A', 'B')).resolves.toBeUndefined();
     await expect(clearSondajePhotoDrafts('A')).resolves.toBeUndefined();
 
-    const coreSrc = readFileSync(path.join(srcRoot, 'features/lgg/interactive/BoreholeCoreColumn.tsx'), 'utf8');
+    const coreSrc = readFileSync(path.join(srcRoot, 'features/shared/interactive/BoreholeCoreColumn.tsx'), 'utf8');
     expect(coreSrc).toContain('export function RunTelemetryCard');
     expect(coreSrc).toContain("variant?: 'tooltip' | 'panel'");
     expect(coreSrc).toContain("large ? 'w-full h-full max-w-full max-h-full'");

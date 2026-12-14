@@ -4,8 +4,8 @@ import type { Corrida } from '../useLggState';
 import type { ValidationAlert } from '../../../types/validation';
 import { roundHalfUp } from '../../../utils/numericCell';
 import { FormulaTooltipTrigger } from '../../../components/common/FormulaTooltip';
-import PolicyNumericField from './PolicyNumericField';
-import { ComputedField, SectionCard, SubBlockHeader, type ComputedTone } from './stationUi';
+import PolicyNumericField from '../../shared/interactive/PolicyNumericField';
+import { ComputedField, SectionCard, SubBlockHeader, type ComputedTone } from '../../shared/interactive/stationUi';
 import {
   computeRunMetricBalance,
   getFieldAlerts,

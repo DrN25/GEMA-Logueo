@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Plus, UserCheck } from 'lucide-react';
-import { getFieldSpec, sanitizeTextTyping } from '../../../utils/numericCell';
+import {
+  getFieldSpec,
+  sanitizeTextTyping,
+  type PolicyModuleKey,
+} from '../../../utils/numericCell';
 
 interface GeologoComboboxProps {
   id: string;
@@ -9,11 +13,14 @@ interface GeologoComboboxProps {
   placeholder?: string;
   suggestions: string[];
   apiBase?: string;
+  policyModule?: PolicyModuleKey;
+  policyField?: string;
+  disabled?: boolean;
   onChange: (value: string) => void;
 }
 
 /**
- * Selector editable de geólogo conectado al catálogo dbo.Geotecnicos (patrón MapeadorCombobox de Mapeo).
+ * Selector editable de geólogo/geotécnico conectado al catálogo dbo.Geotecnicos (patrón MapeadorCombobox de Mapeo).
  * Permite elegir cualquier geólogo registrado o crear uno nuevo en la base de datos.
  */
 export default function GeologoCombobox({
@@ -22,6 +29,9 @@ export default function GeologoCombobox({
   placeholder = 'Iniciales',
   suggestions,
   apiBase = '',
+  policyModule = 'lgg',
+  policyField = 'geologo',
+  disabled = false,
   onChange,
 }: GeologoComboboxProps) {
   const [open, setOpen] = useState(false);
@@ -36,7 +46,10 @@ export default function GeologoCombobox({
   }>({ top: 0, left: 0, width: 220, maxHeight: 224, openUp: false });
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const geoSpec = useMemo(() => getFieldSpec('lgg', 'geologo'), []);
+  const geoSpec = useMemo(
+    () => getFieldSpec(policyModule, policyField),
+    [policyModule, policyField]
+  );
   const cleanBase = apiBase ? apiBase.replace(/\/+$/, '') : '';
 
   useEffect(() => {
@@ -128,8 +141,14 @@ export default function GeologoCombobox({
 
   const exactMatch = allOptions.some((s) => s === normalizedQuery);
 
+  const sanitizeCandidate = (rawVal: string) => {
+    const upper = rawVal.toUpperCase();
+    if (!geoSpec) return { accepted: true, value: upper.slice(0, 25) };
+    return sanitizeTextTyping(upper, geoSpec);
+  };
+
   const handleSelect = (val: string) => {
-    const res = sanitizeTextTyping(val.toUpperCase(), geoSpec);
+    const res = sanitizeCandidate(val);
     onChange(res.accepted ? res.value : val.toUpperCase());
     setOpen(false);
   };
@@ -163,7 +182,7 @@ export default function GeologoCombobox({
   };
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className={`relative ${disabled ? 'opacity-60' : ''}`}>
       <div className="lgg-input-surface h-[34px] flex items-center rounded-lg border overflow-hidden focus-within:border-sky-500 transition-colors">
         <span className="pl-2.5 text-sky-400 shrink-0" aria-hidden="true">
           <UserCheck size={14} />
@@ -172,16 +191,21 @@ export default function GeologoCombobox({
           id={id}
           type="text"
           role="combobox"
-          aria-expanded={open}
+          aria-expanded={open && !disabled}
           aria-autocomplete="list"
+          disabled={disabled}
           value={value}
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            if (!disabled) setOpen(true);
+          }}
           onChange={(e) => {
-            const res = sanitizeTextTyping(e.target.value.toUpperCase(), geoSpec);
+            if (disabled) return;
+            const res = sanitizeCandidate(e.target.value);
             if (res.accepted) onChange(res.value);
             if (!open) setOpen(true);
           }}
           onKeyDown={(e) => {
+            if (disabled) return;
             if (e.key === 'Enter' && normalizedQuery) {
               e.preventDefault();
               if (exactMatch) {
@@ -201,15 +225,19 @@ export default function GeologoCombobox({
         <button
           type="button"
           tabIndex={-1}
+          disabled={disabled}
           aria-label="Mostrar opciones de geólogo"
-          onClick={() => setOpen((v) => !v)}
-          className="px-2 h-full inline-flex items-center text-slate-400 hover:text-slate-200 border-l border-navy-800/70 transition-colors cursor-pointer shrink-0"
+          onClick={() => {
+            if (!disabled) setOpen((v) => !v);
+          }}
+          className="px-2 h-full inline-flex items-center text-slate-400 hover:text-slate-200 border-l border-navy-800/70 transition-colors cursor-pointer shrink-0 disabled:cursor-not-allowed"
         >
           <ChevronDown size={13} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
       </div>
 
       {open &&
+        !disabled &&
         createPortal(
           <div
             ref={menuRef}

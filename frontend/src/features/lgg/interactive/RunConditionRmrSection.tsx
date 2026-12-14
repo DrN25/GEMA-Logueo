@@ -1,12 +1,14 @@
 import { Droplets, ShieldCheck, AlertTriangle } from 'lucide-react';
 import type { Corrida, CorridaEnriquecida } from '../useLggState';
 import type { ValidationAlert } from '../../../types/validation';
-import { GROUNDWATER_CATALOG } from '../../../utils/catalogData';
 import { calculateRowRmr } from '../../../utils/formulaEngine';
 import { FormulaTooltipTrigger } from '../../../components/common/FormulaTooltip';
-import { SSOT_AGUA_OPTIONS, SSOT_INTEMPERISMO_OPTIONS } from '../lggUiHelpers';
-import { SectionCard, SiButton, SubBlockHeader } from './stationUi';
-import { WEATHERING_LABELS, getFieldAlerts, getResWeatheringCompat } from './interactiveHelpers';
+import {
+  WaterIsrmSelector,
+  WeatheringIsrmSelector,
+} from '../../shared/interactive/IsrmControls';
+import { SectionCard } from '../../shared/interactive/stationUi';
+import { getFieldAlerts, getResWeatheringCompat } from './interactiveHelpers';
 
 interface RunConditionRmrSectionProps {
   corrida: CorridaEnriquecida;
@@ -14,26 +16,6 @@ interface RunConditionRmrSectionProps {
   runAlerts: ValidationAlert[];
   onChangeField: (field: keyof Corrida, value: any) => void;
 }
-
-const WEATHERING_CODES = SSOT_INTEMPERISMO_OPTIONS.filter((c) => c !== '-1');
-const WATER_CODES = SSOT_AGUA_OPTIONS.filter((c) => c !== '-1');
-
-const WEATHERING_ACTIVE: Record<string, string> = {
-  UWF: 'bg-emerald-600 text-white border-emerald-500',
-  SWD: 'bg-emerald-600 text-white border-emerald-500',
-  MWM: 'bg-amber-600 text-white border-amber-500',
-  HWA: 'bg-orange-600 text-white border-orange-500',
-  CWC: 'bg-red-600 text-white border-red-500',
-  RS: 'bg-red-600 text-white border-red-500',
-};
-
-const WATER_ACTIVE: Record<string, string> = {
-  CDC: 'bg-cyan-600 text-white border-cyan-500',
-  DPH: 'bg-sky-600 text-white border-sky-500',
-  WTM: 'bg-blue-600 text-white border-blue-500',
-  DGE: 'bg-indigo-600 text-white border-indigo-500',
-  FGF: 'bg-red-600 text-white border-red-500',
-};
 
 function rmrScoreTone(score: number | 'ERR') {
   if (score === 'ERR') return 'lgg-computed-red border-[1.5px]';
@@ -155,119 +137,27 @@ export default function RunConditionRmrSection({
         {/* Sub-columna Izquierda (7 cols): Intemperismo y Presencia de Agua */}
         <div className="xl:col-span-7 flex flex-col min-w-0">
           <div className="lgg-subblock-surface flex-1 rounded-xl border p-2.5 flex flex-col justify-between gap-3">
-            {/* Intemperismo ISRM */}
-            <div className="space-y-1.5">
-              <SubBlockHeader
-                title="Intemperismo (ISRM)"
-                right={
-                  intVal === '-1' ? (
-                    <span className="text-xs font-bold text-slate-400">S/I (-1)</span>
-                  ) : intVal && WEATHERING_LABELS[intVal] ? (
-                    <span className="text-xs font-bold text-emerald-400 truncate">
-                      {WEATHERING_LABELS[intVal]}
-                    </span>
-                  ) : null
-                }
-              />
-              <div
-                id="lgg-station-field-intemperismo"
-                tabIndex={-1}
-                className="flex flex-wrap items-center gap-1.5 focus:outline-none"
-              >
-                <div className="grid grid-cols-6 gap-1 flex-1 min-w-[220px]">
-                  {WEATHERING_CODES.map((code) => {
-                    const active = intVal === code;
-                    return (
-                      <button
-                        key={code}
-                        type="button"
-                        onClick={() => onChangeField('intemperismo', active ? '' : code)}
-                        aria-pressed={active}
-                        title={`${code} · ${WEATHERING_LABELS[code] || code}`}
-                        className={`h-[34px] px-1 rounded-lg border text-xs font-black transition-all active:scale-95 cursor-pointer flex items-center justify-center ${
-                          active
-                            ? WEATHERING_ACTIVE[code] || 'bg-emerald-600 text-white border-emerald-500'
-                            : 'lgg-toggle-idle hover:border-emerald-500/60'
-                        }`}
-                      >
-                        {code}
-                      </button>
-                    );
-                  })}
-                </div>
+            <WeatheringIsrmSelector
+              id="lgg-station-field-intemperismo"
+              value={intVal}
+              onChange={(next) => onChangeField('intemperismo', next)}
+              alertMessage={
+                intAlerts[0]?.message ||
+                (resCompat && resCompat !== 'VALIDO'
+                  ? `Matriz R×W: ${corrida.resistencia} × ${intVal} (${resCompat})`
+                  : null)
+              }
+              alertTone={intAlerts[0] || resCompat === 'ALERTA' ? 'error' : 'warning'}
+            />
 
-                <div className="hidden sm:block w-px h-7 bg-navy-800 shrink-0" aria-hidden="true" />
-
-                <SiButton
-                  active={intVal === '-1'}
-                  onClick={() => onChangeField('intemperismo', intVal === '-1' ? '' : '-1')}
-                  title="Sin información (-1) para Intemperismo"
-                />
-              </div>
-              {(intAlerts[0] || (resCompat && resCompat !== 'VALIDO')) && (
-                <p
-                  className={`text-xs font-semibold ${
-                    intAlerts[0] || resCompat === 'ALERTA' ? 'text-red-500' : 'text-amber-500'
-                  }`}
-                >
-                  {intAlerts[0]?.message ||
-                    `Matriz R×W: ${corrida.resistencia} × ${intVal} (${resCompat})`}
-                </p>
-              )}
-            </div>
-
-            {/* Presencia de Agua */}
-            <div className="space-y-1.5 border-t border-navy-800/70 pt-2.5">
-              <SubBlockHeader
-                title="Presencia de Agua"
-                right={
-                  aguaVal === '-1' ? (
-                    <span className="text-xs font-bold text-slate-400">S/I (-1)</span>
-                  ) : aguaVal && GROUNDWATER_CATALOG[aguaVal] ? (
-                    <span className="text-xs font-bold text-cyan-400 truncate">
-                      {GROUNDWATER_CATALOG[aguaVal].desc}
-                    </span>
-                  ) : null
-                }
-              />
-              <div
+            <div className="border-t border-navy-800/70 pt-2.5">
+              <WaterIsrmSelector
                 id="lgg-station-field-agua_obs"
-                tabIndex={-1}
-                className="flex flex-wrap items-center gap-1.5 focus:outline-none"
-              >
-                <div className="grid grid-cols-5 gap-1 flex-1 min-w-[200px]">
-                  {WATER_CODES.map((code) => {
-                    const active = aguaVal === code;
-                    return (
-                      <button
-                        key={code}
-                        type="button"
-                        onClick={() => onChangeField('agua_obs', active ? '' : code)}
-                        aria-pressed={active}
-                        title={`${code} · ${GROUNDWATER_CATALOG[code]?.desc || code}`}
-                        className={`h-[34px] px-1 rounded-lg border text-xs font-black transition-all active:scale-95 cursor-pointer flex items-center justify-center ${
-                          active
-                            ? WATER_ACTIVE[code] || 'bg-cyan-600 text-white border-cyan-500'
-                            : 'lgg-toggle-idle hover:border-cyan-500/60'
-                        }`}
-                      >
-                        {code}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="hidden sm:block w-px h-7 bg-navy-800 shrink-0" aria-hidden="true" />
-
-                <SiButton
-                  active={aguaVal === '-1'}
-                  onClick={() => onChangeField('agua_obs', aguaVal === '-1' ? '' : '-1')}
-                  title="Sin información (-1) para Presencia de Agua"
-                />
-              </div>
-              {aguaAlerts[0] && (
-                <p className="text-xs font-semibold text-red-500">{aguaAlerts[0].message}</p>
-              )}
+                value={aguaVal}
+                onChange={(next) => onChangeField('agua_obs', next)}
+                alertMessage={aguaAlerts[0]?.message}
+                alertTone="error"
+              />
             </div>
           </div>
         </div>

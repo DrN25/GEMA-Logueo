@@ -32,7 +32,8 @@ import {
   mergeServerAndDraftPhotos,
 } from '../../../utils/photoDraftStore';
 import { FullscreenModal } from '../../../components/ui/FullscreenModal';
-import BoreholeCoreColumn, { RunTelemetryCard, type TooltipStructSummary } from './BoreholeCoreColumn';
+import BoreholeCoreColumn, { RunTelemetryCard, type TooltipStructSummary } from '../../shared/interactive/BoreholeCoreColumn';
+import '../../shared/interactive/interactive.css';
 import RunPhotoCard from './RunPhotoCard';
 import RunListDrawer from './RunListDrawer';
 import RunStructuresPanel from './RunStructuresPanel';

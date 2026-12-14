@@ -1,16 +1,13 @@
-import { Layers, Lock } from 'lucide-react';
+import { Layers } from 'lucide-react';
 import type { Corrida } from '../useLggState';
 import type { ValidationAlert } from '../../../types/validation';
-import { RELLENO_CATALOG } from '../../../utils/catalogData';
 import { parseScalarState } from '../../../utils/numericCell';
-import { SSOT_RELLENO1_OPTIONS, SSOT_RELLENO2_OPTIONS } from '../lggUiHelpers';
-import PolicyNumericField from './PolicyNumericField';
-import { SectionCard, SiButton, SubBlockHeader } from './stationUi';
+import { FillingSelectors, RugosityJrcSelector } from '../../shared/interactive/IsrmControls';
+import PolicyNumericField from '../../shared/interactive/PolicyNumericField';
+import { SectionCard, SubBlockHeader } from '../../shared/interactive/stationUi';
 import {
-  ROUGHNESS_LABELS,
   getAllowedJrc10State,
   getFieldAlerts,
-  getFilling2Availability,
   resolveDynamicLggFieldBounds,
 } from './interactiveHelpers';
 
@@ -19,35 +16,6 @@ interface RunJointSectionProps {
   runAlerts: ValidationAlert[];
   onChangeField: (field: keyof Corrida, value: any) => void;
   onPatchFields?: (patch: Partial<Corrida>) => void;
-}
-
-const RELLENO1_CODES = SSOT_RELLENO1_OPTIONS.filter((c) => c !== '-1');
-const RELLENO2_CODES = SSOT_RELLENO2_OPTIONS.filter((c) => c !== '-1');
-
-const RUGOSITY_GROUPS: { label: string; values: number[] }[] = [
-  { label: 'Escalonada', values: [1, 2, 3] },
-  { label: 'Ondulada', values: [4, 5, 6] },
-  { label: 'Planar', values: [7, 8, 9] },
-];
-
-function getFillingSwatchColor(rawCode: string): string {
-  if (!rawCode) return '#64748b';
-  if (rawCode === '-1') return '#475569';
-  const entry =
-    RELLENO_CATALOG[rawCode] ||
-    Object.entries(RELLENO_CATALOG).find(([k]) => k.toLowerCase() === rawCode.toLowerCase())?.[1];
-  if (!entry) return '#64748b';
-  if (entry.clase === 1) return '#f59e0b';
-  if (entry.clase === 2) return '#06b6d4';
-  return '#10b981';
-}
-
-function groupFillingCodes(codes: readonly string[]) {
-  const soft = codes.filter((c) => RELLENO_CATALOG[c]?.clase === 1);
-  const hard = codes.filter((c) => RELLENO_CATALOG[c]?.clase === 2);
-  const clean = codes.filter((c) => RELLENO_CATALOG[c]?.clase === 3);
-  const other = codes.filter((c) => !RELLENO_CATALOG[c]);
-  return { soft, hard, clean, other };
 }
 
 export default function RunJointSection({
@@ -66,24 +34,9 @@ export default function RunJointSection({
     });
   };
 
-  const rugState = parseScalarState(corrida.rugosidad);
-  const rugVal = rugState.status === 'VALID' ? rugState.value : null;
-  const jrcState = getAllowedJrc10State(corrida.rugosidad);
   const jrcScalar = parseScalarState(corrida.jrc10);
-  const jrcNum = jrcScalar.status === 'VALID' ? jrcScalar.value : null;
-
-  const isLegacyOutOfTableJrc =
-    jrcState.status === 'OPTIONS' &&
-    jrcNum !== null &&
-    !jrcState.allowed.includes(jrcNum);
-
-  const rel1Raw = String(corrida.relleno1 ?? '').trim();
   const rel2Raw = String(corrida.relleno2 ?? '').trim();
-  const rel2Avail = getFilling2Availability(corrida.relleno1);
   const espesorBounds = resolveDynamicLggFieldBounds('espesor', corrida);
-
-  const rel1Groups = groupFillingCodes(RELLENO1_CODES);
-  const rel2Groups = groupFillingCodes(RELLENO2_CODES);
 
   const rugAlerts = getFieldAlerts(runAlerts, 'rugosidad');
   const jrcAlerts = getFieldAlerts(runAlerts, 'jrc10');
@@ -136,15 +89,6 @@ export default function RunJointSection({
     applyPatch(patch);
   };
 
-  const jrcDisplayValue =
-    jrcScalar.status === 'NO_DATA'
-      ? 'S/I (-1)'
-      : jrcScalar.status === 'VALID' && jrcScalar.value !== null
-        ? String(jrcScalar.value)
-        : jrcState.status === 'LOCKED_NO_RUG'
-          ? 'Elige Rug.'
-          : 'Elegir';
-
   return (
     <SectionCard
       accent="emerald"
@@ -157,155 +101,16 @@ export default function RunJointSection({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 items-start">
         {/* Sub-columna Izquierda (6 cols): Rugosidad ISRM + JRC10 */}
         <div className="xl:col-span-6 min-w-0">
-          <div className="lgg-subblock-surface rounded-xl border p-2.5 space-y-2.5">
-            <div className="space-y-1.5">
-              <SubBlockHeader
-                title="Rugosidad ISRM"
-                right={
-                  rugState.status === 'NO_DATA' ? (
-                    <span className="text-xs font-bold text-slate-400">S/I (-1)</span>
-                  ) : rugVal !== null && ROUGHNESS_LABELS[rugVal] ? (
-                    <span className="text-xs font-bold text-emerald-400 truncate">
-                      {rugVal} · {ROUGHNESS_LABELS[rugVal]}
-                    </span>
-                  ) : null
-                }
-              />
-
-              <div
-                id="lgg-station-field-rugosidad"
-                tabIndex={-1}
-                className="flex flex-wrap items-center gap-1.5 focus:outline-none"
-              >
-                <div className="grid grid-cols-3 gap-1.5 flex-1 min-w-[215px]">
-                  {RUGOSITY_GROUPS.map((grp) => (
-                    <div
-                      key={grp.label}
-                      className="lgg-item-surface rounded-lg border p-1 flex flex-col gap-1"
-                    >
-                      <span className="text-xs font-bold text-slate-400 text-center truncate">
-                        {grp.label}
-                      </span>
-                      <div className="grid grid-cols-3 gap-1">
-                        {grp.values.map((n) => {
-                          const active = rugVal === n;
-                          return (
-                            <button
-                              key={n}
-                              type="button"
-                              onClick={() => handleSelectRugosity(active ? '' : n)}
-                              aria-pressed={active}
-                              title={`${n} · ${ROUGHNESS_LABELS[n]}`}
-                              className={`py-1 rounded-md border text-xs font-black transition-all active:scale-95 cursor-pointer ${
-                                active
-                                  ? 'bg-emerald-600 text-white border-emerald-500 shadow-sm'
-                                  : 'lgg-toggle-idle hover:border-emerald-500/60'
-                              }`}
-                            >
-                              {n}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="hidden sm:block w-px h-9 bg-navy-800 shrink-0" aria-hidden="true" />
-
-                <SiButton
-                  active={rugState.status === 'NO_DATA'}
-                  onClick={() => handleSelectRugosity(rugState.status === 'NO_DATA' ? '' : -1)}
-                  title="Sin información (-1) para Rugosidad y JRC10"
-                />
-              </div>
-
-              {rugAlerts[0] && (
-                <p className="text-xs font-semibold text-red-500">{rugAlerts[0].message}</p>
-              )}
-            </div>
-
-            {/* JRC10: lectura numérica no editable + opciones permitidas */}
-            <div className="space-y-1.5 border-t border-navy-800/70 pt-2">
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="lgg-station-field-jrc10"
-                  className="text-xs font-bold text-slate-400 uppercase tracking-wider inline-flex items-center gap-1"
-                >
-                  <span>JRC10</span>
-                  {jrcState.status === 'LOCKED_NO_RUG' && (
-                    <Lock size={11} className="text-slate-400 shrink-0" />
-                  )}
-                </label>
-                <span className="text-xs font-semibold text-slate-400 truncate">
-                  {jrcState.status === 'LOCKED_NO_RUG'
-                    ? 'Requiere elegir Rugosidad'
-                    : jrcState.status === 'ONLY_SI'
-                      ? 'Bloqueado en S/I (-1)'
-                      : 'Opciones permitidas ISRM'}
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  id="lgg-station-field-jrc10"
-                  type="text"
-                  readOnly
-                  tabIndex={-1}
-                  disabled={jrcState.status === 'LOCKED_NO_RUG' && jrcScalar.status === 'EMPTY'}
-                  value={jrcDisplayValue}
-                  aria-readonly="true"
-                  onWheel={(e) => e.currentTarget.blur()}
-                  title="Valor de JRC10 controlado exclusivamente mediante los botones según Rugosidad ISRM"
-                  className={`w-[116px] h-[34px] shrink-0 rounded-lg border-[1.5px] border-dashed px-2 font-mono text-sm font-black text-center tabular-nums focus:outline-none cursor-default ${
-                    jrcAlerts.length > 0 || isLegacyOutOfTableJrc
-                      ? 'lgg-computed-red'
-                      : 'lgg-computed-emerald'
-                  } ${jrcState.status === 'LOCKED_NO_RUG' && jrcScalar.status === 'EMPTY' ? 'opacity-60' : ''}`}
-                />
-
-                {jrcState.status === 'OPTIONS' && (
-                  <div className="flex flex-wrap items-center gap-1.5 flex-1">
-                    {jrcState.allowed.map((opt) => {
-                      const active = jrcNum === opt;
-                      return (
-                        <button
-                          key={opt}
-                          type="button"
-                          onClick={() => onChangeField('jrc10', active ? '' : opt)}
-                          aria-pressed={active}
-                          className={`px-3 h-[34px] rounded-lg border text-xs font-black tabular-nums cursor-pointer transition-all active:scale-95 ${
-                            active
-                              ? 'bg-emerald-600 text-white border-emerald-500 shadow-sm'
-                              : 'lgg-toggle-idle hover:border-emerald-500/60'
-                          }`}
-                        >
-                          {opt}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {jrcState.status === 'ONLY_SI' && (
-                  <SiButton
-                    active={jrcScalar.status === 'NO_DATA'}
-                    onClick={() => onChangeField('jrc10', jrcScalar.status === 'NO_DATA' ? '' : -1)}
-                    title="Rugosidad en S/I permite únicamente JRC10 = -1"
-                  />
-                )}
-              </div>
-
-              {isLegacyOutOfTableJrc && (
-                <p className="text-xs font-semibold text-amber-500">
-                  Valor heredado ({jrcNum}) fuera de tabla. Elige una opción válida para corregir.
-                </p>
-              )}
-              {jrcAlerts[0] && (
-                <p className="text-xs font-semibold text-red-500">{jrcAlerts[0].message}</p>
-              )}
-            </div>
-          </div>
+          <RugosityJrcSelector
+            rugId="lgg-station-field-rugosidad"
+            jrcId="lgg-station-field-jrc10"
+            rugosidad={corrida.rugosidad}
+            jrc10={corrida.jrc10}
+            onSelectRugosity={handleSelectRugosity}
+            onSelectJrc={(v) => onChangeField('jrc10', v)}
+            rugAlert={rugAlerts[0]?.message}
+            jrcAlert={jrcAlerts[0]?.message}
+          />
         </div>
 
         {/* Sub-columna Derecha (6 cols): Abertura, Espesor, Relleno 1 y Relleno 2 (2x2 amplio) */}
@@ -345,171 +150,16 @@ export default function RunJointSection({
                 onCommit={(v) => onChangeField('espesor', v)}
               />
 
-              <div className="space-y-1 min-w-0">
-                <div className="min-h-[22px] flex items-center justify-between gap-1">
-                  <label
-                    htmlFor="lgg-station-field-relleno1"
-                    className="text-xs font-bold text-slate-400 uppercase tracking-wider truncate"
-                  >
-                    Relleno 1
-                  </label>
-                  <SiButton
-                    size="xs"
-                    active={rel1Raw === '-1'}
-                    onClick={() => handleRelleno1Change(rel1Raw === '-1' ? '' : '-1')}
-                    title="Sin información (-1) para Relleno 1 y Relleno 2"
-                  />
-                </div>
-                <div
-                  className={`lgg-input-surface flex items-stretch rounded-lg border overflow-hidden h-[34px] ${
-                    rel1Alerts.length > 0
-                      ? 'border-red-500/80 ring-1 ring-red-500/25'
-                      : 'focus-within:border-emerald-500'
-                  }`}
-                >
-                  <span
-                    className="w-2.5 shrink-0 border-r border-navy-800"
-                    style={{ backgroundColor: getFillingSwatchColor(rel1Raw) }}
-                    aria-hidden="true"
-                  />
-                  <select
-                    id="lgg-station-field-relleno1"
-                    value={rel1Raw}
-                    onChange={(e) => handleRelleno1Change(e.target.value)}
-                    aria-invalid={rel1Alerts.length > 0}
-                    className="lgg-transparent-select w-full bg-transparent px-2 py-1 text-xs font-bold text-slate-100 focus:outline-none cursor-pointer"
-                  >
-                    <option value="">— Seleccionar —</option>
-                    {rel1Raw === '-1' && <option value="-1">S/I (-1)</option>}
-                    {rel1Raw && rel1Raw !== '-1' && !RELLENO1_CODES.includes(rel1Raw) && (
-                      <option value={rel1Raw}>{rel1Raw}</option>
-                    )}
-                    <optgroup label="Blandos (Clase 1)">
-                      {rel1Groups.soft.map((code) => (
-                        <option key={code} value={code}>
-                          {code} · {RELLENO_CATALOG[code]?.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                    <optgroup label="Duros (Clase 2)">
-                      {rel1Groups.hard.map((code) => (
-                        <option key={code} value={code}>
-                          {code} · {RELLENO_CATALOG[code]?.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                    <optgroup label="Sin relleno (Clase 3)">
-                      {rel1Groups.clean.map((code) => (
-                        <option key={code} value={code}>
-                          {code} · {RELLENO_CATALOG[code]?.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                    {rel1Groups.other.length > 0 && (
-                      <optgroup label="Otros">
-                        {rel1Groups.other.map((code) => (
-                          <option key={code} value={code}>
-                            {code}
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                  </select>
-                </div>
-                {rel1Alerts[0] && (
-                  <p className="text-xs font-semibold text-red-500">{rel1Alerts[0].message}</p>
-                )}
-              </div>
-
-              <div className={`space-y-1 min-w-0 ${rel2Avail.lockedToSi ? 'opacity-65' : ''}`}>
-                <div className="min-h-[22px] flex items-center justify-between gap-1">
-                  <label
-                    htmlFor="lgg-station-field-relleno2"
-                    className="text-xs font-bold text-slate-400 uppercase tracking-wider truncate"
-                  >
-                    Relleno 2
-                  </label>
-                  <SiButton
-                    size="xs"
-                    active={rel2Raw === '-1'}
-                    disabled={!rel1Raw && rel2Raw !== '-1'}
-                    onClick={() => onChangeField('relleno2', rel2Raw === '-1' ? '' : '-1')}
-                    title="Sin información (-1) para Relleno 2"
-                  />
-                </div>
-                <div
-                  className={`lgg-input-surface flex items-stretch rounded-lg border overflow-hidden h-[34px] ${
-                    rel2Alerts.length > 0
-                      ? 'border-red-500/80 ring-1 ring-red-500/25'
-                      : 'focus-within:border-emerald-500'
-                  }`}
-                >
-                  <span
-                    className="w-2.5 shrink-0 border-r border-navy-800"
-                    style={{ backgroundColor: getFillingSwatchColor(rel2Raw) }}
-                    aria-hidden="true"
-                  />
-                  <select
-                    id="lgg-station-field-relleno2"
-                    value={rel2Raw}
-                    disabled={rel2Avail.lockedToSi}
-                    onChange={(e) => onChangeField('relleno2', e.target.value)}
-                    aria-invalid={rel2Alerts.length > 0}
-                    title={
-                      rel2Avail.lockedToSi
-                        ? rel1Raw.toLowerCase() === 'cwf'
-                          ? 'Bloqueado en S/I (-1) porque Relleno 1 es cwf'
-                          : 'Define Relleno 1 primero'
-                        : 'Relleno secundario (distinto a Relleno 1 y sin cwf)'
-                    }
-                    className={`lgg-transparent-select w-full bg-transparent px-2 py-1 text-xs font-bold text-slate-100 focus:outline-none ${
-                      rel2Avail.lockedToSi ? 'cursor-not-allowed' : 'cursor-pointer'
-                    }`}
-                  >
-                    <option value="">
-                      {rel2Avail.lockedToSi && !rel1Raw ? 'Bloq.' : '— Seleccionar —'}
-                    </option>
-                    {rel2Raw === '-1' && <option value="-1">S/I (-1)</option>}
-                    {rel2Raw && rel2Raw !== '-1' && !RELLENO2_CODES.includes(rel2Raw) && (
-                      <option value={rel2Raw}>{rel2Raw}</option>
-                    )}
-                    <optgroup label="Blandos (Clase 1)">
-                      {rel2Groups.soft.map((code) => {
-                        const isDup = rel2Avail.blockedCode === code.toUpperCase();
-                        return (
-                          <option key={code} value={code} disabled={isDup}>
-                            {code} · {RELLENO_CATALOG[code]?.name}
-                            {isDup ? ' (en Rel. 1)' : ''}
-                          </option>
-                        );
-                      })}
-                    </optgroup>
-                    <optgroup label="Duros (Clase 2)">
-                      {rel2Groups.hard.map((code) => {
-                        const isDup = rel2Avail.blockedCode === code.toUpperCase();
-                        return (
-                          <option key={code} value={code} disabled={isDup}>
-                            {code} · {RELLENO_CATALOG[code]?.name}
-                            {isDup ? ' (en Rel. 1)' : ''}
-                          </option>
-                        );
-                      })}
-                    </optgroup>
-                    {rel2Groups.other.length > 0 && (
-                      <optgroup label="Otros">
-                        {rel2Groups.other.map((code) => (
-                          <option key={code} value={code}>
-                            {code}
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                  </select>
-                </div>
-                {rel2Alerts[0] && (
-                  <p className="text-xs font-semibold text-red-500">{rel2Alerts[0].message}</p>
-                )}
-              </div>
+              <FillingSelectors
+                rel1Id="lgg-station-field-relleno1"
+                rel2Id="lgg-station-field-relleno2"
+                relleno1={corrida.relleno1}
+                relleno2={corrida.relleno2}
+                onChangeRel1={handleRelleno1Change}
+                onChangeRel2={(v) => onChangeField('relleno2', v)}
+                rel1Alert={rel1Alerts[0]?.message}
+                rel2Alert={rel2Alerts[0]?.message}
+              />
             </div>
           </div>
         </div>

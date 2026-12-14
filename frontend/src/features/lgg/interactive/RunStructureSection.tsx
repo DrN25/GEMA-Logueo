@@ -5,8 +5,8 @@ import { parseScalarState } from '../../../utils/numericCell';
 import { STRUCTURE_CATALOG } from '../../../utils/catalogData';
 import { SSOT_TIPO_EST1_OPTIONS, SSOT_TIPO_EST2_OPTIONS } from '../lggUiHelpers';
 import { FormulaTooltipTrigger } from '../../../components/common/FormulaTooltip';
-import PolicyNumericField from './PolicyNumericField';
-import { ComputedField, SectionCard, SiButton, SubBlockHeader } from './stationUi';
+import PolicyNumericField from '../../shared/interactive/PolicyNumericField';
+import { ComputedField, SectionCard, SiButton, SubBlockHeader } from '../../shared/interactive/stationUi';
 import {
   STRUCTURE_VISUAL_META,
   getFieldAlerts,
