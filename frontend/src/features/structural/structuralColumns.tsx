@@ -2,6 +2,7 @@ import { Trash2, Copy, ShieldAlert } from 'lucide-react';
 import type { GridColumn } from '../../components/common/BaseEditableGrid';
 import { GRID_HEADER_TONE, getLithologyCellStyle } from '../../components/common/grid/gridTheme';
 import { FormulaTooltipTrigger } from '../../components/common/FormulaTooltip';
+import { getProjectLithologyOptions } from '../lgg/lggUiHelpers';
 import {
   EST_FORMA_LABELS,
   EST_FORMA_OPTIONS,
@@ -50,6 +51,8 @@ export interface Discontinuidad {
 }
 
 export interface Corrida {
+  id?: number;
+  photo_key?: string;
   corrida: number;
   de: number;
   a: number;
@@ -57,6 +60,9 @@ export interface Corrida {
   lito2?: string;
   lito3?: string;
   resistencia: string;
+  rec_pct?: number;
+  rqd_pct?: number;
+  geologo?: string | null;
 }
 
 export const FORMA_LABELS: Record<number, string> = EST_FORMA_LABELS;
@@ -197,8 +203,10 @@ export function getStructuralColumns({
       key: 'lito1',
       label: 'Lito 1',
       width: 'w-24',
-      type: 'readonly',
+      type: 'select',
       headerBgClass: GRID_HEADER_TONE.purple,
+      getOptions: () => ['', ...getProjectLithologyOptions(proyecto).lito1Options],
+      getValue: (row) => (row.disc as any).lito1 ?? row.disc.litologia ?? '',
       getCellStyle: (row) => {
         const depthNum = Number(row.disc.profundidad);
         const matchingCorrida =
@@ -215,6 +223,10 @@ export function getStructuralColumns({
             ? findMatchingLggRunByDepth(depthNum, corridas)
             : null;
         const lito1 = (row.disc as any).lito1 ?? row.disc.litologia ?? matchingCorrida?.lito1 ?? '';
+        const differsLgg =
+          Boolean(matchingCorrida?.lito1) &&
+          Boolean(lito1) &&
+          String(lito1).trim().toUpperCase() !== String(matchingCorrida?.lito1).trim().toUpperCase();
         return (
           <FormulaTooltipTrigger
             formulaId="struct_lito_heredada"
@@ -226,8 +238,14 @@ export function getStructuralColumns({
             }}
             position="bottom"
           >
-            <div className="w-full h-full flex items-center justify-center font-bold px-2 text-center py-1 truncate">
-              {formatEstValueDisplay(lito1)}
+            <div className="w-full h-full flex items-center justify-center gap-1 font-bold px-2 text-center py-1 truncate">
+              <span className="truncate">{formatEstValueDisplay(lito1)}</span>
+              {differsLgg && (
+                <span
+                  className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"
+                  title={`Difiere de corrida LGG (${matchingCorrida?.lito1})`}
+                />
+              )}
             </div>
           </FormulaTooltipTrigger>
         );
@@ -237,23 +255,80 @@ export function getStructuralColumns({
       key: 'lito2',
       label: 'Lito 2',
       width: 'w-24',
-      type: 'readonly',
+      type: 'select',
       headerBgClass: GRID_HEADER_TONE.purple,
+      getOptions: (row) => [
+        '',
+        ...getProjectLithologyOptions(
+          proyecto,
+          (row.disc as any).lito1 ?? row.disc.litologia ?? ''
+        ).lito2Options,
+      ],
+      getValue: (row) => (row.disc as any).lito2 ?? '',
       getCellStyle: (row) => getLithologyStyleNullable((row.disc as any).lito2 ?? '', darkMode, proyecto),
-      getDisplayValue: (row) => (
-        <span className="font-bold">{formatEstValueDisplay((row.disc as any).lito2 ?? '')}</span>
-      ),
+      getDisplayValue: (row) => {
+        const depthNum = Number(row.disc.profundidad);
+        const matchingCorrida =
+          !isBlankValue(row.disc.profundidad) && Number.isFinite(depthNum) && depthNum >= 0
+            ? findMatchingLggRunByDepth(depthNum, corridas)
+            : null;
+        const l2 = (row.disc as any).lito2 ?? '';
+        const differsLgg =
+          Boolean(matchingCorrida?.lito2) &&
+          Boolean(l2) &&
+          String(l2).trim().toUpperCase() !== String(matchingCorrida?.lito2).trim().toUpperCase();
+        return (
+          <span className="inline-flex items-center gap-1 font-bold">
+            <span>{formatEstValueDisplay(l2)}</span>
+            {differsLgg && (
+              <span
+                className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"
+                title={`Difiere de corrida LGG (${matchingCorrida?.lito2})`}
+              />
+            )}
+          </span>
+        );
+      },
     },
     {
       key: 'lito3',
       label: 'Lito 3',
       width: 'w-24',
-      type: 'readonly',
+      type: 'select',
       headerBgClass: GRID_HEADER_TONE.purple,
+      getOptions: (row) => [
+        '',
+        ...getProjectLithologyOptions(
+          proyecto,
+          (row.disc as any).lito1 ?? row.disc.litologia ?? '',
+          (row.disc as any).lito2 ?? ''
+        ).lito3Options,
+      ],
+      getValue: (row) => (row.disc as any).lito3 ?? '',
       getCellStyle: (row) => getLithologyStyleNullable((row.disc as any).lito3 ?? '', darkMode, proyecto),
-      getDisplayValue: (row) => (
-        <span className="font-bold">{formatEstValueDisplay((row.disc as any).lito3 ?? '')}</span>
-      ),
+      getDisplayValue: (row) => {
+        const depthNum = Number(row.disc.profundidad);
+        const matchingCorrida =
+          !isBlankValue(row.disc.profundidad) && Number.isFinite(depthNum) && depthNum >= 0
+            ? findMatchingLggRunByDepth(depthNum, corridas)
+            : null;
+        const l3 = (row.disc as any).lito3 ?? '';
+        const differsLgg =
+          Boolean(matchingCorrida?.lito3) &&
+          Boolean(l3) &&
+          String(l3).trim().toUpperCase() !== String(matchingCorrida?.lito3).trim().toUpperCase();
+        return (
+          <span className="inline-flex items-center gap-1 font-bold">
+            <span>{formatEstValueDisplay(l3)}</span>
+            {differsLgg && (
+              <span
+                className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"
+                title={`Difiere de corrida LGG (${matchingCorrida?.lito3})`}
+              />
+            )}
+          </span>
+        );
+      },
     },
     {
       key: 'tipo_estructura',

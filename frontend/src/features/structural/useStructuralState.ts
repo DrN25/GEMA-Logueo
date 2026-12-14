@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback, useRef } from 'react';
 import type { Discontinuidad, Corrida } from './structuralColumns';
 import {
+  applyEstLithoCascadeOnRow,
   findMatchingLggRunByDepth,
   normalizeEstStrengthOrKeep,
   syncStructuralRowOnDepthChange,
@@ -11,6 +12,7 @@ interface UseStructuralStateProps {
   corridas: Corrida[];
   onDiscontinuidadesChange: (discontinuidades: Discontinuidad[]) => void;
   geologo: string;
+  proyecto?: string;
   onSelectRow: (index: number | null) => void;
 }
 
@@ -19,6 +21,7 @@ export function useStructuralState({
   corridas,
   onDiscontinuidadesChange,
   geologo,
+  proyecto,
   onSelectRow,
 }: UseStructuralStateProps) {
   // --- Filtros ---
@@ -88,6 +91,8 @@ export function useStructuralState({
 
     if (field === 'profundidad') {
       updated[index] = syncStructuralRowOnDepthChange(updated[index], value, corridas);
+    } else if (field === 'lito1' || field === 'lito2' || field === 'lito3') {
+      updated[index] = applyEstLithoCascadeOnRow(updated[index], field, value, proyecto);
     } else if (field === 'dureza_pared') {
       updated[index] = {
         ...updated[index],
@@ -124,63 +129,154 @@ export function useStructuralState({
     }
 
     onDiscontinuidadesChange(updated);
-  }, [discontinuidades, corridas, onDiscontinuidadesChange]);
+  }, [discontinuidades, corridas, proyecto, onDiscontinuidadesChange]);
+
+  const patchDiscontinuidadRow = useCallback(
+    (index: number, patch: Partial<Discontinuidad>) => {
+      const updated = [...discontinuidades];
+      const current = updated[index];
+      if (!current) return;
+
+      let nextRow: Discontinuidad = { ...current };
+      if ('profundidad' in patch) {
+        nextRow = syncStructuralRowOnDepthChange(nextRow, patch.profundidad, corridas);
+      }
+
+      const numericCols: (keyof Discontinuidad)[] = [
+        'alfa',
+        'beta',
+        'dip',
+        'azimuth',
+        'jrc10',
+        'rugosidad',
+        'abertura',
+        'espesor',
+        'forma',
+      ];
+
+      for (const [k, rawVal] of Object.entries(patch)) {
+        const field = k as keyof Discontinuidad;
+        if (field === 'profundidad') continue;
+        if (field === 'lito1' || field === 'lito2' || field === 'lito3') {
+          nextRow = applyEstLithoCascadeOnRow(nextRow, field, rawVal, proyecto);
+        } else if (field === 'dureza_pared') {
+          nextRow.dureza_pared = normalizeEstStrengthOrKeep(rawVal);
+        } else if (field === 'geotecnico') {
+          const cleaned = String(rawVal ?? '')
+            .replace(/[\r\n]+/g, ' ')
+            .trim()
+            .toUpperCase()
+            .slice(0, 25);
+          nextRow.geotecnico =
+            cleaned === '' || cleaned === 'NONE' || cleaned === 'NULL' || cleaned === 'NAN' || cleaned === 'N/A'
+              ? ''
+              : cleaned;
+        } else if (numericCols.includes(field)) {
+          if (rawVal === '' || rawVal === null || rawVal === undefined) {
+            (nextRow as any)[field] = '';
+          } else {
+            const rawStr = String(rawVal).trim();
+            if (rawStr === '-' || rawStr.endsWith('.')) {
+              (nextRow as any)[field] = rawStr;
+            } else {
+              const parsed = Number(rawStr);
+              (nextRow as any)[field] = Number.isFinite(parsed) ? parsed : rawStr;
+            }
+          }
+        } else {
+          (nextRow as any)[field] = rawVal;
+        }
+      }
+
+      updated[index] = nextRow;
+      onDiscontinuidadesChange(updated);
+    },
+    [discontinuidades, corridas, proyecto, onDiscontinuidadesChange]
+  );
 
   // --- Agregar Nueva Fila ---
-  const addDiscontinuidadRow = useCallback(() => {
-    const lastRow = discontinuidades[discontinuidades.length - 1];
-    const newId = lastRow ? lastRow.id + 1 : 1;
-    let initialDepth: number | string = '';
+  const addDiscontinuidadRow = useCallback(
+    (options?: { depth?: number | string; preset?: 'grid' | 'interactive' }): number => {
+      const lastRow = discontinuidades[discontinuidades.length - 1];
+      const newId = lastRow ? lastRow.id + 1 : 1;
+      let initialDepth: number | string = '';
 
-    if (lastRow && lastRow.profundidad !== undefined && lastRow.profundidad !== null && String(lastRow.profundidad).trim() !== '') {
-      initialDepth = lastRow.profundidad;
-    } else if (corridas.length > 0) {
-      initialDepth = corridas[0].de;
-    }
+      if (options?.depth !== undefined) {
+        initialDepth = options.depth;
+      } else if (
+        lastRow &&
+        lastRow.profundidad !== undefined &&
+        lastRow.profundidad !== null &&
+        String(lastRow.profundidad).trim() !== ''
+      ) {
+        initialDepth = lastRow.profundidad;
+      } else if (corridas.length > 0) {
+        initialDepth = corridas[0].de;
+      }
 
-    const numericDepth = typeof initialDepth === 'number' ? initialDepth : Number(initialDepth);
-    const matchingCorrida =
-      initialDepth !== '' && Number.isFinite(numericDepth) && numericDepth >= 0
-        ? findMatchingLggRunByDepth(numericDepth, corridas)
-        : null;
+      const numericDepth = typeof initialDepth === 'number' ? initialDepth : Number(initialDepth);
+      const matchingCorrida =
+        initialDepth !== '' && Number.isFinite(numericDepth) && numericDepth >= 0
+          ? findMatchingLggRunByDepth(numericDepth, corridas)
+          : null;
 
-    const newRow: Discontinuidad = {
-      id: newId,
-      de: matchingCorrida ? matchingCorrida.de : '',
-      a: matchingCorrida ? matchingCorrida.a : '',
-      profundidad: initialDepth,
-      litologia: matchingCorrida ? String(matchingCorrida.lito1 || '') : '',
-      lito1: matchingCorrida ? String(matchingCorrida.lito1 || '') : '',
-      lito2: matchingCorrida ? String(matchingCorrida.lito2 ?? '') : '',
-      lito3: matchingCorrida ? String(matchingCorrida.lito3 ?? '') : '',
-      tipo_estructura: "-1",
-      alfa: -1,
-      beta: -1,
-      dip: '',
-      azimuth: '',
-      forma: -1,
-      rugosidad: -1,
-      jrc10: -1,
-      abertura: -1,
-      weathering: "-1",
-      espesor: -1,
-      relleno1: "-1",
-      relleno2: "-1",
-      dureza_pared: matchingCorrida ? normalizeEstStrengthOrKeep(matchingCorrida.resistencia) : '',
-      agua: "-1",
-      geotecnico: "",
-      comentario: "",
-      corrida: matchingCorrida ? matchingCorrida.corrida : ''
-    };
+      const isInteractive = options?.preset === 'interactive';
+      let defaultGeo = '';
+      if (isInteractive) {
+        for (let i = discontinuidades.length - 1; i >= 0; i--) {
+          const g = String(discontinuidades[i]?.geotecnico ?? '').trim().toUpperCase();
+          if (g && g !== '-1') {
+            defaultGeo = g.slice(0, 25);
+            break;
+          }
+        }
+        if (!defaultGeo) {
+          const creator = String(geologo ?? '').trim().toUpperCase();
+          if (creator && creator !== '-1') defaultGeo = creator.slice(0, 25);
+        }
+      }
 
-    onDiscontinuidadesChange([...discontinuidades, newRow]);
-    onSelectRow(discontinuidades.length);
-  }, [discontinuidades, corridas, geologo, onDiscontinuidadesChange, onSelectRow]);
+      const newRow: Discontinuidad = {
+        id: newId,
+        de: matchingCorrida ? matchingCorrida.de : '',
+        a: matchingCorrida ? matchingCorrida.a : '',
+        profundidad: initialDepth,
+        litologia: matchingCorrida ? String(matchingCorrida.lito1 || '') : '',
+        lito1: matchingCorrida ? String(matchingCorrida.lito1 || '') : '',
+        lito2: matchingCorrida ? String(matchingCorrida.lito2 ?? '') : '',
+        lito3: matchingCorrida ? String(matchingCorrida.lito3 ?? '') : '',
+        tipo_estructura: isInteractive ? '' : '-1',
+        alfa: isInteractive ? ('' as any) : -1,
+        beta: isInteractive ? ('' as any) : -1,
+        dip: '',
+        azimuth: '',
+        forma: isInteractive ? ('' as any) : -1,
+        rugosidad: isInteractive ? ('' as any) : -1,
+        jrc10: isInteractive ? ('' as any) : -1,
+        abertura: isInteractive ? ('' as any) : -1,
+        weathering: isInteractive ? '' : '-1',
+        espesor: isInteractive ? ('' as any) : -1,
+        relleno1: isInteractive ? '' : '-1',
+        relleno2: isInteractive ? '' : '-1',
+        dureza_pared: matchingCorrida ? normalizeEstStrengthOrKeep(matchingCorrida.resistencia) : '',
+        agua: isInteractive ? '' : '-1',
+        geotecnico: defaultGeo,
+        comentario: '',
+        corrida: matchingCorrida ? matchingCorrida.corrida : '',
+      };
+
+      const targetIndex = discontinuidades.length;
+      onDiscontinuidadesChange([...discontinuidades, newRow]);
+      onSelectRow(targetIndex);
+      return targetIndex;
+    },
+    [discontinuidades, corridas, geologo, onDiscontinuidadesChange, onSelectRow]
+  );
 
   // --- Insertar Fila (Clonación y Reindexación) ---
-  const insertDiscontinuidadRow = useCallback((index: number) => {
+  const insertDiscontinuidadRow = useCallback((index: number): number => {
     const prevRow = discontinuidades[index];
-    if (!prevRow) return;
+    if (!prevRow) return index;
 
     const newRow: Discontinuidad = {
       id: 0,
@@ -220,6 +316,7 @@ export function useStructuralState({
     }));
 
     onDiscontinuidadesChange(reindexed);
+    return index + 1;
   }, [discontinuidades, onDiscontinuidadesChange]);
 
   // --- Eliminar Fila ---
@@ -228,7 +325,7 @@ export function useStructuralState({
       .filter((_, i) => i !== index)
       .map((row, i) => ({ ...row, id: i + 1 }));
     onDiscontinuidadesChange(updated);
-    onSelectRow(updated.length > 0 ? 0 : null);
+    onSelectRow(updated.length > 0 ? Math.max(0, Math.min(updated.length - 1, index - 1)) : null);
   }, [discontinuidades, onDiscontinuidadesChange, onSelectRow]);
 
   return {
@@ -240,6 +337,7 @@ export function useStructuralState({
     handleApplyFilters,
     handleClearFilters,
     handleCellChange,
+    patchDiscontinuidadRow,
     addDiscontinuidadRow,
     insertDiscontinuidadRow,
     deleteRow,

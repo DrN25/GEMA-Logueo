@@ -208,7 +208,7 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 ## 5. `lito1` — Litología Primaria de la Estructura
 
 - **Columna BD:** `dbo.LogueoEstructural.Litologia1ID` (`INT`, FK a `dbo.Litologias`)
-- **Tipo:** código cerrado de catálogo por proyecto · **Origen:** autocompletado UI desde LGG / Excel · **Obligatorio:** sí · **Admite `-1`:** no
+- **Tipo:** código cerrado de catálogo por proyecto · **Origen:** autocompletado UI por defecto desde LGG + edición manual / Excel · **Obligatorio:** sí · **Admite `-1`:** no
 - **Normalización:** recortar espacios externos y pasar a mayúsculas sin emitir alerta.
 
 ### 5.1. Catálogo de reglas
@@ -216,11 +216,11 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 | Código(s) | Regla | Descripción | Capa | Severidad | Error en |
 |---|---|---|---|---|---|
 | `lito1.OBL.1` / `lito1.OBL.2` | Lito 1 vacío o sin dato (-1) | **Entonces:** no debe estar vacío ni valer `-1`. | Front / Back | `VACIO` | `lito1` |
-| `lito1.LIM.1` | UI Lito 1: herencia LGG y carga Excel | **Cuando:** edita `profundidad` en UI<br>**Entonces:** autocompleta `lito1` en solo lectura desde la corrida LGG coincidente (sin poner `-1` ni `-`).<br>**Cuando:** importa Excel<br>**Entonces:** conserva el valor original de la fila sin sustituirlo por LGG ni `-1`. | UI | — | — |
+| `lito1.LIM.1` | UI Lito 1: herencia inicial LGG, edición en cascada y carga Excel | **Cuando:** asigna o modifica `profundidad` en UI<br>**Entonces:** autocompleta `lito1` por defecto desde la corrida LGG coincidente (sin poner `-1` ni `-`) y permite editarla manualmente según el catálogo del proyecto con aviso visual y botón de restaurar cuando difiere de LGG; al hidratar desde BD/borrador conserva litologías propias ya registradas.<br>**Cuando:** importa Excel<br>**Entonces:** conserva el valor original de la fila sin sustituirlo por LGG ni `-1`. | UI | — | — |
 | `lito1.COD.1` / `lito1.COD.2` | Lito 1 fuera de catálogo | **Dado:** `proyecto` reconocido (`Ferrobamba`, `Chalcobamba` o `Charcas`)<br>**Cuando:** `lito1` no está vacío ni vale `-1` y no pertenece a `Lito 1` de ningún catálogo oficial<br>**Entonces:** emite alerta en `lito1`.<br>*`proyecto` faltante o no reconocido → `INDETERMINADO`.* | Front / Back | `ALERTA` | `lito1` |
 | `lito1.COD.7` / `lito1.COD.8` | Lito 1 no perteneciente a este proyecto | **Dado:** `proyecto` reconocido<br>**Cuando:** `lito1` no está en `Lito 1` del catálogo del proyecto actual, pero sí pertenece a `Lito 1` de otro proyecto válido<br>**Entonces:** advierte en `lito1`.<br>*`proyecto` faltante o no reconocido → `INDETERMINADO`.* | Front / Back | `ADVERTENCIA` | `lito1` |
 | `lito1.COD.3` / `lito1.COD.4` | Cobertura (OVD/QT) con rasgos de roca | **Dado:** `lito1 ∈ {OVD, QT}` válido<br>**Cuando:** `weathering = UWF`, `dureza_pared ∈ {R5, R6}` o `tipo_estructura ∈ {VN, BED, SZ}`<br>**Entonces:** advierte en `lito1` (vacíos o `-1` no disparan).<br>*Faltante o falla en `lito1` → `INDETERMINADO`.* | Front / Back | `ADVERTENCIA` | `lito1` |
-| `lito1.CRU.1` / `lito1.CRU.2` | Litología primaria distinta a LGG | **Dado:** tramo `(de, a)` coincide exactamente con una corrida LGG del taladro, `lito1` válida en Estructural y LGG, y `tipo_estructura ∉ {CON, VN}` válido<br>**Cuando:** `lito1` en Estructural `≠` `lito1` de esa corrida LGG<br>**Entonces:** advierte en `lito1` (variaciones puntuales en `lito2`/`lito3` o en contactos/vetas `CON`/`VN` son válidas sin advertencia).<br>*Sin coincidencia exacta `(de, a)` en LGG, `CON`/`VN`, o dependencia faltante/inválida → `INDETERMINADO`.* | Front / Back | `ADVERTENCIA` | `lito1` |
+| `lito1.CRU.1` / `lito1.CRU.2` | Litología primaria distinta a LGG | **Dado:** tramo `(de, a)` coincide exactamente con una corrida LGG del taladro, `lito1` válida en Estructural y LGG, y `tipo_estructura ∉ {CON, VN}` válido<br>**Cuando:** `lito1` en Estructural `≠` `lito1` de esa corrida LGG<br>**Entonces:** advierte en `lito1` (en `lito2`/`lito3` la UI también muestra aviso de diferencia contra LGG y permite restaurar; en contactos/vetas `CON`/`VN` es válida sin advertencia QA/QC).<br>*Sin coincidencia exacta `(de, a)` en LGG, `CON`/`VN`, o dependencia faltante/inválida → `INDETERMINADO`.* | Front / Back | `ADVERTENCIA` | `lito1` |
 
 ### 5.2. Casos de prueba
 
@@ -235,23 +235,23 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 | `TC.lito1.005` | Minúsculas y espacios externos normalizados (`" mzq "` en `Charcas`) | `" mzq "` | `BL1` (Excel); `proyecto=Charcas`; LGG y EST ambas en `MZQ/MZQ/MZQ_1A` | Muestra `MZQ` | — | — | Sí |
 | `TC.lito1.006` | Código fuera de catálogos (`GD`, `LA`) vs código de otro proyecto (`DI` en Ferro) | `GD` | `BL1` (Excel; `LA` en `Chalcobamba`/`Charcas` igual `ALERTA`; `DI` en Ferro o `MBF1` en Chalco emiten `lito1.COD.7/.8 · ADVERTENCIA` y permiten guardar) | Conserva literal | `lito1.COD.1` · ALERTA | `lito1.COD.2` · ALERTA | **No** |
 | `TC.lito1.007` | Cobertura `OVD` o `QT` con `UWF`, `R5/R6` o `VN/BED/SZ` (`COD.3/.4`) | `OVD` | `BL1` + `COv`; `weathering=UWF` (aplica igual con `dureza_pared=R5` o `tipo_estructura=VN`, y en `Chalcobamba`/`Charcas`) | Acepta | `lito1.COD.3` · ADVERTENCIA | `lito1.COD.4` · ADVERTENCIA | Sí |
-| `TC.lito1.008` | Discrepancia válida de `lito1` contra corrida LGG (`LMT` dentro de `MZB`, no `CON/VN`) | `LMT` | `BL1` (Excel); `lito2=GSK, lito3=LMT_M, tipo_estructura=JN` en tramo `0.00–1.50` (`MZB/MZB/MZB_EQ`) | Conserva `LMT/GSK/LMT_M` | `lito1.CRU.1` · ADVERTENCIA | `lito1.CRU.2` · ADVERTENCIA | Sí |
-| `TC.lito1.009` | Igual `lito1` con distinto `lito2`/`lito3` respecto a LGG (`LMT/LMT` vs `LMT/GSK`) o contacto/vetilla `CON`/`VN` exento | `LMT` | `BL1` (Excel); `de=1.50, a=3.00, profundidad=2.10` (LGG `LMT/GSK/LMT_M`), EST `LMT/LMT/LMT_M` (o `MZB` con `tipo_estructura=CON`/`VN`) | Conserva valores | — | — | Sí |
+| `TC.lito1.008` | Discrepancia válida de `lito1` contra corrida LGG (`LMT` dentro de `MZB`, no `CON/VN`) | `LMT` | `BL1` (Excel o edición manual); `lito2=GSK, lito3=LMT_M, tipo_estructura=JN` en tramo `0.00–1.50` (`MZB/MZB/MZB_EQ`) | Permite elegir `LMT` con aviso visual contra LGG | `lito1.CRU.1` · ADVERTENCIA | `lito1.CRU.2` · ADVERTENCIA | Sí |
+| `TC.lito1.009` | Igual `lito1` con distinto `lito2`/`lito3` respecto a LGG (`LMT/LMT` vs `LMT/GSK`) o contacto/vetilla `CON`/`VN` exento | `LMT` | `BL1` (Excel o edición manual); `de=1.50, a=3.00, profundidad=2.10` (LGG `LMT/GSK/LMT_M`), EST `LMT/LMT/LMT_M` (o `MZB` con `tipo_estructura=CON`/`VN`) | Permite editar y muestra indicador de diferencia contra LGG en UI | — | — | Sí |
 | `TC.lito1.010` | Tramo interpolado o inexistente suspende cruce `CRU.1/.2` sin *fallback* | `LMT` | `BL1` (Excel); `de=0.00, a=1.00, profundidad=0.80`, `lito2=GSK, lito3=LMT_M` | Conserva valores | `de.CRU.3` · ALERTA (externa; `lito1.CRU.1` = `INDETERMINADO`) | `de.CRU.4` · ALERTA (`CRU.2` = `INDETERMINADO`) | **No** |
-| `TC.lito1.011` | Herencia UI en solo lectura al asignar `profundidad` e importación Excel literal (solo UI) | `MZB` / `LMT` | Edición manual en `profundidad=2.10` vs importar Excel con `lito1=GD` | Manual muestra `LMT` desde LGG; Excel conserva `GD` sin reemplazar | No evaluado (solo UI) | No evaluado (solo UI) | No evaluado (solo UI) |
+| `TC.lito1.011` | Herencia UI inicial al asignar `profundidad`, edición en cascada y carga Excel literal (solo UI) | `MZB` / `LMT` | Edición manual en `profundidad=2.10`, cambio a `MZB` e importación Excel con `lito1=GD` | Al asignar `2.10` precarga `LMT` desde LGG; permite cambiar a `MZB` con aviso de diferencia y restaurar LGG; Excel conserva `GD` | No evaluado (solo UI) | No evaluado (solo UI) | No evaluado (solo UI) |
 
 ---
 ## 6. `lito2` — Litología Secundaria de la Estructura
 
 - **Columna BD:** `dbo.LogueoEstructural.Litologia2ID` (`INT`, FK a `dbo.Litologias`)
-- **Tipo:** código cerrado de catálogo por proyecto · **Origen:** autocompletado UI desde LGG / Excel · **Obligatorio:** sí · **Admite `-1`:** no
+- **Tipo:** código cerrado de catálogo por proyecto · **Origen:** autocompletado UI por defecto desde LGG + edición manual en cascada / Excel · **Obligatorio:** sí · **Admite `-1`:** no
 
 ### 6.1. Catálogo de reglas
 
 | Código(s) | Regla | Descripción | Capa | Severidad | Error en |
 |---|---|---|---|---|---|
 | `lito2.OBL.1` / `lito2.OBL.2` | Lito 2 vacío o sin dato (-1) | **Entonces:** no debe estar vacío ni valer `-1`. | Front / Back | `VACIO` | `lito2` |
-| `lito2.LIM.1` | UI Lito 2: herencia LGG y carga Excel | **Cuando:** edita `profundidad` en UI<br>**Entonces:** autocompleta `lito2` en solo lectura desde la corrida LGG coincidente (sin poner `-1`).<br>**Cuando:** importa Excel<br>**Entonces:** conserva el valor original sin sustituirlo. | UI | — | — |
+| `lito2.LIM.1` | UI Lito 2: herencia LGG, edición en cascada y carga Excel | **Cuando:** asigna o modifica `profundidad` en UI<br>**Entonces:** autocompleta `lito2` desde la corrida LGG coincidente (sin poner `-1`), permite editarla en cascada bajo `lito1` mostrando aviso cuando difiere de LGG (al hidratar desde BD/borrador conserva el código propio).<br>**Cuando:** importa Excel<br>**Entonces:** conserva el valor original sin sustituirlo. | UI | — | — |
 | `lito2.COD.1` / `lito2.COD.2` | Lito 2 fuera de catálogo | **Dado:** `proyecto` reconocido<br>**Cuando:** `lito2` no está vacío ni vale `-1` y no pertenece a `Lito 2` de ningún catálogo válido<br>**Entonces:** emite alerta en `lito2`.<br>*`proyecto` faltante o no reconocido → `INDETERMINADO`.* | Front / Back | `ALERTA` | `lito2` |
 | `lito2.COD.5` / `lito2.COD.6` | Lito 2 no perteneciente a este proyecto | **Dado:** `proyecto` reconocido<br>**Cuando:** `lito2` no está en `Lito 2` del proyecto actual, pero sí pertenece a `Lito 2` de otro proyecto válido<br>**Entonces:** advierte en `lito2`.<br>*`proyecto` faltante o no reconocido → `INDETERMINADO`.* | Front / Back | `ADVERTENCIA` | `lito2` |
 | `lito2.COD.3` / `lito2.COD.4` | Combinación Lito 1–Lito 2 inválida | **Dado:** `proyecto`, `lito1` y `lito2` válidos en el proyecto actual<br>**Cuando:** `(lito1, lito2)` no existe en el catálogo del proyecto ni en el de otro proyecto válido<br>**Entonces:** emite alerta en `lito2`.<br>*Faltante o falla en alguna dependencia → `INDETERMINADO`.* | Front / Back | `ALERTA` | `lito2` |
@@ -278,14 +278,14 @@ Las descripciones del catálogo usan formato Gherkin simplificado en español:
 ## 7. `lito3` — Litología Terciaria de la Estructura
 
 - **Columna BD:** `dbo.LogueoEstructural.Litologia3ID` (`INT`, FK a `dbo.Litologias`)
-- **Tipo:** código cerrado de catálogo por proyecto · **Origen:** autocompletado UI desde LGG / Excel · **Obligatorio:** sí · **Admite `-1`:** no · **Admite `-`:** sí (solo cuando la combinación del catálogo lo define)
+- **Tipo:** código cerrado de catálogo por proyecto · **Origen:** autocompletado UI por defecto desde LGG + edición manual en cascada / Excel · **Obligatorio:** sí · **Admite `-1`:** no · **Admite `-`:** sí (solo cuando la combinación del catálogo lo define)
 
 ### 7.1. Catálogo de reglas
 
 | Código(s) | Regla | Descripción | Capa | Severidad | Error en |
 |---|---|---|---|---|---|
 | `lito3.OBL.1` / `lito3.OBL.2` | Lito 3 vacío o sin dato (-1) | **Entonces:** no debe estar vacío ni valer `-1` (`"-"` es válido si la combinación lo define). | Front / Back | `VACIO` | `lito3` |
-| `lito3.LIM.1` | UI Lito 3: herencia LGG y carga Excel | **Cuando:** edita `profundidad` en UI<br>**Entonces:** autocompleta `lito3` en solo lectura desde la corrida LGG coincidente y conserva `"-"` sin pasarlo a `-1`.<br>**Cuando:** importa Excel<br>**Entonces:** conserva el valor original sin sustituirlo. | UI | — | — |
+| `lito3.LIM.1` | UI Lito 3: herencia LGG, edición en cascada y carga Excel | **Cuando:** asigna o modifica `profundidad` en UI<br>**Entonces:** autocompleta `lito3` desde la corrida LGG coincidente conservando `"-"` sin pasarlo a `-1`, y permite editarla en cascada bajo `(lito1, lito2)` mostrando aviso visual si difiere de LGG (al hidratar desde BD/borrador conserva el código propio).<br>**Cuando:** importa Excel<br>**Entonces:** conserva el valor original sin sustituirlo. | UI | — | — |
 | `lito3.COD.1` / `lito3.COD.2` | Lito 3 fuera de catálogo | **Dado:** `proyecto` reconocido<br>**Cuando:** `lito3` no está vacío ni vale `-1` y no pertenece a `Lito 3` de ningún catálogo válido<br>**Entonces:** emite alerta en `lito3`.<br>*`proyecto` faltante o no reconocido → `INDETERMINADO`.* | Front / Back | `ALERTA` | `lito3` |
 | `lito3.COD.7` / `lito3.COD.8` | Lito 3 no perteneciente a este proyecto | **Dado:** `proyecto` reconocido<br>**Cuando:** `lito3` no está en `Lito 3` del proyecto actual, pero sí pertenece a `Lito 3` de otro proyecto válido (p. ej. `HBX` en `Chalcobamba`/`Charcas`)<br>**Entonces:** advierte en `lito3`.<br>*`proyecto` faltante o no reconocido → `INDETERMINADO`.* | Front / Back | `ADVERTENCIA` | `lito3` |
 | `lito3.COD.3` / `lito3.COD.4` | Combinación Lito 1–Lito 2–Lito 3 inválida | **Dado:** `proyecto`, `(lito1, lito2)` combinando y `lito3` válidos en el proyecto actual<br>**Cuando:** `(lito1, lito2, lito3)` no existe en el catálogo del proyecto ni en el de otro proyecto válido<br>**Entonces:** emite alerta en `lito3`.<br>*Faltante o falla en alguna dependencia → `INDETERMINADO`.* | Front / Back | `ALERTA` | `lito3` |

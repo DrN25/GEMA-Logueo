@@ -57,14 +57,16 @@
 }
 .light .lgg-input-surface,
 .light select.lgg-input-surface,
-.light input.lgg-input-surface {
+.light input.lgg-input-surface,
+.light textarea.lgg-input-surface {
   background-color: #ffffff;
   border-color: #94a3b8;
   color: #0f172a;
 }
 .light .lgg-input-surface:focus-within,
 .light select.lgg-input-surface:focus,
-.light input.lgg-input-surface:focus {
+.light input.lgg-input-surface:focus,
+.light textarea.lgg-input-surface:focus {
   background-color: #ffffff;
   border-color: #0284c7;
 }
@@ -510,6 +512,13 @@
 
 .lgg-seg-hit { fill: transparent; transition: fill 0.12s ease; cursor: pointer; }
 .lgg-seg-hit:hover, .lgg-seg-hit:focus-visible { fill: rgba(6, 182, 212, 0.2); outline: none; }
+
+/* Rejilla fluida para métricas en panel lateral: 3 cols en ancho suficiente, envuelve limpio sin desbordar en angosto */
+.est-run-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+  gap: 0.375rem;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .lgg-fade-up, .lgg-sel-ring, .lgg-zoom-in, .lgg-popover-in, .lgg-modal-in { animation: none; }

@@ -1,7 +1,8 @@
 import { useState, useMemo, useRef, useCallback } from 'react';
-import { Share2, ArrowLeft, X } from 'lucide-react';
+import { Share2, ArrowLeft, Layers, X } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import type { ValidationAlert } from '../../types/validation';
+import { computeRunTelemetryMetrics } from '../../utils/formulaEngine';
 import {
   EST_STRUCTURE_OPTIONS,
   EST_WEATHERING_OPTIONS,
@@ -13,6 +14,7 @@ import { useStructuralState } from './useStructuralState';
 import { getStructuralColumns, type Discontinuidad, type Corrida } from './structuralColumns';
 import StructuralQaqcPanel from './components/StructuralQaqcPanel';
 import GeotechModuleLayout from '../../components/layout/GeotechModuleLayout';
+import EstInteractiveStation from './interactive/EstInteractiveStation';
 
 interface StructuralViewProps {
   discontinuidades: Discontinuidad[];
@@ -20,6 +22,12 @@ interface StructuralViewProps {
   onDiscontinuidadesChange: (discontinuidades: Discontinuidad[]) => void;
   geologo: string;
   activeTaladroName: string;
+  serverTaladroName?: string;
+  photoSyncNonce?: number;
+  activeTaladroProyecto?: string;
+  profFinalEoh?: number;
+  waterTableM?: number;
+  apiBase?: string;
   alerts: ValidationAlert[];
   onImportExcel?: (rawRows: any[]) => void;
   darkMode?: boolean;
@@ -30,10 +38,11 @@ interface StructuralViewProps {
   returnToLggContext?: { corridaIndex: number; corridaLabel: string } | null;
   onReturnToLgg?: () => void;
   onDismissReturnToLgg?: () => void;
+  onOpenRunInLgg?: (corridaIndex: number) => void;
 }
 
 const EDITABLE_COLS: (keyof Discontinuidad)[] = [
-  'profundidad', 'tipo_estructura', 'alfa', 'beta', 'dip', 'azimuth', 'forma', 'rugosidad',
+  'profundidad', 'lito1', 'lito2', 'lito3', 'tipo_estructura', 'alfa', 'beta', 'dip', 'azimuth', 'forma', 'rugosidad',
   'jrc10', 'abertura', 'weathering', 'espesor', 'relleno1', 'relleno2',
   'dureza_pared', 'agua', 'geotecnico', 'comentario'
 ];
@@ -49,6 +58,12 @@ export default function StructuralView({
   onDiscontinuidadesChange,
   geologo,
   activeTaladroName,
+  serverTaladroName,
+  photoSyncNonce = 0,
+  activeTaladroProyecto = '',
+  profFinalEoh,
+  waterTableM = 97.0,
+  apiBase = '',
   alerts,
   onImportExcel,
   darkMode = true,
@@ -59,7 +74,9 @@ export default function StructuralView({
   returnToLggContext = null,
   onReturnToLgg,
   onDismissReturnToLgg,
+  onOpenRunInLgg,
 }: StructuralViewProps) {
+  const [viewMode, setViewMode] = useState<'interactivo' | 'tabla'>('interactivo');
   const [activeSubTab, setActiveSubTab] = useState<'lgest' | 'qaqc'>('lgest');
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
@@ -72,6 +89,7 @@ export default function StructuralView({
     filterWeathering,
     setFilterWeathering,
     handleCellChange,
+    patchDiscontinuidadRow,
     addDiscontinuidadRow,
     insertDiscontinuidadRow,
     deleteRow,
@@ -80,6 +98,7 @@ export default function StructuralView({
     corridas,
     onDiscontinuidadesChange,
     geologo,
+    proyecto: activeTaladroProyecto,
     onSelectRow
   });
 
@@ -99,16 +118,35 @@ export default function StructuralView({
     []
   );
 
+  // Enriquecer corridas con Rec%, RQD% y RMR usando la misma lógica SSOT de LGG para consistencia visual
+  const enrichedCorridas = useMemo(
+    () =>
+      corridas.map((c) => {
+        const metrics = computeRunTelemetryMetrics(c, waterTableM);
+        return {
+          ...c,
+          rec_pct: c.rec_pct ?? metrics.rec_pct,
+          rqd_pct: c.rqd_pct ?? metrics.rqd_pct,
+          rmr76Score: metrics.rmr76Score,
+          rmr89Score: metrics.rmr89Score,
+          rmr76Class: metrics.rmr76Class,
+          rmr89Class: metrics.rmr89Class,
+        };
+      }),
+    [corridas, waterTableM]
+  );
+
   // --- CONFIGURACIÓN DE COLUMNAS PARA EL GRID BASE ---
   const structuralColumns = useMemo(() => {
     return getStructuralColumns({
       darkMode,
       activeTaladroName,
       corridas,
+      proyecto: activeTaladroProyecto,
       deleteRow: stableDeleteRow,
       insertDiscontinuidadRow: stableInsertRow,
     });
-  }, [darkMode, activeTaladroName, corridas, stableDeleteRow, stableInsertRow]);
+  }, [darkMode, activeTaladroName, corridas, activeTaladroProyecto, stableDeleteRow, stableInsertRow]);
 
   const handleExportExcel = () => {
     try {
@@ -195,10 +233,51 @@ export default function StructuralView({
 
   return (
     <>
+      {viewMode === 'interactivo' ? (
+        <EstInteractiveStation
+          discontinuidades={discontinuidades}
+          corridas={enrichedCorridas}
+          alerts={alerts}
+          selectedRowIndex={selectedRowIndex}
+          onSelectRow={onSelectRow}
+          onCellChange={handleCellChange}
+          onRowPatch={patchDiscontinuidadRow}
+          onAddDiscontinuidad={addDiscontinuidadRow}
+          onInsertDiscontinuidad={insertDiscontinuidadRow}
+          onDeleteDiscontinuidad={deleteRow}
+          darkMode={darkMode}
+          activeTaladroName={activeTaladroName}
+          serverTaladroName={serverTaladroName}
+          photoSyncNonce={photoSyncNonce}
+          activeTaladroGeologo={geologo}
+          activeTaladroProyecto={activeTaladroProyecto}
+          profFinalEoh={profFinalEoh}
+          waterTableM={waterTableM}
+          apiBase={apiBase}
+          onImportClick={() => setIsImportModalOpen(true)}
+          onExportClick={handleExportExcel}
+          onSwitchToTable={() => setViewMode('tabla')}
+          onOpenRunInLgg={onOpenRunInLgg}
+          returnToLggContext={returnToLggContext}
+          onReturnToLgg={onReturnToLgg}
+          onDismissReturnToLgg={onDismissReturnToLgg}
+        />
+      ) : (
       <GeotechModuleLayout
         activeSubTab={activeSubTab}
         setActiveSubTab={setActiveSubTab}
         subTabs={SUB_TABS}
+        tabBarExtra={
+          <button
+            type="button"
+            onClick={() => setViewMode('interactivo')}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 text-xs font-bold cursor-pointer whitespace-nowrap transition-colors"
+            title="Cambiar a la vista interactiva por estructura"
+          >
+            <Layers size={13} />
+            <span className="hidden sm:inline">Vista interactiva</span>
+          </button>
+        }
         title="Logueo Estructural Orientado (LG EST)"
         subtitle="Registro individual de discontinuidades orientadas y parámetros de juntas"
         icon={<Share2 size={18} />}
@@ -284,6 +363,7 @@ export default function StructuralView({
           />
         )}
       </GeotechModuleLayout>
+      )}
 
       <ExcelImportModal
         isOpen={isImportModalOpen}

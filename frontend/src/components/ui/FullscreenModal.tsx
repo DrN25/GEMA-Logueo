@@ -59,7 +59,7 @@ export const FullscreenModal: React.FC<FullscreenModalProps> = ({
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-900/65 dark:bg-black/80 backdrop-blur-md p-3 sm:p-6 animate-fade-in"
+      className="fixed inset-0 z-[130] flex items-center justify-center bg-[#020617]/70 dark:bg-black/80 backdrop-blur-md p-3 sm:p-6 animate-fade-in"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

@@ -50,6 +50,7 @@ import {
   type ProjectScope,
 } from './utils/projectScope';
 import PltView from './features/plt/PltView';
+import { normalizeEstStrengthOrKeep } from './features/structural/estUiHelpers';
 import RqdDashboard from './features/dashboard/RqdDashboard';
 import ReportsPdf from './features/reports/ReportsPdf';
 import AuditoriaHub from './features/auditor/AuditoriaHub';
@@ -1272,7 +1273,7 @@ export default function App() {
             lito3: disc.lito3 ?? disc.litologia3 ?? '',
           })),
           data.corridas,
-          { preserveExistingDureza: true }
+          { preserveExistingDureza: true, preserveExistingLitos: true }
         );
     }
     return data as Taladro;
@@ -1370,7 +1371,7 @@ export default function App() {
               lito3: disc.lito3 ?? disc.litologia3 ?? '',
             })),
             parsed.corridas,
-            { preserveExistingDureza: true }
+            { preserveExistingDureza: true, preserveExistingLitos: true }
           );
         }
 
@@ -2432,7 +2433,25 @@ export default function App() {
         }, 70);
         return;
       }
-      if (fieldName && (idPrefix === 'struct-cell' || idPrefix === 'plt-cell')) {
+      if (idPrefix === 'struct-cell' && fieldName) {
+        setTimeout(() => {
+          const estEl = document.getElementById(`est-station-field-${fieldName}`);
+          if (estEl) {
+            estEl.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+            estEl.focus({ preventScroll: true });
+            if (estEl.tagName === 'INPUT') (estEl as HTMLInputElement).select();
+            return;
+          }
+          dispatchFocusGridCell({
+            idPrefix,
+            rowIndex: index!,
+            colKey: fieldName,
+            openEditor: true,
+          });
+        }, 70);
+        return;
+      }
+      if (fieldName && idPrefix === 'plt-cell') {
         setTimeout(() => {
           dispatchFocusGridCell({
             idPrefix,
@@ -2520,7 +2539,7 @@ export default function App() {
     const updatedDiscs = syncStructuralRowsWithCorridas(
       activeTaladro.discontinuidades,
       updatedCorridas,
-      { clearOrphans: true, preserveExistingDureza: true }
+      { clearOrphans: true, preserveExistingDureza: true, preserveExistingLitos: true }
     );
 
     setActiveTaladro({
@@ -2843,7 +2862,7 @@ export default function App() {
                       espesor: '',
                       relleno1: '',
                       relleno2: '',
-                      dureza_pared: '',
+                      dureza_pared: normalizeEstStrengthOrKeep(corrida.resistencia),
                       agua: '',
                       geotecnico: String(corrida.geologo || activeTaladro.geologo || '').trim(),
                       comentario: '',
@@ -2874,6 +2893,12 @@ export default function App() {
                   onDiscontinuidadesChange={handleDiscontinuidadesChange}
                   geologo={activeTaladro.geologo}
                   activeTaladroName={activeTaladro.name}
+                  serverTaladroName={originalName || activeTaladro.name}
+                  photoSyncNonce={photoSyncNonce}
+                  activeTaladroProyecto={activeTaladro.proyecto}
+                  profFinalEoh={activeTaladro.prof_final_eoh}
+                  waterTableM={activeTaladro.nivel_freatico ?? 97.0}
+                  apiBase={API_BASE}
                   alerts={activeAlerts}
                   onImportExcel={handleImportStructExcelData}
                   darkMode={darkMode}
@@ -2893,6 +2918,14 @@ export default function App() {
                     setLggReturnContext(null);
                   }}
                   onDismissReturnToLgg={() => setLggReturnContext(null)}
+                  onOpenRunInLgg={(corridaIndex) => {
+                    if (activeTaladro?.name) {
+                      setStoredLggRunIndex(activeTaladro.name, corridaIndex);
+                    }
+                    setSelectedRowIndex(corridaIndex);
+                    setCurrentView('lgg');
+                    setLggReturnContext(null);
+                  }}
                 />
               </div>
 

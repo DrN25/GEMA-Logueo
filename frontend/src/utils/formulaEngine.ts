@@ -306,3 +306,58 @@ export function calculateRowRmr(row: any, waterTableM: number = 97.0) {
     return { error: "Error de cálculo" };
   }
 }
+
+export interface RunTelemetryMetrics {
+  rec_pct: number | undefined;
+  rqd_pct: number | undefined;
+  rmr76Score: number | 'ERR';
+  rmr89Score: number | 'ERR';
+  rmr76Class: string;
+  rmr89Class: string;
+}
+
+/**
+ * Calcula los porcentajes físicos (Rec %, RQD %) y puntajes/clases RMR de una corrida,
+ * reutilizando la lógica SSOT de `calculateRowRmr` con respaldo físico parcial si RMR está incompleto.
+ */
+export function computeRunTelemetryMetrics(
+  row: any,
+  waterTableM: number = 97.0
+): RunTelemetryMetrics {
+  const rmrRes = calculateRowRmr(row, waterTableM);
+  const isErr = !!rmrRes.error;
+
+  let rec_pct: number | undefined = !isErr ? rmrRes.rec_pct : undefined;
+  let rqd_pct: number | undefined = !isErr ? rmrRes.rqd_pct : undefined;
+
+  if (rec_pct === undefined || rqd_pct === undefined) {
+    const de = parseFloat(row?.de);
+    const a = parseFloat(row?.a);
+    const perf = Number.isFinite(de) && Number.isFinite(a) ? parseFloat((a - de).toFixed(2)) : 0;
+    if (perf > 0) {
+      if (rec_pct === undefined) {
+        const recM = parseFloat(row?.rec_m);
+        if (Number.isFinite(recM) && recM >= 0) {
+          rec_pct = roundHalfUpInt((recM / perf) * 100);
+        }
+      }
+      if (rqd_pct === undefined) {
+        const rqdM = parseFloat(row?.rqd_m);
+        if (Number.isFinite(rqdM) && rqdM >= 0) {
+          rqd_pct = roundHalfUpInt((rqdM / perf) * 100);
+        }
+      }
+    }
+  }
+
+  const rmr76Score: number | 'ERR' = isErr || rmrRes.rmr_76 === undefined ? 'ERR' : rmrRes.rmr_76;
+  const rmr89Score: number | 'ERR' = isErr || rmrRes.rmr_89 === undefined ? 'ERR' : rmrRes.rmr_89;
+  return {
+    rec_pct,
+    rqd_pct,
+    rmr76Score,
+    rmr89Score,
+    rmr76Class: isErr || rmr76Score === 'ERR' ? 'ERROR' : rmrRes.class_76 || getRockClass(rmr76Score),
+    rmr89Class: isErr || rmr89Score === 'ERR' ? 'ERROR' : rmrRes.class_89 || getRockClass(rmr89Score),
+  };
+}

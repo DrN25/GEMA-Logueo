@@ -1,5 +1,6 @@
 import { LOGUEO_POLICY } from '../../utils/generated/logueoPolicy.generated';
 import { matchCorridaExactInterval } from '../../utils/excelImportNormalizer';
+import { getProjectLithologyOptions } from '../lgg/lggUiHelpers';
 
 export interface EstCorridaLike {
   corrida: number;
@@ -9,6 +10,9 @@ export interface EstCorridaLike {
   lito2?: string;
   lito3?: string;
   resistencia?: string;
+  rec_pct?: number;
+  rqd_pct?: number;
+  geologo?: string | null;
 }
 
 const formaCatalog = LOGUEO_POLICY.catalogs.forma as Record<string, string>;
@@ -145,11 +149,21 @@ export function parseEstProfundidadManualInput(raw: any): {
 function applyMatchedRunToRow<T extends Record<string, any>>(
   row: T,
   match: EstCorridaLike,
-  options?: { preserveExistingDureza?: boolean }
+  options?: { preserveExistingDureza?: boolean; preserveExistingLitos?: boolean }
 ): T {
-  const lito1 = String(match.lito1 ?? '').trim().toUpperCase();
-  const lito2 = String(match.lito2 ?? '').trim().toUpperCase();
-  const lito3 = String(match.lito3 ?? '').trim().toUpperCase();
+  const inheritedL1 = String(match.lito1 ?? '').trim().toUpperCase();
+  const inheritedL2 = String(match.lito2 ?? '').trim().toUpperCase();
+  const inheritedL3 = String(match.lito3 ?? '').trim().toUpperCase();
+  const preserveLitos = options?.preserveExistingLitos ?? false;
+
+  const existingL1 = String(row.lito1 ?? row.litologia ?? '').trim().toUpperCase();
+  const existingL2 = String(row.lito2 ?? '').trim().toUpperCase();
+  const existingL3 = String(row.lito3 ?? '').trim().toUpperCase();
+
+  const lito1 = preserveLitos && existingL1 ? existingL1 : inheritedL1;
+  const lito2 = preserveLitos && existingL2 ? existingL2 : inheritedL2;
+  const lito3 = preserveLitos && existingL3 ? existingL3 : inheritedL3;
+
   const inheritedDureza = normalizeEstStrengthOrKeep(match.resistencia);
   const preserveExistingDureza = options?.preserveExistingDureza ?? false;
   const dureza =
@@ -169,6 +183,43 @@ function applyMatchedRunToRow<T extends Record<string, any>>(
     lito3,
     dureza_pared: dureza,
   };
+}
+
+export function applyEstLithoCascadeOnRow<T extends Record<string, any>>(
+  row: T,
+  field: 'lito1' | 'lito2' | 'lito3',
+  value: unknown,
+  proyecto?: string | null
+): T {
+  const cleanVal = String(value ?? '').trim().toUpperCase();
+  const next: Record<string, any> = { ...row, [field]: cleanVal };
+
+  if (field === 'lito1') {
+    next.litologia = cleanVal;
+    if (cleanVal && cleanVal !== '-1') {
+      const { lito2Options } = getProjectLithologyOptions(proyecto, cleanVal);
+      const curL2 = String(next.lito2 ?? '').trim().toUpperCase();
+      if (!lito2Options.includes(curL2)) {
+        next.lito2 = lito2Options.length === 1 ? lito2Options[0] : '';
+      }
+      const { lito3Options } = getProjectLithologyOptions(proyecto, cleanVal, next.lito2);
+      const curL3 = String(next.lito3 ?? '').trim().toUpperCase();
+      if (!lito3Options.includes(curL3)) {
+        next.lito3 = lito3Options.length === 1 ? lito3Options[0] : '';
+      }
+    }
+  } else if (field === 'lito2') {
+    const curL1 = String(next.lito1 ?? '').trim().toUpperCase();
+    if (curL1 && curL1 !== '-1' && cleanVal && cleanVal !== '-1') {
+      const { lito3Options } = getProjectLithologyOptions(proyecto, curL1, cleanVal);
+      const curL3 = String(next.lito3 ?? '').trim().toUpperCase();
+      if (!lito3Options.includes(curL3)) {
+        next.lito3 = lito3Options.length === 1 ? lito3Options[0] : '';
+      }
+    }
+  }
+
+  return next as T;
 }
 
 function clearLinkedRunFields<T extends Record<string, any>>(row: T): T {
@@ -240,10 +291,13 @@ export function syncStructuralRowOnDepthChange<T extends Record<string, any>>(
 export function syncStructuralRowsWithCorridas<T extends Record<string, any>>(
   discs: T[],
   corridas: EstCorridaLike[],
-  options?: { clearOrphans?: boolean; preserveExistingDureza?: boolean }
+  options?: { clearOrphans?: boolean; preserveExistingDureza?: boolean; preserveExistingLitos?: boolean }
 ): T[] {
   const clearOrphans = options?.clearOrphans ?? false;
-  const matchOpts = { preserveExistingDureza: options?.preserveExistingDureza ?? false };
+  const matchOpts = {
+    preserveExistingDureza: options?.preserveExistingDureza ?? false,
+    preserveExistingLitos: options?.preserveExistingLitos ?? false,
+  };
   return discs.map((disc) => {
     const exactMatch = matchCorridaExactInterval(disc.de, disc.a, corridas);
     if (isNoDataValue(disc.profundidad)) {

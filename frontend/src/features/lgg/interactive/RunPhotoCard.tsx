@@ -163,7 +163,7 @@ export default function RunPhotoCard({
                 onClick={() => setLightboxOpen(true)}
                 aria-label="Ver fotografía en pantalla completa"
                 title="Ampliar fotografía"
-                className="p-1.5 rounded-lg bg-[#0f172a]/85 text-white hover:bg-[#1e293b] shadow cursor-pointer"
+                className="p-1.5 rounded-lg bg-black/75 text-white hover:bg-black/90 border border-white/25 backdrop-blur-xs shadow-md transition-colors cursor-pointer"
               >
                 <Maximize2 size={13} />
               </button>
@@ -173,7 +173,7 @@ export default function RunPhotoCard({
                 disabled={uploading}
                 aria-label="Reemplazar fotografía"
                 title="Reemplazar fotografía"
-                className="p-1.5 rounded-lg bg-cyan-600/90 text-white hover:bg-cyan-500 shadow cursor-pointer disabled:opacity-50"
+                className="p-1.5 rounded-lg bg-cyan-700/90 text-white hover:bg-cyan-600 border border-white/25 backdrop-blur-xs shadow-md transition-colors cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw size={13} className={uploading ? 'animate-spin' : ''} />
               </button>
@@ -183,7 +183,7 @@ export default function RunPhotoCard({
                 disabled={uploading}
                 aria-label="Eliminar fotografía"
                 title="Eliminar fotografía"
-                className="p-1.5 rounded-lg bg-red-600/90 text-white hover:bg-red-500 shadow cursor-pointer disabled:opacity-50"
+                className="p-1.5 rounded-lg bg-rose-600/90 text-white hover:bg-rose-500 border border-white/25 backdrop-blur-xs shadow-md transition-colors cursor-pointer disabled:opacity-50"
               >
                 <Trash2 size={13} />
               </button>
@@ -244,7 +244,7 @@ export default function RunPhotoCard({
                 type="button"
                 onClick={() => setLightboxOpen(false)}
                 aria-label="Cerrar vista ampliada"
-                className="p-1.5 rounded-lg bg-navy-800 text-slate-200 hover:bg-navy-700 cursor-pointer"
+                className="p-1.5 rounded-lg border border-navy-800 bg-navy-950 text-slate-300 hover:text-red-500 hover:border-red-500/40 hover:bg-red-500/10 transition-colors cursor-pointer"
               >
                 <X size={16} />
               </button>
