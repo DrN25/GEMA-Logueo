@@ -220,7 +220,7 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
     const s = statusStyles[status];
 
     return (
-      <div className={`fixed bottom-6 ${position === 'right' ? 'right-6' : 'left-6'} z-40 flex items-center gap-1.5 group transition-all duration-300`}>
+      <div className={`qaqc-float-widget fixed bottom-6 ${position === 'right' ? 'right-6' : 'left-6'} z-40 flex items-center gap-1.5 group transition-all duration-300`}>
         <button
           type="button"
           onClick={(e) => {
@@ -228,7 +228,7 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
             e.preventDefault();
             togglePosition();
           }}
-          className={`w-6 h-6 rounded-full bg-navy-900 border border-cyan-500/35 hover:border-cyan-400 text-cyan-400 flex items-center justify-center shadow-md transition-all duration-300 opacity-60 group-hover:opacity-100 active:scale-90 z-50 ${
+          className={`qaqc-float-swap w-6 h-6 rounded-full bg-navy-900 border border-cyan-500/35 hover:border-cyan-400 text-cyan-400 flex items-center justify-center shadow-md transition-all duration-300 opacity-60 group-hover:opacity-100 active:scale-90 z-50 ${
             position === 'right' ? 'order-first' : 'order-last'
           }`}
           title="Mover panel al lado opuesto"
@@ -239,7 +239,7 @@ export default function ValidationPanel({ alerts, onFocusField }: ValidationPane
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className={`relative w-14 h-14 rounded-full flex items-center justify-center border shadow-2xl transition-all duration-300 hover:scale-110 active:scale-95 backdrop-blur ${s.btn}`}
+          className={`qaqc-float-btn qaqc-float-${status} relative w-14 h-14 rounded-full flex items-center justify-center border shadow-2xl transition-all duration-300 hover:scale-110 active:scale-95 backdrop-blur ${s.btn}`}
           title={
             totalCount > 0
               ? `${criticalCount} críticas · ${vacioCount} vacíos · ${warningCount} advertencias (${totalCount} total). Haz clic para expandir.`

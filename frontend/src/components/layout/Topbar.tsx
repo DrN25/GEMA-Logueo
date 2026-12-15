@@ -36,7 +36,7 @@ export default function Topbar({
   const isSaveDisabled = syncStatus === 'saving' || !hasAnyUnsaved;
 
   return (
-    <header className="h-14 sm:h-16 glass-panel chrome-dark border-b border-navy-800 flex items-center justify-between px-3 sm:px-5 gap-2 z-20 shrink-0 select-none min-w-0">
+    <header className="h-14 sm:h-16 glass-panel chrome-dark gema-topbar border-b border-navy-800 flex items-center justify-between px-3 sm:px-5 gap-2 z-20 shrink-0 select-none min-w-0">
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <button
           type="button"

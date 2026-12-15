@@ -530,7 +530,7 @@ export default function EstInteractiveStation({
       {/* Barra superior de navegación, estado y acciones de discontinuidad */}
       <header
         aria-label="Controles de estructura"
-        className="relative z-40 shrink-0 glass-panel chrome-dark rounded-2xl border border-navy-800 border-t-2 border-t-[#02a49d] px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-md"
+        className="lgg-station-topbar relative z-40 shrink-0 glass-panel chrome-dark rounded-2xl border border-navy-800 border-t-2 border-t-[#02a49d] px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-md"
       >
         {/* Bloque 1: Lista + Navegador protagonista + Retorno LGG + QA/QC */}
         <div className="flex flex-wrap items-center gap-2.5" role="group" aria-label="Navegación de estructuras">

@@ -577,7 +577,7 @@ export default function LggInteractiveStation({
       {/* Barra superior de navegación, estado y acciones de corrida (z-40 + chrome-dark consistente con Topbar de Mapeo) */}
       <header
         aria-label="Controles de corrida"
-        className="relative z-40 shrink-0 glass-panel chrome-dark rounded-2xl border border-navy-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-md"
+        className="lgg-station-topbar relative z-40 shrink-0 glass-panel chrome-dark rounded-2xl border border-navy-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-md"
       >
         {/* Bloque 1: Corridas + Indicador protagonista de corrida activa + Alerta condicional */}
         <div className="flex flex-wrap items-center gap-2.5" role="group" aria-label="Navegación de corridas">

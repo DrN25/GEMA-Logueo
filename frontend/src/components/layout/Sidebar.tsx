@@ -87,7 +87,7 @@ export default function Sidebar({
   };
 
   return (
-    <aside className="w-64 glass-panel chrome-dark border-r border-navy-800 bg-navy-950 flex flex-col h-screen text-slate-300 select-none shadow-lg transition-all duration-300">
+    <aside className="w-64 glass-panel chrome-dark gema-sidebar border-r border-navy-800 bg-navy-950 flex flex-col h-screen text-slate-300 select-none shadow-lg transition-all duration-300">
       {/* Brand Header */}
       <div className="p-5 border-b border-navy-800 flex items-center justify-between bg-navy-950">
         <div className="flex items-center gap-2.5">
@@ -95,10 +95,10 @@ export default function Sidebar({
             <span className="text-xs font-black text-cyan-400">GP</span>
           </div>
           <div>
-            <h1 className={`text-base font-black tracking-wider bg-gradient-to-r ${darkMode ? 'from-cyan-400 to-blue-500' : 'from-cyan-700 to-blue-700'} bg-clip-text text-transparent leading-tight`}>
+            <h1 className="text-base font-black tracking-wider bg-gradient-to-r from-cyan-300 to-sky-400 bg-clip-text text-transparent leading-tight">
               Logueo
             </h1>
-            <p className={`text-xs font-bold uppercase tracking-widest leading-none mt-0.5 ${darkMode ? 'text-cyan-400' : 'text-cyan-700'}`}>
+            <p className="text-xs font-bold uppercase tracking-widest leading-none mt-0.5 text-cyan-300">
               Geotécnico
             </p>
           </div>

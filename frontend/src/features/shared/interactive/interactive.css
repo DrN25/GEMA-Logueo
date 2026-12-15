@@ -638,3 +638,233 @@
   .lgg-fade-up, .lgg-sel-ring, .lgg-zoom-in, .lgg-popover-in, .lgg-modal-in { animation: none; }
   .lgg-band, .lgg-seg-hit, .lgg-drawer-backdrop, .lgg-drawer-panel { transition: none !important; }
 }
+
+/* ================================================================
+ * LIGHT MODE - BARRA DE COMANDO AZUL EN ESTACIONES LGG Y EST
+ * Diferencia nítidamente el topbar operativo de las tarjetas blancas
+ * y mantiene alto contraste en todos los botones, chips y popovers.
+ * ================================================================ */
+.light header.lgg-station-topbar.chrome-dark {
+  --navy-800: 30, 58, 95;
+  --slate-100: 248, 250, 252;
+  --slate-200: 226, 232, 240;
+  --slate-300: 203, 213, 225;
+  --slate-400: 162, 184, 212;
+  background: linear-gradient(90deg, #081529 0%, #0d213e 100%) !important;
+  border-color: #1c3962 !important;
+  color: #e2e8f0;
+  box-shadow: 0 8px 20px -6px rgba(8, 20, 38, 0.42);
+}
+
+.light .est-theme header.lgg-station-topbar.chrome-dark {
+  --navy-800: 24, 68, 79;
+  --slate-300: 204, 251, 241;
+  --slate-400: 138, 201, 207;
+  background: linear-gradient(90deg, #071c23 0%, #0c2933 100%) !important;
+  border-color: #194b59 !important;
+  border-top-color: #02a49d !important;
+  box-shadow: 0 8px 20px -6px rgba(7, 28, 35, 0.42);
+}
+
+.light header.lgg-station-topbar .lgg-run-hero {
+  background-color: #0b1b33;
+  border-color: #254672 !important;
+}
+
+.light .est-theme header.lgg-station-topbar .lgg-run-hero {
+  background-color: #092129;
+  border-color: #1e5564 !important;
+}
+
+.light header.lgg-station-topbar .lgg-run-hero [class*="border-navy-800"] {
+  border-color: #1d3960 !important;
+}
+
+.light .est-theme header.lgg-station-topbar .lgg-run-hero [class*="border-navy-800"] {
+  border-color: #184957 !important;
+}
+
+.light header.lgg-station-topbar [class*="border-navy-700"] {
+  border-color: #264875 !important;
+}
+
+.light .est-theme header.lgg-station-topbar [class*="border-navy-700"] {
+  border-color: #1e5564 !important;
+}
+
+.light header.lgg-station-topbar .lgg-run-hero button:hover:not(:disabled) {
+  background-color: rgba(56, 189, 248, 0.16);
+}
+
+.light header.lgg-station-topbar .lgg-run-depth-tag {
+  background-color: #132b4c;
+  border-color: #365f94;
+  color: #f0f9ff;
+}
+
+.light .est-theme header.lgg-station-topbar .lgg-run-depth-tag {
+  background-color: #0f323d;
+  border-color: #266b7c;
+  color: #f0fdfa;
+}
+
+/* Botones con base opaca oscura (sin mezclarse a tonos grises/lodosos) y acentos vivos fieles al tema original */
+.light header.lgg-station-topbar .lgg-btn-cyan {
+  background-color: #0b2540;
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #38bdf8;
+  box-shadow: 0 0 12px rgba(14, 165, 233, 0.14);
+}
+.light header.lgg-station-topbar .lgg-btn-cyan:hover {
+  background-color: #0f3255;
+  border-color: #38bdf8;
+  color: #7dd3fc;
+}
+.light header.lgg-station-topbar .lgg-btn-cyan .lgg-btn-tag {
+  background-color: #10385e;
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+}
+
+.light .est-theme header.lgg-station-topbar .lgg-btn-petrol {
+  background-color: #092b36;
+  border-color: rgba(45, 212, 191, 0.52);
+  color: #5eead4;
+  box-shadow: 0 0 12px rgba(2, 164, 157, 0.16);
+}
+.light .est-theme header.lgg-station-topbar .lgg-btn-petrol:hover {
+  background-color: #0d3a48;
+  border-color: #2dd4bf;
+  color: #99f6e4;
+}
+.light .est-theme header.lgg-station-topbar .lgg-btn-petrol .lgg-btn-tag {
+  background-color: #0f4252;
+  border-color: rgba(94, 234, 212, 0.45);
+  color: #ccfbf1;
+}
+
+.light header.lgg-station-topbar .lgg-btn-emerald {
+  background-color: #092927;
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #34d399;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.14);
+}
+.light header.lgg-station-topbar .lgg-btn-emerald:hover {
+  background-color: #0d3834;
+  border-color: #34d399;
+  color: #6ee7b7;
+}
+
+.light .est-theme header.lgg-station-topbar .lgg-btn-emerald {
+  background-color: #082c2c;
+  border-color: rgba(45, 212, 191, 0.58);
+  color: #2dd4bf;
+  box-shadow: 0 0 12px rgba(2, 164, 157, 0.16);
+}
+.light .est-theme header.lgg-station-topbar .lgg-btn-emerald:hover {
+  background-color: #0b3c3c;
+  border-color: #2dd4bf;
+  color: #5eead4;
+}
+
+.light header.lgg-station-topbar .lgg-btn-rose {
+  background-color: #2b1221;
+  border-color: rgba(251, 113, 133, 0.55);
+  color: #fb7185;
+  box-shadow: 0 0 12px rgba(244, 63, 94, 0.14);
+}
+.light header.lgg-station-topbar .lgg-btn-rose:hover {
+  background-color: #3b172c;
+  border-color: #fb7185;
+  color: #fda4af;
+}
+
+.light header.lgg-station-topbar .lgg-btn-violet {
+  background-color: #1f163b;
+  border-color: rgba(167, 139, 250, 0.55);
+  color: #a78bfa;
+  box-shadow: 0 0 12px rgba(139, 92, 246, 0.14);
+}
+.light header.lgg-station-topbar .lgg-btn-violet:hover {
+  background-color: #2b1e52;
+  border-color: #c4b5fd;
+}
+
+.light header.lgg-station-topbar .lgg-btn-amber {
+  background-color: #281f0e;
+  border-color: rgba(251, 191, 36, 0.58);
+  color: #fbbf24;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.14);
+}
+.light header.lgg-station-topbar .lgg-btn-amber:hover {
+  background-color: #382a11;
+  border-color: #fbbf24;
+  color: #fde68a;
+}
+
+.light header.lgg-station-topbar .lgg-toggle-idle {
+  background-color: #102440;
+  border-color: #2c4e7c;
+  color: #e2e8f0;
+}
+.light header.lgg-station-topbar .lgg-toggle-idle:hover {
+  background-color: #163156;
+  border-color: #4672ab;
+  color: #ffffff;
+}
+
+.light header.lgg-station-topbar > div > div > button .text-emerald-400,
+.light header.lgg-station-topbar .lgg-toggle-idle [class*="text-emerald-400"] {
+  color: #34d399 !important;
+}
+
+.light header.lgg-station-topbar [class*="bg-navy-800"] {
+  background-color: #24436d;
+}
+
+.light header.lgg-station-topbar .lgg-qa-group-rose {
+  border-color: rgba(251, 113, 133, 0.55);
+  background-color: #2b1221;
+}
+.light header.lgg-station-topbar .lgg-qa-group-violet {
+  border-color: rgba(167, 139, 250, 0.55);
+  background-color: #1f163b;
+}
+.light header.lgg-station-topbar .lgg-qa-group-amber {
+  border-color: rgba(251, 191, 36, 0.55);
+  background-color: #281f0e;
+}
+
+/* Mantener popovers desplegados desde el topbar azul con fondo blanco y texto oscuro nítido */
+.light header.lgg-station-topbar .lgg-dropdown-surface {
+  --navy-800: 203, 213, 225;
+  --slate-100: 15, 23, 42;
+  --slate-200: 30, 41, 59;
+  --slate-400: 71, 85, 105;
+  background-color: #ffffff;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+.light header.lgg-station-topbar .lgg-dropdown-surface .lgg-menu-item {
+  color: #0f172a;
+}
+
+.light header.lgg-station-topbar .lgg-dropdown-surface .lgg-btn-rose {
+  background-color: #fecdd3;
+  border-color: #e11d48;
+  color: #4c0519;
+  box-shadow: none;
+}
+.light header.lgg-station-topbar .lgg-dropdown-surface .lgg-btn-amber {
+  background-color: #fde68a;
+  border-color: #d97706;
+  color: #451a03;
+  box-shadow: none;
+}
+.light header.lgg-station-topbar .lgg-dropdown-surface .lgg-btn-violet {
+  background-color: #ede9fe;
+  border-color: #7c3aed;
+  color: #2e1065;
+  box-shadow: none;
+}

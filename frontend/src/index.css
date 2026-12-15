@@ -634,3 +634,144 @@ input[type=number] {
   background-color: rgba(248, 250, 252, 0.92);
 }
 
+/* ================================================================
+ * LIGHT MODE - SHELL AZUL LOGUEO (Sidebar acero marino + Topbar hielo)
+ * Mantiene contraste WCAG >= 4.5:1 en modo claro y separa el marco
+ * de navegación de las tarjetas blancas del espacio de trabajo.
+ * ================================================================ */
+.light header.gema-topbar.chrome-dark {
+  background: linear-gradient(90deg, #e8f0fa 0%, #eff5fc 100%) !important;
+  border-color: #c2d4e8 !important;
+  color: #0f172a;
+}
+
+.light aside.gema-sidebar.chrome-dark {
+  --navy-50: 248, 250, 252;
+  --navy-100: 241, 245, 249;
+  --navy-200: 219, 234, 254;
+  --navy-300: 191, 219, 254;
+  --navy-400: 147, 197, 253;
+  --navy-800: 24, 49, 82;
+  --navy-850: 19, 40, 68;
+  --navy-900: 12, 27, 49;
+  --navy-950: 8, 20, 38;
+  --slate-100: 248, 250, 252;
+  --slate-200: 226, 232, 240;
+  --slate-300: 203, 213, 225;
+  --slate-400: 165, 188, 218;
+  --slate-500: 129, 158, 196;
+  background: linear-gradient(180deg, #081529 0%, #0d203d 55%, #091830 100%) !important;
+  border-color: #1a355b !important;
+  color: #dbeafe;
+  box-shadow: 4px 0 22px rgba(8, 20, 38, 0.22);
+}
+
+.light aside.gema-sidebar > div {
+  background-color: transparent !important;
+}
+
+.light aside.gema-sidebar [class*="border-navy-800"] {
+  border-color: rgba(147, 197, 253, 0.22) !important;
+}
+
+.light aside.gema-sidebar .bg-navy-900\/90 {
+  background-color: rgba(12, 28, 52, 0.72) !important;
+}
+
+.light aside.gema-sidebar .bg-navy-900\/40 {
+  background-color: rgba(12, 28, 52, 0.5) !important;
+}
+
+.light aside.gema-sidebar button[class*="bg-cyan-500/10"] {
+  background-color: rgba(56, 189, 248, 0.20) !important;
+  color: #ffffff !important;
+  border-color: #7dd3fc !important;
+}
+
+.light aside.gema-sidebar span[class*="bg-cyan-500/10"] {
+  background-color: rgba(56, 189, 248, 0.18) !important;
+  border-color: rgba(125, 211, 252, 0.45) !important;
+  color: #bae6fd !important;
+}
+
+.light aside.gema-sidebar [class*="text-cyan-300"],
+.light aside.gema-sidebar [class*="text-cyan-400"] {
+  color: #7dd3fc !important;
+}
+
+.light aside.gema-sidebar span[class*="bg-emerald-500/10"] {
+  background-color: rgba(16, 185, 129, 0.18) !important;
+  border-color: rgba(110, 231, 183, 0.45) !important;
+  color: #a7f3d0 !important;
+}
+
+.light aside.gema-sidebar span[class*="bg-emerald-500/10"] [class*="text-emerald-400"] {
+  color: #6ee7b7 !important;
+}
+
+.light aside.gema-sidebar span[class*="bg-amber-500/10"] {
+  background-color: rgba(245, 158, 11, 0.20) !important;
+  border-color: rgba(252, 211, 77, 0.50) !important;
+  color: #fef3c7 !important;
+}
+
+.light aside.gema-sidebar span[class*="bg-amber-500/10"] [class*="text-amber-400"] {
+  color: #fcd34d !important;
+}
+
+.light aside.gema-sidebar select#sidebar-project-selector {
+  background-color: rgba(11, 27, 50, 0.85) !important;
+  border-color: rgba(125, 211, 252, 0.38) !important;
+  color: #f8fafc !important;
+  color-scheme: dark;
+}
+
+.light aside.gema-sidebar select#sidebar-project-selector option {
+  background-color: #102645;
+  color: #f8fafc;
+}
+
+.light aside.gema-sidebar ::-webkit-scrollbar-track {
+  background: rgba(10, 24, 46, 0.45);
+}
+
+.light aside.gema-sidebar ::-webkit-scrollbar-thumb {
+  background: rgba(147, 197, 253, 0.28);
+}
+
+/* Círculo flotante QA/QC inferior con apariencia oscura de alto contraste en modo claro */
+.light .qaqc-float-widget .qaqc-float-swap {
+  background-color: #0b1b33 !important;
+  border-color: rgba(56, 189, 248, 0.5) !important;
+  color: #38bdf8 !important;
+}
+.light .qaqc-float-widget .qaqc-float-swap:hover {
+  border-color: #38bdf8 !important;
+  background-color: #102748 !important;
+}
+
+.light .qaqc-float-widget .qaqc-float-btn.qaqc-float-critical {
+  background-color: rgba(34, 11, 19, 0.94) !important;
+  border-color: rgba(248, 113, 113, 0.65) !important;
+  color: #f87171 !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.36), 0 0 18px rgba(239, 68, 68, 0.25) !important;
+}
+.light .qaqc-float-widget .qaqc-float-btn.qaqc-float-vacio {
+  background-color: rgba(24, 16, 46, 0.94) !important;
+  border-color: rgba(167, 139, 250, 0.65) !important;
+  color: #c4b5fd !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.36), 0 0 18px rgba(139, 92, 246, 0.25) !important;
+}
+.light .qaqc-float-widget .qaqc-float-btn.qaqc-float-warning {
+  background-color: rgba(34, 24, 9, 0.94) !important;
+  border-color: rgba(251, 191, 36, 0.65) !important;
+  color: #fbbf24 !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.36), 0 0 18px rgba(245, 158, 11, 0.25) !important;
+}
+.light .qaqc-float-widget .qaqc-float-btn.qaqc-float-ok {
+  background-color: rgba(8, 34, 27, 0.94) !important;
+  border-color: rgba(52, 211, 153, 0.65) !important;
+  color: #34d399 !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.36), 0 0 18px rgba(16, 185, 129, 0.22) !important;
+}
+
