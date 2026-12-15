@@ -3,12 +3,13 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List
 
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends
 from fastapi.responses import Response
 
 from app.reports.aggregator import build_individual_report_data
 from app.reports.charts import figures_to_data_urls, render_all_report_figures
 from app.reports.docx_builder import build_individual_docx_bytes, convert_docx_bytes_to_pdf_bytes
+from app.reports.pdf_builder import build_individual_pdf_bytes
 from app.validation.adapters.payload_adapter import snapshot_from_payload
 from app.validation.contracts import Operation
 from app.validation.service import ValidationService, get_validation_service
@@ -78,13 +79,13 @@ def export_individual_report_pdf(
     payload: Dict[str, Any] = Body(...),
     service: ValidationService = Depends(get_validation_service),
 ):
-    """Genera el DOCX oficial y lo convierte a PDF para garantizar paridad exacta DOCX ↔ PDF."""
+    """Genera el PDF desde DOCX (Word/LibreOffice) o mediante motor Python nativo si no están disponibles."""
     report_data, figures = _prepare_report_bundle(payload, service)
     docx_bytes = build_individual_docx_bytes(report_data, figures)
     try:
         pdf_bytes = convert_docx_bytes_to_pdf_bytes(docx_bytes)
-    except RuntimeError as exc:
-        raise HTTPException(status_code=501, detail=str(exc)) from exc
+    except RuntimeError:
+        pdf_bytes = build_individual_pdf_bytes(report_data, figures)
     filename = _safe_filename(report_data["meta"]["codigo"], "pdf")
     return Response(
         content=pdf_bytes,

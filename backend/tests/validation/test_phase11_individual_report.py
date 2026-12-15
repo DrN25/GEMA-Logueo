@@ -7,6 +7,9 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.reports.aggregator import build_individual_report_data
+from app.reports.charts import render_all_report_figures
+from app.reports.pdf_builder import build_individual_pdf_bytes
+import app.routers.reports as reports_router
 
 
 def _sample_taladro_payload() -> dict:
@@ -256,3 +259,25 @@ def test_individual_report_handles_empty_drillhole_gracefully():
         assert res_prev.status_code == 200
         res_docx = client.post("/api/reports/individual/docx", json=empty_payload)
         assert res_docx.status_code == 200
+        res_pdf = client.post("/api/reports/individual/pdf", json=empty_payload)
+        assert res_pdf.status_code == 200
+        assert res_pdf.content.startswith(b"%PDF-")
+
+
+def test_individual_report_pdf_falls_back_to_native_builder(monkeypatch):
+    payload = _sample_taladro_payload()
+    report_data = build_individual_report_data(payload)
+    figures = render_all_report_figures(report_data)
+    native_pdf = build_individual_pdf_bytes(report_data, figures)
+    assert native_pdf.startswith(b"%PDF-")
+
+    def _fail_converter(_docx_bytes: bytes) -> bytes:
+        raise RuntimeError("No converter available in container")
+
+    monkeypatch.setattr(reports_router, "convert_docx_bytes_to_pdf_bytes", _fail_converter)
+    with TestClient(app) as client:
+        res_pdf = client.post("/api/reports/individual/pdf", json=payload)
+        assert res_pdf.status_code == 200
+        assert res_pdf.headers["content-type"].startswith("application/pdf")
+        assert res_pdf.content.startswith(b"%PDF-")
+        assert len(res_pdf.content) > 50_000
