@@ -294,7 +294,11 @@ export default function PltExplorerTab({
   const totalGlobal = response?.total_global ?? response?.total_filtered ?? 0;
 
   return (
-    <div className="h-full w-full flex flex-col min-h-0 min-w-0 overflow-hidden gap-2.5 animate-fade-in text-left select-none">
+    <div
+      className={`h-full w-full flex flex-col min-h-0 min-w-0 ${
+        focusMode ? 'overflow-hidden' : 'lg:overflow-hidden overflow-y-auto'
+      } gap-2.5 animate-fade-in text-left select-none`}
+    >
       {focusMode ? (
         <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-navy-800 bg-navy-900/60 px-3 py-1.5 backdrop-blur-md">
           <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -318,7 +322,7 @@ export default function PltExplorerTab({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             {widthsCustomized && (
               <button
                 type="button"
@@ -434,7 +438,7 @@ export default function PltExplorerTab({
             onSubmit={handleSearch}
             className="glass-panel relative z-50 space-y-3 overflow-visible rounded-xl border border-navy-800 bg-navy-900/40 p-3"
           >
-            <div className="grid grid-cols-1 items-end gap-2.5 sm:grid-cols-2 lg:grid-cols-[1.35fr_1.2fr_0.85fr_0.75fr_0.75fr_auto]">
+            <div className="grid grid-cols-1 items-end gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.35fr_1.2fr_0.85fr_0.75fr_0.75fr_auto]">
               <PltTaladroPicker
                 taladros={pickerTaladros}
                 selectedTaladro={draft.taladro || null}
@@ -543,7 +547,7 @@ export default function PltExplorerTab({
             </div>
 
             {showAdvanced && (
-              <div className="grid grid-cols-2 gap-3 border-t border-navy-800/80 pt-3 sm:grid-cols-3 lg:grid-cols-6">
+              <div className="grid grid-cols-1 gap-3 border-t border-navy-800/80 pt-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
                 <div className="space-y-1">
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     Litología 1

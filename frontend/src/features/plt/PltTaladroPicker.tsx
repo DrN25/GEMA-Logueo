@@ -228,7 +228,7 @@ export default function PltTaladroPicker({
               setDisplayLimit((n) => n + 150);
             }
           }}
-          className="plt-dropdown-menu absolute left-0 z-[80] mt-1 max-h-72 w-full min-w-[330px] max-w-[90vw] sm:min-w-[370px] overflow-y-auto rounded-xl border p-1.5"
+          className="plt-dropdown-menu absolute left-0 z-[80] mt-1 max-h-72 w-full max-w-[calc(100vw-2rem)] sm:min-w-[360px] overflow-y-auto rounded-xl border p-1.5"
         >
           <li className="mb-1 flex items-center justify-between border-b border-navy-800/40 px-2.5 py-1 text-[10px] font-semibold text-slate-400">
             <span>

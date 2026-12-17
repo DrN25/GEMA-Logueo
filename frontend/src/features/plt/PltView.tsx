@@ -254,7 +254,7 @@ export default function PltView({
 
   if (pltSubTab === 'resumen') {
     return (
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+      <div className="flex-1 min-w-0 overflow-y-auto p-2.5 sm:p-4 lg:p-6">
         <PltResumenTab
           apiBase={apiBase}
           selectedProject={selectedProject}
@@ -274,7 +274,7 @@ export default function PltView({
 
   if (pltSubTab === 'explorador') {
     return (
-      <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden p-2.5 sm:p-4 lg:p-5">
+      <div className="flex-1 flex flex-col min-h-0 min-w-0 lg:overflow-hidden overflow-y-auto p-2.5 sm:p-4 lg:p-5">
         <PltExplorerTab
           apiBase={apiBase}
           selectedProject={selectedProject}
@@ -335,7 +335,7 @@ export default function PltView({
   return (
     <>
       {viewMode === 'interactivo' ? (
-        <div className="flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-4 lg:p-5">
+        <div className="flex-1 min-h-0 min-w-0 overflow-y-auto p-2 sm:p-4 lg:p-5">
           <PltInteractiveRegistro
             apiBase={apiBase}
             activeTaladroName={resolvedTaladroName}

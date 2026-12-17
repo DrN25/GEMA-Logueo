@@ -930,7 +930,7 @@ export default function PltInteractiveRegistro({
   };
 
   return (
-    <div className="plt-station-canvas mx-auto max-w-7xl space-y-4 rounded-2xl border p-2.5 sm:p-4 select-none animate-fade-in text-left">
+    <div className="plt-station-canvas mx-auto w-full min-w-0 max-w-7xl space-y-4 overflow-x-hidden rounded-2xl border p-2.5 sm:p-4 select-none animate-fade-in text-left">
       {/* Barra superior compacta idéntica a Mapeo PltInteractiveRegistro */}
       <div className="plt-section-card flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-4 py-2.5 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
@@ -1224,14 +1224,14 @@ export default function PltInteractiveRegistro({
         ) : (
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 items-start">
             {/* Izquierda: Datos compartidos del lote en sub-bloque 2x3 compacto */}
-            <div className="xl:col-span-6 plt-subblock-surface rounded-xl border p-3.5 space-y-2.5">
+            <div className="min-w-0 xl:col-span-6 plt-subblock-surface rounded-xl border p-3.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2 pb-0.5">
                 <span className="text-[11px] font-black uppercase tracking-widest text-slate-400">
                   Datos del Lote
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3 sm:grid-cols-3">
                 <div className="space-y-1">
                   <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">
                     Campaña (BD)
@@ -1342,7 +1342,7 @@ export default function PltInteractiveRegistro({
             </div>
 
             {/* Derecha: Bloque único de Litología estilo Mapeo */}
-            <div id="plt-interactive-lito-batch" className="xl:col-span-6 rounded-xl">
+            <div id="plt-interactive-lito-batch" className="min-w-0 xl:col-span-6 rounded-xl">
               <PltLithologySelector
                 title="Clasificación Litológica"
                 lito1={batchRef.litologia_1}
@@ -1561,7 +1561,7 @@ export default function PltInteractiveRegistro({
               {/* Editor Visual del Ensayo Activo (idéntico a Mapeo: lg:col-span-4 izq / lg:col-span-8 der) */}
               {activeRow && (
                 <div className="grid gap-4 lg:grid-cols-12 items-start">
-                  <div className="space-y-3 lg:col-span-4">
+                  <div className="min-w-0 space-y-3 lg:col-span-4">
                     <PltCoreDiagram
                       sampleCode={formatSampleCode(activeTaladroName, activeRow.nro_muestra)}
                       dMm={activeRow.d_mm}
@@ -1652,7 +1652,7 @@ export default function PltInteractiveRegistro({
                   </div>
 
                   {/* Columna Derecha (lg:col-span-8) · Sub-bloques claramente separados */}
-                  <div className="space-y-4 lg:col-span-8">
+                  <div className="min-w-0 space-y-4 lg:col-span-8">
                     <div className="plt-section-card rounded-xl border p-4 space-y-3.5">
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-navy-800/80 pb-2.5">
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -1778,7 +1778,7 @@ export default function PltInteractiveRegistro({
                             </div>
 
                             {/* Fila 1: Identificación (Muestra + Caja) y Profundidad editable (From + To) */}
-                            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 items-start">
+                            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5 sm:grid-cols-4 items-start">
                               <div className="space-y-1 min-w-0">
                                 <label
                                   htmlFor="plt-interactive-nro_muestra"

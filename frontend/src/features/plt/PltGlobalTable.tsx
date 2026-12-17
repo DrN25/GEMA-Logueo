@@ -89,7 +89,20 @@ export default function PltGlobalTable({
 }: PltGlobalTableProps) {
   const [colWidths, setColWidths] = useState<Record<string, number>>(loadSavedWidths);
   const [selectedRowIdx, setSelectedRowIdx] = useState<number | null>(null);
+  const [enableSticky, setEnableSticky] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return true;
+    return !window.matchMedia('(max-width: 767px)').matches;
+  });
   const parentRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const onChange = (e: MediaQueryListEvent) => setEnableSticky(!e.matches);
+    setEnableSticky(!mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   useEffect(() => {
     if (resetWidthsTrigger <= 0) return;
@@ -580,7 +593,7 @@ export default function PltGlobalTable({
         ref={parentRef}
         tabIndex={0}
         data-testid="plt-global-grid"
-        className="relative min-h-[240px] flex-1 overflow-auto focus:outline-none"
+        className="relative min-h-[340px] lg:min-h-[240px] flex-1 overflow-auto focus:outline-none"
       >
         <table
           className="geotech-grid-table border-separate text-left text-xs"
@@ -608,8 +621,8 @@ export default function PltGlobalTable({
             <tr>
               {columns.map((col) => {
                 const w = colWidths[col.id] ?? 100;
-                const isStickyLeft = col.sticky === 'left';
-                const isStickyRight = col.sticky === 'right';
+                const isStickyLeft = enableSticky && col.sticky === 'left';
+                const isStickyRight = enableSticky && col.sticky === 'right';
                 const thStyle: React.CSSProperties = {
                   width: `${w}px`,
                   minWidth: `${w}px`,
@@ -686,8 +699,8 @@ export default function PltGlobalTable({
                       }`}
                     >
                       {columns.map((col) => {
-                        const isStickyLeft = col.sticky === 'left';
-                        const isStickyRight = col.sticky === 'right';
+                        const isStickyLeft = enableSticky && col.sticky === 'left';
+                        const isStickyRight = enableSticky && col.sticky === 'right';
                         const isStickyAny = isStickyLeft || isStickyRight;
                         const customStyle = col.getCellStyle ? col.getCellStyle(r) : undefined;
 
