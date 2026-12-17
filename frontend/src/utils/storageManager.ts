@@ -283,6 +283,15 @@ export function hasCachedTaladro(name: string): boolean {
   return getCachedTaladroRaw(name) !== null;
 }
 
+/** ¿Existe snapshot de base de datos guardado localmente para este taladro? */
+export function hasCachedTaladroSnapshot(name: string): boolean {
+  try {
+    return localStorage.getItem(KEY_SNAPSHOT(name)) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** Escribe el caché de un taladro de forma segura (protege el activo). */
 export function setCachedTaladroRaw(name: string, value: string): StorageResult {
   return safeSetItem(KEY_TALADRO(name), value, { activeTaladro: name });

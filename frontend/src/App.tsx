@@ -532,7 +532,12 @@ export default function App() {
     const now = new Date();
     const toLocal = (d: Date) =>
       `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    if (drActive !== 'todo') {
+    const advActive = adv || advancedFilters;
+    const hasCustomDates = Boolean(advActive.fechaDesde.trim() || advActive.fechaHasta.trim());
+    if (hasCustomDates) {
+      if (advActive.fechaDesde.trim()) params.set('fecha_desde', advActive.fechaDesde.trim());
+      if (advActive.fechaHasta.trim()) params.set('fecha_hasta', advActive.fechaHasta.trim());
+    } else if (drActive !== 'todo' && !advActive.campana.trim()) {
       if (drActive === 'hoy') {
         params.set('fecha_desde', toLocal(now));
         params.set('fecha_hasta', toLocal(now));
@@ -557,21 +562,17 @@ export default function App() {
     if (gSearch) params.set('search_global', 'true');
     const termActive = term !== undefined ? term : searchTerm;
     if (termActive.trim()) params.set('q', termActive.trim());
-    const advActive = adv || advancedFilters;
     const projActive = projOverride !== undefined ? projOverride : selectedProject;
     if (projActive !== PROJECT_ALL_OPTION) {
       params.set('proyecto', projActive);
     } else if (advActive.proyecto.trim()) {
       params.set('proyecto', advActive.proyecto.trim());
     }
+    if (advActive.campana.trim()) params.set('campana', advActive.campana.trim());
     if (advActive.geologo.trim()) params.set('geologo', advActive.geologo.trim());
     if (advActive.diametro.trim()) params.set('diametro', advActive.diametro.trim());
     if (advActive.rqdMin.trim() && !isNaN(Number(advActive.rqdMin))) params.set('rqd_min', advActive.rqdMin.trim());
     if (advActive.rqdMax.trim() && !isNaN(Number(advActive.rqdMax))) params.set('rqd_max', advActive.rqdMax.trim());
-    if (advActive.rmr76Min.trim() && !isNaN(Number(advActive.rmr76Min))) params.set('rmr76_min', advActive.rmr76Min.trim());
-    if (advActive.rmr76Max.trim() && !isNaN(Number(advActive.rmr76Max))) params.set('rmr76_max', advActive.rmr76Max.trim());
-    if (advActive.rmr89Min.trim() && !isNaN(Number(advActive.rmr89Min))) params.set('rmr89_min', advActive.rmr89Min.trim());
-    if (advActive.rmr89Max.trim() && !isNaN(Number(advActive.rmr89Max))) params.set('rmr89_max', advActive.rmr89Max.trim());
     return params;
   };
 
@@ -885,37 +886,36 @@ export default function App() {
       list = list.filter(t => taladroMatchesProjectScope(t.proyecto, selectedProject));
     }
 
-    // 2. Filtros avanzados (proyecto / geólogo / diámetro / rangos RQD-RMR) — antes de paginar
+    // 2. Filtros avanzados (campaña / proyecto / geólogo / diámetro / RQD / fechas) — antes de paginar
+    const advC = advancedFilters.campana.trim().toLowerCase();
     const advP = advancedFilters.proyecto.trim().toLowerCase();
     const advG = advancedFilters.geologo.trim().toLowerCase();
     const advD = advancedFilters.diametro.trim().toLowerCase();
+    const fDesde = advancedFilters.fechaDesde.trim();
+    const fHasta = advancedFilters.fechaHasta.trim();
     const rqdMin = advancedFilters.rqdMin.trim() ? Number(advancedFilters.rqdMin) : null;
     const rqdMax = advancedFilters.rqdMax.trim() ? Number(advancedFilters.rqdMax) : null;
-    const rmr76Min = advancedFilters.rmr76Min.trim() ? Number(advancedFilters.rmr76Min) : null;
-    const rmr76Max = advancedFilters.rmr76Max.trim() ? Number(advancedFilters.rmr76Max) : null;
-    const rmr89Min = advancedFilters.rmr89Min.trim() ? Number(advancedFilters.rmr89Min) : null;
-    const rmr89Max = advancedFilters.rmr89Max.trim() ? Number(advancedFilters.rmr89Max) : null;
-    if (advP || advG || advD || rqdMin !== null || rqdMax !== null || rmr76Min !== null || rmr76Max !== null || rmr89Min !== null || rmr89Max !== null) {
+    if (advC || advP || advG || advD || fDesde || fHasta || rqdMin !== null || rqdMax !== null) {
       list = list.filter(t =>
+        (!advC || (t.campana && t.campana.toLowerCase().includes(advC))) &&
         (!advP || (t.proyecto && t.proyecto.toLowerCase().includes(advP))) &&
         (!advG || (t.geologo && t.geologo.toLowerCase().includes(advG))) &&
         (!advD || (t.diametro && t.diametro.toLowerCase().includes(advD))) &&
+        (!fDesde || getFechaStr(t.fecha_registro) >= fDesde) &&
+        (!fHasta || getFechaStr(t.fecha_registro) <= fHasta) &&
         (rqdMin === null || (t.rqd_pct !== null && t.rqd_pct !== undefined && t.rqd_pct >= rqdMin)) &&
-        (rqdMax === null || (t.rqd_pct !== null && t.rqd_pct !== undefined && t.rqd_pct <= rqdMax)) &&
-        (rmr76Min === null || (t.rmr_76 !== null && t.rmr_76 !== undefined && t.rmr_76 >= rmr76Min)) &&
-        (rmr76Max === null || (t.rmr_76 !== null && t.rmr_76 !== undefined && t.rmr_76 <= rmr76Max)) &&
-        (rmr89Min === null || (t.rmr_89 !== null && t.rmr_89 !== undefined && t.rmr_89 >= rmr89Min)) &&
-        (rmr89Max === null || (t.rmr_89 !== null && t.rmr_89 !== undefined && t.rmr_89 <= rmr89Max))
+        (rqdMax === null || (t.rqd_pct !== null && t.rqd_pct !== undefined && t.rqd_pct <= rqdMax))
       );
     }
 
-    // 3. Búsqueda por texto (código de taladro, geólogo o proyecto)
+    // 3. Búsqueda por texto (código de taladro, geólogo, proyecto o campaña)
     if (searchTerm.trim()) {
       const query = searchTerm.toLowerCase().trim();
       list = list.filter(t =>
         t.name.toLowerCase().includes(query) ||
         (t.geologo && t.geologo.toLowerCase().includes(query)) ||
-        (t.proyecto && t.proyecto.toLowerCase().includes(query))
+        (t.proyecto && t.proyecto.toLowerCase().includes(query)) ||
+        (t.campana && t.campana.toLowerCase().includes(query))
       );
     }
 
@@ -994,11 +994,13 @@ export default function App() {
 
     const rmr_promedio = totalRmrMeters > 0 ? totalWeightedRmr / totalRmrMeters : 0;
     const rqd_promedio = totalRqdMeters > 0 ? totalWeightedRqd / totalRqdMeters : 0;
+    const total_plt = list.reduce((acc, item) => acc + (item.plt_count || 0), 0);
 
     return {
       total_taladros,
       perf_total_m,
       perf_total_hoy,
+      total_plt,
       rmr_promedio: parseFloat(rmr_promedio.toFixed(1)),
       rqd_promedio: parseFloat(rqd_promedio.toFixed(1)),
       geologo_mas_reciente: geologo_mas_reciente || (activeTaladro?.geologo || 'RD/RB')
@@ -1037,9 +1039,16 @@ export default function App() {
 
   const handleFilterChange = (filters: { dateRange?: string }) => {
     if (filters.dateRange) {
+      const nextAdv = {
+        ...advancedFilters,
+        campana: '',
+        fechaDesde: '',
+        fechaHasta: '',
+      };
       setActiveDateRange(filters.dateRange);
+      setAdvancedFilters(nextAdv);
       setPage(1);
-      fetchTaladros(1, filters.dateRange, searchTerm, isGlobalSearch, advancedFilters);
+      fetchTaladros(1, filters.dateRange, searchTerm, Boolean(searchTerm.trim()), nextAdv);
     }
   };
 
@@ -2716,6 +2725,7 @@ export default function App() {
           setSidebarCollapsed={setSidebarCollapsed}
           activeTaladro={activeTaladro}
           currentView={currentView}
+          selectedProject={selectedProject}
           syncStatus={syncStatus}
           syncMessage={syncMessage}
           unsavedCount={unsavedTaladrosCount}

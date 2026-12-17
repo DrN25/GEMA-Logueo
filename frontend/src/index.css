@@ -1121,5 +1121,39 @@ input[type=number] {
   color: var(--litho-light-ink);
 }
 
+/* ================================================================
+ * ESTANDARIZACIÓN TABLA HOME (.view-dashboard) EN MODO CLARO (Idéntico a Mapeo)
+ * ================================================================ */
+.light .view-dashboard [class*="bg-navy-900/60"],
+.light .view-dashboard [class*="bg-navy-900/40"] {
+  background-color: #e2e8f0;
+}
+
+.light .view-dashboard [class*="border-navy-800"]:not([class*="th-grid-"]):not(th):not(td) {
+  border-color: #94a3b8;
+}
+
+.light .view-dashboard [class*="bg-red-500/5"] {
+  background-color: #fecaca;
+}
+
+.light .view-dashboard [class*="border-red-500/"] {
+  border-color: #f87171;
+}
+
+.light .view-dashboard [class*="text-red-400"] {
+  color: #991b1b;
+}
+
+.light .view-dashboard [class*="bg-purple-500/15"] {
+  background-color: #e9d5ff;
+}
+.light .view-dashboard [class*="border-purple-500/"] {
+  border-color: #c084fc;
+}
+.light .view-dashboard [class*="text-purple-400"] {
+  color: #6b21a8;
+}
+
 
 

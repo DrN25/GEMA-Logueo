@@ -2,22 +2,22 @@ import { useState, useEffect } from 'react';
 import {
   Plus,
   Search,
-  MapPin,
   User,
   LayoutGrid,
   Trash2,
   Construction,
-  TrendingUp,
   Calendar,
-  ChevronLeft,
-  ChevronRight,
   Filter,
   X,
   ChevronDown,
   Activity,
   RotateCcw,
-  ArrowUpDown
+  ArrowUpDown,
+  Layers,
+  FlaskConical,
+  SlidersHorizontal,
 } from 'lucide-react';
+import PaginationControl from '../../components/common/PaginationControl';
 
 import type { PendingTaladroSummary } from '../../utils/taladroRegistry';
 import { TALADRO_SOURCE_LABELS } from '../../utils/taladroRegistry';
@@ -38,6 +38,7 @@ export interface DashboardKPIs {
   total_taladros: number;
   perf_total_m: number;
   perf_total_hoy: number;
+  total_plt?: number;
   rmr_76_promedio?: number | null;
   rmr_promedio: number;
   rqd_promedio: number;
@@ -45,15 +46,14 @@ export interface DashboardKPIs {
 }
 
 export interface AdvancedFiltersState {
+  campana: string;
   proyecto: string;
   geologo: string;
   diametro: string;
+  fechaDesde: string;
+  fechaHasta: string;
   rqdMin: string;
   rqdMax: string;
-  rmr76Min: string;
-  rmr76Max: string;
-  rmr89Min: string;
-  rmr89Max: string;
 }
 
 export type DashboardSortCol =
@@ -69,15 +69,14 @@ export type DashboardSortCol =
   | 'plt_count';
 
 export const EMPTY_ADVANCED_FILTERS: AdvancedFiltersState = {
+  campana: '',
   proyecto: '',
   geologo: '',
   diametro: '',
+  fechaDesde: '',
+  fechaHasta: '',
   rqdMin: '',
   rqdMax: '',
-  rmr76Min: '',
-  rmr76Max: '',
-  rmr89Min: '',
-  rmr89Max: '',
 };
 
 /** Sanitiza entrada numérica decimal [0..100] con hasta 2 decimales sin usar <input type="number"> (evita cambios con scroll). */
@@ -160,20 +159,17 @@ export default function Dashboard({
 }: DashboardProps & { availableCampanas?: string[]; onRegisterCampana?: (yearOrName: string) => Promise<string | null> }) {
   const [showModal, setShowModal] = useState(false);
 
-  // Borradores locales dentro de Filtros avanzados (estilo GEMA-Mapeo: siempre respeta rango activo)
+  // Borradores locales: buscador rápido + campaña siempre accesibles; resto en Filtros avanzados
   const [localCodigo, setLocalCodigo] = useState(searchTerm);
   const [localAdv, setLocalAdv] = useState<AdvancedFiltersState>(advancedFilters);
   const [filtersOpen, setFiltersOpen] = useState<boolean>(() => Boolean(
-    searchTerm.trim() ||
     (selectedProject === PROJECT_ALL_OPTION && advancedFilters.proyecto.trim()) ||
     advancedFilters.geologo.trim() ||
     advancedFilters.diametro.trim() ||
+    advancedFilters.fechaDesde.trim() ||
+    advancedFilters.fechaHasta.trim() ||
     advancedFilters.rqdMin.trim() ||
-    advancedFilters.rqdMax.trim() ||
-    advancedFilters.rmr76Min.trim() ||
-    advancedFilters.rmr76Max.trim() ||
-    advancedFilters.rmr89Min.trim() ||
-    advancedFilters.rmr89Max.trim()
+    advancedFilters.rqdMax.trim()
   ));
 
   useEffect(() => {
@@ -187,42 +183,61 @@ export default function Dashboard({
     });
   }, [selectedProject, advancedFilters]);
 
-  const appliedFiltersCount = [
-    searchTerm.trim(),
+  const campanaYearOptions = Array.from(
+    new Set([
+      ...availableCampanas.map((c) => formatCampanaLabel(c)).filter(Boolean),
+      ...['2026', '2025', '2024', '2023', '2022', '2021', '2020', '2019'],
+    ])
+  ).sort((a, b) => Number(b) - Number(a));
+
+  const secondaryFiltersCount = [
     selectedProject === PROJECT_ALL_OPTION ? advancedFilters.proyecto.trim() : '',
     advancedFilters.geologo.trim(),
     advancedFilters.diametro.trim(),
+    advancedFilters.fechaDesde.trim(),
+    advancedFilters.fechaHasta.trim(),
     advancedFilters.rqdMin.trim(),
     advancedFilters.rqdMax.trim(),
-    advancedFilters.rmr76Min.trim(),
-    advancedFilters.rmr76Max.trim(),
-    advancedFilters.rmr89Min.trim(),
-    advancedFilters.rmr89Max.trim(),
   ].filter(Boolean).length;
 
-  const hasAppliedFilters = appliedFiltersCount > 0;
+  const hasAppliedFilters = Boolean(
+    searchTerm.trim() || advancedFilters.campana.trim() || secondaryFiltersCount > 0
+  );
 
   useEffect(() => {
-    if (hasAppliedFilters) setFiltersOpen(true);
-  }, [hasAppliedFilters]);
+    if (secondaryFiltersCount > 0) setFiltersOpen(true);
+  }, [secondaryFiltersCount]);
+
   const hasDraftInputs = Boolean(
     localCodigo.trim() ||
+    localAdv.campana.trim() ||
     (selectedProject === PROJECT_ALL_OPTION && localAdv.proyecto.trim()) ||
     localAdv.geologo.trim() ||
     localAdv.diametro.trim() ||
+    localAdv.fechaDesde.trim() ||
+    localAdv.fechaHasta.trim() ||
     localAdv.rqdMin.trim() ||
-    localAdv.rqdMax.trim() ||
-    localAdv.rmr76Min.trim() ||
-    localAdv.rmr76Max.trim() ||
-    localAdv.rmr89Min.trim() ||
-    localAdv.rmr89Max.trim()
+    localAdv.rqdMax.trim()
   );
 
-  const applyAllFilters = () => {
-    onApplyAllFilters(localCodigo.trim(), false, {
-      ...localAdv,
-      proyecto: selectedProject === PROJECT_ALL_OPTION ? localAdv.proyecto : '',
-    });
+  const buildCleanedAdv = (override?: Partial<AdvancedFiltersState>): AdvancedFiltersState => ({
+    ...localAdv,
+    ...override,
+    proyecto: selectedProject === PROJECT_ALL_OPTION ? (override?.proyecto ?? localAdv.proyecto) : '',
+  });
+
+  const applyAllFilters = (overrideCodigo?: string, overrideAdv?: Partial<AdvancedFiltersState>) => {
+    const nextCode = (overrideCodigo ?? localCodigo).trim();
+    const nextAdv = buildCleanedAdv(overrideAdv);
+    const hasCustomDates = Boolean(nextAdv.fechaDesde.trim() || nextAdv.fechaHasta.trim());
+    const useGlobal = Boolean(nextCode || nextAdv.campana.trim()) && !hasCustomDates;
+    onApplyAllFilters(nextCode, useGlobal, nextAdv);
+  };
+
+  const handleCampanaSelect = (nextCampana: string) => {
+    const nextAdv = buildCleanedAdv({ campana: nextCampana, fechaDesde: '', fechaHasta: '' });
+    setLocalAdv(nextAdv);
+    onApplyAllFilters(localCodigo.trim(), Boolean(nextCampana || localCodigo.trim()), nextAdv);
   };
 
   const clearAllFilters = () => {
@@ -253,11 +268,21 @@ export default function Dashboard({
   };
 
   const dateObj = new Date();
-  const filterLabel = activeDateRange === 'hoy' ? 'Hoy' :
-    activeDateRange === 'ayer' ? 'Ayer' :
-      activeDateRange === 'semana' ? 'Últimos 7 días' :
-        activeDateRange === 'mes' ? 'Últimos 30 días' :
-          activeDateRange === 'ano' ? 'Este año' : 'Todo';
+  const filterLabel = advancedFilters.campana
+    ? `Campaña ${formatCampanaLabel(advancedFilters.campana)}`
+    : advancedFilters.fechaDesde || advancedFilters.fechaHasta
+      ? `${advancedFilters.fechaDesde || 'Inicio'} → ${advancedFilters.fechaHasta || 'Hoy'}`
+      : activeDateRange === 'hoy'
+        ? 'Hoy'
+        : activeDateRange === 'ayer'
+          ? 'Ayer'
+          : activeDateRange === 'semana'
+            ? 'Últimos 7 días'
+            : activeDateRange === 'mes'
+              ? 'Últimos 30 días'
+              : activeDateRange === 'ano'
+                ? 'Este año'
+                : 'Todo';
 
   const totalGlobal = kpis?.total_taladros || taladros.length;
   const kpiSubset = kpisLoading
@@ -266,23 +291,35 @@ export default function Dashboard({
       ? `Sobre ${totalFiltered.toLocaleString()} sondajes de ${totalGlobal.toLocaleString()} totales`
       : `Total: ${totalGlobal.toLocaleString()} sondajes`;
 
+  const perfTotalM = kpis?.perf_total_m || 0;
+  const perfTotalHoyM = kpis?.perf_total_hoy || 0;
+
   return (
-    <div className="space-y-6 select-none w-full animate-fade-in text-left">
-      {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
-        <div>
-          <h2 className="text-xl font-black text-slate-100 tracking-wide flex flex-wrap items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.8)]" />
-            <span>Panel de Control de Logueo Geotécnico de Sondajes</span>
-            {selectedProject !== PROJECT_ALL_OPTION && (
-              <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${getProjectBadgeClass(selectedProject)}`}>
-                {selectedProject}
+    <div className="space-y-5 select-none w-full animate-fade-in text-left view-dashboard">
+      {/* Header Banner con etiqueta de Proyecto grande y notable a primera vista */}
+      <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-3.5">
+        <div className="space-y-1.5 min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-xl font-black text-slate-100 tracking-wide flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.8)] shrink-0" />
+              <span>Panel de Control de Logueo Geotécnico</span>
+            </h2>
+            <span
+              className={`inline-flex items-center gap-2 px-3.5 py-1 rounded-xl border-2 text-xs sm:text-sm font-black uppercase tracking-wider shadow-sm ${getProjectBadgeClass(
+                selectedProject,
+              )}`}
+            >
+              <Layers size={14} className="shrink-0" />
+              <span>
+                {selectedProject === PROJECT_ALL_OPTION
+                  ? 'Todos los Proyectos'
+                  : selectedProject}
               </span>
-            )}
-          </h2>
-          <p className="text-slate-400 text-xs mt-1 font-semibold">{kpiSubset}</p>
+            </span>
+          </div>
+          <p className="text-slate-400 text-xs font-semibold">{kpiSubset}</p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 shrink-0">
           <button
             onClick={() => setShowModal(true)}
             className="flex items-center gap-2 bg-cyan-500/10 border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/20 hover:border-cyan-400 font-bold transition-all duration-200 active:scale-95 shadow-[0_0_12px_rgba(6,182,212,0.12)] px-4 py-2 rounded-lg text-xs cursor-pointer"
@@ -293,262 +330,268 @@ export default function Dashboard({
         </div>
       </div>
 
-      {/* Date Range Chips Filter */}
-      <div className="flex flex-wrap gap-2">
-        {[
-          { key: 'hoy', label: 'Hoy' },
-          { key: 'ayer', label: 'Ayer' },
-          { key: 'semana', label: 'Últimos 7 días' },
-          { key: 'mes', label: 'Últimos 30 días' },
-          { key: 'ano', label: 'Este año' },
-          { key: 'todo', label: 'Todo' },
-        ].map(chip => (
-          <button
-            key={chip.key}
-            onClick={() => onFilterChange({ dateRange: chip.key })}
-            className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95 border cursor-pointer ${activeDateRange === chip.key
-              ? 'bg-cyan-500/20 border-cyan-500/50 text-cyan-300 shadow-[0_0_10px_rgba(6,182,212,0.15)]'
-              : 'bg-navy-900/40 border-navy-700/70 text-slate-400 hover:text-slate-200 hover:border-navy-600'
-              }`}
-          >
-            {chip.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Advanced Filters Panel (Estilo GEMA-Mapeo: incluye Código de Sondaje + Rangos RQD/RMR) */}
-      <details
-        className="group"
-        open={filtersOpen}
-        onToggle={(e) => setFiltersOpen(e.currentTarget.open)}
-      >
-        <summary className="flex items-center gap-2 text-xs text-slate-400 font-semibold cursor-pointer hover:text-slate-200 transition-all select-none list-none">
-          <Filter size={14} className="text-cyan-400" />
-          <span>Filtros avanzados</span>
-          {hasAppliedFilters && (
-            <span className="ml-1 px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 text-xs font-black">
-              {appliedFiltersCount} {appliedFiltersCount === 1 ? 'activo' : 'activos'}
-            </span>
-          )}
-          <ChevronDown size={13} className="group-open:rotate-180 transition-transform" />
-        </summary>
-
-        <div className="mt-3 p-4 bg-navy-950/40 border border-navy-800 rounded-xl space-y-4">
-          {/* Fila 1: Código de Sondaje + Proyecto + Geólogo + Diámetro */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="space-y-1">
-              <label className="text-xs font-black text-slate-500 uppercase tracking-wider block">
-                Código de Taladro <span className="text-cyan-400 font-semibold normal-case">(exacto primero)</span>
-              </label>
-              <div className="relative">
-                <Search size={13} className="absolute left-2.5 top-2.5 text-slate-500 pointer-events-none" />
-                <input
-                  type="text"
-                  placeholder="Ej. DDHY-FBMI26-004..."
-                  value={localCodigo}
-                  onChange={(e) => setLocalCodigo(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') applyAllFilters(); }}
-                  className="w-full bg-navy-950 border border-navy-800 rounded-lg pl-8 pr-7 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-cyan-500"
-                />
-                {localCodigo && (
-                  <button
-                    type="button"
-                    onClick={() => setLocalCodigo('')}
-                    className="absolute right-2 top-2 text-slate-500 hover:text-slate-200 cursor-pointer"
-                    title="Limpiar código"
-                  >
-                    <X size={13} />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-black text-slate-500 uppercase tracking-wider block">Proyecto</label>
-              <select
-                value={selectedProject !== PROJECT_ALL_OPTION ? selectedProject : localAdv.proyecto}
-                disabled={selectedProject !== PROJECT_ALL_OPTION}
-                onChange={(e) => {
-                  const nextP = e.target.value;
-                  const nextAdv = { ...localAdv, proyecto: nextP };
-                  setLocalAdv(nextAdv);
-                  onApplyAllFilters(localCodigo.trim(), false, nextAdv);
+      {/* Nivel 1: Buscador rápido + Campaña/Año + Chips compactos + Toggle Filtros (sin sobrecargar) */}
+      <div className="glass-panel p-3 sm:p-3.5 rounded-xl border border-navy-800 bg-navy-950/35 space-y-3 shadow-md">
+        <div className="flex flex-col xl:flex-row xl:items-center gap-2.5">
+          {/* Buscador único inteligente */}
+          <div className="relative flex-1 min-w-0 flex items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-cyan-400 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Buscar por código de sondaje, geólogo, diámetro o año (ej. 2023)..."
+                value={localCodigo}
+                onChange={(e) => setLocalCodigo(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') applyAllFilters(e.currentTarget.value);
                 }}
-                title={
-                  selectedProject !== PROJECT_ALL_OPTION
-                    ? 'Filtro controlado por el selector de proyecto de la barra lateral'
-                    : 'Filtrar taladros por proyecto'
-                }
-                className="w-full bg-navy-950 border border-navy-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-cyan-500 disabled:opacity-70 disabled:cursor-not-allowed font-semibold"
+                className="w-full h-9 bg-navy-950 border border-navy-800 focus:border-cyan-500/60 rounded-lg pl-9 pr-8 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+              />
+              {localCodigo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLocalCodigo('');
+                    applyAllFilters('');
+                  }}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-200 cursor-pointer"
+                  title="Limpiar búsqueda"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => applyAllFilters()}
+              className="h-9 px-4 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition-all active:scale-95 shrink-0 cursor-pointer shadow-sm"
+            >
+              Buscar
+            </button>
+          </div>
+
+          {/* Selector rápido por Año / Campaña + Filtros avanzados */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-navy-800 bg-navy-950 px-2.5">
+              <Calendar size={13} className="text-cyan-400 shrink-0" />
+              <span className="text-[11px] font-bold text-slate-400 whitespace-nowrap">Campaña:</span>
+              <select
+                aria-label="Filtrar por campaña"
+                value={localAdv.campana}
+                onChange={(e) => handleCampanaSelect(e.target.value)}
+                className="bg-transparent text-xs font-black text-slate-100 focus:outline-none cursor-pointer pr-1"
               >
-                <option value="">Todos</option>
-                {PROJECT_OPTIONS.map((p) => (
-                  <option key={p} value={p}>{p}</option>
+                <option value="" className="bg-navy-950 text-slate-100">Todas</option>
+                {campanaYearOptions.map((yr) => (
+                  <option key={yr} value={yr} className="bg-navy-950 text-slate-100">
+                    {yr}
+                  </option>
                 ))}
               </select>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-xs font-black text-slate-500 uppercase tracking-wider block">Geólogo</label>
-              <input
-                type="text"
-                placeholder="RD/RB, CBA..."
-                value={localAdv.geologo}
-                onChange={(e) => setLocalAdv({ ...localAdv, geologo: e.target.value })}
-                onKeyDown={(e) => { if (e.key === 'Enter') applyAllFilters(); }}
-                className="w-full bg-navy-950 border border-navy-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-cyan-500"
-              />
-            </div>
+            <button
+              type="button"
+              onClick={() => setFiltersOpen((prev) => !prev)}
+              aria-expanded={filtersOpen}
+              className={`h-9 inline-flex items-center gap-1.5 px-3 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
+                filtersOpen || secondaryFiltersCount > 0
+                  ? 'bg-cyan-500/15 border-cyan-500/50 text-cyan-300'
+                  : 'bg-navy-900/50 border-navy-800 text-slate-300 hover:border-navy-700'
+              }`}
+            >
+              <SlidersHorizontal size={13} />
+              <span>Más filtros</span>
+              {secondaryFiltersCount > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-cyan-500 text-slate-950 text-[10px] font-black">
+                  {secondaryFiltersCount}
+                </span>
+              )}
+              <ChevronDown size={13} className={`transition-transform ${filtersOpen ? 'rotate-180' : ''}`} />
+            </button>
 
-            <div className="space-y-1">
-              <label className="text-xs font-black text-slate-500 uppercase tracking-wider block">Diámetro</label>
-              <input
-                type="text"
-                placeholder="HQ3, NQ3..."
-                value={localAdv.diametro}
-                onChange={(e) => setLocalAdv({ ...localAdv, diametro: e.target.value })}
-                onKeyDown={(e) => { if (e.key === 'Enter') applyAllFilters(); }}
-                className="w-full bg-navy-950 border border-navy-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-cyan-500"
-              />
-            </div>
+            {(hasAppliedFilters || hasDraftInputs) && (
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="h-9 inline-flex items-center gap-1 px-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold transition-all cursor-pointer"
+                title="Limpiar todos los filtros"
+              >
+                <RotateCcw size={13} />
+                <span className="hidden sm:inline">Limpiar</span>
+              </button>
+            )}
           </div>
+        </div>
 
-          {/* Fila 2: Calidad Geomecánica (Rango Mín - Máx ponderado por sondaje) */}
-          <div>
-            <label className="text-xs font-black text-slate-500 uppercase tracking-wider block mb-2">
-              Calidad Geomecánica Promedio <span className="font-semibold normal-case text-slate-400">(rango Mín – Máx)</span>
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {/* RQD % */}
+        {/* Chips compactos de período rápido */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            { key: 'todo', label: 'Todo' },
+            { key: 'hoy', label: 'Hoy' },
+            { key: 'ayer', label: 'Ayer' },
+            { key: 'semana', label: 'Últimos 7 días' },
+            { key: 'mes', label: 'Últimos 30 días' },
+            { key: 'ano', label: 'Este año' },
+          ].map((chip) => {
+            const isChipActive =
+              !advancedFilters.campana &&
+              !advancedFilters.fechaDesde &&
+              !advancedFilters.fechaHasta &&
+              activeDateRange === chip.key;
+            return (
+              <button
+                key={chip.key}
+                type="button"
+                onClick={() => onFilterChange({ dateRange: chip.key })}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all active:scale-95 border cursor-pointer ${
+                  isChipActive
+                    ? 'bg-cyan-500/20 border-cyan-500/50 text-cyan-300 shadow-[0_0_8px_rgba(6,182,212,0.12)]'
+                    : 'bg-navy-900/40 border-navy-800 text-slate-400 hover:text-slate-200 hover:border-navy-700'
+                }`}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Nivel 2: Panel colapsable limpio (sin sobrecarga de campos RMR) */}
+        {filtersOpen && (
+          <div className="pt-3 border-t border-navy-800/80 space-y-3 animate-fade-in">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               <div className="space-y-1">
-                <span className="text-xs font-black text-cyan-400 uppercase tracking-wider block">RQD %</span>
-                <div className="grid grid-cols-2 gap-2">
+                <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider block">
+                  Proyecto
+                </label>
+                <select
+                  value={selectedProject !== PROJECT_ALL_OPTION ? selectedProject : localAdv.proyecto}
+                  disabled={selectedProject !== PROJECT_ALL_OPTION}
+                  onChange={(e) => {
+                    const nextAdv = buildCleanedAdv({ proyecto: e.target.value });
+                    setLocalAdv(nextAdv);
+                    onApplyAllFilters(localCodigo.trim(), Boolean(localCodigo.trim() || nextAdv.campana), nextAdv);
+                  }}
+                  title={
+                    selectedProject !== PROJECT_ALL_OPTION
+                      ? 'Controlado por el selector global de proyecto'
+                      : 'Filtrar taladros por proyecto'
+                  }
+                  className="w-full h-8 bg-navy-950 border border-navy-800 rounded-lg px-2.5 text-xs text-slate-100 focus:outline-none focus:ring-1 focus:ring-cyan-500 disabled:opacity-65 disabled:cursor-not-allowed font-semibold"
+                >
+                  <option value="">Todos</option>
+                  {PROJECT_OPTIONS.map((p) => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider block">
+                  Geólogo
+                </label>
+                <input
+                  type="text"
+                  placeholder="RD/RB, CBA..."
+                  value={localAdv.geologo}
+                  onChange={(e) => setLocalAdv({ ...localAdv, geologo: e.target.value })}
+                  onKeyDown={(e) => { if (e.key === 'Enter') applyAllFilters(); }}
+                  className="w-full h-8 bg-navy-950 border border-navy-800 rounded-lg px-2.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider block">
+                  Diámetro
+                </label>
+                <input
+                  type="text"
+                  placeholder="HQ3, NQ3..."
+                  value={localAdv.diametro}
+                  onChange={(e) => setLocalAdv({ ...localAdv, diametro: e.target.value })}
+                  onKeyDown={(e) => { if (e.key === 'Enter') applyAllFilters(); }}
+                  className="w-full h-8 bg-navy-950 border border-navy-800 rounded-lg px-2.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[11px] font-black text-cyan-400 uppercase tracking-wider block">
+                  RQD % (Mín – Máx)
+                </label>
+                <div className="grid grid-cols-2 gap-1.5">
                   <input
                     type="text"
                     inputMode="decimal"
-                    placeholder="Mín (0)"
+                    placeholder="Mín"
                     value={localAdv.rqdMin}
                     onChange={(e) => {
                       const v = sanitizePercentRangeInput(e.target.value);
                       if (v !== null) setLocalAdv({ ...localAdv, rqdMin: v });
                     }}
                     onKeyDown={(e) => { if (e.key === 'Enter') applyAllFilters(); }}
-                    className="w-full bg-navy-950 border border-cyan-500/25 focus:border-cyan-500/60 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+                    className="w-full h-8 bg-navy-950 border border-navy-800 rounded-lg px-2 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-cyan-500"
                   />
                   <input
                     type="text"
                     inputMode="decimal"
-                    placeholder="Máx (100)"
+                    placeholder="Máx"
                     value={localAdv.rqdMax}
                     onChange={(e) => {
                       const v = sanitizePercentRangeInput(e.target.value);
                       if (v !== null) setLocalAdv({ ...localAdv, rqdMax: v });
                     }}
                     onKeyDown={(e) => { if (e.key === 'Enter') applyAllFilters(); }}
-                    className="w-full bg-navy-950 border border-cyan-500/25 focus:border-cyan-500/60 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+                    className="w-full h-8 bg-navy-950 border border-navy-800 rounded-lg px-2 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-cyan-500"
                   />
                 </div>
               </div>
 
-              {/* RMR 76 */}
               <div className="space-y-1">
-                <span className="text-xs font-black text-amber-400 uppercase tracking-wider block">RMR &apos;76</span>
-                <div className="grid grid-cols-2 gap-2">
+                <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider block">
+                  Rango Registro (Desde / Hasta)
+                </label>
+                <div className="grid grid-cols-2 gap-1.5">
                   <input
-                    type="text"
-                    inputMode="decimal"
-                    placeholder="Mín (0)"
-                    value={localAdv.rmr76Min}
-                    onChange={(e) => {
-                      const v = sanitizePercentRangeInput(e.target.value);
-                      if (v !== null) setLocalAdv({ ...localAdv, rmr76Min: v });
-                    }}
-                    onKeyDown={(e) => { if (e.key === 'Enter') applyAllFilters(); }}
-                    className="w-full bg-navy-950 border border-amber-500/25 focus:border-amber-500/60 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                    type="date"
+                    aria-label="Fecha registro desde"
+                    value={localAdv.fechaDesde}
+                    onChange={(e) => setLocalAdv({ ...localAdv, fechaDesde: e.target.value })}
+                    className="w-full h-8 bg-navy-950 border border-navy-800 rounded-lg px-1.5 text-[11px] text-slate-100 focus:outline-none focus:ring-1 focus:ring-cyan-500"
                   />
                   <input
-                    type="text"
-                    inputMode="decimal"
-                    placeholder="Máx (100)"
-                    value={localAdv.rmr76Max}
-                    onChange={(e) => {
-                      const v = sanitizePercentRangeInput(e.target.value);
-                      if (v !== null) setLocalAdv({ ...localAdv, rmr76Max: v });
-                    }}
-                    onKeyDown={(e) => { if (e.key === 'Enter') applyAllFilters(); }}
-                    className="w-full bg-navy-950 border border-amber-500/25 focus:border-amber-500/60 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-amber-500"
-                  />
-                </div>
-              </div>
-
-              {/* RMR 89 */}
-              <div className="space-y-1">
-                <span className="text-xs font-black text-pink-400 uppercase tracking-wider block">RMR &apos;89</span>
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    placeholder="Mín (0)"
-                    value={localAdv.rmr89Min}
-                    onChange={(e) => {
-                      const v = sanitizePercentRangeInput(e.target.value);
-                      if (v !== null) setLocalAdv({ ...localAdv, rmr89Min: v });
-                    }}
-                    onKeyDown={(e) => { if (e.key === 'Enter') applyAllFilters(); }}
-                    className="w-full bg-navy-950 border border-pink-500/25 focus:border-pink-500/60 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-pink-500"
-                  />
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    placeholder="Máx (100)"
-                    value={localAdv.rmr89Max}
-                    onChange={(e) => {
-                      const v = sanitizePercentRangeInput(e.target.value);
-                      if (v !== null) setLocalAdv({ ...localAdv, rmr89Max: v });
-                    }}
-                    onKeyDown={(e) => { if (e.key === 'Enter') applyAllFilters(); }}
-                    className="w-full bg-navy-950 border border-pink-500/25 focus:border-pink-500/60 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-pink-500"
+                    type="date"
+                    aria-label="Fecha registro hasta"
+                    value={localAdv.fechaHasta}
+                    onChange={(e) => setLocalAdv({ ...localAdv, fechaHasta: e.target.value })}
+                    className="w-full h-8 bg-navy-950 border border-navy-800 rounded-lg px-1.5 text-[11px] text-slate-100 focus:outline-none focus:ring-1 focus:ring-cyan-500"
                   />
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Acciones de Filtros Avanzados */}
-          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-            {(hasDraftInputs || hasAppliedFilters) && (
+            <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={clearAllFilters}
-                className="flex items-center gap-1.5 text-xs font-bold text-rose-400 hover:text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 hover:border-rose-500/50 px-3 py-1.5 rounded-lg transition-all active:scale-95 shadow-sm cursor-pointer"
-                title="Limpiar todos los filtros"
+                onClick={() => applyAllFilters()}
+                className="bg-cyan-500/15 border border-cyan-500/45 text-cyan-300 hover:bg-cyan-500/25 px-4 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
               >
-                <RotateCcw size={13} />
-                <span>Limpiar filtros</span>
+                <Filter size={13} />
+                <span>Aplicar filtros</span>
               </button>
-            )}
-            <button
-              type="button"
-              onClick={applyAllFilters}
-              className="bg-cyan-500/10 border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/20 px-5 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer shadow-sm"
-              title="Aplicar búsqueda y filtros avanzados"
-            >
-              <Filter size={13} />
-              <span>Aplicar</span>
-            </button>
+            </div>
           </div>
-        </div>
-      </details>
+        )}
+      </div>
 
-      {/* Real Geotechnical KPI Cards (alineados con Mapeo: RMR 76 + RMR 89 + RQD) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3">
+      {/* KPI Cards: 6 tarjetas alineadas con Mapeo (km integrados en Metraje Logueado) */}
+      <div className="grid grid-cols-1 min-[480px]:grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3.5">
         <KpiCard
           tone="cyan"
-          label="Rango activo"
+          label="Filtro Activo"
           value={filterLabel}
           valueClassName="!text-base !font-sans"
           subtitle={formatDate(dateObj)}
-          icon={<Calendar size={18} />}
+          icon={<Calendar size={19} />}
         />
 
         <KpiCard
@@ -556,47 +599,26 @@ export default function Dashboard({
           label="Total Taladros"
           value={kpisLoading ? '...' : (kpis?.total_taladros ?? totalFiltered).toLocaleString()}
           subtitle={kpiSubset}
-          icon={<LayoutGrid size={18} />}
+          icon={<LayoutGrid size={19} />}
         />
 
         <KpiCard
           tone="emerald"
           label="Metraje Logueado"
-          value={(kpis?.perf_total_m || 0).toFixed(1)}
+          value={perfTotalM.toFixed(1)}
           unit="m"
-          subtitle={`Hoy: ${(kpis?.perf_total_hoy || 0).toFixed(1)} m`}
+          subtitle={`${(perfTotalM / 1000).toFixed(2)} km · Hoy: ${perfTotalHoyM.toFixed(1)} m`}
           accentValue
-          icon={<Construction size={18} />}
+          icon={<Construction size={19} />}
         />
 
         <KpiCard
           tone="amber"
-          label="RMR '76 Prom."
-          value={kpis?.rmr_76_promedio !== null && kpis?.rmr_76_promedio !== undefined ? kpis.rmr_76_promedio.toFixed(1) : '—'}
-          subtitle="Bieniawski '76"
+          label="Total Ensayos PLT"
+          value={kpisLoading ? '...' : (kpis?.total_plt ?? 0).toLocaleString()}
+          subtitle="Carga puntual regular"
           accentValue
-          icon={<TrendingUp size={18} />}
-        />
-
-        <KpiCard
-          tone="rose"
-          label="RMR '89 Prom."
-          value={kpis?.rmr_promedio ? kpis.rmr_promedio.toFixed(1) : '—'}
-          subtitle={
-            kpis?.rmr_promedio
-              ? kpis.rmr_promedio >= 81
-                ? 'Clase I (Muy Buena)'
-                : kpis.rmr_promedio >= 61
-                  ? 'Clase II (Buena)'
-                  : kpis.rmr_promedio >= 41
-                    ? 'Clase III (Regular)'
-                    : kpis.rmr_promedio >= 21
-                      ? 'Clase IV (Mala)'
-                      : 'Clase V (Muy Mala)'
-              : "Bieniawski '89"
-          }
-          accentValue
-          icon={<TrendingUp size={18} />}
+          icon={<FlaskConical size={19} />}
         />
 
         <KpiCard
@@ -605,7 +627,7 @@ export default function Dashboard({
           value={kpis?.rqd_promedio ? `${kpis.rqd_promedio.toFixed(1)}%` : '—'}
           subtitle="Testigos ≥ 10cm"
           accentValue
-          icon={<Activity size={18} />}
+          icon={<Activity size={19} />}
         />
 
         <KpiCard
@@ -618,7 +640,7 @@ export default function Dashboard({
               ? 'Filtro activo (clic para quitar)'
               : 'Clic para filtrar sus taladros'
           }
-          icon={<User size={18} />}
+          icon={<User size={19} />}
           active={Boolean(advancedFilters.geologo && advancedFilters.geologo === kpis?.geologo_mas_reciente)}
           title="Clic para filtrar taladros de este geólogo"
           onClick={() => {
@@ -635,78 +657,78 @@ export default function Dashboard({
       {/* Tabla de Sondajes y Paginación (limpia, estilo GEMA-Mapeo) */}
       <div className="glass-panel p-5 rounded-xl border border-navy-800 bg-navy-950/15 shadow-xl space-y-4">
         {/* Drillhole Table Grid */}
-        <div className="overflow-x-auto rounded-lg border border-navy-900 bg-navy-950/30">
+        <div className="overflow-x-auto rounded-xl border border-navy-800 bg-navy-950/30">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="text-xs text-slate-500 font-black uppercase tracking-wider border-b border-navy-800/80 bg-navy-900/40 h-9">
-                <th className="py-2.5 px-3">
+              <tr className="text-[10px] text-slate-400 font-black uppercase tracking-wider border-b border-navy-800 bg-navy-900/60 h-9">
+                <th className="py-2 px-2">
                   <button type="button" onClick={() => onSortChange('name')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
-                    <span>Taladro / Sondaje</span>
+                    <span>Sondaje</span>
                     {renderSortIcon('name')}
                   </button>
                 </th>
-                <th className="py-2.5 px-3">
+                <th className="py-2 px-1.5">
                   <button type="button" onClick={() => onSortChange('fecha_registro')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
                     <span>Fecha</span>
                     {renderSortIcon('fecha_registro')}
                   </button>
                 </th>
-                <th className="py-2.5 px-3">
+                <th className="py-2 px-1.5">
                   <button type="button" onClick={() => onSortChange('proyecto')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
                     <span>Proyecto</span>
                     {renderSortIcon('proyecto')}
                   </button>
                 </th>
-                <th className="py-2.5 px-3 text-center">
+                <th className="py-2 px-1.5 text-center">
                   <button type="button" onClick={() => onSortChange('perf_total')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
                     <span>Metraje (m)</span>
                     {renderSortIcon('perf_total')}
                   </button>
                 </th>
-                <th className="py-2.5 px-3 text-center">
-                  <button type="button" onClick={() => onSortChange('corridas_count')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
+                <th className="py-2 px-1.5 text-center text-cyan-400">
+                  <button type="button" onClick={() => onSortChange('corridas_count')} className="inline-flex items-center gap-1 hover:opacity-80 cursor-pointer uppercase">
                     <span>Corridas</span>
                     {renderSortIcon('corridas_count')}
                   </button>
                 </th>
-                <th className="py-2.5 px-3 text-center">
-                  <button type="button" onClick={() => onSortChange('estructuras_count')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
+                <th className="py-2 px-1.5 text-center text-indigo-400">
+                  <button type="button" onClick={() => onSortChange('estructuras_count')} className="inline-flex items-center gap-1 hover:opacity-80 cursor-pointer uppercase">
                     <span>Estructuras</span>
                     {renderSortIcon('estructuras_count')}
                   </button>
                 </th>
-                <th className="py-2.5 px-3 text-center">
-                  <button type="button" onClick={() => onSortChange('plt_count')} className="inline-flex items-center gap-1 hover:text-cyan-400 cursor-pointer uppercase">
+                <th className="py-2 px-1.5 text-center text-purple-400">
+                  <button type="button" onClick={() => onSortChange('plt_count')} className="inline-flex items-center gap-1 hover:opacity-80 cursor-pointer uppercase">
                     <span>PLT</span>
                     {renderSortIcon('plt_count')}
                   </button>
                 </th>
-                <th className="py-2.5 px-3 text-center text-cyan-400">
+                <th className="py-2 px-1.5 text-center text-cyan-400">
                   <button type="button" onClick={() => onSortChange('rqd_pct')} className="inline-flex items-center gap-1 hover:opacity-80 cursor-pointer uppercase">
                     <span>RQD %</span>
                     {renderSortIcon('rqd_pct')}
                   </button>
                 </th>
-                <th className="py-2.5 px-3 text-center text-amber-400">
+                <th className="py-2 px-1.5 text-center text-amber-400">
                   <button type="button" onClick={() => onSortChange('rmr_76')} className="inline-flex items-center gap-1 hover:opacity-80 cursor-pointer uppercase">
                     <span>RMR 76</span>
                     {renderSortIcon('rmr_76')}
                   </button>
                 </th>
-                <th className="py-2.5 px-3 text-center text-pink-400">
+                <th className="py-2 px-1.5 text-center text-pink-400">
                   <button type="button" onClick={() => onSortChange('rmr_89')} className="inline-flex items-center gap-1 hover:opacity-80 cursor-pointer uppercase">
                     <span>RMR 89</span>
                     {renderSortIcon('rmr_89')}
                   </button>
                 </th>
-                <th className="py-2.5 px-3 text-center">Acciones</th>
+                <th className="py-2 px-2 text-center">Acción</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-navy-900/30 text-slate-200 font-medium">
+            <tbody className="divide-y divide-navy-800/60 text-slate-200 font-medium">
               {loading && [...Array(pageSize)].map((_, i) => (
                 <tr key={`skeleton-${i}`} className="h-11 animate-pulse">
                   {[...Array(11)].map((_, j) => (
-                    <td key={j} className="py-2.5 px-3">
+                    <td key={j} className="py-2.5 px-1.5">
                       <div className="h-3 bg-navy-800/60 rounded w-3/4 mx-auto" />
                     </td>
                   ))}
@@ -720,13 +742,12 @@ export default function Dashboard({
                   onClick={() => onSelectTaladro(pt.name)}
                   className="bg-amber-500/[0.04] hover:bg-navy-900/40 cursor-pointer transition-colors h-11"
                 >
-                  <td className="py-2.5 px-3 font-black text-slate-100 tracking-wide">
-                    <div className="flex items-center gap-2">
-                      <MapPin size={13} className="text-amber-400 shrink-0" />
+                  <td className="py-2.5 px-2 font-black text-slate-100 tracking-wide whitespace-nowrap">
+                    <div className="flex items-center gap-1.5">
                       <span>{pt.name}</span>
                       {TALADRO_SOURCE_LABELS.local && (
                         <span
-                          className="text-xs bg-amber-500/15 border border-amber-500/30 text-amber-400 font-black px-1.5 py-0.5 rounded uppercase tracking-wider"
+                          className="text-[9px] bg-amber-500/15 border border-amber-500/30 text-amber-400 font-black px-1.5 py-0.5 rounded uppercase tracking-wider"
                           title="Este taladro aún no se ha guardado en la base de datos (Borrador local)."
                         >
                           {TALADRO_SOURCE_LABELS.local}
@@ -734,34 +755,54 @@ export default function Dashboard({
                       )}
                     </div>
                   </td>
-                  <td className="py-2.5 px-3 text-slate-400 text-xs">{pt.fecha_registro || '—'}</td>
-                  <td className="py-2.5 px-3 text-slate-400">{pt.proyecto || '—'}</td>
-                  <td className="py-2.5 px-3 text-center text-slate-300 font-bold">
+                  <td className="py-2.5 px-1.5 text-slate-400 text-[11px] whitespace-nowrap">{pt.fecha_registro || '—'}</td>
+                  <td className="py-2.5 px-1.5 whitespace-nowrap">
+                    {pt.proyecto ? (
+                      <span className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold border whitespace-nowrap ${getProjectBadgeClass(pt.proyecto)}`}>
+                        {pt.proyecto}
+                      </span>
+                    ) : (
+                      <span className="text-slate-500">—</span>
+                    )}
+                  </td>
+                  <td className="py-2.5 px-1.5 text-center text-slate-400 tabular-nums whitespace-nowrap">
                     {(pt.perf_total || 0).toFixed(1)} m
                   </td>
-                  <td className="py-2.5 px-3 text-center">
-                    <span className="bg-navy-900 border border-amber-500/30 text-amber-400 px-2 py-0.5 rounded text-xs font-bold">
-                      {pt.corridas_count}
-                    </span>
+                  <td className="py-2.5 px-1.5 text-center">
+                    {pt.corridas_count > 0 ? (
+                      <span className="inline-flex items-center justify-center min-w-[1.5rem] px-1.5 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 font-black text-[11px] tabular-nums">
+                        {pt.corridas_count}
+                      </span>
+                    ) : (
+                      <span className="text-slate-500 font-semibold">0</span>
+                    )}
                   </td>
-                  <td className="py-2.5 px-3 text-center">
-                    <span className="bg-navy-900 border border-amber-500/30 text-amber-400 px-2 py-0.5 rounded text-xs font-bold">
-                      {pt.estructuras_count ?? 0}
-                    </span>
+                  <td className="py-2.5 px-1.5 text-center">
+                    {(pt.estructuras_count ?? 0) > 0 ? (
+                      <span className="inline-flex items-center justify-center min-w-[1.5rem] px-1.5 py-0.5 rounded-md bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 font-black text-[11px] tabular-nums">
+                        {pt.estructuras_count}
+                      </span>
+                    ) : (
+                      <span className="text-slate-500 font-semibold">0</span>
+                    )}
                   </td>
-                  <td className="py-2.5 px-3 text-center">
-                    <span className="bg-navy-900 border border-amber-500/30 text-amber-400 px-2 py-0.5 rounded text-xs font-bold">
-                      {pt.plt_count ?? 0}
-                    </span>
+                  <td className="py-2.5 px-1.5 text-center">
+                    {(pt.plt_count ?? 0) > 0 ? (
+                      <span className="inline-flex items-center justify-center min-w-[1.5rem] px-1.5 py-0.5 rounded-md bg-purple-500/15 border border-purple-500/30 text-purple-400 font-black text-[11px] tabular-nums">
+                        {pt.plt_count}
+                      </span>
+                    ) : (
+                      <span className="text-slate-500 font-semibold">0</span>
+                    )}
                   </td>
-                  <td className="py-2.5 px-3 text-center text-slate-500 font-semibold">—</td>
-                  <td className="py-2.5 px-3 text-center text-slate-500 font-semibold">—</td>
-                  <td className="py-2.5 px-3 text-center text-slate-500 font-semibold">—</td>
-                  <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex gap-2 justify-center">
+                  <td className="py-2.5 px-1.5 text-center text-slate-500 font-semibold">—</td>
+                  <td className="py-2.5 px-1.5 text-center text-slate-500 font-semibold">—</td>
+                  <td className="py-2.5 px-1.5 text-center text-slate-500 font-semibold">—</td>
+                  <td className="py-2.5 px-2 text-center" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex gap-1.5 justify-center">
                       <button
                         onClick={() => onSelectTaladro(pt.name)}
-                        className="bg-amber-500/10 border border-amber-500/40 text-amber-400 hover:bg-amber-500/20 hover:border-amber-400 font-bold transition-all shadow-sm active:scale-95 px-3 py-1.5 rounded-lg text-xs cursor-pointer"
+                        className="bg-cyan-500/10 border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/20 hover:border-cyan-400 font-bold transition-all shadow-sm active:scale-95 px-2 py-1 rounded-lg text-xs cursor-pointer"
                       >
                         Ingresar
                       </button>
@@ -784,15 +825,14 @@ export default function Dashboard({
                   <tr
                     key={t.name}
                     onClick={() => onSelectTaladro(t.name)}
-                    className="hover:bg-navy-900/20 cursor-pointer transition-colors h-11"
+                    className="hover:bg-navy-900/40 cursor-pointer transition-colors h-11"
                   >
-                    <td className="py-2.5 px-3 font-black text-slate-100 tracking-wide whitespace-nowrap">
-                      <div className="flex items-center gap-2">
-                        <MapPin size={13} className="text-cyan-400 shrink-0" />
+                    <td className="py-2.5 px-2 font-black text-slate-100 tracking-wide whitespace-nowrap">
+                      <div className="flex items-center gap-1.5">
                         <span>{t.name}</span>
                         {isPending && (
                           <span
-                            className="text-xs bg-amber-500/15 border border-amber-500/30 text-amber-400 font-black px-1.5 py-0.5 rounded uppercase tracking-wider"
+                            className="text-[9px] bg-amber-500/15 border border-amber-500/30 text-amber-400 font-black px-1.5 py-0.5 rounded uppercase tracking-wider"
                             title="Taladro con cambios sin guardar."
                           >
                             BORRADOR
@@ -800,77 +840,95 @@ export default function Dashboard({
                         )}
                       </div>
                     </td>
-                    <td className="py-2.5 px-3 text-slate-400 text-xs whitespace-nowrap">{t.fecha_registro}</td>
-                    <td className="py-2.5 px-3" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (selectedProject !== PROJECT_ALL_OPTION) return;
-                          const proj = t.proyecto || '';
-                          if (!proj) return;
-                          const next = advancedFilters.proyecto === proj ? '' : proj;
-                          const nextAdv = { ...advancedFilters, proyecto: next };
-                          setLocalAdv(nextAdv);
-                          onAdvancedFiltersChange(nextAdv);
-                        }}
-                        title={
-                          selectedProject !== PROJECT_ALL_OPTION
-                            ? `Proyecto activo: ${selectedProject}`
-                            : 'Clic para filtrar por este proyecto'
-                        }
-                        className={`px-2 py-0.5 rounded-md text-xs font-semibold border transition-colors whitespace-nowrap ${getProjectBadgeClass(t.proyecto)} ${
-                          selectedProject === PROJECT_ALL_OPTION
-                            ? 'hover:brightness-110 cursor-pointer'
-                            : 'cursor-default'
-                        }`}
-                      >
-                        {t.proyecto || '—'}
-                      </button>
+                    <td className="py-2.5 px-1.5 text-slate-400 text-[11px] whitespace-nowrap">
+                      {t.fecha_registro}
                     </td>
-                    <td className="py-2.5 px-3 text-center text-slate-300 font-bold whitespace-nowrap">
+                    <td className="py-2.5 px-1.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      {t.proyecto ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (selectedProject !== PROJECT_ALL_OPTION) return;
+                            const proj = t.proyecto || '';
+                            if (!proj) return;
+                            const next = advancedFilters.proyecto === proj ? '' : proj;
+                            const nextAdv = { ...advancedFilters, proyecto: next };
+                            setLocalAdv(nextAdv);
+                            onAdvancedFiltersChange(nextAdv);
+                          }}
+                          title={
+                            selectedProject !== PROJECT_ALL_OPTION
+                              ? `Proyecto activo: ${selectedProject}`
+                              : 'Clic para filtrar por este proyecto'
+                          }
+                          className={`px-2 py-0.5 rounded-md text-[11px] font-bold border transition-colors whitespace-nowrap ${getProjectBadgeClass(t.proyecto)} ${
+                            selectedProject === PROJECT_ALL_OPTION
+                              ? 'hover:brightness-110 cursor-pointer'
+                              : 'cursor-default'
+                          }`}
+                        >
+                          {t.proyecto}
+                        </button>
+                      ) : (
+                        <span className="text-slate-500">—</span>
+                      )}
+                    </td>
+                    <td className="py-2.5 px-1.5 text-center text-slate-400 tabular-nums whitespace-nowrap">
                       {(t.perf_total || 0).toFixed(1)} m
                     </td>
-                    <td className="py-2.5 px-3 text-center">
-                      <span className="bg-navy-900 border border-navy-800 text-cyan-400 px-2 py-0.5 rounded text-xs font-bold">
-                        {t.corridas_count}
-                      </span>
+                    <td className="py-2.5 px-1.5 text-center">
+                      {t.corridas_count > 0 ? (
+                        <span className="inline-flex items-center justify-center min-w-[1.5rem] px-1.5 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 font-black text-[11px] tabular-nums">
+                          {t.corridas_count}
+                        </span>
+                      ) : (
+                        <span className="text-slate-500 font-semibold">0</span>
+                      )}
                     </td>
-                    <td className="py-2.5 px-3 text-center">
-                      <span className="bg-navy-900 border border-navy-800 text-indigo-400 px-2 py-0.5 rounded text-xs font-bold">
-                        {t.estructuras_count ?? 0}
-                      </span>
+                    <td className="py-2.5 px-1.5 text-center">
+                      {(t.estructuras_count ?? 0) > 0 ? (
+                        <span className="inline-flex items-center justify-center min-w-[1.5rem] px-1.5 py-0.5 rounded-md bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 font-black text-[11px] tabular-nums">
+                          {t.estructuras_count}
+                        </span>
+                      ) : (
+                        <span className="text-slate-500 font-semibold">0</span>
+                      )}
                     </td>
-                    <td className="py-2.5 px-3 text-center">
-                      <span className="bg-navy-900 border border-navy-800 text-emerald-400 px-2 py-0.5 rounded text-xs font-bold">
-                        {t.plt_count ?? 0}
-                      </span>
+                    <td className="py-2.5 px-1.5 text-center">
+                      {(t.plt_count ?? 0) > 0 ? (
+                        <span className="inline-flex items-center justify-center min-w-[1.5rem] px-1.5 py-0.5 rounded-md bg-purple-500/15 border border-purple-500/30 text-purple-400 font-black text-[11px] tabular-nums">
+                          {t.plt_count}
+                        </span>
+                      ) : (
+                        <span className="text-slate-500 font-semibold">0</span>
+                      )}
                     </td>
-                    <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                    <td className="py-2.5 px-1.5 text-center tabular-nums whitespace-nowrap">
                       {t.rqd_pct !== null && t.rqd_pct !== undefined ? (
-                        <span className="text-cyan-400 font-black">{t.rqd_pct.toFixed(1)}%</span>
+                        <span className="font-bold text-cyan-400">{t.rqd_pct.toFixed(1)}%</span>
                       ) : (
                         <span className="text-slate-500">—</span>
                       )}
                     </td>
-                    <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                    <td className="py-2.5 px-1.5 text-center tabular-nums whitespace-nowrap">
                       {t.rmr_76 !== null && t.rmr_76 !== undefined ? (
-                        <span className="text-amber-400 font-black">{t.rmr_76.toFixed(1)}</span>
+                        <span className="font-bold text-amber-400">{t.rmr_76.toFixed(1)}</span>
                       ) : (
                         <span className="text-slate-500">—</span>
                       )}
                     </td>
-                    <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                    <td className="py-2.5 px-1.5 text-center tabular-nums whitespace-nowrap">
                       {t.rmr_89 !== null && t.rmr_89 !== undefined ? (
-                        <span className="text-pink-400 font-black">{t.rmr_89.toFixed(1)}</span>
+                        <span className="font-bold text-pink-400">{t.rmr_89.toFixed(1)}</span>
                       ) : (
                         <span className="text-slate-500">—</span>
                       )}
                     </td>
-                    <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex gap-2 justify-center">
+                    <td className="py-2.5 px-2 text-center" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex gap-1.5 justify-center">
                         <button
                           onClick={() => onSelectTaladro(t.name)}
-                          className="bg-cyan-500/10 border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/20 hover:border-cyan-400 font-bold transition-all shadow-sm active:scale-95 px-3 py-1.5 rounded-lg text-xs cursor-pointer"
+                          className="bg-cyan-500/10 border border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/20 hover:border-cyan-400 font-bold transition-all shadow-sm active:scale-95 px-2 py-1 rounded-lg text-xs cursor-pointer"
                         >
                           Ingresar
                         </button>
@@ -890,7 +948,7 @@ export default function Dashboard({
               {!loading && taladros.length === 0 && pendingTaladros.length === 0 && (
                 <tr>
                   <td colSpan={11} className="py-12 text-center text-slate-500 text-xs font-semibold">
-                    No se encontraron taladros en este rango. {activeDateRange === 'hoy' ? 'Registra el primero del día.' : 'Prueba cambiando el filtro de fecha o los filtros avanzados.'}
+                    No se encontraron sondajes en este rango. {activeDateRange === 'hoy' ? 'Registra el primero del día.' : 'Prueba con otro filtro.'}
                   </td>
                 </tr>
               )}
@@ -898,85 +956,16 @@ export default function Dashboard({
           </table>
         </div>
 
-        {/* Grid Pagination Footer */}
-        {totalPages > 1 && (
-          <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-            <div className="flex items-center gap-2 text-xs text-slate-400">
-              <span>Filas por página:</span>
-              <select
-                value={pageSize}
-                onChange={(e) => onPageSizeChange(Number(e.target.value))}
-                className="bg-navy-950 border border-navy-800 rounded px-2 py-1 text-slate-200 text-xs focus:outline-none focus:ring-1 focus:ring-cyan-500"
-              >
-                {[10, 20, 50, 100].map(s => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
-              <span className="ml-2 text-slate-500 font-medium">
-                Mostrando {Math.min((page - 1) * pageSize + 1, totalFiltered)} - {Math.min(page * pageSize, totalFiltered)} de {totalFiltered} sondajes
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => onPageChange(page - 1)}
-                disabled={page <= 1}
-                className="p-1.5 rounded border border-navy-800 bg-navy-900/40 text-slate-400 hover:text-slate-200 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-                title="Página anterior"
-              >
-                <ChevronLeft size={14} />
-              </button>
-              {(() => {
-                const pages = [];
-                const maxVisible = 7;
-                let start = Math.max(1, page - Math.floor(maxVisible / 2));
-                const end = Math.min(totalPages, start + maxVisible - 1);
-                if (end - start + 1 < maxVisible) {
-                  start = Math.max(1, end - maxVisible + 1);
-                }
-                if (start > 1) {
-                  pages.push(
-                    <button key={1} onClick={() => onPageChange(1)} className="px-2.5 py-1 rounded text-xs text-slate-500 hover:text-slate-200">1</button>
-                  );
-                  if (start > 2) {
-                    pages.push(<span key="dots-1" className="px-1 text-xs text-slate-600">...</span>);
-                  }
-                }
-                for (let i = start; i <= end; i++) {
-                  pages.push(
-                    <button
-                      key={i}
-                      onClick={() => onPageChange(i)}
-                      className={`px-2.5 py-1 rounded text-xs font-bold transition-all ${page === i
-                        ? 'bg-cyan-500/20 border border-cyan-500/40 text-cyan-300'
-                        : 'text-slate-400 hover:text-slate-200'
-                        }`}
-                    >
-                      {i}
-                    </button>
-                  );
-                }
-                if (end < totalPages) {
-                  if (end < totalPages - 1) {
-                    pages.push(<span key="dots-2" className="px-1 text-xs text-slate-600">...</span>);
-                  }
-                  pages.push(
-                    <button key={totalPages} onClick={() => onPageChange(totalPages)} className="px-2.5 py-1 rounded text-xs text-slate-500 hover:text-slate-200">{totalPages}</button>
-                  );
-                }
-                return pages;
-              })()}
-              <button
-                onClick={() => onPageChange(page + 1)}
-                disabled={page >= totalPages}
-                className="p-1.5 rounded border border-navy-800 bg-navy-900/40 text-slate-400 hover:text-slate-200 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-                title="Página siguiente"
-              >
-                <ChevronRight size={14} />
-              </button>
-            </div>
-          </div>
-        )}
+        {/* Grid Pagination Footer (normalizado con Mapeo) */}
+        <PaginationControl
+          page={page}
+          pageSize={pageSize}
+          totalPages={totalPages}
+          totalFiltered={totalFiltered}
+          onPageChange={onPageChange}
+          onPageSizeChange={onPageSizeChange}
+          pageSizeOptions={[10, 20, 50, 100, 200]}
+        />
       </div>
 
       <CreateTaladroModal

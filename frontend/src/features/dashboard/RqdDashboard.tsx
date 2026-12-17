@@ -628,7 +628,7 @@ export default function RqdDashboard({
                 <span className="text-cyan-400">Cargando datos geomecánicos de todos los taladros...</span>
               </div>
             ) : stats ? (
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div className="grid grid-cols-1 min-[480px]:grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3">
                 {[
                   {
                     label: 'Muestras',

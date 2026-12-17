@@ -16,6 +16,7 @@ import {
   getCachedTaladros,
   getTaladroValidationMap,
   getUnsavedTaladros,
+  hasCachedTaladroSnapshot,
   removePendingTaladro as removeFromPendingList,
   setTaladroValidation as persistValidation,
   clearTaladroValidation as clearValidation,
@@ -113,7 +114,10 @@ export function getLocalOnlyPendingSummaries(
 ): PendingTaladroSummary[] {
   const dbSet = new Set((knownFromDb || []).map(n => n.trim().toUpperCase()));
   return getPendingTaladroSummaries().filter(
-    pt => !dbSet.has(pt.name.trim().toUpperCase()) && taladroMatchesProjectScope(pt.proyecto, projectScope)
+    pt =>
+      !dbSet.has(pt.name.trim().toUpperCase()) &&
+      !hasCachedTaladroSnapshot(pt.name) &&
+      taladroMatchesProjectScope(pt.proyecto, projectScope)
   );
 }
 

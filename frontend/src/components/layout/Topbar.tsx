@@ -1,10 +1,16 @@
-import { Menu, Save, ArrowLeft, BookOpen, RotateCcw } from 'lucide-react';
+import { Menu, Save, ArrowLeft, BookOpen, RotateCcw, Layers } from 'lucide-react';
+import {
+  PROJECT_ALL_OPTION,
+  getProjectBadgeClass,
+  type ProjectScope,
+} from '../../utils/projectScope';
 
 interface TopbarProps {
   sidebarCollapsed: boolean;
   setSidebarCollapsed: (val: boolean) => void;
   activeTaladro: unknown;
   currentView: string;
+  selectedProject?: ProjectScope;
   syncStatus: 'synced' | 'unsaved' | 'saving' | 'offline';
   syncMessage: string;
   unsavedCount?: number;
@@ -20,6 +26,7 @@ export default function Topbar({
   sidebarCollapsed,
   setSidebarCollapsed,
   currentView,
+  selectedProject = PROJECT_ALL_OPTION,
   syncStatus,
   syncMessage,
   unsavedCount = 0,
@@ -60,6 +67,20 @@ export default function Topbar({
             <span className="hidden sm:inline">Volver al Panel</span>
           </button>
         )}
+
+        {/* Etiqueta de Proyecto Activo (solo lectura en Topbar; modificable en el Sidebar) */}
+        <div
+          aria-label="Proyecto activo"
+          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 h-8 shadow-sm min-w-0 ${getProjectBadgeClass(
+            selectedProject,
+          )}`}
+          title="Proyecto activo — cámbialo desde el selector inferior de la barra lateral"
+        >
+          <Layers size={13} className="shrink-0 opacity-90" />
+          <span className="text-[11px] sm:text-xs font-extrabold tracking-wide truncate max-w-[140px] sm:max-w-none">
+            {selectedProject === PROJECT_ALL_OPTION ? 'Todos los Proyectos' : selectedProject}
+          </span>
+        </div>
       </div>
 
       <div className="flex items-center gap-2 md:gap-4 shrink-0">
@@ -134,7 +155,8 @@ export default function Topbar({
             }
           >
             <Save size={14} className={syncStatus === 'saving' ? 'animate-spin shrink-0' : 'shrink-0'} />
-            <span>{syncStatus === 'saving' ? 'Guardando...' : 'GUARDAR CAMBIOS'}</span>
+            <span className="sm:hidden">{syncStatus === 'saving' ? 'Guardando...' : 'Guardar'}</span>
+            <span className="hidden sm:inline">{syncStatus === 'saving' ? 'Guardando...' : 'GUARDAR CAMBIOS'}</span>
             {hasAnyUnsaved && syncStatus !== 'saving' && (
               <span className="ml-1 bg-amber-500 text-slate-950 font-black text-xs px-1.5 py-0.5 rounded-full leading-none">
                 {unsavedCount > 0 ? unsavedCount : '!'}

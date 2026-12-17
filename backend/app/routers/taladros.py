@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta
 from fastapi import APIRouter, Body, HTTPException, Depends, Query
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
-from sqlalchemy import func, case
+from sqlalchemy import func, case, or_
 from sqlalchemy.exc import IntegrityError
 from typing import Any, Dict, List, Optional
 
@@ -179,6 +179,7 @@ def _apply_dashboard_filters(
     q: Optional[str],
     search_global: bool,
     project_scope: Optional[str],
+    campana: Optional[str],
     geologo: Optional[str],
     diametro: Optional[str],
     rqd_min: Optional[float],
@@ -202,8 +203,20 @@ def _apply_dashboard_filters(
             except ValueError:
                 pass
 
+    if campana and campana.strip():
+        camp_clean = campana.strip()
+        query = query.filter(models.Campaña.NombreCampaña.ilike(f"%{camp_clean}%"))
+
     if q and q.strip():
-        query = query.filter(models.Sondaje.CodigoSondaje.ilike(f"%{q.strip()}%"))
+        q_clean = q.strip()
+        query = query.filter(
+            or_(
+                models.Sondaje.CodigoSondaje.ilike(f"%{q_clean}%"),
+                models.Sondaje.Geotecnico.ilike(f"%{q_clean}%"),
+                models.Sondaje.DiametroPerfora.ilike(f"%{q_clean}%"),
+                models.Campaña.NombreCampaña.ilike(f"%{q_clean}%"),
+            )
+        )
 
     query = apply_project_filter(query, models.Sondaje.Proyecto, project_scope)
     if geologo and geologo.strip():
@@ -230,9 +243,10 @@ def _apply_dashboard_filters(
 def get_dashboard_stats(
     fecha_desde: Optional[str] = Query(None, description="YYYY-MM-DD"),
     fecha_hasta: Optional[str] = Query(None, description="YYYY-MM-DD"),
-    q: Optional[str] = Query(None, description="Buscar por código de sondaje"),
+    q: Optional[str] = Query(None, description="Buscar por código de sondaje, geólogo o campaña"),
     search_global: bool = Query(False, description="Ignorar filtro de fecha"),
     project_scope: Optional[str] = Depends(resolve_request_project_scope),
+    campana: Optional[str] = Query(None, description="Campaña o año (ej. 2023)"),
     geologo: Optional[str] = Query(None),
     diametro: Optional[str] = Query(None),
     rqd_min: Optional[float] = Query(None, ge=0, le=100),
@@ -253,6 +267,7 @@ def get_dashboard_stats(
 
         sondaje_q = (
             db.query(models.Sondaje.SondajeID)
+            .outerjoin(models.Campaña, models.Campaña.CampañaID == models.Sondaje.CampañaID)
             .outerjoin(lgg_agg, lgg_agg.c.sid == models.Sondaje.SondajeID)
             .outerjoin(rmr_agg, rmr_agg.c.sid == models.Sondaje.SondajeID)
         )
@@ -266,6 +281,7 @@ def get_dashboard_stats(
             q=q,
             search_global=search_global,
             project_scope=project_scope,
+            campana=campana,
             geologo=geologo,
             diametro=diametro,
             rqd_min=rqd_min,
@@ -324,10 +340,22 @@ def get_dashboard_stats(
         ).first()
         last_geologo = last_geo_row[0] if last_geo_row and last_geo_row[0] else "RD/RB"
 
+        # Total ensayos PLT regulares en el subconjunto filtrado
+        total_plt = (
+            db.query(func.count(models.EnsayoPLT.EnsayoPLT_ID))
+            .filter(
+                models.EnsayoPLT.SondajeID.in_(sondaje_q),
+                models.EnsayoPLT.OrigenPLT == "REGULAR",
+            )
+            .scalar()
+            or 0
+        )
+
         return {
             "total_taladros": total_sondajes,
             "perf_total_m": round(perf_total, 2),
             "perf_total_hoy": round(perf_hoy, 2),
+            "total_plt": int(total_plt),
             "rmr_76_promedio": rmr_76_avg,
             "rmr_promedio": round(rmr_avg, 1),
             "rqd_promedio": round(rqd_avg, 1),
@@ -339,6 +367,7 @@ def get_dashboard_stats(
             "total_taladros": 0,
             "perf_total_m": 0.0,
             "perf_total_hoy": 0.0,
+            "total_plt": 0,
             "rmr_76_promedio": None,
             "rmr_promedio": 0.0,
             "rqd_promedio": 0.0,
@@ -356,9 +385,10 @@ def list_taladros(
     order_dir: str = Query("desc", pattern="^(asc|desc)$"),
     fecha_desde: Optional[str] = Query(None, description="YYYY-MM-DD"),
     fecha_hasta: Optional[str] = Query(None, description="YYYY-MM-DD"),
-    q: Optional[str] = Query(None, description="Buscar por código de sondaje"),
+    q: Optional[str] = Query(None, description="Buscar por código de sondaje, geólogo o campaña"),
     search_global: bool = Query(False, description="Ignorar filtro de fecha y buscar en todo el historial"),
     project_scope: Optional[str] = Depends(resolve_request_project_scope),
+    campana: Optional[str] = Query(None, description="Campaña o año (ej. 2023)"),
     geologo: Optional[str] = Query(None),
     diametro: Optional[str] = Query(None),
     rqd_min: Optional[float] = Query(None, ge=0, le=100),
@@ -379,6 +409,7 @@ def list_taladros(
         query = (
             db.query(
                 models.Sondaje,
+                models.Campaña.NombreCampaña,
                 lgg_agg.c.perf_total,
                 lgg_agg.c.corridas_count,
                 rqd_pct_expr.label("rqd_pct"),
@@ -388,6 +419,7 @@ def list_taladros(
                 plt_agg.c.plt_count,
                 survey_agg.c.surveys_count,
             )
+            .outerjoin(models.Campaña, models.Campaña.CampañaID == models.Sondaje.CampañaID)
             .outerjoin(lgg_agg, lgg_agg.c.sid == models.Sondaje.SondajeID)
             .outerjoin(rmr_agg, rmr_agg.c.sid == models.Sondaje.SondajeID)
             .outerjoin(est_agg, est_agg.c.sid == models.Sondaje.SondajeID)
@@ -405,6 +437,7 @@ def list_taladros(
             q=q,
             search_global=search_global,
             project_scope=project_scope,
+            campana=campana,
             geologo=geologo,
             diametro=diametro,
             rqd_min=rqd_min,
@@ -453,9 +486,10 @@ def list_taladros(
         )
 
         results = []
-        for s, perf_total, corridas_count, rqd_pct, rmr_76, rmr_89, estructuras_count, plt_count, surveys_count in items:
+        for s, campana_nombre, perf_total, corridas_count, rqd_pct, rmr_76, rmr_89, estructuras_count, plt_count, surveys_count in items:
             results.append({
                 "name": s.CodigoSondaje,
+                "campana": campana_nombre or "",
                 "proyecto": normalize_concrete_project(s.Proyecto) or (s.Proyecto or ""),
                 "geologo": s.Geotecnico or "RD/RB",
                 "diametro": s.DiametroPerfora or "HQ3",

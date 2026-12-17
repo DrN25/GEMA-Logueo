@@ -146,6 +146,7 @@ export interface Taladro extends Collar {
 
 export interface TaladroSummary {
   name: string;
+  campana?: string;
   proyecto: string;
   geologo: string;
   diametro: string;

@@ -93,6 +93,6 @@ export function getProjectBadgeClass(proyecto?: string | null): string {
     case 'Charcas':
       return 'bg-violet-500/10 border-violet-500/35 text-violet-800 dark:text-violet-300';
     default:
-      return 'bg-navy-900/70 border-navy-800 text-slate-300';
+      return 'bg-zinc-100 border-zinc-300 text-zinc-700 dark:bg-zinc-800/80 dark:border-zinc-700 dark:text-zinc-200';
   }
 }
