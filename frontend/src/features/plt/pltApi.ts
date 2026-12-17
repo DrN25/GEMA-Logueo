@@ -349,6 +349,31 @@ export async function fetchPltSearch(
   return res.json();
 }
 
+function extractFilenameFromDisposition(res: Response, fallback: string): string {
+  const cd = res.headers.get('Content-Disposition') || res.headers.get('content-disposition') || '';
+  const utf8Match = cd.match(/filename\*=UTF-8''([^;\n]+)/i);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim().replace(/^["']|["']$/g, ''));
+    } catch {
+      return utf8Match[1].trim();
+    }
+  }
+  const match = cd.match(/filename="?([^";\n]+)"?/i);
+  return match?.[1]?.trim() || fallback;
+}
+
+function triggerXlsxDownload(blob: Blob, filename: string): void {
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+}
+
 export async function downloadPltExcel(
   apiBase: string,
   params: PltSearchParams
@@ -361,16 +386,47 @@ export async function downloadPltExcel(
     throw new Error(body?.detail || `HTTP ${res.status} al exportar Excel PLT.`);
   }
   const blob = await res.blob();
-  const cd = res.headers.get('Content-Disposition') || '';
-  const match = cd.match(/filename="?([^"]+)"?/i);
-  const filename = match?.[1] || `GEMA_PLT_Regulares_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  const projLow = (params.proyecto || '').toLowerCase();
+  const fallback = projLow.includes('chalco')
+    ? 'GT_CHB_PLT_REGULAR.xlsx'
+    : projLow.includes('charca')
+    ? 'GT_CHA_PLT_REGULAR.xlsx'
+    : projLow.includes('ferro')
+    ? 'GT_FBB_PLT_REGULAR.xlsx'
+    : 'GT_PLT_REGULAR.xlsx';
+  triggerXlsxDownload(blob, extractFilenameFromDisposition(res, fallback));
+}
 
-  const objectUrl = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = objectUrl;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+export async function exportPltRegularFromTemplate(
+  apiBase: string,
+  payload: {
+    items: Record<string, any>[];
+    proyecto?: string | null;
+    taladro?: string | null;
+  },
+  fallbackFilename?: string
+): Promise<void> {
+  const url = `${normalizeBase(apiBase)}/api/ensayos-plt/exportar-template`;
+  const res = await apiFetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    timeoutMs: 90_000,
+    retries: 0,
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body?.detail || `HTTP ${res.status} al exportar plantilla PLT.`);
+  }
+  const blob = await res.blob();
+  const projLow = (payload.proyecto || '').toLowerCase();
+  const prefix = projLow.includes('chalco')
+    ? 'GT_CHB_PLT_REGULAR'
+    : projLow.includes('charca')
+    ? 'GT_CHA_PLT_REGULAR'
+    : projLow.includes('ferro')
+    ? 'GT_FBB_PLT_REGULAR'
+    : 'GT_PLT_REGULAR';
+  const defaultName = fallbackFilename || `${prefix}.xlsx`;
+  triggerXlsxDownload(blob, extractFilenameFromDisposition(res, defaultName));
 }

@@ -12,11 +12,8 @@ import re
 import statistics
 from typing import Any, Dict, List, Optional, Tuple
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
-import openpyxl
-from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-from openpyxl.utils import get_column_letter
 from sqlalchemy import asc, case, desc, func, or_
 from sqlalchemy.orm import Session
 
@@ -994,146 +991,41 @@ def export_plt_regulares(
 
     items = [_format_plt_row(p, cod_s, proy_s, maps, lito_fallback) for p, cod_s, proy_s in rows]
 
-    wb = openpyxl.Workbook()
-    ws = wb.active
-    ws.title = "Ensayos PLT Regulares"
+    from app.services.plt_regular_exporter import export_plt_regulares_to_excel
 
-    navy_fill = PatternFill(start_color="1B365D", end_color="1B365D", fill_type="solid")
-    sub_fill = PatternFill(start_color="E8EEF7", end_color="E8EEF7", fill_type="solid")
-    zebra_fill = PatternFill(start_color="F8FAFC", end_color="F8FAFC", fill_type="solid")
-    header_font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
-    body_font = Font(name="Calibri", size=10, color="0F172A")
-    thin_side = Side(style="thin", color="CBD5E1")
-    cell_border = Border(left=thin_side, right=thin_side, top=thin_side, bottom=thin_side)
-
-    headers = [
-        ("codigo_muestra", "Código Muestra", 20),
-        ("taladro", "Sondaje", 16),
-        ("proyecto", "Proyecto", 14),
-        ("campana", "Campaña", 11),
-        ("fecha", "Fecha", 13),
-        ("nro_muestra", "Nro Muestra", 13),
-        ("nro_caja", "Nro Caja", 10),
-        ("corrida_desde", "Corrida De (m)", 14),
-        ("corrida_hasta", "Corrida A (m)", 14),
-        ("from_m", "From (m)", 12),
-        ("to_m", "To (m)", 12),
-        ("long_corrida_m", "Long. Corrida (m)", 16),
-        ("diametro", "Diámetro", 11),
-        ("tipo_ensayo", "Tipo Ensayo", 12),
-        ("litologia_1", "Lito 1", 11),
-        ("litologia_2", "Lito 2", 11),
-        ("litologia_3", "Lito 3", 11),
-        ("tipo_litologico", "Unidad Litológica", 18),
-        ("d_mm", "D (mm)", 11),
-        ("long_muestra_mm", "L (mm)", 11),
-        ("ld_ratio", "L/D", 10),
-        ("val_long", "L >= D", 10),
-        ("p_kn", "Fuerza P (kN)", 13),
-        ("fact_corr", "Factor F", 11),
-        ("is_mpa", "Is (MPa)", 12),
-        ("is_50", "Is(50) (MPa)", 13),
-        ("factor_k", "Factor K", 11),
-        ("ucs", "UCS (MPa)", 13),
-        ("resistencia_isrm", "ISRM", 10),
-        ("tipo_fractura", "Rotura", 10),
-        ("direccion_rotura", "Dirección", 11),
-        ("ejecutado_por", "Ejecutado por", 16),
-        ("observaciones", "Observaciones", 30),
-    ]
-
-    ws.cell(row=1, column=1, value="GEMA — Reporte de Ensayos PLT Regulares (ASTM D5731)").font = Font(
-        name="Calibri", size=13, bold=True, color="1B365D"
+    buf, filename = export_plt_regulares_to_excel(
+        items,
+        proyecto_filtro=proyecto,
     )
-    scope_desc = f"Registros exportados: {len(items)}"
-    if page is not None:
-        scope_desc += f" · Página {page}"
-    if proyecto:
-        scope_desc += f" · Proyecto: {proyecto}"
-    ws.cell(row=2, column=1, value=scope_desc).font = Font(name="Calibri", size=10, italic=True, color="475569")
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
-    header_row = 4
-    for col_idx, (_key, title, width) in enumerate(headers, start=1):
-        c = ws.cell(row=header_row, column=col_idx, value=title)
-        c.fill = navy_fill
-        c.font = header_font
-        c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-        c.border = cell_border
-        ws.column_dimensions[get_column_letter(col_idx)].width = width
-    ws.row_dimensions[header_row].height = 26
-    ws.freeze_panes = f"A{header_row + 1}"
 
-    for r_offset, item in enumerate(items, start=header_row + 1):
-        is_zebra = (r_offset - header_row) % 2 == 0
-        for c_idx, (key, _title, _width) in enumerate(headers, start=1):
-            c = ws.cell(row=r_offset, column=c_idx, value=item.get(key))
-            c.font = body_font
-            c.border = cell_border
-            c.alignment = Alignment(
-                horizontal="left" if key == "observaciones" else "center",
-                vertical="center",
-            )
-            if is_zebra:
-                c.fill = zebra_fill
+@router.post("/api/ensayos-plt/exportar-template")
+def export_plt_regulares_template_post(payload: Dict[str, Any] = Body(...)):
+    """
+    Exporta filas PLT Regulares en memoria usando la plantilla oficial `plt_regular_template.xlsx`.
+    Usado por Vista por Taladro (antes o después de guardar) y Página Actual del Explorador.
+    """
+    from app.services.plt_regular_exporter import export_plt_regulares_to_excel
 
-    # Hoja 2: Resumen Tipo M (control de calidad ISRM)
-    ws_sum = wb.create_sheet(title="Resumen Tipo M")
-    m_rows = [it for it in items if (it.get("tipo_fractura") or "").upper() == "M"]
-    ws_sum["A1"] = "Resumen Estadístico Tipo M (Matriz Intacta)"
-    ws_sum["A1"].font = Font(name="Calibri", size=13, bold=True, color="1B365D")
-    ws_sum["A3"] = "Indicador"
-    ws_sum["B3"] = "Valor"
-    for cell in (ws_sum["A3"], ws_sum["B3"]):
-        cell.fill = navy_fill
-        cell.font = header_font
-        cell.alignment = Alignment(horizontal="center", vertical="center")
-        cell.border = cell_border
+    items = payload.get("items")
+    if items is None:
+        items = [payload]
+    if not isinstance(items, list):
+        raise HTTPException(status_code=400, detail="'items' debe ser una lista de registros PLT.")
 
-    m_is50 = [it["is_50"] for it in m_rows if isinstance(it.get("is_50"), (int, float))]
-    m_ucs = [it["ucs"] for it in m_rows if isinstance(it.get("ucs"), (int, float))]
-    summary_pairs = [
-        ("Total registros exportados", len(items)),
-        ("Ensayos Tipo M (Matriz)", len(m_rows)),
-        ("Is(50) promedio MPa (Tipo M)", _safe_mean(m_is50, 2)),
-        ("UCS promedio MPa (Tipo M)", _safe_mean(m_ucs, 1)),
-        ("UCS mediana MPa (Tipo M)", round(statistics.median(m_ucs), 1) if m_ucs else None),
-    ]
-    for idx, (lbl, val) in enumerate(summary_pairs, start=4):
-        c1 = ws_sum.cell(row=idx, column=1, value=lbl)
-        c2 = ws_sum.cell(row=idx, column=2, value=val if val is not None else "—")
-        c1.fill = sub_fill
-        c1.font = Font(name="Calibri", size=10, bold=True, color="1E293B")
-        c2.font = body_font
-        c1.border = cell_border
-        c2.border = cell_border
-    ws_sum.column_dimensions["A"].width = 34
-    ws_sum.column_dimensions["B"].width = 18
+    proyecto = payload.get("proyecto")
+    taladro = payload.get("taladro")
 
-    # Hoja 3: Fórmulas ASTM D5731 (DDH Regular)
-    ws_f = wb.create_sheet(title="Fórmulas ASTM")
-    ws_f["A1"] = "Fórmulas ASTM D5731 — Ensayos PLT Regulares (Testigo Cilíndrico)"
-    ws_f["A1"].font = Font(name="Calibri", size=12, bold=True, color="1B365D")
-    formulas_rows = [
-        ("Relación geométrica testigo", "L >= D (100% cumplimiento normativo diametral)"),
-        ("Resistencia puntual Is (MPa)", "Is = (P_kN * 1000) / D_mm²"),
-        ("Factor de corrección F", "F = (D_mm / 50)^0.45"),
-        ("Índice normalizado Is(50)", "Is(50) = F * Is"),
-        ("UCS estimado (MPa)", "UCS = Is(50) * Factor_K (litológico por proyecto)"),
-    ]
-    for idx, (lbl, expr) in enumerate(formulas_rows, start=3):
-        c1 = ws_f.cell(row=idx, column=1, value=lbl)
-        c2 = ws_f.cell(row=idx, column=2, value=expr)
-        c1.fill = sub_fill
-        c1.font = Font(name="Calibri", size=10, bold=True)
-        c1.border = cell_border
-        c2.border = cell_border
-    ws_f.column_dimensions["A"].width = 30
-    ws_f.column_dimensions["B"].width = 58
-
-    buf = io.BytesIO()
-    wb.save(buf)
-    buf.seek(0)
-    filename = f"GEMA_PLT_Regulares_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx"
+    buf, filename = export_plt_regulares_to_excel(
+        items,
+        proyecto_filtro=proyecto,
+        taladro_filtro=taladro,
+    )
     return StreamingResponse(
         buf,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

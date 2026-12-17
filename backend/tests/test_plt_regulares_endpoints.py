@@ -273,15 +273,22 @@ def test_plt_regulares_endpoints_and_origin_isolation():
         assert len(plts) == 1
         assert plts[0]["nro_muestra"] == "M01"
 
-        # 5. Export Excel válido sin WW10-A
+        # 5. Export Excel válido con plantilla oficial PLT_R y sin WW10-A
         res_exp = client.get("/api/ensayos-plt/export")
         assert res_exp.status_code == 200
+        assert "GT_PLT_REGULAR.xlsx" in res_exp.headers.get("content-disposition", "")
         wb = openpyxl.load_workbook(io.BytesIO(res_exp.content))
-        ws = wb["Ensayos PLT Regulares"]
-        exported_codes = [ws.cell(row=row, column=1).value for row in range(5, ws.max_row + 1)]
-        assert "FEGT25-001-M01" in exported_codes
-        assert "CHGT24-002-M01" in exported_codes
-        assert "WW10-A" not in exported_codes
+        assert wb.sheetnames == ["PLT_R_FBB", "PLT_R_CHB"]
+        ws_fbb = wb["PLT_R_FBB"]
+        ws_chb = wb["PLT_R_CHB"]
+        assert ws_fbb.cell(row=2, column=3).value == "FEGT25-001"
+        assert ws_fbb.cell(row=2, column=4).value == "M01"
+        assert ws_fbb.cell(row=2, column=35).value == '=C2&"-"&D2'
+        assert ws_fbb.cell(row=2, column=36).value == "Ferrobamba"
+        assert ws_chb.cell(row=2, column=3).value == "CHGT24-002"
+        assert ws_chb.cell(row=2, column=36).value == "Chalcobamba"
+        all_taladros = [ws_fbb.cell(row=2, column=3).value, ws_chb.cell(row=2, column=3).value]
+        assert "WW10-A" not in all_taladros
     finally:
         app.dependency_overrides.pop(get_db, None)
         engine.dispose()

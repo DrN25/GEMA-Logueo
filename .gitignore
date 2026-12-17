@@ -44,6 +44,7 @@ Material/
 node_modules/
 venv/
 *.xlsx
+!backend/templates/*.xlsx
 *.json
 !backend/app/validation/specs/*.json
 !backend/tests/fixtures/*.json

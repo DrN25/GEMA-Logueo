@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react';
-import * as XLSX from 'xlsx';
 import type { EnsayoPlt } from '../../types/taladro';
 import { NOMINAL_DIAMETERS } from '../../utils/catalogData';
+import { exportPltRegularFromTemplate } from './pltApi';
 import {
   applyPltRowFormulas,
   parseNextSampleNumber,
@@ -10,6 +10,7 @@ import {
 } from './pltFormulas';
 
 interface UsePltStateProps {
+  apiBase?: string;
   ensayos_plt: EnsayoPlt[];
   onEnsayosPltChange: (plts: EnsayoPlt[]) => void;
   corridas: any[];
@@ -19,6 +20,7 @@ interface UsePltStateProps {
 }
 
 export function usePltState({
+  apiBase = '',
   ensayos_plt,
   onEnsayosPltChange,
   corridas,
@@ -261,60 +263,29 @@ export function usePltState({
     onSelectRow(rowIdx + 1);
   }, [ensayos_plt, onEnsayosPltChange, onSelectRow]);
 
-  const handleExportExcel = useCallback(() => {
+  const handleExportExcel = useCallback(async () => {
     try {
       const yearNow = String(new Date().getFullYear());
       const campaignVal = collar?.campana
         ? String(collar.campana).match(/\d{4}/)?.[0] || collar?.name?.match(/\d+/)?.[0] || yearNow
         : collar?.name?.match(/\d+/)?.[0] || yearNow;
-      const exportRows = ensayos_plt.map((plt) => {
-        return {
-          'Campaña': campaignVal,
-          'Fecha': plt.fecha,
-          'Taladro': collar?.name || '',
-          'Nro Muestra': plt.nro_muestra,
-          'Nro Caja': plt.nro_caja,
-          'Corrida Desde (m)': plt.corrida_desde || 0,
-          'Corrida Hasta (m)': plt.corrida_hasta || 0,
-          'From': plt.from_m,
-          'To': plt.to_m,
-          'Verif. corrida': plt.verif_corrida,
-          'Long. de Corrida (m)': plt.long_de_corrida_m,
-          'Este (m)': plt.este_m,
-          'Norte (m)': plt.norte_m,
-          'Elevación (msnm)': plt.elevacion_msnm,
-          'Long. de Muestra (mm)': plt.long_de_muestra_mm,
-          'Tipo de Ensayo': plt.tipo_de_ensayo,
-          'Diametro de Taladro': plt.diametro_taladro_nominacion,
-          'Litologia 1': plt.litologia_1 || '',
-          'Litologia 2': plt.litologia_2 || '',
-          'Litologia 3': plt.litologia_3 || '',
-          'Tipo litológico': plt.tipo_litologico || '',
-          'D (mm)': plt.d_mm,
-          'Verif. de longitud': plt.verif_de_longitud,
-          'P instr (kN)': plt.p_instr_kn,
-          'Tipo de Rotura': plt.tipo_rotura_code,
-          'Dirección de rotura': plt.direccion_rotura_code,
-          'Ejecutado por': plt.ejecutadoPor,
-          'Is (Mpa)': plt.is_mpa,
-          'Fact. Corr': plt.fact_corr,
-          'Is(50) (Mpa)': plt.is_50_mpa,
-          'Factor K': plt.factor_k || '',
-          'UCS': plt.ucs,
-          'ISRM Indice R': plt.isrm_indice_r,
-          'Observaciones': plt.observaciones || ''
-        };
+      const taladroName = collar?.name || '';
+      const exportRows = ensayos_plt.map((plt) => ({
+        ...plt,
+        campana: (plt as any).campana || campaignVal,
+        taladro: taladroName,
+        proyecto: proyecto || undefined,
+      }));
+      await exportPltRegularFromTemplate(apiBase, {
+        items: exportRows,
+        proyecto: proyecto || undefined,
+        taladro: taladroName || undefined,
       });
-
-      const ws = XLSX.utils.json_to_sheet(exportRows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'ENSAYO PLT');
-      XLSX.writeFile(wb, `${collar?.name || 'TALADRO'}_Ensayos_PLT.xlsx`);
     } catch (err) {
       console.error(err);
       alert('Error al exportar los datos a Excel.');
     }
-  }, [ensayos_plt, collar]);
+  }, [apiBase, ensayos_plt, collar, proyecto]);
 
   return {
     activeSubTab,

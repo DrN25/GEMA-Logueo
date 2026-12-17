@@ -135,7 +135,7 @@ export default function PltView({
     deleteRow,
     duplicateRow,
     handleExportExcel
-  } = usePltState({ ensayos_plt, onEnsayosPltChange, corridas, collar, selectedRowIndex, onSelectRow });
+  } = usePltState({ apiBase, ensayos_plt, onEnsayosPltChange, corridas, collar, selectedRowIndex, onSelectRow });
 
   // Si se dispara enfoque de celda desde alertas globales en modo Tabla, asegurar pestaña de grilla activa
   useEffect(() => {

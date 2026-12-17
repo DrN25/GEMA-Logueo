@@ -19,6 +19,7 @@ import PltGlobalTable from './PltGlobalTable';
 import PltTaladroPicker from './PltTaladroPicker';
 import {
   downloadPltExcel,
+  exportPltRegularFromTemplate,
   fetchPltResumen,
   fetchPltSearch,
   fetchTaladroPicker,
@@ -262,9 +263,14 @@ export default function PltExplorerTab({
   const handleConfirmExport = async () => {
     setExporting(true);
     try {
-      const exportParams: PltSearchParams =
-        exportScope === 'page' ? { ...applied, page, page_size: pageSize } : { ...applied };
-      await downloadPltExcel(apiBase, exportParams);
+      if (exportScope === 'page') {
+        await exportPltRegularFromTemplate(apiBase, {
+          items: items as Record<string, any>[],
+          proyecto: applied.proyecto || undefined,
+        });
+      } else {
+        await downloadPltExcel(apiBase, applied);
+      }
       setShowExportModal(false);
     } catch (err: any) {
       setError(err?.message || 'Error al exportar Excel.');
@@ -811,7 +817,7 @@ export default function PltExplorerTab({
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-400">
-                      Incluye hojas de datos regulares, resumen Tipo M y fórmulas ASTM D5731.
+                      Usa la plantilla oficial PLT_R (en "Todos" separa hojas FBB, CHB y CHA según datos).
                     </p>
                   </div>
                 </label>
