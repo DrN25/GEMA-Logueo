@@ -65,11 +65,11 @@ const BienTooltip = ({ hoveredPoint, darkMode }: { hoveredPoint: any; darkMode: 
         RQD Medido: <span className={`${getRqdColorClass(d.rqd_pct)} font-bold`}>{d.rqd_pct}%</span>
       </p>
       <p className="text-slate-300 text-xs">
-        Estado de Banda: <span className={`font-semibold inline-flex items-center gap-1 ${bandStatus(d.rqd_pct, d.spacing_mm) === 'dentro' ? 'text-emerald-400' : 'text-red-500'}`}>
+        Estado de Intervalo: <span className={`font-semibold inline-flex items-center gap-1 ${bandStatus(d.rqd_pct, d.spacing_mm) === 'dentro' ? 'text-emerald-400' : 'text-red-500'}`}>
           {bandStatus(d.rqd_pct, d.spacing_mm) === 'dentro' ? (
-            <><Check size={12} /><span>Dentro de Banda</span></>
+            <><Check size={12} /><span>Dentro de Intervalo</span></>
           ) : (
-            <><AlertTriangle size={12} /><span>Fuera de Banda</span></>
+            <><AlertTriangle size={12} /><span>Fuera de Intervalo</span></>
           )}
         </span>
       </p>
@@ -178,8 +178,8 @@ const BieniawskiChartSection = React.memo(({
                 />
               )}
 
-              <Line data={BIENIAWSKI_CTRL_MIN} dataKey="y" type="monotone" dot={false} stroke="#ef4444" strokeWidth={2} strokeDasharray="6 3" name="Banda Mínima" style={{ pointerEvents: 'none' }} legendType="none" />
-              <Line data={BIENIAWSKI_CTRL_MAX} dataKey="y" type="monotone" dot={false} stroke="#10b981" strokeWidth={2} strokeDasharray="6 3" name="Banda Máxima" style={{ pointerEvents: 'none' }} legendType="none" />
+              <Line data={BIENIAWSKI_CTRL_MIN} dataKey="y" type="monotone" dot={false} stroke="#ef4444" strokeWidth={2} strokeDasharray="6 3" name="Intervalo Mínimo" style={{ pointerEvents: 'none' }} legendType="none" />
+              <Line data={BIENIAWSKI_CTRL_MAX} dataKey="y" type="monotone" dot={false} stroke="#10b981" strokeWidth={2} strokeDasharray="6 3" name="Intervalo Máximo" style={{ pointerEvents: 'none' }} legendType="none" />
               <Line data={BIENIAWSKI_CTRL_MID} dataKey="y" type="monotone" dot={false} stroke="#3b82f6" strokeWidth={2} strokeDasharray="4 3" name="Media" style={{ pointerEvents: 'none' }} legendType="none" />
 
               <Scatter data={scatterBien} onMouseLeave={() => setHoveredPointBien(null)}>

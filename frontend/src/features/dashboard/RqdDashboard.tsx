@@ -504,7 +504,7 @@ export default function RqdDashboard({
             activeTab={activeTab}
             onChange={setActiveTab}
             tabs={[
-              { id: 'correlaciones', label: 'Correlaciones de Banda' },
+              { id: 'correlaciones', label: 'Correlaciones de Intervalo' },
               { id: 'propuesta', label: 'Dashboard de 6 Gráficos' },
               { id: 'lito_rqd', label: 'RQD por Litología' },
               { id: 'nivel_rqd', label: 'RQD por Nivel / Sector' },
@@ -658,7 +658,7 @@ export default function RqdDashboard({
                     icon: <Ruler size={14} />,
                   },
                   {
-                    label: 'Dentro de Banda',
+                    label: 'Dentro de Intervalo',
                     value: stats.dentro,
                     unit: '',
                     sub: `${Math.round(stats.dentro / stats.n * 100)}% del total`,
@@ -667,7 +667,7 @@ export default function RqdDashboard({
                     icon: <CheckCircle2 size={14} />,
                   },
                   {
-                    label: 'Sobre Banda',
+                    label: 'Sobre Intervalo',
                     value: stats.n - stats.dentro,
                     unit: '',
                     sub: 'Valores atípicos',
@@ -714,7 +714,7 @@ export default function RqdDashboard({
                     ) : (
                       <>
                         <Lightbulb size={13} className="text-amber-400 shrink-0" />
-                        <span>Selecciona exactamente 1 taladro en el listado para activar el análisis de densidad y bandas de fondo</span>
+                        <span>Selecciona exactamente 1 taladro en el listado para activar el análisis de densidad e intervalos de fondo</span>
                       </>
                     )}
                   </p>
@@ -858,7 +858,7 @@ export default function RqdDashboard({
                       <BarChart2 size={16} className="text-cyan-400 shrink-0" />
                       <span>Matriz de Síntesis Geomecánica por Clase Litológica</span>
                     </h2>
-                    <p className="text-xs text-slate-500 mt-0.5">Análisis cuantitativo por tipo de roca y concordancia con las bandas empíricas de control.</p>
+                    <p className="text-xs text-slate-500 mt-0.5">Análisis cuantitativo por tipo de roca y concordancia con los intervalos empíricos de control.</p>
                   </div>
                 </div>
                 <div className="overflow-x-auto rounded-lg border border-navy-850">
@@ -871,7 +871,7 @@ export default function RqdDashboard({
                         <th className="p-3 text-center">Calidad RQD</th>
                         <th className="p-3 text-center">Espaciamiento Prom.</th>
                         <th className="p-3 text-center">FF Medio (fract/m)</th>
-                        <th className="p-3 text-center">Concordancia Banda</th>
+                        <th className="p-3 text-center">Concordancia Intervalo</th>
                         <th className="p-3">Interpretación y Recomendación</th>
                       </tr>
                     </thead>

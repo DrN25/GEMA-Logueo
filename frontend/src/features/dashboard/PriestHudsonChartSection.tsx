@@ -176,8 +176,8 @@ const PriestHudsonChartSection = React.memo(({
               )}
 
               <Line data={phSuaveLine} dataKey="y" type="monotone" dot={false} stroke="#64748b" strokeWidth={2} name="P&H Teórico" style={{ pointerEvents: 'none' }} legendType="none" />
-              <Line data={LAMBDA_CTRL_MIN} dataKey="y" type="monotone" dot={false} stroke="#ef4444" strokeWidth={2} strokeDasharray="5 3" name="Banda Mínima" style={{ pointerEvents: 'none' }} legendType="none" />
-              <Line data={LAMBDA_CTRL_MAX} dataKey="y" type="monotone" dot={false} stroke="#10b981" strokeWidth={2} strokeDasharray="5 3" name="Banda Máxima" style={{ pointerEvents: 'none' }} legendType="none" />
+              <Line data={LAMBDA_CTRL_MIN} dataKey="y" type="monotone" dot={false} stroke="#ef4444" strokeWidth={2} strokeDasharray="5 3" name="Intervalo Mínimo" style={{ pointerEvents: 'none' }} legendType="none" />
+              <Line data={LAMBDA_CTRL_MAX} dataKey="y" type="monotone" dot={false} stroke="#10b981" strokeWidth={2} strokeDasharray="5 3" name="Intervalo Máximo" style={{ pointerEvents: 'none' }} legendType="none" />
 
               <Scatter data={scatterPh} onMouseLeave={() => setHoveredPointPh(null)}>
                 {scatterPh.map((entry, index) => {
