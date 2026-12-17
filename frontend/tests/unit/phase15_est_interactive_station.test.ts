@@ -373,7 +373,7 @@ describe('Phase 15 - LG EST interactive station helpers & wiring', () => {
     expect(isrmSrc).not.toContain('min-w-[220px]');
     expect(isrmSrc).not.toContain('min-w-[200px]');
     expect(isrmSrc).not.toContain('min-w-[215px]');
-    expect(isrmSrc).toContain('bg-lime-700 text-white');
+    expect(isrmSrc).toContain('getUnifiedIsrmEntry');
     expect(isrmSrc).toContain('bg-amber-700 text-white');
 
     const orientationSrc = readSrc('features/structural/interactive/EstOrientationSection.tsx');

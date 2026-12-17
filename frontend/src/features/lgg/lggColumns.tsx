@@ -5,12 +5,12 @@ import { GRID_HEADER_TONE, getLithologyCellStyle } from '../../components/common
 import type { CorridaEnriquecida } from './useLggState';
 import { calculateRowRmr } from '../../utils/formulaEngine';
 import {
-  STRENGTH_CATALOG,
   GROUNDWATER_CATALOG,
   normalizeStrength
 } from '../../utils/catalogData';
 import { roundHalfUp } from '../../utils/numericCell';
 import { getTcrInterpretation } from './interactive/interactiveHelpers';
+import { getIsrmGridCellStyle } from '../../utils/isrmPalette';
 import {
   asNonNegativeNum,
   computeFrfFromLrf,
@@ -34,22 +34,7 @@ export const getLithologyStyleNullable = (val: string | undefined, darkMode: boo
 
 export const getResistenciaStyle = (val: string, darkMode: boolean) => {
   const code = normalizeStrength(val);
-  const item = STRENGTH_CATALOG[code];
-  if (!item || code === "-1") {
-    return darkMode
-      ? { backgroundColor: 'rgba(168, 85, 247, 0.05)', color: '#cbd5e1' }
-      : { backgroundColor: 'rgba(0, 0, 0, 0.02)', color: '#64748b' };
-  }
-  const score = item.score;
-  if (darkMode) {
-    const bg = score >= 12 ? "#071f07" : score >= 7 ? "#1f1a00" : score >= 4 ? "#1f0f00" : "#1f0a0a";
-    const fg = score >= 12 ? "#86efac" : score >= 7 ? "#fcd34d" : score >= 4 ? "#fb923c" : "#fca5a5";
-    return { backgroundColor: bg, color: fg };
-  } else {
-    const bg = score >= 12 ? "#d1fae5" : score >= 7 ? "#fef3c7" : score >= 4 ? "#ffedd5" : "#fee2e2";
-    const fg = score >= 12 ? "#065f46" : score >= 7 ? "#92400e" : score >= 4 ? "#9a3412" : "#991b1b";
-    return { backgroundColor: bg, color: fg };
-  }
+  return getIsrmGridCellStyle(code === '-1' ? '' : code, darkMode);
 };
 
 export const getIntemperismoStyle = (val: string, darkMode: boolean) => {

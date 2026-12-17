@@ -349,13 +349,13 @@ export default function FormulasModal({ isOpen, onClose }: FormulasModalProps) {
                     </thead>
                     <tbody>
                       {[
-                        ["R6", "> 250", 15, "text-red-400"],
-                        ["R5", "100–250", 12, "text-orange-400"],
-                        ["R4", "50–100", 7, "text-amber-400"],
-                        ["R3", "25–50", 4, "text-yellow-400"],
-                        ["R2", "5–25", 2, "text-cyan-400"],
-                        ["R1", "1–5", 1, "text-teal-400"],
-                        ["R0", "< 1", 0, "text-slate-400"]
+                        ["R6", "> 250", 15, "isrm-text isrm-r6"],
+                        ["R5", "100–250", 12, "isrm-text isrm-r5"],
+                        ["R4", "50–100", 7, "isrm-text isrm-r4"],
+                        ["R3", "25–50", 4, "isrm-text isrm-r3"],
+                        ["R2", "5–25", 2, "isrm-text isrm-r2"],
+                        ["R1", "1–5", 1, "isrm-text isrm-r1"],
+                        ["R0", "< 1", 0, "isrm-text isrm-r0"]
                       ].map(([k, q, ve, col]) => (
                         <tr key={k as string} className="border-b border-navy-900 hover:bg-navy-900/10">
                           <td className={`py-1.5 px-2 font-bold ${col}`}>{k}</td>

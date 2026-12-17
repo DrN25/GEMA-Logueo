@@ -7,8 +7,8 @@ import {
 import {
   LITHOLOGY_CATALOG,
   getProjectFactorKCombinations,
-  normalizeLithologyGroup,
 } from '../../utils/catalogData';
+import { getLithologyUnitEntry } from '../../utils/lithologyUnitPalette';
 import { getLithologyCellStyle } from './grid/gridTheme';
 import tablaFerrobambaImg from '../../assets/catalogs/tabla_litologias_ferrobamba.png';
 import tablaChalcobambaImg from '../../assets/catalogs/tabla_litologias_chalcobamba.png';
@@ -75,56 +75,22 @@ function getLithologyClasses(code: string): string[] {
 }
 
 function getClassPillStyles(clase: string): string {
-  switch (clase) {
-    case "Intrusivas":
-      return "bg-violet-500/10 text-violet-400 border-violet-500/25";
-    case "Sedimentarias":
-      return "bg-amber-500/10 text-amber-400 border-amber-500/25";
-    case "Metamórficas":
-      return "bg-emerald-500/10 text-emerald-400 border-emerald-500/25";
-    case "Brechas":
-      return "bg-pink-500/10 text-pink-400 border-pink-500/25";
-    case "Endoskarn":
-      return "bg-cyan-500/10 text-cyan-400 border-cyan-500/25";
-    default:
-      return "bg-slate-500/10 text-slate-400 border-slate-500/25";
-  }
+  return getLithologyUnitEntry(clase).chip;
 }
 
 function getGroupBadgeStyle(grupo: string): { label: string; className: string } {
-  const norm = normalizeLithologyGroup(grupo);
-  switch (norm) {
-    case 'INTRUSIVOS':
-      return {
-        label: 'INTRUSIVOS',
-        className: 'bg-pink-500/15 border border-pink-500/35 text-pink-800 dark:text-pink-300',
-      };
-    case 'SEDIMENTARIOS':
-      return {
-        label: 'SEDIMENTARIOS',
-        className: 'bg-cyan-500/15 border border-cyan-500/35 text-cyan-800 dark:text-cyan-300',
-      };
-    case 'METAMORFICAS':
-      return {
-        label: 'METAMÓRFICAS',
-        className: 'bg-lime-500/15 border border-lime-500/35 text-lime-800 dark:text-lime-300',
-      };
-    case 'BRECHAS':
-      return {
-        label: 'BRECHAS',
-        className: 'bg-amber-500/15 border border-amber-500/35 text-amber-800 dark:text-amber-300',
-      };
-    case 'ENDOSKARN':
-      return {
-        label: 'ENDOSKARN',
-        className: 'bg-purple-500/15 border border-purple-500/35 text-purple-800 dark:text-purple-300',
-      };
-    default:
-      return {
-        label: grupo || 'OTROS',
-        className: 'bg-slate-500/15 border border-slate-500/30 text-slate-700 dark:text-slate-300',
-      };
+  const entry = getLithologyUnitEntry(grupo);
+  if (entry.key === 'DESCONOCIDO') {
+    return {
+      label: grupo || 'OTROS',
+      className: `${entry.chip} border`,
+    };
   }
+  const canonicalLabel = entry.key === 'SEDIMENTARIOS' ? 'SEDIMENTARIOS' : entry.label.toUpperCase();
+  return {
+    label: canonicalLabel,
+    className: `${entry.chip} border`,
+  };
 }
 
 interface CatalogsModalProps {
@@ -866,13 +832,13 @@ export default function CatalogsModal({
                     </thead>
                     <tbody>
                       {[
-                        { code: "R6", desc: "Extremadamente Resistente", range: "> 250", pts: 15, rowBg: "bg-emerald-500/5 hover:bg-emerald-500/10", col: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10" },
-                        { code: "R5", desc: "Muy Resistente", range: "100 - 250", pts: 12, rowBg: "bg-teal-500/5 hover:bg-teal-500/10", col: "text-teal-400 border-teal-500/30 bg-teal-500/10" },
-                        { code: "R4", desc: "Resistente", range: "50 - 100", pts: 7, rowBg: "bg-cyan-500/5 hover:bg-cyan-500/10", col: "text-cyan-400 border-cyan-500/30 bg-cyan-500/10" },
-                        { code: "R3", desc: "Moderadamente Resistente", range: "25 - 50", pts: 4, rowBg: "bg-yellow-500/5 hover:bg-yellow-500/10", col: "text-yellow-400 border-yellow-500/30 bg-yellow-500/10" },
-                        { code: "R2", desc: "Débil", range: "5 - 25", pts: 2, rowBg: "bg-orange-500/5 hover:bg-orange-500/10", col: "text-orange-400 border-orange-500/30 bg-orange-500/10" },
-                        { code: "R1", desc: "Muy Débil", range: "1 - 5", pts: 1, rowBg: "bg-rose-500/5 hover:bg-rose-500/10", col: "text-rose-400 border-rose-500/30 bg-rose-500/10" },
-                        { code: "R0", desc: "Extremadamente Débil", range: "< 1", pts: 0, rowBg: "bg-rose-500/10 hover:bg-rose-500/15", col: "text-rose-500 border-rose-600/30 bg-rose-600/10" }
+                        { code: "R6", desc: "Extremadamente Resistente", range: "> 250", pts: 15, rowBg: "bg-emerald-500/5 hover:bg-emerald-500/10", col: "isrm-chip isrm-r6" },
+                        { code: "R5", desc: "Muy Resistente", range: "100 - 250", pts: 12, rowBg: "bg-teal-500/5 hover:bg-teal-500/10", col: "isrm-chip isrm-r5" },
+                        { code: "R4", desc: "Resistente", range: "50 - 100", pts: 7, rowBg: "bg-cyan-500/5 hover:bg-cyan-500/10", col: "isrm-chip isrm-r4" },
+                        { code: "R3", desc: "Moderadamente Resistente", range: "25 - 50", pts: 4, rowBg: "bg-yellow-500/5 hover:bg-yellow-500/10", col: "isrm-chip isrm-r3" },
+                        { code: "R2", desc: "Débil", range: "5 - 25", pts: 2, rowBg: "bg-orange-500/5 hover:bg-orange-500/10", col: "isrm-chip isrm-r2" },
+                        { code: "R1", desc: "Muy Débil", range: "1 - 5", pts: 1, rowBg: "bg-rose-500/5 hover:bg-rose-500/10", col: "isrm-chip isrm-r1" },
+                        { code: "R0", desc: "Extremadamente Débil", range: "< 1", pts: 0, rowBg: "bg-red-500/10 hover:bg-red-500/15", col: "isrm-chip isrm-r0" }
                       ].map(r => (
                         <tr key={r.code} className={`border-b border-navy-800/40 transition-colors ${r.rowBg}`}>
                           <td className="py-2.5 px-4 border-r border-navy-800/50 text-center">
@@ -1255,14 +1221,14 @@ export default function CatalogsModal({
                     </thead>
                     <tbody>
                       {[
-                        { code: "Suelo", range: "<= 0.25", desc: "Material tipo suelo, sin comportamiento de roca competente.", rowBg: "bg-rose-500/10 hover:bg-rose-500/15", col: "text-rose-500 border-rose-600/30 bg-rose-600/10" },
-                        { code: "R0", range: "> 0.25 y <= 1.0", desc: "Roca extremadamente débil (Extremely Weak Rock).", rowBg: "bg-rose-500/5 hover:bg-rose-500/10", col: "text-rose-400 border-rose-500/30 bg-rose-500/10" },
-                        { code: "R1", range: "> 1.0 y <= 5.0", desc: "Roca muy débil (Very Weak Rock).", rowBg: "bg-rose-500/5 hover:bg-rose-500/10", col: "text-rose-400 border-rose-500/30 bg-rose-500/10" },
-                        { code: "R2", range: "> 5.0 y <= 25.0", desc: "Roca débil (Weak Rock).", rowBg: "bg-orange-500/5 hover:bg-orange-500/10", col: "text-orange-400 border-orange-500/30 bg-orange-500/10" },
-                        { code: "R3", range: "> 25.0 y <= 50.0", desc: "Roca moderadamente resistente (Moderately Strong Rock).", rowBg: "bg-yellow-500/5 hover:bg-yellow-500/10", col: "text-yellow-400 border-yellow-500/30 bg-yellow-500/10" },
-                        { code: "R4", range: "> 50.0 y <= 100.0", desc: "Roca resistente (Strong Rock).", rowBg: "bg-cyan-500/5 hover:bg-cyan-500/10", col: "text-cyan-400 border-cyan-500/30 bg-cyan-500/10" },
-                        { code: "R5", range: "> 100.0 y <= 250.0", desc: "Roca muy resistente (Very Strong Rock).", rowBg: "bg-teal-500/5 hover:bg-teal-500/10", col: "text-teal-400 border-teal-500/30 bg-teal-500/10" },
-                        { code: "R6", range: "> 250.0", desc: "Roca extremadamente resistente (Extremely Strong Rock).", rowBg: "bg-emerald-500/5 hover:bg-emerald-500/10", col: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10" }
+                        { code: "Suelo", range: "<= 0.25", desc: "Material tipo suelo, sin comportamiento de roca competente.", rowBg: "bg-slate-500/5 hover:bg-slate-500/10", col: "isrm-chip isrm-suelo" },
+                        { code: "R0", range: "> 0.25 y <= 1.0", desc: "Roca extremadamente débil (Extremely Weak Rock).", rowBg: "bg-red-500/10 hover:bg-red-500/15", col: "isrm-chip isrm-r0" },
+                        { code: "R1", range: "> 1.0 y <= 5.0", desc: "Roca muy débil (Very Weak Rock).", rowBg: "bg-rose-500/5 hover:bg-rose-500/10", col: "isrm-chip isrm-r1" },
+                        { code: "R2", range: "> 5.0 y <= 25.0", desc: "Roca débil (Weak Rock).", rowBg: "bg-orange-500/5 hover:bg-orange-500/10", col: "isrm-chip isrm-r2" },
+                        { code: "R3", range: "> 25.0 y <= 50.0", desc: "Roca moderadamente resistente (Moderately Strong Rock).", rowBg: "bg-yellow-500/5 hover:bg-yellow-500/10", col: "isrm-chip isrm-r3" },
+                        { code: "R4", range: "> 50.0 y <= 100.0", desc: "Roca resistente (Strong Rock).", rowBg: "bg-cyan-500/5 hover:bg-cyan-500/10", col: "isrm-chip isrm-r4" },
+                        { code: "R5", range: "> 100.0 y <= 250.0", desc: "Roca muy resistente (Very Strong Rock).", rowBg: "bg-teal-500/5 hover:bg-teal-500/10", col: "isrm-chip isrm-r5" },
+                        { code: "R6", range: "> 250.0", desc: "Roca extremadamente resistente (Extremely Strong Rock).", rowBg: "bg-emerald-500/5 hover:bg-emerald-500/10", col: "isrm-chip isrm-r6" }
                       ].map(r => (
                         <tr key={r.code} className={`border-b border-navy-800/40 transition-colors ${r.rowBg}`}>
                           <td className="py-3 px-4 border-r border-navy-800/50 text-center">

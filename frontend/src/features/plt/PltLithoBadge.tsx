@@ -106,7 +106,7 @@ export function PltUnitBadge({
       style={{
         backgroundColor: meta.bg,
         color: getContrastTextForHex(meta.bg),
-        borderColor: 'rgba(15, 23, 42, 0.24)',
+        borderColor: meta.solid,
       }}
       className={`inline-flex max-w-full items-center border font-sans font-extrabold tracking-tight ${sizeCls} ${className}`}
     >

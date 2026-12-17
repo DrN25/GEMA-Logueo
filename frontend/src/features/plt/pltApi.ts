@@ -1,4 +1,8 @@
 import { apiFetch } from '../../utils/apiClient';
+import { ISRM_PALETTE, UNIFIED_ISRM_PALETTE, type UnifiedIsrmPaletteEntry } from '../../utils/isrmPalette';
+import { buildPltUnitPaletteMap } from '../../utils/lithologyUnitPalette';
+
+export { ISRM_PALETTE, UNIFIED_ISRM_PALETTE, type UnifiedIsrmPaletteEntry };
 
 export type PltSubTab = 'resumen' | 'registro' | 'explorador';
 
@@ -214,80 +218,10 @@ export const ISRM_TABLE: { indice: string; rango: string; denominacion: string }
   { indice: 'R6', rango: '> 250 MPa', denominacion: 'Extremadamente resistente' },
 ];
 
-export const ISRM_PALETTE: Record<string, { badge: string; bar: string }> = {
-  R0: {
-    badge: 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/35',
-    bar: 'bg-red-500',
-  },
-  R1: {
-    badge: 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/35',
-    bar: 'bg-orange-500',
-  },
-  R2: {
-    badge: 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/35',
-    bar: 'bg-amber-500',
-  },
-  R3: {
-    badge: 'bg-yellow-500/15 text-yellow-800 dark:text-yellow-300 border-yellow-500/35',
-    bar: 'bg-yellow-500',
-  },
-  R4: {
-    badge: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/35',
-    bar: 'bg-emerald-500',
-  },
-  R5: {
-    badge: 'bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 border-cyan-500/35',
-    bar: 'bg-cyan-500',
-  },
-  R6: {
-    badge: 'bg-sky-500/15 text-sky-800 dark:text-sky-300 border-sky-500/35',
-    bar: 'bg-sky-500',
-  },
-  Suelo: {
-    badge: 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/35',
-    bar: 'bg-slate-500',
-  },
-  'Sin clase': {
-    badge: 'bg-slate-500/15 text-slate-600 dark:text-slate-400 border-slate-500/30',
-    bar: 'bg-slate-500',
-  },
-};
-
 export const LITHOLOGY_UNIT_PALETTE: Record<
   string,
   { bar: string; label: string; text: string }
-> = {
-  INTRUSIVOS: {
-    bar: 'bg-pink-500',
-    label: 'Intrusivos',
-    text: 'text-pink-700 dark:text-pink-300',
-  },
-  SEDIMENTARIAS: {
-    bar: 'bg-cyan-600 dark:bg-cyan-400',
-    label: 'Sedimentarias',
-    text: 'text-cyan-700 dark:text-cyan-300',
-  },
-  SEDIMENTARIOS: {
-    bar: 'bg-cyan-600 dark:bg-cyan-400',
-    label: 'Sedimentarias',
-    text: 'text-cyan-700 dark:text-cyan-300',
-  },
-  METAMORFICAS: {
-    bar: 'bg-lime-600 dark:bg-lime-400',
-    label: 'Metamórficas',
-    text: 'text-lime-700 dark:text-lime-300',
-  },
-  BRECHAS: {
-    bar: 'bg-amber-500',
-    label: 'Brechas',
-    text: 'text-amber-700 dark:text-amber-300',
-  },
-  ENDOSKARN: {
-    bar: 'bg-purple-600 dark:bg-purple-400',
-    label: 'Endoskarn',
-    text: 'text-purple-700 dark:text-purple-300',
-  },
-};
+> = buildPltUnitPaletteMap();
 
 function normalizeBase(apiBase: string): string {
   return apiBase ? apiBase.replace(/\/+$/, '') : '';

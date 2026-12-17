@@ -1,9 +1,14 @@
 import React from 'react';
 import { Check } from 'lucide-react';
 import {
+  LITHOLOGY_CATALOG,
   LITHOLOGY_GROUP_COLORS,
   resolveLithologyStyleEntry,
 } from '../../utils/catalogData';
+import {
+  UNIFIED_LITHO_UNIT_PALETTE,
+  normalizeLithologyUnitKey,
+} from '../../utils/lithologyUnitPalette';
 import { ensureChartContrast } from '../../features/dashboard/rqdDashboardHelpers';
 import { useIsDarkMode } from '../../hooks/useIsDarkMode';
 
@@ -29,9 +34,16 @@ function resolveTagColors(
   name?: string;
 } {
   const clean = (code || '').trim().toUpperCase();
-  const groupMatch = LITHOLOGY_GROUP_COLORS[clean];
-  const entry = groupMatch ? null : resolveLithologyStyleEntry(clean);
-  const rawHex = groupMatch?.solid || groupMatch?.bg || entry?.bg || '#0891b2';
+  const unitKey = normalizeLithologyUnitKey(code);
+  const directGroupMatch = LITHOLOGY_GROUP_COLORS[clean];
+  const unitGroupMatch =
+    directGroupMatch || (!LITHOLOGY_CATALOG[clean] && unitKey !== 'DESCONOCIDO' ? UNIFIED_LITHO_UNIT_PALETTE[unitKey] : null);
+  const entry = unitGroupMatch ? null : resolveLithologyStyleEntry(clean);
+  const rawHex =
+    (directGroupMatch ? directGroupMatch.solid || directGroupMatch.bg : null) ||
+    (unitKey !== 'DESCONOCIDO' && unitGroupMatch ? UNIFIED_LITHO_UNIT_PALETTE[unitKey].hex : null) ||
+    entry?.bg ||
+    '#0891b2';
   const accentHex = ensureChartContrast(rawHex, darkMode);
   const [r, g, b] = hexToRgbTuple(accentHex);
 
@@ -41,7 +53,7 @@ function resolveTagColors(
     border: `rgba(${r}, ${g}, ${b}, ${darkMode ? 0.42 : 0.4})`,
     borderActive: accentHex,
     text: accentHex,
-    name: groupMatch?.label || entry?.name,
+    name: unitGroupMatch?.label || entry?.name,
   };
 }
 

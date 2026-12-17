@@ -1,4 +1,8 @@
 import { LOGUEO_POLICY } from './generated/logueoPolicy.generated';
+import {
+  UNIFIED_LITHO_UNIT_PALETTE,
+  normalizeLithologyUnitKey,
+} from './lithologyUnitPalette';
 
 export interface LithologyItem {
   name: string;
@@ -34,73 +38,62 @@ export const LITHOLOGY_CATALOG: Record<string, LithologyItem> = Object.fromEntri
 export const LITHOLOGY_GROUP_COLORS: Record<string, LithologyGroupColor> = {
   INTRUSIVOS: {
     key: 'INTRUSIVOS',
-    label: 'Intrusivos',
-    bg: '#FF6699',
-    text: '#000000',
-    solid: '#FF6699',
-    fill: 'rgba(255, 102, 153, 0.22)',
-    textClass: 'text-pink-400',
+    label: UNIFIED_LITHO_UNIT_PALETTE.INTRUSIVOS.label,
+    bg: UNIFIED_LITHO_UNIT_PALETTE.INTRUSIVOS.hex,
+    text: UNIFIED_LITHO_UNIT_PALETTE.INTRUSIVOS.solidInk,
+    solid: UNIFIED_LITHO_UNIT_PALETTE.INTRUSIVOS.hex,
+    fill: UNIFIED_LITHO_UNIT_PALETTE.INTRUSIVOS.fill,
+    textClass: UNIFIED_LITHO_UNIT_PALETTE.INTRUSIVOS.textClass,
   },
   SEDIMENTARIOS: {
     key: 'SEDIMENTARIOS',
     label: 'Sedimentarios',
-    bg: '#BBFFFF',
-    text: '#000000',
-    solid: '#06B6D4',
-    fill: 'rgba(187, 255, 255, 0.24)',
-    textClass: 'text-cyan-400',
+    bg: UNIFIED_LITHO_UNIT_PALETTE.SEDIMENTARIOS.hex,
+    text: UNIFIED_LITHO_UNIT_PALETTE.SEDIMENTARIOS.solidInk,
+    solid: UNIFIED_LITHO_UNIT_PALETTE.SEDIMENTARIOS.hex,
+    fill: UNIFIED_LITHO_UNIT_PALETTE.SEDIMENTARIOS.fill,
+    textClass: UNIFIED_LITHO_UNIT_PALETTE.SEDIMENTARIOS.textClass,
   },
   METAMORFICAS: {
     key: 'METAMORFICAS',
-    label: 'Metamórficas',
-    bg: '#BBDD55',
-    text: '#000000',
-    solid: '#84CC16',
-    fill: 'rgba(187, 221, 85, 0.24)',
-    textClass: 'text-lime-400',
+    label: UNIFIED_LITHO_UNIT_PALETTE.METAMORFICAS.label,
+    bg: UNIFIED_LITHO_UNIT_PALETTE.METAMORFICAS.hex,
+    text: UNIFIED_LITHO_UNIT_PALETTE.METAMORFICAS.solidInk,
+    solid: UNIFIED_LITHO_UNIT_PALETTE.METAMORFICAS.hex,
+    fill: UNIFIED_LITHO_UNIT_PALETTE.METAMORFICAS.fill,
+    textClass: UNIFIED_LITHO_UNIT_PALETTE.METAMORFICAS.textClass,
   },
   BRECHAS: {
     key: 'BRECHAS',
-    label: 'Brechas',
-    bg: '#FFDD99',
-    text: '#000000',
-    solid: '#F59E0B',
-    fill: 'rgba(255, 221, 153, 0.24)',
-    textClass: 'text-amber-400',
+    label: UNIFIED_LITHO_UNIT_PALETTE.BRECHAS.label,
+    bg: UNIFIED_LITHO_UNIT_PALETTE.BRECHAS.hex,
+    text: UNIFIED_LITHO_UNIT_PALETTE.BRECHAS.solidInk,
+    solid: UNIFIED_LITHO_UNIT_PALETTE.BRECHAS.hex,
+    fill: UNIFIED_LITHO_UNIT_PALETTE.BRECHAS.fill,
+    textClass: UNIFIED_LITHO_UNIT_PALETTE.BRECHAS.textClass,
   },
   ENDOSKARN: {
     key: 'ENDOSKARN',
-    label: 'Endoskarn',
-    bg: '#7030A0',
-    text: '#FFFFFF',
-    solid: '#9333EA',
-    fill: 'rgba(112, 48, 160, 0.24)',
-    textClass: 'text-purple-400',
+    label: UNIFIED_LITHO_UNIT_PALETTE.ENDOSKARN.label,
+    bg: UNIFIED_LITHO_UNIT_PALETTE.ENDOSKARN.hex,
+    text: UNIFIED_LITHO_UNIT_PALETTE.ENDOSKARN.solidInk,
+    solid: UNIFIED_LITHO_UNIT_PALETTE.ENDOSKARN.hex,
+    fill: UNIFIED_LITHO_UNIT_PALETTE.ENDOSKARN.fill,
+    textClass: UNIFIED_LITHO_UNIT_PALETTE.ENDOSKARN.textClass,
   },
   DESCONOCIDO: {
     key: 'DESCONOCIDO',
     label: 'Otros / Sin clasificar',
-    bg: '#CBD5E1',
-    text: '#0F172A',
-    solid: '#94A3B8',
-    fill: 'rgba(148, 163, 184, 0.14)',
-    textClass: 'text-slate-400',
+    bg: UNIFIED_LITHO_UNIT_PALETTE.DESCONOCIDO.hex,
+    text: UNIFIED_LITHO_UNIT_PALETTE.DESCONOCIDO.solidInk,
+    solid: UNIFIED_LITHO_UNIT_PALETTE.DESCONOCIDO.hex,
+    fill: UNIFIED_LITHO_UNIT_PALETTE.DESCONOCIDO.fill,
+    textClass: UNIFIED_LITHO_UNIT_PALETTE.DESCONOCIDO.textClass,
   },
 };
 
 export function normalizeLithologyGroup(rawGroup: string | undefined | null): LithologyGroupColor['key'] {
-  const g = String(rawGroup || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim()
-    .toUpperCase();
-  if (!g) return 'DESCONOCIDO';
-  if (g.includes('ENDOSKARN') || g === 'ENDO') return 'ENDOSKARN';
-  if (g.includes('EXOSKARN') || g.includes('METAMORF') || g.includes('ALTERAD') || g === 'SKARN') return 'METAMORFICAS';
-  if (g.includes('INTRUS')) return 'INTRUSIVOS';
-  if (g.includes('SEDIMENT')) return 'SEDIMENTARIOS';
-  if (g.includes('BRECH')) return 'BRECHAS';
-  return 'DESCONOCIDO';
+  return normalizeLithologyUnitKey(rawGroup);
 }
 
 const CHALCO_STYLE_OVERRIDES: Record<string, LithologyItem> = {

@@ -22,6 +22,7 @@ import {
   getFilling2Availability,
 } from './sharedInteractiveHelpers';
 import { SiButton, SubBlockHeader } from './stationUi';
+import { getUnifiedIsrmEntry } from '../../../utils/isrmPalette';
 
 const STRENGTH_CODES = Object.keys(LOGUEO_POLICY.catalogs.strengths);
 const WEATHERING_CODES = Object.keys(LOGUEO_POLICY.catalogs.weathering);
@@ -33,23 +34,23 @@ const RELLENO_SEC_EXCLUDED = new Set<string>(
 const RELLENO2_CODES = RELLENO1_CODES.filter((c) => !RELLENO_SEC_EXCLUDED.has(c));
 
 const STRENGTH_ACTIVE_CLASS: Record<string, string> = {
-  R0: 'bg-red-600 text-white border-red-500 shadow-sm',
-  R1: 'bg-red-600 text-white border-red-500 shadow-sm',
-  R2: 'bg-orange-600 text-white border-orange-500 shadow-sm',
-  R3: 'bg-amber-700 text-white border-amber-600 shadow-sm',
-  R4: 'bg-lime-700 text-white border-lime-600 shadow-sm',
-  R5: 'bg-emerald-600 text-white border-emerald-500 shadow-sm',
-  R6: 'bg-emerald-700 text-white border-emerald-600 shadow-sm',
+  R0: getUnifiedIsrmEntry('R0').activeButton,
+  R1: getUnifiedIsrmEntry('R1').activeButton,
+  R2: getUnifiedIsrmEntry('R2').activeButton,
+  R3: getUnifiedIsrmEntry('R3').activeButton,
+  R4: getUnifiedIsrmEntry('R4').activeButton,
+  R5: getUnifiedIsrmEntry('R5').activeButton,
+  R6: getUnifiedIsrmEntry('R6').activeButton,
 };
 
 const STRENGTH_IDLE_INDICATOR: Record<string, string> = {
-  R0: '#ef4444',
-  R1: '#f87171',
-  R2: '#fb923c',
-  R3: '#f59e0b',
-  R4: '#84cc16',
-  R5: '#10b981',
-  R6: '#059669',
+  R0: getUnifiedIsrmEntry('R0').hex,
+  R1: getUnifiedIsrmEntry('R1').hex,
+  R2: getUnifiedIsrmEntry('R2').hex,
+  R3: getUnifiedIsrmEntry('R3').hex,
+  R4: getUnifiedIsrmEntry('R4').hex,
+  R5: getUnifiedIsrmEntry('R5').hex,
+  R6: getUnifiedIsrmEntry('R6').hex,
 };
 
 const WEATHERING_ACTIVE: Record<string, string> = {
@@ -77,16 +78,13 @@ const RUGOSITY_GROUPS: { label: string; values: number[] }[] = [
 
 export function getStrengthComputedVisual(resCode: string) {
   if (resCode === 'R0' || resCode === 'R1') {
-    return { surfaceCls: 'lgg-computed-red', Icon: ShieldAlert };
+    return { surfaceCls: getUnifiedIsrmEntry(resCode).surface, Icon: ShieldAlert };
   }
-  if (resCode === 'R2') {
-    return { surfaceCls: 'lgg-computed-orange', Icon: Hammer };
-  }
-  if (resCode === 'R3') {
-    return { surfaceCls: 'lgg-computed-amber', Icon: Hammer };
+  if (resCode === 'R2' || resCode === 'R3') {
+    return { surfaceCls: getUnifiedIsrmEntry(resCode).surface, Icon: Hammer };
   }
   if (resCode === 'R4' || resCode === 'R5' || resCode === 'R6') {
-    return { surfaceCls: 'lgg-computed-emerald', Icon: ShieldCheck };
+    return { surfaceCls: getUnifiedIsrmEntry(resCode).surface, Icon: ShieldCheck };
   }
   if (resCode === '-1') {
     return { surfaceCls: 'lgg-computed-slate', Icon: CircleDashed };

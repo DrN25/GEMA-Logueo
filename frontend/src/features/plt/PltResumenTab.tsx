@@ -78,13 +78,13 @@ function ChartCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className="glass-panel flex h-full flex-col rounded-xl border border-navy-800 bg-navy-950/15 p-5 shadow-xl">
+    <section className="glass-panel flex h-full flex-col rounded-xl border border-navy-800 p-5 shadow-lg">
       <header className="mb-4 flex items-center justify-between border-b border-navy-800 pb-3">
         <div>
           <h3 className="text-xs font-black uppercase tracking-wider text-slate-400">{title}</h3>
           <p className="mt-0.5 text-sm font-bold text-slate-100">{subtitle}</p>
         </div>
-        <div className="rounded-lg border border-navy-800 bg-navy-900/70 p-2">{icon}</div>
+        <div className="rounded-lg border border-navy-800 bg-navy-900/40 p-2">{icon}</div>
       </header>
       <div className="flex flex-1 flex-col">{children}</div>
     </section>
@@ -180,7 +180,7 @@ function CampaignColumnChart({
                     type="button"
                     onClick={() => onSelectCampaign(yearMatch)}
                     aria-label={`${campaign.etiqueta}: ${fmtInt.format(campaign.ensayos)} ensayos`}
-                    className="w-3/5 max-w-11 rounded-t-md bg-cyan-600 transition-all hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500 dark:bg-cyan-400 cursor-pointer"
+                    className="gema-chart-bar w-3/5 max-w-11 rounded-t-md bg-cyan-500 transition-all hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500 dark:bg-cyan-400 cursor-pointer"
                     style={{ height: `${Math.max(heightPct, 2)}%` }}
                   />
                   <div
@@ -236,7 +236,7 @@ function HorizontalBarChart({
           {rows.map((row) => {
             const widthPct = (row.value / maximum) * 100;
             const tip = getTooltip ? getTooltip(row) : `${row.label} · ${fmtInt.format(row.value)} ensayos`;
-            const activeBarClass = row.barClass || barColor || 'bg-cyan-600 dark:bg-cyan-400';
+            const activeBarClass = row.barClass || barColor || 'gema-chart-bar bg-cyan-500 dark:bg-cyan-400';
 
             return (
               <li key={row.label} className={`${grid} group relative`}>
@@ -264,7 +264,7 @@ function HorizontalBarChart({
                     />
                   ))}
                   <span
-                    className={`relative h-3/4 rounded-r-md transition-all group-hover:brightness-110 ${activeBarClass}`}
+                    className={`gema-chart-bar relative h-3/4 rounded-r-md transition-all group-hover:brightness-110 ${activeBarClass}`}
                     style={{ width: `${Math.max(widthPct, 2)}%` }}
                   />
                   <span
@@ -362,7 +362,7 @@ function IsrmColumnChart({
                     type="button"
                     onClick={() => onSelectIsrm(item.indice)}
                     aria-label={`${item.indice} ${item.denominacion}: ${fmtInt.format(item.ensayos)} ensayos (${pct}%)`}
-                    className={`w-3/5 max-w-10 rounded-t-md transition-all hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 cursor-pointer ${palette.bar}`}
+                    className={`gema-chart-bar w-3/5 max-w-10 rounded-t-md transition-all hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 cursor-pointer ${palette.bar}`}
                     style={{
                       height: `${item.ensayos > 0 ? Math.max(heightPct, 3) : 1}%`,
                       opacity: item.ensayos > 0 ? 1 : 0.25,
@@ -495,7 +495,7 @@ export default function PltResumenTab({
           label: pal?.label ?? u.grupo,
           value: u.ensayos,
           filterKey: u.grupo,
-          barClass: pal?.bar ?? 'bg-cyan-600 dark:bg-cyan-400',
+          barClass: pal?.bar ?? 'litho-bar litho-desconocido',
           title: `${pal?.label ?? u.grupo} (${u.pct}%)`,
           pct: u.pct,
           ucsProm: u.ucs_prom,
@@ -760,7 +760,7 @@ export default function PltResumenTab({
                     return (
                       <span
                         key={u.grupo}
-                        className={`h-full ${pal?.bar ?? 'bg-slate-500'}`}
+                        className={`h-full ${pal?.bar ?? 'litho-bar litho-desconocido'}`}
                         style={{ width: `${u.pct}%` }}
                       />
                     );
@@ -866,7 +866,7 @@ export default function PltResumenTab({
           {depthRows.length ? (
             <HorizontalBarChart
               rows={depthRows}
-              barColor="bg-emerald-600 dark:bg-emerald-400"
+              barColor="gema-chart-bar bg-emerald-500 dark:bg-emerald-400"
               axisLabel="Ensayos"
               onSelectRow={(etiqueta) => {
                 const hit = depthRows.find((d) => d.filterKey === etiqueta);

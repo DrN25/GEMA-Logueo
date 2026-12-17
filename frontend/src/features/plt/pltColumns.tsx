@@ -8,6 +8,7 @@ import {
   LITO2_OPTIONS,
   LITO3_OPTIONS
 } from '../../utils/catalogData';
+import { getUnifiedIsrmEntry } from '../../utils/isrmPalette';
 
 // --- ESTILOS DE CELDA PERSONALIZADOS ---
 export const getLithologyStyle = (val: string, darkMode: boolean, proyecto?: string) =>
@@ -460,11 +461,17 @@ export function getPltColumns({
       cellClassName: getCellSectionClass('isrm_indice_r'),
       renderCell: (row) => {
         const val = row.isrm_indice_r;
-        const isStrong = ['R4', 'R5', 'R6'].includes(String(val));
+        const pal = getUnifiedIsrmEntry(val);
         return (
           <FormulaTooltipTrigger formulaId="plt_isrm" params={{ ucs: row.ucs, val }} position="bottom">
-            <div className={`text-center py-1.5 font-bold truncate px-1 select-all ${isStrong ? 'text-orange-600 dark:text-orange-400 font-black' : 'text-slate-600 dark:text-slate-400'}`}>
-              {val || '—'}
+            <div className="flex justify-center items-center py-1">
+              {val ? (
+                <span className={`inline-block rounded border px-2 py-0.5 font-mono text-[10px] font-black ${pal.badge}`}>
+                  {val}
+                </span>
+              ) : (
+                <span className="text-slate-500">—</span>
+              )}
             </div>
           </FormulaTooltipTrigger>
         );

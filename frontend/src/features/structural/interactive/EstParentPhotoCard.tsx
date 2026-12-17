@@ -31,6 +31,7 @@ interface EstParentPhotoCardProps {
   onSelectDiscontinuidad?: (discIndex: number) => void;
 }
 
+import { getUnifiedIsrmEntry, normalizeIsrmCode } from '../../../utils/isrmPalette';
 type EnrichedEstCorrida = EstCorridaLike & {
   rec_m?: number | string;
   rqd_m?: number | string;
@@ -39,11 +40,8 @@ type EnrichedEstCorrida = EstCorridaLike & {
 };
 
 function getRunResistanceBadgeCls(resCode: string): string {
-  const code = resCode.trim().toUpperCase();
-  if (code === 'R0' || code === 'R1') return 'lgg-computed-red border';
-  if (code === 'R2') return 'lgg-computed-orange border';
-  if (code === 'R3') return 'lgg-computed-amber border';
-  if (code === 'R4' || code === 'R5' || code === 'R6') return 'lgg-computed-emerald border';
+  const code = normalizeIsrmCode(resCode);
+  if (code !== 'NONE') return `${getUnifiedIsrmEntry(code).chip} border`;
   return 'lgg-item-surface text-slate-400 border';
 }
 

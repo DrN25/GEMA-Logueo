@@ -2,6 +2,9 @@ import type { EnsayoPlt } from '../../types/taladro';
 import { NOMINAL_DIAMETERS } from '../../utils/catalogData';
 import { getFieldSpec, roundHalfUp } from '../../utils/numericCell';
 import { resolveLithologyDerived } from '../lgg/lggUiHelpers';
+import { ISRM_PALETTE, UNIFIED_ISRM_PALETTE, type UnifiedIsrmPaletteEntry } from '../../utils/isrmPalette';
+
+export { ISRM_PALETTE, UNIFIED_ISRM_PALETTE, type UnifiedIsrmPaletteEntry as IsrmPaletteStyle };
 
 export interface PltFieldLimits {
   intDigits: number;
@@ -98,60 +101,6 @@ export const ISRM_TABLE: IsrmEntry[] = [
   { indice: 'R5', denominacion: 'Muy resistente', rango: '100 – 250 MPa' },
   { indice: 'R6', denominacion: 'Extremadamente resistente', rango: '> 250 MPa' },
 ];
-
-export interface IsrmPaletteStyle {
-  hex: string;
-  badge: string;
-  surface: string;
-}
-
-export const ISRM_PALETTE: Record<string, IsrmPaletteStyle> = {
-  SUELO: {
-    hex: '#64748b',
-    badge: 'bg-slate-600 text-white border-slate-700',
-    surface: 'bg-slate-600/15 border-slate-500/50 text-slate-700 dark:text-slate-200',
-  },
-  R0: {
-    hex: '#b91c1c',
-    badge: 'bg-red-700 text-white border-red-800',
-    surface: 'bg-red-600/15 border-red-500/50 text-red-700 dark:text-red-300',
-  },
-  R1: {
-    hex: '#e11d48',
-    badge: 'bg-rose-700 text-white border-rose-800',
-    surface: 'bg-rose-600/15 border-rose-500/50 text-rose-700 dark:text-rose-300',
-  },
-  R2: {
-    hex: '#c2410c',
-    badge: 'bg-orange-700 text-white border-orange-800',
-    surface: 'bg-orange-600/15 border-orange-500/50 text-orange-700 dark:text-orange-300',
-  },
-  R3: {
-    hex: '#b45309',
-    badge: 'bg-amber-700 text-white border-amber-800',
-    surface: 'bg-amber-600/15 border-amber-500/50 text-amber-800 dark:text-amber-300',
-  },
-  R4: {
-    hex: '#15803d',
-    badge: 'bg-emerald-700 text-white border-emerald-800',
-    surface: 'bg-emerald-600/15 border-emerald-500/50 text-emerald-800 dark:text-emerald-300',
-  },
-  R5: {
-    hex: '#0e7490',
-    badge: 'bg-cyan-700 text-white border-cyan-800',
-    surface: 'bg-cyan-600/15 border-cyan-500/50 text-cyan-800 dark:text-cyan-300',
-  },
-  R6: {
-    hex: '#1d4ed8',
-    badge: 'bg-blue-700 text-white border-blue-800',
-    surface: 'bg-blue-600/15 border-blue-500/50 text-blue-800 dark:text-blue-300',
-  },
-  'Sin clase': {
-    hex: '#64748b',
-    badge: 'bg-slate-200 text-slate-600 border-slate-300 dark:bg-navy-900 dark:text-slate-400 dark:border-navy-700',
-    surface: 'plt-computed-neutral',
-  },
-};
 
 export function resolveIsrmIndex(ucs: number): string {
   if (ucs <= 0.25) return 'Suelo';

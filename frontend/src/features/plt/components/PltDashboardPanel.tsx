@@ -10,6 +10,7 @@ import {
     Shield
 } from 'lucide-react';
 import { KpiCard } from '../../../components/ui/KpiCard';
+import { getUnifiedIsrmEntry } from '../../../utils/isrmPalette';
 import type { EnsayoPlt } from '../../../App';
 import type { ValidationAlert } from '../../../types/validation';
 import { ensureChartContrast, getChartTheme } from '../../dashboard/rqdDashboardHelpers';
@@ -30,17 +31,8 @@ const safeFloat = (val: any, fallback = 0.0): number => {
     return isNaN(parsed) || !isFinite(parsed) ? fallback : parsed;
 };
 
-// Colores estándar de ISRM
-const ISRM_COLORS: Record<string, string> = {
-    Suelo: 'bg-blue-500/15 border-blue-500/35 text-blue-300',
-    R0: 'bg-sky-500/15 border-sky-500/35 text-sky-300',
-    R1: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300',
-    R2: 'bg-teal-500/15 border-teal-500/35 text-teal-300',
-    R3: 'bg-amber-500/15 border-amber-500/35 text-amber-300',
-    R4: 'bg-orange-500/15 border-orange-500/35 text-orange-300',
-    R5: 'bg-red-500/15 border-red-500/35 text-red-300',
-    R6: 'bg-purple-500/15 border-purple-500/35 text-purple-300',
-};
+// Colores estándar de ISRM (unificados en todo GEMA)
+const getIsrmChipClass = (code?: string | null) => getUnifiedIsrmEntry(code).chip;
 
 const CHART_COLORS = ["#29b6f6", "#26a69a", "#66bb6a", "#ffa726", "#ef5350", "#ab47bc", "#f06292", "#80cbc4"];
 
@@ -181,24 +173,11 @@ export default function QaqcPltDashboardPanel({
     // Data 4: Tarta de distribución ISRM
     const pieData = Object.entries(isrmCounts)
         .filter(([_, count]) => count > 0)
-        .map(([clase, count]) => {
-            // Mapear colores de clases de barra
-            const colorsMap: Record<string, string> = {
-                Suelo: '#3b82f6',
-                R0: '#64748b',
-                R1: '#10b981',
-                R2: '#0d9488',
-                R3: '#f59e0b',
-                R4: '#f97316',
-                R5: '#ef4444',
-                R6: '#8b5cf6'
-            };
-            return {
-                name: clase,
-                value: count,
-                color: colorsMap[clase] || '#64748b'
-            };
-        });
+        .map(([clase, count]) => ({
+            name: clase,
+            value: count,
+            color: getUnifiedIsrmEntry(clase).hex
+        }));
 
     // Listados de Extremos
     const topCompetentes = [...ensayosValidos]
@@ -278,7 +257,7 @@ export default function QaqcPltDashboardPanel({
                     icon={<Shield size={14} />}
                     footer={
                         clasePredominante !== 'S/D' ? (
-                            <span className={`inline-flex items-center justify-center px-2.5 py-0.5 rounded text-xs font-black border ${ISRM_COLORS[clasePredominante]}`}>
+                            <span className={`inline-flex items-center justify-center px-2.5 py-0.5 rounded text-xs font-black border ${getIsrmChipClass(clasePredominante)}`}>
                                 ISRM {clasePredominante}
                             </span>
                         ) : undefined
@@ -583,7 +562,7 @@ export default function QaqcPltDashboardPanel({
                         ].map(({ cls, rango, desc, count }) => (
                             <div key={cls} className="bg-navy-950/40 rounded p-2 text-xs flex items-center justify-between border border-navy-900/60 hover:bg-navy-900/20">
                                 <div className="flex items-center gap-2">
-                                    <span className={`inline-flex items-center justify-center w-8 h-5 rounded font-black text-xs border ${ISRM_COLORS[cls]}`}>
+                                    <span className={`inline-flex items-center justify-center w-8 h-5 rounded font-black text-xs border ${getIsrmChipClass(cls)}`}>
                                         {cls}
                                     </span>
                                     <div className="text-xs text-slate-400">
@@ -631,7 +610,7 @@ export default function QaqcPltDashboardPanel({
                                         <td className="py-2 text-right font-mono">{safeFloat(p.p_instr_kn).toFixed(2)}</td>
                                         <td className="py-2 text-right font-black font-mono text-emerald-400">{safeFloat(p.ucs).toFixed(1)}</td>
                                         <td className="py-2 text-center">
-                                            <span className={`inline-flex items-center justify-center px-2 py-0.5 rounded text-xs font-black border ${ISRM_COLORS[p.isrm_indice_r || 'R0']}`}>
+                                            <span className={`inline-flex items-center justify-center px-2 py-0.5 rounded text-xs font-black border ${getIsrmChipClass(p.isrm_indice_r || 'R0')}`}>
                                                 {p.isrm_indice_r}
                                             </span>
                                         </td>
@@ -676,7 +655,7 @@ export default function QaqcPltDashboardPanel({
                                         <td className="py-2 text-right font-mono">{safeFloat(p.p_instr_kn).toFixed(2)}</td>
                                         <td className="py-2 text-right font-black font-mono text-orange-400">{safeFloat(p.ucs).toFixed(1)}</td>
                                         <td className="py-2 text-center">
-                                            <span className={`inline-flex items-center justify-center px-2 py-0.5 rounded text-xs font-black border ${ISRM_COLORS[p.isrm_indice_r || 'R0']}`}>
+                                            <span className={`inline-flex items-center justify-center px-2 py-0.5 rounded text-xs font-black border ${getIsrmChipClass(p.isrm_indice_r || 'R0')}`}>
                                                 {p.isrm_indice_r}
                                             </span>
                                         </td>
