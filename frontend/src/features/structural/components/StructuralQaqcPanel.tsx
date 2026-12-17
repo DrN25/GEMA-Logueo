@@ -19,6 +19,7 @@ import {
   type QaqcSeverityFilter,
 } from '../../../utils/qaqcHelpers';
 import type { Discontinuidad } from '../structuralColumns';
+import { KpiCard } from '../../../components/ui/KpiCard';
 
 interface StructuralQaqcPanelProps {
   discontinuidades: Discontinuidad[];
@@ -148,91 +149,70 @@ export default function StructuralQaqcPanel({
     return (
       <div className="space-y-6 pb-12 animate-fade-in text-slate-200">
         {/* KPI Dashboard Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          {/* Total Discontinuities */}
-          <div className="glass-panel p-4 rounded-xl border border-navy-800/40 bg-navy-900/10 flex flex-col justify-between shadow-md">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Estructuras</span>
-              <Layers size={16} className="text-cyan-400" />
-            </div>
-            <div className="mt-4">
-              <span className="text-2xl font-black text-slate-100">{totalEstrucs}</span>
-              <span className="text-xs text-slate-500 block mt-1">Registros estructurales</span>
-            </div>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <KpiCard
+            tone="cyan"
+            layout="stack"
+            label="Estructuras"
+            value={totalEstrucs}
+            subtitle="Registros estructurales"
+            icon={<Layers size={15} />}
+          />
 
-          {/* Average Angles */}
-          <div className="glass-panel p-4 rounded-xl border border-navy-800/40 bg-navy-900/10 flex flex-col justify-between shadow-md">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Ángulos Promedio</span>
-              <Zap size={16} className="text-yellow-400" />
-            </div>
-            <div className="mt-4">
-              <div className="flex gap-4">
-                <div>
-                  <span className="text-lg font-extrabold text-slate-200">{avgAlfa.toFixed(1)}°</span>
-                  <span className="text-xs text-slate-500 block">Alfa (α)</span>
-                </div>
-                <div>
-                  <span className="text-lg font-extrabold text-slate-200">{avgBeta.toFixed(1)}°</span>
-                  <span className="text-xs text-slate-500 block">Beta (β)</span>
-                </div>
-              </div>
-            </div>
-          </div>
+          <KpiCard
+            tone="amber"
+            layout="stack"
+            label="Ángulos Promedio"
+            value={`${avgAlfa.toFixed(1)}° / ${avgBeta.toFixed(1)}°`}
+            subtitle="Alfa (α) · Beta (β)"
+            icon={<Zap size={15} />}
+          />
 
-          {/* Average JRC10 */}
-          <div className="glass-panel p-4 rounded-xl border border-navy-800/40 bg-navy-900/10 flex flex-col justify-between shadow-md">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">JRC10 Promedio</span>
-              <Tag size={16} className="text-purple-400" />
-            </div>
-            <div className="mt-4">
-              <span className="text-2xl font-black text-purple-400">{avgJrc.toFixed(1)}</span>
-              <span className="text-xs text-slate-500 block mt-1">Rugosidad conjunta</span>
-            </div>
-          </div>
+          <KpiCard
+            tone="violet"
+            layout="stack"
+            label="JRC10 Promedio"
+            value={avgJrc.toFixed(1)}
+            subtitle="Rugosidad conjunta"
+            accentValue
+            icon={<Tag size={15} />}
+          />
 
-          {/* Review Alerts Card */}
-          <div className="glass-panel p-4 rounded-xl border border-navy-800/40 bg-navy-900/10 flex flex-col justify-between shadow-md">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Calidad Estructural</span>
-              {criticalCount > 0 ? (
-                <ShieldAlert size={16} className="text-red-400 animate-pulse" />
-              ) : (
-                <ShieldCheck size={16} className="text-emerald-400" />
-              )}
+          <KpiCard
+            tone={criticalCount > 0 ? 'rose' : warningCount > 0 ? 'amber' : 'emerald'}
+            layout="stack"
+            label="Calidad Estructural"
+            value={criticalCount + warningCount + vacioCount}
+            icon={criticalCount > 0 ? <ShieldAlert size={15} /> : <ShieldCheck size={15} />}
+          >
+            <div className="flex gap-1.5 mt-2">
+              {(
+                [
+                  { key: 'CRITICA' as const, count: criticalCount, label: 'Crít.', cls: criticalCount > 0 ? 'text-rose-500 dark:text-rose-400' : 'text-slate-500' },
+                  { key: 'ADVERTENCIA' as const, count: warningCount, label: 'Avis.', cls: warningCount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500' },
+                  { key: 'VACIO' as const, count: vacioCount, label: 'Vac.', cls: vacioCount > 0 ? 'text-violet-600 dark:text-violet-400' : 'text-slate-500' },
+                ]
+              ).map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => {
+                    setSeverityFilter((prev) => (prev === item.key ? 'ALL' : item.key));
+                    document.getElementById('struct-qaqc-audit-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  title={`Filtrar ${item.label.toLowerCase()} en el listado`}
+                  className={`flex-1 px-2 py-1 rounded-lg border text-left transition-all cursor-pointer ${
+                    severityFilter === item.key
+                      ? 'bg-cyan-500/15 border-cyan-500/60'
+                      : 'border-slate-500/20 hover:bg-cyan-500/10 hover:border-cyan-500/40'
+                  }`}
+                >
+                  <span className={`text-sm font-black block leading-tight font-mono ${item.cls}`}>{item.count}</span>
+                  <span className="text-[10px] gema-kpi-sub font-bold block uppercase">{item.label}</span>
+                </button>
+              ))}
             </div>
-            <div className="mt-4">
-              <div className="flex gap-2">
-                {(
-                  [
-                    { key: 'CRITICA' as const, count: criticalCount, label: 'Críticos', cls: criticalCount > 0 ? 'text-red-400' : 'text-slate-500' },
-                    { key: 'ADVERTENCIA' as const, count: warningCount, label: 'Avisos', cls: warningCount > 0 ? 'text-amber-400' : 'text-slate-500' },
-                    { key: 'VACIO' as const, count: vacioCount, label: 'Vacíos', cls: vacioCount > 0 ? 'text-violet-400' : 'text-slate-500' },
-                  ]
-                ).map((item) => (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => {
-                      setSeverityFilter((prev) => (prev === item.key ? 'ALL' : item.key));
-                      document.getElementById('struct-qaqc-audit-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }}
-                    title={`Filtrar ${item.label.toLowerCase()} en el listado`}
-                    className={`px-2 py-1 rounded-lg border text-left transition-all cursor-pointer ${
-                      severityFilter === item.key
-                        ? 'bg-cyan-500/15 border-cyan-500/50'
-                        : 'border-transparent hover:bg-navy-900/60 hover:border-navy-800'
-                    }`}
-                  >
-                    <span className={`text-lg font-black ${item.cls}`}>{item.count}</span>
-                    <span className="text-xs text-slate-500 font-bold block uppercase tracking-wide">{item.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
+          </KpiCard>
         </div>
 
         {/* Quality Audit Layout */}

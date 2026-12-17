@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useDeferredValue } from 'react';
-import { BarChart2, ChevronLeft, ChevronRight, ListFilter, MapPin, X, Plus, Lightbulb, AlertTriangle, Search, CheckCircle2, Loader2 } from 'lucide-react';
+import { BarChart2, ChevronLeft, ChevronRight, ListFilter, MapPin, X, Plus, Lightbulb, AlertTriangle, Search, CheckCircle2, Loader2, Layers, Activity, Ruler } from 'lucide-react';
 import RqdPorLitologiaTab, { getLithologyClass } from './RqdPorLitologiaTab';
 import RqdPorNivelTab from './RqdPorNivelTab';
 import {
@@ -15,6 +15,7 @@ import SectionHeader from '../../components/ui/SectionHeader';
 import SegmentedTabs from '../../components/ui/SegmentedTabs';
 import { FullscreenButton, FullscreenModal } from '../../components/ui/FullscreenModal';
 import { LithologyTag } from '../../components/ui/LithologyTag';
+import { KpiCard, type KpiTone } from '../../components/ui/KpiCard';
 import {
   PROJECT_ALL_OPTION,
   buildProjectScopeHeaders,
@@ -629,20 +630,72 @@ export default function RqdDashboard({
             ) : stats ? (
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
                 {[
-                  { label: 'Muestras', value: stats.n, unit: '', sub: `${drillNames.length} taladros disponibles`, textClass: 'text-slate-100' },
-                  { label: 'RQD Promedio', value: stats.rqdAvg.toFixed(1), unit: '%', sub: rqdClass(stats.rqdAvg).label, textClass: rqdClass(stats.rqdAvg).textClass },
-                  { label: 'Espaciamiento Medio', value: Math.round(stats.espAvg), unit: 'mm', sub: spacingClass(stats.espAvg).label, textClass: spacingClass(stats.espAvg).textClass },
-                  { label: 'Dentro de Banda', value: stats.dentro, unit: '', sub: `${Math.round(stats.dentro / stats.n * 100)}% del total`, textClass: 'text-slate-100' },
-                  { label: 'Sobre Banda', value: stats.n - stats.dentro, unit: '', sub: 'Valores atípicos', textClass: 'text-slate-100' },
-                  { label: 'Metraje Calculado', value: (stats.n * 1.5).toFixed(1), unit: 'm', sub: 'Longitud equivalente', textClass: 'text-slate-100' },
+                  {
+                    label: 'Muestras',
+                    value: stats.n,
+                    unit: '',
+                    sub: `${drillNames.length} taladros disponibles`,
+                    tone: 'cyan' as KpiTone,
+                    accent: false,
+                    icon: <Layers size={14} />,
+                  },
+                  {
+                    label: 'RQD Promedio',
+                    value: stats.rqdAvg.toFixed(1),
+                    unit: '%',
+                    sub: rqdClass(stats.rqdAvg).label,
+                    tone: (stats.rqdAvg >= 75 ? 'emerald' : stats.rqdAvg >= 50 ? 'amber' : 'rose') as KpiTone,
+                    accent: true,
+                    icon: <Activity size={14} />,
+                  },
+                  {
+                    label: 'Espaciamiento Medio',
+                    value: Math.round(stats.espAvg),
+                    unit: 'mm',
+                    sub: spacingClass(stats.espAvg).label,
+                    tone: (stats.espAvg >= 200 ? 'sky' : 'orange') as KpiTone,
+                    accent: true,
+                    icon: <Ruler size={14} />,
+                  },
+                  {
+                    label: 'Dentro de Banda',
+                    value: stats.dentro,
+                    unit: '',
+                    sub: `${Math.round(stats.dentro / stats.n * 100)}% del total`,
+                    tone: 'emerald' as KpiTone,
+                    accent: true,
+                    icon: <CheckCircle2 size={14} />,
+                  },
+                  {
+                    label: 'Sobre Banda',
+                    value: stats.n - stats.dentro,
+                    unit: '',
+                    sub: 'Valores atípicos',
+                    tone: (stats.n - stats.dentro > 0 ? 'amber' : 'slate') as KpiTone,
+                    accent: stats.n - stats.dentro > 0,
+                    icon: <AlertTriangle size={14} />,
+                  },
+                  {
+                    label: 'Metraje Calculado',
+                    value: (stats.n * 1.5).toFixed(1),
+                    unit: 'm',
+                    sub: 'Longitud equivalente',
+                    tone: 'indigo' as KpiTone,
+                    accent: false,
+                    icon: <BarChart2 size={14} />,
+                  },
                 ].map((card, i) => (
-                  <div key={i} className="glass-panel rounded-xl border border-navy-800 p-4 flex flex-col gap-1 bg-navy-950/40">
-                    <span className="text-xs text-slate-500 font-semibold uppercase tracking-wider">{card.label}</span>
-                    <span className={`text-2xl font-black ${card.textClass}`}>
-                      {card.value}{card.unit}
-                    </span>
-                    <span className="text-xs text-slate-500 font-semibold">{(card as any).sub}</span>
-                  </div>
+                  <KpiCard
+                    key={i}
+                    tone={card.tone}
+                    layout="stack"
+                    label={card.label}
+                    value={card.value}
+                    unit={card.unit || undefined}
+                    subtitle={card.sub}
+                    accentValue={card.accent}
+                    icon={card.icon}
+                  />
                 ))}
               </div>
             ) : null}

@@ -1,8 +1,15 @@
 import { useState } from 'react';
 import {
     ChevronUp,
-    ChevronDown
+    ChevronDown,
+    Layers,
+    CheckCircle2,
+    AlertTriangle,
+    Activity,
+    Gauge,
+    Shield
 } from 'lucide-react';
+import { KpiCard } from '../../../components/ui/KpiCard';
 import type { EnsayoPlt } from '../../../App';
 import type { ValidationAlert } from '../../../types/validation';
 import { ensureChartContrast, getChartTheme } from '../../dashboard/rqdDashboardHelpers';
@@ -220,38 +227,63 @@ export default function QaqcPltDashboardPanel({
 
             {/* Indicadores Clave de Desempeño (KPIs) */}
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 shrink-0">
-                <div className="bg-card border border-navy-800/40 rounded-xl p-3 flex flex-col gap-1 shadow-md bg-navy-900/10">
-                    <span className="text-xs text-slate-400 uppercase tracking-wide">Total Ensayos</span>
-                    <span className="text-2xl font-black text-slate-100">{totalCount}</span>
-                </div>
-                <div className="bg-card border border-navy-800/40 rounded-xl p-3 flex flex-col gap-1 shadow-md bg-navy-900/10">
-                    <span className="text-xs text-slate-400 uppercase tracking-wide">Válidos</span>
-                    <span className="text-2xl font-black text-emerald-400">{validCount} <span className="text-xs text-slate-500 font-semibold">({formatPercent(validCount, totalCount)})</span></span>
-                </div>
-                <div className="bg-card border border-navy-800/40 rounded-xl p-3 flex flex-col gap-1 shadow-md bg-navy-900/10">
-                    <span className="text-xs text-slate-400 uppercase tracking-wide">Con Obs. QA/QC</span>
-                    <span className="text-2xl font-black text-yellow-400">{obsCount} <span className="text-xs text-slate-500 font-semibold">({formatPercent(obsCount, totalCount)})</span></span>
-                </div>
-                <div className="bg-card border border-navy-800/40 rounded-xl p-3 flex flex-col gap-1 shadow-md bg-navy-900/10">
-                    <span className="text-xs text-slate-400 uppercase tracking-wide">Prom. Is(50)</span>
-                    <span className="text-2xl font-black text-cyan-400">{avgIs50 > 0 ? `${avgIs50.toFixed(3)} MPa` : '—'}</span>
-                </div>
-                <div className="bg-card border border-navy-800/40 rounded-xl p-3 flex flex-col gap-1 shadow-md bg-navy-900/10">
-                    <span className="text-xs text-slate-400 uppercase tracking-wide">Promedio UCS</span>
-                    <span className="text-2xl font-black text-emerald-400">{avgUcs > 0 ? `${avgUcs.toFixed(1)} MPa` : '—'}</span>
-                </div>
-                <div className="bg-card border border-navy-800/40 rounded-xl p-3 flex flex-col gap-1 shadow-md bg-navy-900/10">
-                    <span className="text-xs text-slate-400 uppercase tracking-wide">Clase Predominante</span>
-                    <div className="mt-1">
-                        {clasePredominante !== 'S/D' ? (
+                <KpiCard
+                    tone="cyan"
+                    layout="stack"
+                    label="Total Ensayos"
+                    value={totalCount}
+                    icon={<Layers size={14} />}
+                />
+                <KpiCard
+                    tone="emerald"
+                    layout="stack"
+                    label="Válidos"
+                    value={validCount}
+                    unit={`(${formatPercent(validCount, totalCount)})`}
+                    accentValue
+                    icon={<CheckCircle2 size={14} />}
+                />
+                <KpiCard
+                    tone={obsCount > 0 ? 'amber' : 'slate'}
+                    layout="stack"
+                    label="Con Obs. QA/QC"
+                    value={obsCount}
+                    unit={`(${formatPercent(obsCount, totalCount)})`}
+                    accentValue={obsCount > 0}
+                    icon={<AlertTriangle size={14} />}
+                />
+                <KpiCard
+                    tone="sky"
+                    layout="stack"
+                    label="Prom. Is(50)"
+                    value={avgIs50 > 0 ? avgIs50.toFixed(3) : '—'}
+                    unit={avgIs50 > 0 ? 'MPa' : undefined}
+                    accentValue
+                    icon={<Activity size={14} />}
+                />
+                <KpiCard
+                    tone="indigo"
+                    layout="stack"
+                    label="Promedio UCS"
+                    value={avgUcs > 0 ? avgUcs.toFixed(1) : '—'}
+                    unit={avgUcs > 0 ? 'MPa' : undefined}
+                    accentValue
+                    icon={<Gauge size={14} />}
+                />
+                <KpiCard
+                    tone="violet"
+                    layout="stack"
+                    label="Clase Predominante"
+                    value={clasePredominante !== 'S/D' ? clasePredominante : 'S/D'}
+                    icon={<Shield size={14} />}
+                    footer={
+                        clasePredominante !== 'S/D' ? (
                             <span className={`inline-flex items-center justify-center px-2.5 py-0.5 rounded text-xs font-black border ${ISRM_COLORS[clasePredominante]}`}>
-                                {clasePredominante}
+                                ISRM {clasePredominante}
                             </span>
-                        ) : (
-                            <span className="text-slate-500 text-sm font-bold">S/D</span>
-                        )}
-                    </div>
-                </div>
+                        ) : undefined
+                    }
+                />
             </div>
 
             {/* Gráficos de Análisis de Resistencia (Fila 1) */}

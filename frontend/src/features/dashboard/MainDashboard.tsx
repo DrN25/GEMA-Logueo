@@ -31,6 +31,7 @@ import {
 } from '../../utils/projectScope';
 
 import type { TaladroSummary } from '../../types/taladro';
+import { KpiCard } from '../../components/ui/KpiCard';
 export type { TaladroSummary };
 
 export interface DashboardKPIs {
@@ -541,75 +542,85 @@ export default function Dashboard({
 
       {/* Real Geotechnical KPI Cards (alineados con Mapeo: RMR 76 + RMR 89 + RQD) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3">
-        {/* Date Card */}
-        <div className="glass-panel p-4 rounded-xl border border-navy-800 bg-navy-950/20 flex items-center justify-between shadow-lg">
-          <div className="space-y-1 min-w-0">
-            <span className="text-xs font-black text-slate-500 uppercase tracking-widest block">Rango activo</span>
-            <span className="text-base font-black text-slate-100 block truncate">{filterLabel}</span>
-            <span className="text-xs font-bold text-cyan-400 block leading-none truncate">{formatDate(dateObj)}</span>
-          </div>
-          <Calendar size={20} className="text-cyan-500/40 shrink-0 ml-1" />
-        </div>
+        <KpiCard
+          tone="cyan"
+          label="Rango activo"
+          value={filterLabel}
+          valueClassName="!text-base !font-sans"
+          subtitle={formatDate(dateObj)}
+          icon={<Calendar size={18} />}
+        />
 
-        {/* Total Drillholes */}
-        <div className="glass-panel p-4 rounded-xl border border-navy-800 bg-navy-950/20 flex items-center justify-between shadow-lg">
-          <div className="space-y-1 min-w-0">
-            <span className="text-xs font-black text-slate-500 uppercase tracking-widest block">Total Taladros</span>
-            <span className="text-xl font-black text-slate-100 block">
-              {kpisLoading ? '...' : (kpis?.total_taladros ?? totalFiltered).toLocaleString()}
-            </span>
-            <span className="text-xs font-bold text-slate-400 block leading-none truncate">{kpiSubset}</span>
-          </div>
-          <LayoutGrid size={20} className="text-cyan-500/40 shrink-0 ml-1" />
-        </div>
+        <KpiCard
+          tone="sky"
+          label="Total Taladros"
+          value={kpisLoading ? '...' : (kpis?.total_taladros ?? totalFiltered).toLocaleString()}
+          subtitle={kpiSubset}
+          icon={<LayoutGrid size={18} />}
+        />
 
-        {/* Total Logged Meters */}
-        <div className="glass-panel p-4 rounded-xl border border-navy-800 bg-navy-950/20 flex items-center justify-between shadow-lg">
-          <div className="space-y-1 min-w-0">
-            <span className="text-xs font-black text-slate-500 uppercase tracking-widest block">Metraje Logueado</span>
-            <span className="text-xl font-black text-slate-100 block">{(kpis?.perf_total_m || 0).toFixed(1)} m</span>
-            <span className="text-xs font-bold text-emerald-400 block leading-none truncate">Hoy: {(kpis?.perf_total_hoy || 0).toFixed(1)} m</span>
-          </div>
-          <Construction size={20} className="text-emerald-500/40 animate-pulse shrink-0 ml-1" />
-        </div>
+        <KpiCard
+          tone="emerald"
+          label="Metraje Logueado"
+          value={(kpis?.perf_total_m || 0).toFixed(1)}
+          unit="m"
+          subtitle={`Hoy: ${(kpis?.perf_total_hoy || 0).toFixed(1)} m`}
+          accentValue
+          icon={<Construction size={18} />}
+        />
 
-        {/* RMR 76 Avg */}
-        <div className="glass-panel p-4 rounded-xl border border-navy-800 bg-navy-950/20 flex items-center justify-between shadow-lg">
-          <div className="space-y-1 min-w-0">
-            <span className="text-xs font-black text-slate-500 uppercase tracking-widest block">RMR &apos;76 Prom.</span>
-            <span className="text-xl font-black text-amber-400 block">
-              {kpis?.rmr_76_promedio !== null && kpis?.rmr_76_promedio !== undefined ? kpis.rmr_76_promedio.toFixed(1) : '—'}
-            </span>
-            <span className="text-xs font-bold text-amber-400 block leading-none truncate">Bieniawski &apos;76</span>
-          </div>
-          <TrendingUp size={20} className="text-amber-400/40 shrink-0 ml-1" />
-        </div>
+        <KpiCard
+          tone="amber"
+          label="RMR '76 Prom."
+          value={kpis?.rmr_76_promedio !== null && kpis?.rmr_76_promedio !== undefined ? kpis.rmr_76_promedio.toFixed(1) : '—'}
+          subtitle="Bieniawski '76"
+          accentValue
+          icon={<TrendingUp size={18} />}
+        />
 
-        {/* RMR 89 Avg */}
-        <div className="glass-panel p-4 rounded-xl border border-navy-800 bg-navy-950/20 flex items-center justify-between shadow-lg">
-          <div className="space-y-1 min-w-0">
-            <span className="text-xs font-black text-slate-500 uppercase tracking-widest block">RMR &apos;89 Prom.</span>
-            <span className="text-xl font-black text-pink-400 block">{kpis?.rmr_promedio ? kpis.rmr_promedio.toFixed(1) : '—'}</span>
-            <span className="text-xs font-bold text-pink-400 block leading-none truncate">
-              {kpis?.rmr_promedio ? (kpis.rmr_promedio >= 81 ? 'Clase I (Muy Buena)' : kpis.rmr_promedio >= 61 ? 'Clase II (Buena)' : kpis.rmr_promedio >= 41 ? 'Clase III (Regular)' : kpis.rmr_promedio >= 21 ? 'Clase IV (Mala)' : 'Clase V (Muy Mala)') : 'Bieniawski \'89'}
-            </span>
-          </div>
-          <TrendingUp size={20} className="text-pink-400/40 shrink-0 ml-1" />
-        </div>
+        <KpiCard
+          tone="rose"
+          label="RMR '89 Prom."
+          value={kpis?.rmr_promedio ? kpis.rmr_promedio.toFixed(1) : '—'}
+          subtitle={
+            kpis?.rmr_promedio
+              ? kpis.rmr_promedio >= 81
+                ? 'Clase I (Muy Buena)'
+                : kpis.rmr_promedio >= 61
+                  ? 'Clase II (Buena)'
+                  : kpis.rmr_promedio >= 41
+                    ? 'Clase III (Regular)'
+                    : kpis.rmr_promedio >= 21
+                      ? 'Clase IV (Mala)'
+                      : 'Clase V (Muy Mala)'
+              : "Bieniawski '89"
+          }
+          accentValue
+          icon={<TrendingUp size={18} />}
+        />
 
-        {/* RQD Avg */}
-        <div className="glass-panel p-4 rounded-xl border border-navy-800 bg-navy-950/20 flex items-center justify-between shadow-lg">
-          <div className="space-y-1 min-w-0">
-            <span className="text-xs font-black text-slate-500 uppercase tracking-widest block">RQD Promedio</span>
-            <span className="text-xl font-black text-cyan-400 block">{kpis?.rqd_promedio ? `${kpis.rqd_promedio.toFixed(1)}%` : '—'}</span>
-            <span className="text-xs font-bold text-cyan-400 block leading-none truncate">Testigos ≥ 10cm</span>
-          </div>
-          <Activity size={20} className="text-cyan-400/40 shrink-0 ml-1" />
-        </div>
+        <KpiCard
+          tone="indigo"
+          label="RQD Promedio"
+          value={kpis?.rqd_promedio ? `${kpis.rqd_promedio.toFixed(1)}%` : '—'}
+          subtitle="Testigos ≥ 10cm"
+          accentValue
+          icon={<Activity size={18} />}
+        />
 
-        {/* Last Geologist (Interactivo: clic para filtrar por su nombre) */}
-        <button
-          type="button"
+        <KpiCard
+          tone="violet"
+          label="Último Geólogo"
+          value={kpis?.geologo_mas_reciente || 'RD/RB'}
+          valueClassName="!text-base !font-sans"
+          subtitle={
+            advancedFilters.geologo && advancedFilters.geologo === kpis?.geologo_mas_reciente
+              ? 'Filtro activo (clic para quitar)'
+              : 'Clic para filtrar sus taladros'
+          }
+          icon={<User size={18} />}
+          active={Boolean(advancedFilters.geologo && advancedFilters.geologo === kpis?.geologo_mas_reciente)}
+          title="Clic para filtrar taladros de este geólogo"
           onClick={() => {
             const geo = (kpis?.geologo_mas_reciente || '').trim();
             if (!geo) return;
@@ -618,24 +629,7 @@ export default function Dashboard({
             setLocalAdv(nextAdv);
             onAdvancedFiltersChange(nextAdv);
           }}
-          title="Clic para filtrar taladros de este geólogo"
-          className={`glass-panel p-4 rounded-xl border bg-navy-950/20 flex items-center justify-between shadow-lg text-left transition-all cursor-pointer hover:border-cyan-500/50 active:scale-[0.98] ${
-            advancedFilters.geologo && advancedFilters.geologo === kpis?.geologo_mas_reciente
-              ? 'border-cyan-500 ring-1 ring-cyan-500/40'
-              : 'border-navy-800'
-          }`}
-        >
-          <div className="space-y-1 min-w-0">
-            <span className="text-xs font-black text-slate-500 uppercase tracking-widest block">Último Geólogo</span>
-            <span className="text-base font-black text-slate-200 block truncate" title={kpis?.geologo_mas_reciente || 'RD/RB'}>
-              {kpis?.geologo_mas_reciente || 'RD/RB'}
-            </span>
-            <span className="text-xs font-bold text-cyan-400 block leading-none truncate">
-              {advancedFilters.geologo && advancedFilters.geologo === kpis?.geologo_mas_reciente ? 'Filtro activo (clic para quitar)' : 'Clic para filtrar sus taladros'}
-            </span>
-          </div>
-          <User size={20} className="text-cyan-500/40 shrink-0 ml-1" />
-        </button>
+        />
       </div>
 
       {/* Tabla de Sondajes y Paginación (limpia, estilo GEMA-Mapeo) */}

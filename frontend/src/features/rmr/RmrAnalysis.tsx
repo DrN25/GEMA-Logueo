@@ -7,6 +7,7 @@ import PolicyInput from '../../components/common/PolicyInput';
 import { useRmrState } from './useRmrState';
 import SectionHeader from '../../components/ui/SectionHeader';
 import { LithologyTag } from '../../components/ui/LithologyTag';
+import { KpiCard } from '../../components/ui/KpiCard';
 
 function getRockClass(rmrScore: number): string {
   if (rmrScore >= 81) return 'Muy Buena';
@@ -216,47 +217,53 @@ export default function RmrAnalysis({
 
             {/* Tarjetas KPIs alineadas al borde inferior del panel de gráficos */}
             <div className="flex-1 grid grid-cols-3 gap-2.5 min-h-[96px]">
-              <div className="p-3 rounded-xl border border-amber-500/35 bg-amber-500/10 backdrop-blur-md flex flex-col justify-between shadow-sm min-w-0">
-                <span className="text-xs font-black text-amber-400 uppercase tracking-wider block truncate">
-                  RMR &apos;76
-                </span>
-                <span className="text-xl xl:text-2xl font-black text-amber-300 block tracking-tight leading-none my-1">
-                  {avgRmr76}
-                </span>
-                <span className="inline-block w-fit text-xs text-amber-300 bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 rounded font-bold truncate max-w-full">
-                  {getRockClass(parseFloat(avgRmr76))}
-                </span>
-              </div>
+              <KpiCard
+                tone="amber"
+                layout="stack"
+                className="p-3"
+                label="RMR '76"
+                value={avgRmr76}
+                accentValue
+                footer={
+                  <span className="gema-kpi-chip inline-block w-fit text-[11px] px-1.5 py-0.5 rounded font-bold truncate max-w-full">
+                    {getRockClass(parseFloat(avgRmr76))}
+                  </span>
+                }
+              />
 
-              <div className="p-3 rounded-xl border border-purple-500/35 bg-purple-500/10 backdrop-blur-md flex flex-col justify-between shadow-sm min-w-0">
-                <span className="text-xs font-black text-purple-400 uppercase tracking-wider block truncate">
-                  RMR &apos;89
-                </span>
-                <span className="text-xl xl:text-2xl font-black text-purple-300 block tracking-tight leading-none my-1">
-                  {avgRmr89}
-                </span>
-                <span className="inline-block w-fit text-xs text-purple-300 bg-purple-500/15 border border-purple-500/30 px-1.5 py-0.5 rounded font-bold truncate max-w-full">
-                  {getRockClass(parseFloat(avgRmr89))}
-                </span>
-              </div>
+              <KpiCard
+                tone="violet"
+                layout="stack"
+                className="p-3"
+                label="RMR '89"
+                value={avgRmr89}
+                accentValue
+                footer={
+                  <span className="gema-kpi-chip inline-block w-fit text-[11px] px-1.5 py-0.5 rounded font-bold truncate max-w-full">
+                    {getRockClass(parseFloat(avgRmr89))}
+                  </span>
+                }
+              />
 
-              <div className="p-3 rounded-xl border border-cyan-500/35 bg-cyan-500/10 backdrop-blur-md flex flex-col justify-between shadow-sm min-w-0">
-                <span className="text-xs font-black text-cyan-400 uppercase tracking-wider block truncate">
-                  RQD Prom.
-                </span>
-                <span className="text-xl xl:text-2xl font-black text-cyan-300 block tracking-tight leading-none my-1">
-                  {avgRqd}%
-                </span>
-                <span className="inline-block w-fit text-xs text-cyan-300 bg-cyan-500/15 border border-cyan-500/30 px-1.5 py-0.5 rounded font-bold truncate max-w-full">
-                  {parseFloat(avgRqd) >= 90
-                    ? 'Excelente'
-                    : parseFloat(avgRqd) >= 75
-                      ? 'Bueno'
-                      : parseFloat(avgRqd) >= 50
-                        ? 'Regular'
-                        : 'Malo'}
-                </span>
-              </div>
+              <KpiCard
+                tone="cyan"
+                layout="stack"
+                className="p-3"
+                label="RQD Prom."
+                value={`${avgRqd}%`}
+                accentValue
+                footer={
+                  <span className="gema-kpi-chip inline-block w-fit text-[11px] px-1.5 py-0.5 rounded font-bold truncate max-w-full">
+                    {parseFloat(avgRqd) >= 90
+                      ? 'Excelente'
+                      : parseFloat(avgRqd) >= 75
+                        ? 'Bueno'
+                        : parseFloat(avgRqd) >= 50
+                          ? 'Regular'
+                          : 'Malo'}
+                  </span>
+                }
+              />
             </div>
           </div>
 
