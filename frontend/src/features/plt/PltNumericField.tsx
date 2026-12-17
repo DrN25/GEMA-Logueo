@@ -36,6 +36,49 @@ function formatInitial(v: unknown): string {
   return s === '-1' ? '' : s;
 }
 
+function canPrefixLeadToRange(
+  prefix: string,
+  min: number | undefined,
+  max: number | undefined,
+  intDigits: number,
+  decDigits: number
+): boolean {
+  if (min === undefined && max === undefined) return true;
+  if (!prefix) return true;
+
+  if (prefix.includes('.')) {
+    const [iPart, fPart = ''] = prefix.split('.');
+    const minPossible = Number(prefix);
+    const rem = Math.max(0, decDigits - fPart.length);
+    const maxPossible = Number((prefix.endsWith('.') ? `${iPart}.` : prefix) + '9'.repeat(rem));
+    if (!Number.isFinite(minPossible) || !Number.isFinite(maxPossible)) return false;
+    return (
+      (min === undefined || maxPossible + 1e-6 >= min) &&
+      (max === undefined || minPossible - 1e-6 <= max)
+    );
+  }
+
+  const n = Number(prefix);
+  if (!Number.isFinite(n)) return false;
+  if (max !== undefined && n > max + 1e-6) return false;
+
+  const maxExtraDigits = Math.max(0, intDigits - prefix.length);
+  const decTail = decDigits > 0 ? 1 - Math.pow(10, -decDigits) : 0;
+  for (let k = 0; k <= maxExtraDigits; k++) {
+    if (k > 0 && prefix === '0') break;
+    const factor = 10 ** k;
+    const lo = n * factor;
+    const hi = lo + (factor - 1) + decTail;
+    if (
+      (min === undefined || hi + 1e-6 >= min) &&
+      (max === undefined || lo - 1e-6 <= max)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export default function PltNumericField({
   id,
   field,
@@ -59,38 +102,65 @@ export default function PltNumericField({
 }: PltNumericFieldProps) {
   const limits = useMemo(() => getPltFieldLimits(field), [field]);
   const [draft, setDraft] = useState<string>(() => formatInitial(value));
+  const [typingHint, setTypingHint] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
+
+  const effectiveMin = min ?? limits.min;
+  const effectiveMax = max ?? limits.max;
 
   useEffect(() => {
     if (!focused) {
       setDraft(formatInitial(value));
+      setTypingHint(null);
     }
   }, [value, focused]);
 
   const commitText = (raw: string) => {
     const trimmed = raw.trim().replace(',', '.');
     if (!trimmed) {
+      setTypingHint(null);
       setDraft('');
       onCommit(null);
       return;
     }
     const parsed = Number(trimmed);
     if (!Number.isFinite(parsed)) {
+      setTypingHint('Formato numérico inválido');
       setDraft(formatInitial(value));
       return;
     }
     const rounded = Number(parsed.toFixed(limits.decDigits));
+    if (
+      (effectiveMin !== undefined && rounded < effectiveMin - 1e-6) ||
+      (effectiveMax !== undefined && rounded > effectiveMax + 1e-6)
+    ) {
+      setTypingHint(
+        effectiveMin !== undefined && effectiveMax !== undefined
+          ? `Fuera de corrida (${effectiveMin.toFixed(2)} – ${effectiveMax.toFixed(2)})`
+          : effectiveMin !== undefined
+          ? `Mín. permitido: ${effectiveMin}`
+          : `Máx. permitido: ${effectiveMax}`
+      );
+      setDraft(formatInitial(value));
+      return;
+    }
+    setTypingHint(null);
     setDraft(String(rounded));
     onCommit(rounded);
   };
 
   const applyStep = (delta: number) => {
     if (readOnly || disabled) return;
-    const base = Number(String(draft || value || '0').replace(',', '.'));
-    const cur = Number.isFinite(base) ? base : 0;
-    let next = Number((cur + delta).toFixed(limits.decDigits));
-    const lowerBound = min ?? limits.min;
-    const upperBound = max ?? limits.max;
+    setTypingHint(null);
+    const curValid = Number(String(draft || value || '').replace(',', '.'));
+    const lowerBound = effectiveMin;
+    const upperBound = effectiveMax;
+    const base = Number.isFinite(curValid) && String(draft || value || '').trim() !== ''
+      ? curValid
+      : lowerBound !== undefined
+      ? lowerBound
+      : 0;
+    let next = Number((base + delta).toFixed(limits.decDigits));
     if (lowerBound !== undefined && next < lowerBound) next = lowerBound;
     if (upperBound !== undefined && next > upperBound) next = upperBound;
     const nextStr = sanitizePltDecimal(String(next), limits.intDigits, limits.decDigits);
@@ -106,9 +176,6 @@ export default function PltNumericField({
     return Number.isFinite(n) ? n : null;
   }, [draft]);
 
-  const effectiveMin = min ?? limits.min;
-  const effectiveMax = max ?? limits.max;
-
   const outOfRangeMsg = useMemo(() => {
     if (numericCurrent === null) return null;
     if (effectiveMin !== undefined && numericCurrent < effectiveMin) return `Mín. ${effectiveMin}`;
@@ -116,7 +183,7 @@ export default function PltNumericField({
     return null;
   }, [numericCurrent, effectiveMin, effectiveMax]);
 
-  const effectiveError = error || outOfRangeMsg;
+  const effectiveError = error || typingHint || outOfRangeMsg;
 
   const borderCls = effectiveError
     ? '!border-rose-500/80 ring-1 ring-rose-500/30'
@@ -140,17 +207,17 @@ export default function PltNumericField({
   return (
     <div className="min-w-0 space-y-1">
       {(label || unit) && (
-        <div className="flex items-center justify-between gap-1">
+        <div className="flex h-4 items-center justify-between gap-1">
           {label && (
             <label
               htmlFor={id}
-              className="truncate text-[11px] font-bold uppercase tracking-wide text-slate-400"
+              className="truncate text-[11px] font-bold leading-none uppercase tracking-wide text-slate-400"
             >
               {label}
             </label>
           )}
           {unit && (
-            <span className="shrink-0 font-mono text-[10px] font-bold text-slate-500">
+            <span className="shrink-0 font-mono text-[10px] font-bold leading-none text-slate-500">
               {unit}
             </span>
           )}
@@ -187,19 +254,80 @@ export default function PltNumericField({
           title={hint || `${limits.intDigits} ent. · máx. ${limits.decDigits} dec.`}
           onFocus={() => setFocused(true)}
           onChange={(e) => {
+            const rawVal = e.target.value;
             const sanitized = sanitizePltDecimal(
-              e.target.value,
+              rawVal,
               limits.intDigits,
               limits.decDigits
             );
-            setDraft(sanitized);
             if (!sanitized) {
+              setTypingHint(null);
+              setDraft('');
               onCommit(null);
-            } else if (!sanitized.endsWith('.')) {
+              return;
+            }
+            const isBackspaceOfInvalid =
+              rawVal.length < draft.length &&
+              draft.startsWith(rawVal) &&
+              !canPrefixLeadToRange(
+                draft,
+                effectiveMin,
+                effectiveMax,
+                limits.intDigits,
+                limits.decDigits
+              );
+            if (
+              !isBackspaceOfInvalid &&
+              !canPrefixLeadToRange(
+                sanitized,
+                effectiveMin,
+                effectiveMax,
+                limits.intDigits,
+                limits.decDigits
+              )
+            ) {
+              setTypingHint(
+                effectiveMin !== undefined && effectiveMax !== undefined
+                  ? `Permitido: ${effectiveMin.toFixed(2)} – ${effectiveMax.toFixed(2)}`
+                  : effectiveMax !== undefined
+                  ? `Máx. permitido: ${effectiveMax}`
+                  : `Mín. permitido: ${effectiveMin}`
+              );
+              return;
+            }
+            if (!sanitized.endsWith('.')) {
               const n = Number(sanitized);
-              if (Number.isFinite(n)) onCommit(n);
+              if (Number.isFinite(n)) {
+                const inRange =
+                  (effectiveMin === undefined || n >= effectiveMin - 1e-6) &&
+                  (effectiveMax === undefined || n <= effectiveMax + 1e-6);
+                setDraft(sanitized);
+                if (inRange) {
+                  setTypingHint(null);
+                  onCommit(n);
+                } else {
+                  setTypingHint(
+                    effectiveMin !== undefined && effectiveMax !== undefined
+                      ? `Rango: ${effectiveMin.toFixed(2)} – ${effectiveMax.toFixed(2)}`
+                      : null
+                  );
+                }
+                return;
+              }
+            }
+            setTypingHint(null);
+            setDraft(sanitized);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !readOnly && !disabled) {
+              e.currentTarget.blur();
+            } else if (e.key === 'Escape') {
+              setTypingHint(null);
+              setDraft(formatInitial(value));
+              e.currentTarget.blur();
             }
           }}
+          onWheel={(e) => e.currentTarget.blur()}
           onBlur={() => {
             setFocused(false);
             commitText(draft);

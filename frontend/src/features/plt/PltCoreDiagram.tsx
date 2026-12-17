@@ -60,6 +60,8 @@ interface PltCoreDiagramProps {
   verifLongitud?: string | null;
   darkMode?: boolean;
   showFormulas?: boolean;
+  minDepth?: number | null;
+  maxDepth?: number | null;
   onPatchFields: (patch: Partial<EnsayoPlt>) => void;
 }
 
@@ -86,6 +88,8 @@ export default function PltCoreDiagram({
   verifLongitud,
   darkMode = false,
   showFormulas = true,
+  minDepth = null,
+  maxDepth = null,
   onPatchFields,
 }: PltCoreDiagramProps) {
   const uid = useId();
@@ -182,20 +186,20 @@ export default function PltCoreDiagram({
 
   const inspectDetails: Record<InspectPart, { title: string; metric: string; body: string }> = {
     P: {
-      title: 'Carga Puntual Aplicada (P)',
+      title: 'Carga Aplicada (P)',
       metric: numP !== null ? `${numP.toFixed(2)} kN` : 'Sin carga',
       body:
         numP !== null
-          ? `Conos ASTM D5731 (60°) en ensayo ${
+          ? `Conos ASTM 60° · ${
               isAxial ? 'Axial (A)' : testType === 'B' ? 'Bloque (B)' : testType === 'I' ? 'Irregular (I)' : 'Diametral (D)'
-            }${numP > 60 ? ' · Carga > 60 kN' : ' · Carga dentro de rango operativo'}`
-          : 'Fuerza aplicada entre puntas cónicas hasta la rotura del testigo (kN)',
+            }${numP > 60 ? ' · Carga > 60 kN' : ' · En rango operativo'}`
+          : 'Fuerza aplicada entre puntas cónicas hasta la rotura (kN)',
     },
     D: {
-      title: 'Diámetro del Testigo (D)',
+      title: 'Diámetro (D)',
       metric: numD !== null ? `${numD.toFixed(2)} mm` : 'Sin diámetro',
       body: nominacion
-        ? `Nominación ${nominacion} · Diámetro real medido ${numD?.toFixed(2) ?? '—'} mm`
+        ? `Nominación ${nominacion} · Diámetro real ${numD?.toFixed(2) ?? '—'} mm`
         : 'Diámetro real D medido en la probeta cilíndrica (mm)',
     },
     L: {
@@ -203,15 +207,15 @@ export default function PltCoreDiagram({
       metric: numL !== null ? `${numL.toFixed(1)} mm` : 'Sin longitud',
       body:
         numD !== null && numL !== null
-          ? `Relación L/D = ${(numL / numD).toFixed(2)} · Norma L ≥ D (${numD.toFixed(1)} mm)`
-          : 'Longitud calculada (To − From) × 1000 en milímetros (L ≥ D)',
+          ? `L/D = ${(numL / numD).toFixed(2)} · Norma L ≥ D (${numD.toFixed(1)} mm)`
+          : 'Longitud calculada (To − From) × 1000 en mm (L ≥ D)',
     },
     FRAC: {
-      title: `Modo de Rotura · ${fCode || 'Sin clasificar'}`,
+      title: `Rotura · ${fCode || 'Sin clasificar'}`,
       metric: direccion ? `Dir: ${direccion}` : 'Sin dirección',
       body:
         fCode === 'M'
-          ? 'Rotura neta por matriz intacta (válida para estimar UCS)'
+          ? 'Rotura por matriz intacta (válida para estimar UCS)'
           : fCode === 'E'
           ? 'Rotura controlada por discontinuidad preexistente'
           : fCode === 'C'
@@ -246,7 +250,7 @@ export default function PltCoreDiagram({
       const botY = topY + bodyH;
 
       return (
-        <svg viewBox={`0 0 ${vbW} ${vbH}`} className="w-full h-auto block select-none" role="img" aria-label="Diagrama axial de testigo cilíndrico PLT">
+        <svg viewBox={`0 0 ${vbW} ${vbH}`} className={`w-full block select-none rounded-lg ${large ? 'h-full max-h-[205px]' : 'h-auto max-h-[168px]'}`} role="img" aria-label="Diagrama axial de testigo cilíndrico PLT">
           <defs>
             <linearGradient id={`${uid}-cylV`} x1="0" y1="0" x2="1" y2="0">
               <stop offset="0%" stopColor={darkMode ? '#1e293b' : '#cbd5e1'} />
@@ -325,7 +329,7 @@ export default function PltCoreDiagram({
     return (
       <svg
         viewBox={`0 0 ${vbW} ${vbH}`}
-        className="w-full h-auto block select-none"
+        className={`w-full block select-none rounded-lg ${large ? 'h-full max-h-[205px]' : 'h-auto max-h-[168px]'}`}
         role="img"
         aria-label="Diagrama cilíndrico diametral de probeta PLT"
       >
@@ -471,10 +475,10 @@ export default function PltCoreDiagram({
           </div>
         </div>
 
-        <div className={`${compact ? 'min-h-[42px]' : 'min-h-[38px]'} flex flex-col justify-center`}>
+        <div className={`${compact ? 'h-[56px] overflow-hidden' : 'min-h-[60px]'} flex flex-col justify-center`}>
           {detail ? (
             <>
-              <div className="flex items-center justify-between gap-2 text-[11px]">
+              <div className="flex items-center justify-between gap-2 text-[11px] leading-tight">
                 <span className="font-bold text-sky-600 dark:text-sky-400 truncate">
                   {detail.title}
                 </span>
@@ -482,12 +486,12 @@ export default function PltCoreDiagram({
                   {detail.metric}
                 </span>
               </div>
-              <p className="text-[11px] leading-snug text-slate-400 mt-0.5">
+              <p className={`text-[11px] leading-snug text-slate-400 mt-0.5 ${compact ? 'line-clamp-2' : ''}`}>
                 {detail.body}
               </p>
             </>
           ) : (
-            <p className="text-[11px] leading-snug text-slate-400">
+            <p className={`text-[11px] leading-snug text-slate-400 ${compact ? 'line-clamp-2' : ''}`}>
               Pasa el cursor o haz clic sobre <strong className="font-semibold text-slate-300">P, D, L</strong> o la traza de rotura para inspeccionar su criterio ASTM D5731.
             </p>
           )}
@@ -728,314 +732,389 @@ export default function PltCoreDiagram({
                 </button>
               </div>
 
-              <div className="overflow-y-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
-                <div className="lg:col-span-7 space-y-4">
-                  <div className="plt-section-card rounded-xl border p-3.5 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-black uppercase tracking-widest text-slate-400">
-                        1. Perspectiva Cilíndrica y Puntas ASTM (60°)
-                      </span>
-                      <span className="font-mono text-[11px] font-black text-sky-500">
-                        {fCode ? `ROTURA ${fCode}` : 'SIN ROTURA'}
+              <div className="plt-workwell grid gap-3 overflow-y-auto p-3.5 sm:p-4 lg:grid-cols-12 items-start">
+                {/* Columna Izquierda (idéntica en proporción a Mapeo: SVG + Inspector lado a lado) */}
+                <div className="space-y-3 lg:col-span-7">
+                  <div className="plt-section-card rounded-xl border p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                      <span>1. Perspectiva Cilíndrica y Puntas ASTM (60°)</span>
+                      <span className="font-mono text-sky-500">
+                        {fCode ? `Rotura ${fCode}` : 'Sin rotura'}
                       </span>
                     </div>
 
-                    <div onMouseLeave={() => setHoveredPart(null)}>{renderCoreSvg(true)}</div>
-
-                    {renderInspectorPanel(false)}
+                    <div className="grid gap-3 md:grid-cols-12 items-stretch">
+                      <div
+                        className="md:col-span-7 flex items-center justify-center"
+                        onMouseLeave={() => setHoveredPart(null)}
+                      >
+                        {renderCoreSvg(true)}
+                      </div>
+                      <div className="md:col-span-5">
+                        {renderInspectorPanel(false)}
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="plt-section-card rounded-xl border p-3.5 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-black uppercase tracking-widest text-slate-400">
-                        2. Ventanas Normativas ASTM D5731 / Corrida LGG
-                      </span>
-                      <span className="font-mono text-[11px] font-bold text-cyan-500">
+                  <div className="plt-section-card rounded-xl border p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                      <span>2. Ventanas Normativas ASTM D5731 / Corrida LGG</span>
+                      <span className="rounded border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-500">
                         ASTM D5731
                       </span>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs font-bold">
-                        <span className="text-slate-200">
-                          Longitud mínima del testigo (L ≥ D)
-                        </span>
-                        <span
-                          className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold ${
-                            validLong === null
-                              ? 'plt-computed-neutral'
-                              : validLong
-                              ? 'plt-computed-emerald'
-                              : 'plt-computed-red'
-                          }`}
-                        >
-                          {numL !== null && numD !== null
-                            ? `L ${numL.toFixed(1)} ${validLong ? '≥' : '<'} D ${numD.toFixed(1)} mm`
-                            : 'Completa From/To y D'}
-                        </span>
-                      </div>
-                      <div className="plt-gauge-track relative h-4 w-full overflow-hidden rounded-full border flex">
-                        <div
-                          className="h-full bg-rose-500/20 border-r-2 border-rose-500"
-                          style={{ width: `${thresholdDPercent}%` }}
-                        />
-                        <div className="flex-1 h-full bg-emerald-500/20" />
-                        {lengthGaugePercent !== null && (
+                    <div className="plt-subblock-surface rounded-xl border p-3 space-y-2.5">
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-xs font-bold">
+                          <span className="text-slate-200">
+                            Longitud mínima del testigo <span className="font-mono text-slate-400">(L ≥ D)</span>
+                          </span>
                           <span
-                            className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-3 w-3 rounded-full border-2 border-white shadow ${
-                              validLong ? 'bg-emerald-500' : 'bg-rose-500'
+                            className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold ${
+                              validLong === null
+                                ? 'plt-computed-neutral'
+                                : validLong
+                                ? 'plt-computed-emerald'
+                                : 'plt-computed-red'
                             }`}
-                            style={{ left: `${lengthGaugePercent}%` }}
+                          >
+                            {numL !== null && numD !== null
+                              ? `L ${numL.toFixed(1)} ${validLong ? '≥' : '<'} D ${numD.toFixed(1)} mm`
+                              : 'Completa From/To y D'}
+                          </span>
+                        </div>
+                        <div className="plt-gauge-track relative h-3.5 w-full overflow-hidden rounded-full border flex">
+                          <div
+                            className="h-full bg-rose-500/20 border-r-2 border-rose-500"
+                            style={{ width: `${thresholdDPercent}%` }}
                           />
-                        )}
+                          <div className="flex-1 h-full bg-emerald-500/20" />
+                          {lengthGaugePercent !== null && (
+                            <span
+                              className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-2.5 w-2.5 rounded-full border-2 border-white shadow ${
+                                validLong ? 'bg-emerald-500' : 'bg-rose-500'
+                              }`}
+                              style={{ left: `${lengthGaugePercent}%` }}
+                            />
+                          )}
+                        </div>
+                        <div className="flex justify-between font-mono text-[11px] font-semibold text-slate-400">
+                          <span>0 mm</span>
+                          <span>Umbral L = D ({numD !== null ? `${numD.toFixed(1)} mm` : '—'})</span>
+                          <span>{numL !== null ? `L actual: ${numL.toFixed(1)} mm` : '—'}</span>
+                        </div>
                       </div>
-                      <div className="flex justify-between font-mono text-[11px] font-semibold text-slate-400">
-                        <span>0 mm</span>
-                        <span>Umbral L = D ({numD !== null ? `${numD.toFixed(1)} mm` : '—'})</span>
-                        <span>{numL !== null ? `L actual: ${numL.toFixed(1)} mm` : '—'}</span>
+
+                      <div className="space-y-1 border-t border-navy-800/40 pt-2">
+                        <div className="flex items-center justify-between text-xs font-bold">
+                          <span className="text-slate-200">
+                            Ubicación en Corrida LGG <span className="font-mono text-slate-400">(Desde ≤ From ≤ To ≤ Hasta)</span>
+                          </span>
+                          <span
+                            className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold ${
+                              validCorrida === null
+                                ? 'plt-computed-neutral'
+                                : validCorrida
+                                ? 'plt-computed-emerald'
+                                : 'plt-computed-red'
+                            }`}
+                          >
+                            {numCd !== null && numCh !== null
+                              ? `${numCd.toFixed(2)} – ${numCh.toFixed(2)} m`
+                              : 'Sin corrida asignada'}
+                          </span>
+                        </div>
+                        <div className="plt-gauge-track relative h-3.5 w-full overflow-hidden rounded-full border">
+                          {specimenStartPct !== null && specimenEndPct !== null && (
+                            <div
+                              className={`absolute inset-y-0.5 rounded-full transition-all ${
+                                validCorrida ? 'bg-cyan-500/85' : 'bg-rose-500/85'
+                              }`}
+                              style={{
+                                left: `${specimenStartPct}%`,
+                                width: `${Math.max(4, specimenEndPct - specimenStartPct)}%`,
+                              }}
+                            />
+                          )}
+                        </div>
+                        <div className="flex justify-between font-mono text-[11px] font-semibold text-slate-400">
+                          <span>Corrida De: {numCd !== null ? `${numCd.toFixed(2)} m` : '—'}</span>
+                          <span>
+                            Muestra: {numFrom !== null ? numFrom.toFixed(2) : '—'} – {numTo !== null ? numTo.toFixed(2) : '—'} m
+                          </span>
+                          <span>Corrida A: {numCh !== null ? `${numCh.toFixed(2)} m` : '—'}</span>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="space-y-1.5 border-t border-navy-800/40 pt-2.5">
-                      <div className="flex items-center justify-between text-xs font-bold">
-                        <span className="text-slate-200">
-                          Ubicación en Corrida LGG (Desde ≤ From ≤ To ≤ Hasta)
-                        </span>
-                        <span
-                          className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold ${
-                            validCorrida === null
-                              ? 'plt-computed-neutral'
-                              : validCorrida
-                              ? 'plt-computed-emerald'
-                              : 'plt-computed-red'
-                          }`}
-                        >
-                          {numCd !== null && numCh !== null
-                            ? `${numCd.toFixed(2)} – ${numCh.toFixed(2)} m`
-                            : 'Sin corrida asignada'}
-                        </span>
-                      </div>
-                      <div className="plt-gauge-track relative h-4 w-full overflow-hidden rounded-full border">
-                        {specimenStartPct !== null && specimenEndPct !== null && (
-                          <div
-                            className={`absolute inset-y-0.5 rounded-full transition-all ${
-                              validCorrida ? 'bg-cyan-500/85' : 'bg-rose-500/85'
-                            }`}
-                            style={{
-                              left: `${specimenStartPct}%`,
-                              width: `${Math.max(4, specimenEndPct - specimenStartPct)}%`,
-                            }}
-                          />
-                        )}
-                      </div>
-                      <div className="flex justify-between font-mono text-[11px] font-semibold text-slate-400">
-                        <span>Corrida De: {numCd !== null ? `${numCd.toFixed(2)} m` : '—'}</span>
-                        <span>
-                          Muestra: {numFrom !== null ? numFrom.toFixed(2) : '—'} – {numTo !== null ? numTo.toFixed(2) : '—'} m
-                        </span>
-                        <span>Corrida A: {numCh !== null ? `${numCh.toFixed(2)} m` : '—'}</span>
-                      </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {statusPill(
+                        validLong,
+                        'Válida Long. (L ≥ D)',
+                        validLong ? 'SÍ' : 'NO'
+                      )}
+                      {statusPill(
+                        validCorrida,
+                        'En Corrida LGG',
+                        validCorrida ? 'OK' : 'ERROR'
+                      )}
                     </div>
                   </div>
                 </div>
 
-                <div className="lg:col-span-5 space-y-4">
-                  <div className="plt-section-card rounded-xl border p-3.5 space-y-3">
-                    <span className="block text-[11px] font-black uppercase tracking-widest text-slate-400">
-                      Ajuste Numérico Sincronizado
-                    </span>
-
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <PltNumericField
-                        field="from_m"
-                        label="From"
-                        unit="m"
-                        value={fromM}
-                        step={0.05}
-                        showStepper
-                        accent="cyan"
-                        onCommit={(val) => onPatchFields({ from_m: val ?? ('' as any) })}
-                      />
-                      <PltNumericField
-                        field="to_m"
-                        label="To"
-                        unit="m"
-                        value={toM}
-                        step={0.05}
-                        showStepper
-                        accent="cyan"
-                        onCommit={(val) => onPatchFields({ to_m: val ?? ('' as any) })}
-                      />
-                      <PltNumericField
-                        field="d_mm"
-                        label="Diámetro D"
-                        unit="mm"
-                        value={dMm}
-                        step={0.5}
-                        showStepper
-                        accent="sky"
-                        onCommit={(val) => onPatchFields({ d_mm: val ?? ('' as any) })}
-                      />
-                      <PltNumericField
-                        field="p_instr_kn"
-                        label="Fuerza P"
-                        unit="kN"
-                        value={pKn}
-                        step={0.5}
-                        showStepper
-                        accent="rose"
-                        onCommit={(val) => onPatchFields({ p_instr_kn: val ?? ('' as any) })}
-                      />
+                {/* Columna Derecha (idéntica en estructura a Mapeo PltBlockDiagram) */}
+                <div className="lg:col-span-5 space-y-3">
+                  <div className="plt-section-card rounded-xl border p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-xs font-black uppercase tracking-wider text-slate-300">
+                        Ajuste Numérico Sincronizado
+                      </h4>
+                      {minDepth !== null && maxDepth !== null && (
+                        <span className="rounded border border-cyan-500/35 bg-cyan-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-700 dark:text-cyan-300">
+                          {minDepth.toFixed(2)}–{maxDepth.toFixed(2)} m
+                        </span>
+                      )}
                     </div>
 
-                    <div className="grid grid-cols-1 gap-2 pt-1">
-                      <div className="space-y-1">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          Tipo de Ensayo
-                        </span>
-                        <div className="flex flex-wrap gap-1.5">
-                          {PLT_TEST_TYPE_OPTIONS.map((t) => {
-                            const active = testType === t.code;
-                            return (
-                              <button
-                                key={t.code}
-                                type="button"
-                                onClick={() =>
-                                  onPatchFields({ tipo_de_ensayo: active ? '' : t.code })
-                                }
-                                className={`rounded-md border px-2 py-1 font-mono text-[11px] font-bold transition-colors cursor-pointer ${
-                                  active
-                                    ? 'bg-cyan-600 border-cyan-500 text-white'
-                                    : 'plt-toggle-idle'
-                                }`}
-                              >
-                                {t.code}
-                              </button>
-                            );
-                          })}
-                        </div>
+                    <div className="plt-subblock-surface rounded-xl border p-2.5 space-y-2.5">
+                      <div className="grid grid-cols-2 gap-2">
+                        <PltNumericField
+                          field="from_m"
+                          label="From"
+                          unit="m"
+                          value={fromM}
+                          min={minDepth ?? 0}
+                          max={maxDepth ?? undefined}
+                          step={0.05}
+                          showStepper
+                          accent="cyan"
+                          onCommit={(val) => onPatchFields({ from_m: val ?? ('' as any) })}
+                        />
+                        <PltNumericField
+                          field="to_m"
+                          label="To"
+                          unit="m"
+                          value={toM}
+                          min={minDepth ?? 0}
+                          max={maxDepth ?? undefined}
+                          step={0.05}
+                          showStepper
+                          accent="cyan"
+                          onCommit={(val) => onPatchFields({ to_m: val ?? ('' as any) })}
+                        />
+                        <PltNumericField
+                          field="d_mm"
+                          label="Diámetro D"
+                          unit="mm"
+                          value={dMm}
+                          step={0.5}
+                          showStepper
+                          accent="sky"
+                          onCommit={(val) => onPatchFields({ d_mm: val ?? ('' as any) })}
+                        />
+                        <PltNumericField
+                          field="p_instr_kn"
+                          label="Fuerza P"
+                          unit="kN"
+                          value={pKn}
+                          step={0.5}
+                          showStepper
+                          accent={numP !== null && numP > 60 ? 'amber' : 'rose'}
+                          warning={numP !== null && numP > 60 ? '> 60 kN · Documentar' : null}
+                          onCommit={(val) => onPatchFields({ p_instr_kn: val ?? ('' as any) })}
+                        />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2">
-                        <div className="space-y-1">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                            Dirección
+                      <div className="grid grid-cols-1 gap-2 border-t border-navy-800/40 pt-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[10px] font-bold uppercase text-slate-400">
+                            Tipo Ensayo
                           </span>
                           <div className="flex flex-wrap gap-1">
-                            {PLT_DIRECTION_OPTIONS.slice(0, 3).map((d) => {
+                            {PLT_TEST_TYPE_OPTIONS.map((t) => {
                               const active =
-                                String(direccion || '').trim().toUpperCase() === d.code.toUpperCase();
+                                String(tipoEnsayo || '').trim().toUpperCase() === t.code;
                               return (
                                 <button
-                                  key={d.code}
+                                  key={t.code}
                                   type="button"
                                   onClick={() =>
-                                    onPatchFields({
-                                      direccion_rotura_code: active ? '' : d.code,
-                                    })
+                                    onPatchFields({ tipo_de_ensayo: active ? '' : t.code })
                                   }
-                                  className={`rounded-md border px-2 py-1 font-mono text-[11px] font-bold transition-colors cursor-pointer ${
+                                  className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold transition-colors cursor-pointer ${
                                     active
-                                      ? 'bg-sky-600 border-sky-500 text-white'
+                                      ? 'bg-cyan-600 border-cyan-500 text-white'
                                       : 'plt-toggle-idle'
                                   }`}
                                 >
-                                  {d.code}
+                                  {t.code}
                                 </button>
                               );
                             })}
                           </div>
                         </div>
 
-                        <div className="space-y-1">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                            Tipo Rotura
-                          </span>
-                          <div className="flex flex-wrap gap-1">
-                            {PLT_ROTURE_OPTIONS.map((r) => {
-                              const active = fCode === r.code;
-                              return (
-                                <button
-                                  key={r.code}
-                                  type="button"
-                                  onClick={() =>
-                                    onPatchFields({ tipo_rotura_code: active ? '' : r.code })
-                                  }
-                                  className={`rounded-md border px-2.5 py-1 font-mono text-[11px] font-bold transition-colors cursor-pointer ${
-                                    active
-                                      ? r.code === 'M'
-                                        ? 'bg-emerald-600 border-emerald-500 text-white'
-                                        : 'bg-amber-600 border-amber-500 text-white'
-                                      : 'plt-toggle-idle'
-                                  }`}
-                                >
-                                  {r.code}
-                                </button>
-                              );
-                            })}
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div className="space-y-1">
+                            <span className="block text-[10px] font-bold uppercase text-slate-400">
+                              Dirección
+                            </span>
+                            <div className="flex flex-wrap gap-1">
+                              {PLT_DIRECTION_OPTIONS.map((d) => {
+                                const active =
+                                  String(direccion || '').trim().toUpperCase() === d.code.toUpperCase();
+                                return (
+                                  <button
+                                    key={d.code}
+                                    type="button"
+                                    onClick={() =>
+                                      onPatchFields({
+                                        direccion_rotura_code: active ? '' : d.code,
+                                      })
+                                    }
+                                    className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold transition-colors cursor-pointer ${
+                                      active
+                                        ? 'bg-sky-600 border-sky-500 text-white'
+                                        : 'plt-toggle-idle'
+                                    }`}
+                                  >
+                                    {d.code}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div className="space-y-1">
+                            <span className="block text-[10px] font-bold uppercase text-slate-400">
+                              Tipo Rotura
+                            </span>
+                            <div className="flex flex-wrap gap-1">
+                              {PLT_ROTURE_OPTIONS.map((r) => {
+                                const active = fCode === r.code;
+                                return (
+                                  <button
+                                    key={r.code}
+                                    type="button"
+                                    onClick={() =>
+                                      onPatchFields({ tipo_rotura_code: active ? '' : r.code })
+                                    }
+                                    className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold transition-colors cursor-pointer ${
+                                      active
+                                        ? r.code === 'M'
+                                          ? 'bg-emerald-600 border-emerald-500 text-white'
+                                          : 'bg-amber-600 border-amber-500 text-white'
+                                        : 'plt-toggle-idle'
+                                    }`}
+                                  >
+                                    {r.code}
+                                  </button>
+                                );
+                              })}
+                            </div>
                           </div>
                         </div>
                       </div>
                     </div>
                   </div>
 
-                  <div className="plt-section-card rounded-xl border p-3.5 space-y-2">
-                    <span className="block text-[11px] font-black uppercase tracking-widest text-slate-400">
+                  <div className="plt-section-card rounded-xl border p-3.5 space-y-2.5 text-xs">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-slate-300">
                       Cálculo Geomecánico en Vivo
-                    </span>
-
-                    <div className="space-y-1.5 font-mono text-xs">
-                      {[
-                        {
-                          formula: 'Long. = (To − From) × 1000',
-                          val: numL !== null ? `${numL.toFixed(1)} mm` : '—',
-                          tone: 'plt-computed-neutral',
-                        },
-                        {
-                          formula: 'Is = P·1000 / D²',
-                          val: numIs !== null ? `${numIs.toFixed(2)} MPa` : '—',
-                          tone: 'plt-computed-neutral',
-                        },
-                        {
-                          formula: 'f = (D / 50)^0.45',
-                          val: numF !== null ? numF.toFixed(3) : '—',
-                          tone: 'plt-computed-neutral',
-                        },
-                        {
-                          formula: 'Is(50) = Is × f',
-                          val: numIs50 !== null ? `${numIs50.toFixed(2)} MPa` : '—',
-                          tone: 'plt-computed-cyan',
-                        },
-                        {
-                          formula: `UCS = Is(50) × K (${numK !== null ? numK : 'Sin K'})`,
-                          val: numUcs !== null ? `${numUcs.toFixed(2)} MPa` : '—',
-                          tone: 'plt-computed-amber',
-                        },
-                      ].map((row) => (
-                        <div
-                          key={row.formula}
-                          className={`flex items-center justify-between rounded-lg border border-dashed px-2.5 py-1.5 ${row.tone}`}
-                        >
-                          <span className="text-[11px] font-semibold opacity-90">{row.formula}</span>
-                          <span className="font-black tabular-nums">{row.val}</span>
+                    </h4>
+                    <div className="plt-subblock-surface rounded-xl border p-2.5 space-y-1 font-mono text-[11px]">
+                      <FormulaTooltipTrigger
+                        formulaId="plt_long_muestra"
+                        params={{ from: numFrom ?? '—', to: numTo ?? '—', val: numL !== null ? numL.toFixed(1) : '—' }}
+                        position="top"
+                        enabled={showFormulas}
+                      >
+                        <div className="plt-formula-row flex justify-between gap-2 cursor-help rounded px-2 py-1">
+                          <span className="text-slate-400">Long. = (To − From) × 1000</span>
+                          <span className="font-bold text-slate-100">
+                            {numL !== null ? `${numL.toFixed(1)} mm` : '—'}
+                          </span>
                         </div>
-                      ))}
-                    </div>
-
-                    <div
-                      className={`mt-2 flex items-center justify-between rounded-lg border-[1.5px] border-dashed px-3 py-2 text-xs font-black ${isrmInfo.surface}`}
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        <IsrmIcon size={15} />
-                        <span>
-                          {isrm
-                            ? `${isrm}${isrmDenom ? `: ${isrmDenom}` : ''}`
-                            : 'Sin clasificación ISRM'}
-                        </span>
-                      </span>
-                      {numUcs !== null && (
-                        <span className="font-mono">{numUcs.toFixed(2)} MPa</span>
-                      )}
+                      </FormulaTooltipTrigger>
+                      <FormulaTooltipTrigger
+                        formulaId="plt_is_mpa"
+                        params={{ p: numP ?? '—', d: numD ?? '—', val: numIs !== null ? numIs.toFixed(2) : '—' }}
+                        position="top"
+                        enabled={showFormulas}
+                      >
+                        <div className="plt-formula-row flex justify-between gap-2 cursor-help rounded px-2 py-1">
+                          <span className="text-slate-400">Is = P·1000 / D²</span>
+                          <span className="font-bold text-slate-100">
+                            {numIs !== null ? `${numIs.toFixed(2)} MPa` : '—'}
+                          </span>
+                        </div>
+                      </FormulaTooltipTrigger>
+                      <FormulaTooltipTrigger
+                        formulaId="plt_fact_corr"
+                        params={{ d: numD ?? '—', val: numF !== null ? numF.toFixed(3) : '—' }}
+                        position="top"
+                        enabled={showFormulas}
+                      >
+                        <div className="plt-formula-row flex justify-between gap-2 cursor-help rounded px-2 py-1">
+                          <span className="text-slate-400">f = (D / 50)^0.45</span>
+                          <span className="font-bold text-slate-100">
+                            {numF !== null ? numF.toFixed(3) : '—'}
+                          </span>
+                        </div>
+                      </FormulaTooltipTrigger>
+                      <FormulaTooltipTrigger
+                        formulaId="plt_is50"
+                        params={{ is: numIs ?? '—', f: numF ?? '—', val: numIs50 !== null ? numIs50.toFixed(2) : '—' }}
+                        position="top"
+                        enabled={showFormulas}
+                      >
+                        <div className="plt-formula-row flex justify-between gap-2 border-t border-navy-800/40 pt-1.5 cursor-help rounded px-2 py-1">
+                          <span className="text-slate-300 font-bold">Is(50) = Is × f</span>
+                          <span className="font-black text-sky-600 dark:text-sky-400">
+                            {numIs50 !== null ? `${numIs50.toFixed(2)} MPa` : '—'}
+                          </span>
+                        </div>
+                      </FormulaTooltipTrigger>
+                      <FormulaTooltipTrigger
+                        formulaId="plt_ucs"
+                        params={{ is50: numIs50 ?? '—', k: numK ?? '—', val: numUcs !== null ? numUcs.toFixed(2) : '—' }}
+                        position="top"
+                        enabled={showFormulas}
+                      >
+                        <div className="plt-formula-row flex justify-between gap-2 cursor-help rounded px-2 py-1">
+                          <span className="text-slate-300 font-bold">
+                            UCS = Is(50) × K ({numK !== null ? numK : '—'})
+                          </span>
+                          <span className="text-sm font-black text-amber-600 dark:text-amber-400">
+                            {numUcs !== null ? `${numUcs.toFixed(2)} MPa` : '—'}
+                          </span>
+                        </div>
+                      </FormulaTooltipTrigger>
+                      <FormulaTooltipTrigger
+                        formulaId="plt_isrm"
+                        params={{ ucs: numUcs ?? undefined, val: isrm || '—' }}
+                        position="top"
+                        enabled={showFormulas}
+                      >
+                        <div
+                          className={`mt-1.5 h-[34px] rounded-lg border-[1.5px] border-dashed px-2.5 flex items-center justify-between gap-2 font-sans cursor-help ${isrmInfo.surface}`}
+                        >
+                          <span className="inline-flex items-center gap-2 min-w-0">
+                            <IsrmIcon size={15} className="shrink-0" aria-hidden="true" />
+                            <span className="text-xs font-black truncate">
+                              {isrm
+                                ? `${isrm}${isrmDenom ? `: ${isrmDenom}` : ''}`
+                                : 'Sin clasificación ISRM'}
+                            </span>
+                          </span>
+                          {numUcs !== null && (
+                            <span className="shrink-0 font-mono text-[11px] font-black">
+                              {numUcs.toFixed(2)} MPa
+                            </span>
+                          )}
+                        </div>
+                      </FormulaTooltipTrigger>
                     </div>
                   </div>
                 </div>

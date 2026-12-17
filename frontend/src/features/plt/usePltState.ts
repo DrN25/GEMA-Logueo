@@ -179,8 +179,8 @@ export function usePltState({
         fecha: fechaBase,
         nro_muestra: nextSample,
         nro_caja: lastRow?.nro_caja ?? ('' as any),
-        from_m: corridaDe !== undefined ? corridaDe : ('' as any),
-        to_m: corridaA !== undefined ? parseFloat(Math.min(corridaA, (corridaDe ?? 0) + 0.15).toFixed(2)) : ('' as any),
+        from_m: '' as any,
+        to_m: '' as any,
         verif_corrida: '',
         long_de_corrida_m: '' as any,
         este_m: hasCoord(lastRow?.este_m)
@@ -218,8 +218,8 @@ export function usePltState({
         ucs: '' as any,
         isrm_indice_r: '',
         observaciones: '',
-        corrida_desde: corridaDe !== undefined ? corridaDe : lastRow?.corrida_desde,
-        corrida_hasta: corridaA !== undefined ? corridaA : lastRow?.corrida_hasta,
+        corrida_desde: corridaDe !== undefined ? corridaDe : ('' as any),
+        corrida_hasta: corridaA !== undefined ? corridaA : ('' as any),
       };
 
       const computed = applyPltRowFormulas(draftRow, corridas, proyecto, {

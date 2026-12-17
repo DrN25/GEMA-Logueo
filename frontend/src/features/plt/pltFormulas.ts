@@ -298,6 +298,64 @@ export function getDirectionBadgeStyle(code?: string | null): {
   };
 }
 
+export function getPltMaxDrillDepth(corridas: any[] = [], collar?: any): number | null {
+  let maxDepth: number | null = null;
+  const eoh = safePositiveNum(collar?.prof_final_eoh);
+  if (eoh !== null) {
+    maxDepth = eoh;
+  }
+  if (Array.isArray(corridas)) {
+    for (const c of corridas) {
+      const cA = safePositiveNum(c?.a);
+      if (cA !== null && (maxDepth === null || cA > maxDepth)) {
+        maxDepth = cA;
+      }
+    }
+  }
+  return maxDepth !== null ? roundHalfUp(maxDepth, 3) : null;
+}
+
+export interface PltMatchedCorridaResult {
+  status: 'EMPTY' | 'EXACT' | 'PARTIAL' | 'ORPHAN';
+  corrida: any | null;
+  index: number;
+}
+
+export function resolveMatchedLggCorridaForPlt(
+  fromM: unknown,
+  toM: unknown,
+  corridas: any[] = []
+): PltMatchedCorridaResult {
+  const frm = safeNumOrNull(fromM);
+  const to = safeNumOrNull(toM);
+  if (frm === null || to === null) {
+    return { status: 'EMPTY', corrida: null, index: -1 };
+  }
+  if (!Array.isArray(corridas) || corridas.length === 0) {
+    return { status: 'ORPHAN', corrida: null, index: -1 };
+  }
+
+  const exactIdx = corridas.findIndex((c) => {
+    const cDe = safeNumOrNull(c?.de);
+    const cA = safeNumOrNull(c?.a);
+    return cDe !== null && cA !== null && cDe <= frm + 1e-4 && to <= cA + 1e-4;
+  });
+  if (exactIdx >= 0) {
+    return { status: 'EXACT', corrida: corridas[exactIdx], index: exactIdx };
+  }
+
+  const partialIdx = corridas.findIndex((c) => {
+    const cDe = safeNumOrNull(c?.de);
+    const cA = safeNumOrNull(c?.a);
+    return cDe !== null && cA !== null && cDe <= to + 1e-4 && cA >= frm - 1e-4;
+  });
+  if (partialIdx >= 0) {
+    return { status: 'PARTIAL', corrida: corridas[partialIdx], index: partialIdx };
+  }
+
+  return { status: 'ORPHAN', corrida: null, index: -1 };
+}
+
 export interface ApplyPltFormulasOptions {
   syncNominalFromDiameter?: boolean;
   syncDiameterFromNominal?: boolean;
@@ -330,23 +388,25 @@ export function applyPltRowFormulas(
   const from = safeNumOrNull(row.from_m);
   const to = safeNumOrNull(row.to_m);
 
-  if (options.autoLinkCorrida && from !== null && to !== null && Array.isArray(corridas)) {
-    const match = corridas.find((c) => {
-      const cDe = safeNumOrNull(c?.de);
-      const cA = safeNumOrNull(c?.a);
-      return cDe !== null && cA !== null && cDe <= from + 1e-4 && to <= cA + 1e-4;
-    });
-    if (match) {
-      row.corrida_desde = match.de;
-      row.corrida_hasta = match.a;
-      const runL1 = String(match.lito1 ?? '').trim().toUpperCase();
-      const runL2 = String(match.lito2 ?? '').trim().toUpperCase();
-      const runL3 = String(match.lito3 ?? '').trim().toUpperCase();
-      if (runL1 && runL1 !== '-1') {
-        row.litologia_1 = runL1;
-        row.litologia_2 = runL2 && runL2 !== '-1' ? runL2 : '';
-        row.litologia_3 = runL3 && runL3 !== '-1' ? runL3 : '';
-        options = { ...options, recomputeLithology: true };
+  if (options.autoLinkCorrida) {
+    if (from !== null && to !== null) {
+      const matchedRes = resolveMatchedLggCorridaForPlt(from, to, corridas);
+      if (matchedRes.status === 'EXACT' && matchedRes.corrida) {
+        const match = matchedRes.corrida;
+        row.corrida_desde = match.de;
+        row.corrida_hasta = match.a;
+        const runL1 = String(match.lito1 ?? '').trim().toUpperCase();
+        const runL2 = String(match.lito2 ?? '').trim().toUpperCase();
+        const runL3 = String(match.lito3 ?? '').trim().toUpperCase();
+        if (runL1 && runL1 !== '-1') {
+          row.litologia_1 = runL1;
+          row.litologia_2 = runL2 && runL2 !== '-1' ? runL2 : '';
+          row.litologia_3 = runL3 && runL3 !== '-1' ? runL3 : '';
+          options = { ...options, recomputeLithology: true };
+        }
+      } else {
+        row.corrida_desde = '' as any;
+        row.corrida_hasta = '' as any;
       }
     }
   }
