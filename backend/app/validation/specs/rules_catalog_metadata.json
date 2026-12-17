@@ -1567,7 +1567,7 @@
       "layer": "Front / Back"
     },
     "est.lito1.CRU.1": {
-      "description": "Dado: tramo (de, a) coincide exactamente con una corrida LGG del taladro, lito1 válida en Estructural y LGG, y tipo_estructura ∉ {CON, VN} válido\nCuando: lito1 en Estructural ≠ lito1 de esa corrida LGG\nEntonces: advierte en lito1 (variaciones puntuales en lito2/lito3 o en contactos/vetas CON/VN son válidas sin advertencia).\nSin coincidencia exacta (de, a) en LGG, CON/VN, o dependencia faltante/inválida → INDETERMINADO.",
+      "description": "Dado: tramo (de, a) coincide exactamente con una corrida LGG del taladro, lito1 válida en Estructural y LGG, y tipo_estructura ∉ {CON, VN} válido\nCuando: lito1 en Estructural ≠ lito1 de esa corrida LGG\nEntonces: advierte en lito1 (en lito2/lito3 la UI también muestra aviso de diferencia contra LGG y permite restaurar; en contactos/vetas CON/VN es válida sin advertencia QA/QC).\nSin coincidencia exacta (de, a) en LGG, CON/VN, o dependencia faltante/inválida → INDETERMINADO.",
       "columns": [
         "lito1"
       ],
@@ -2559,7 +2559,7 @@
       "layer": "UI / Back"
     },
     "rmr.r_rugosidad.CAL.1": {
-      "description": "Dado: rugosidad ∈ {1..9} válido (y abertura_mm ≠ -1 en UI)\nEntonces: asigna puntaje '76 y '89 según tabla oficial. En Back, si difiere, emite alerta.\nrugosidad vacío, -1 o inválido → INDETERMINADO.",
+      "description": "Dado: rugosidad ∈ {1..9} o -1 (y abertura_mm ≠ -1 en UI)\nEntonces: asigna puntaje '76 y '89 según tabla oficial (-1 aporta 0). En Back, si difiere, emite alerta.\nrugosidad vacío o inválido → INDETERMINADO.",
       "columns": [
         "r_rugosidad",
         "r76_rugosidad",
@@ -2569,7 +2569,7 @@
       "layer": "UI / Back"
     },
     "rmr.r_relleno.CAL.1": {
-      "description": "Dado: clasificacion_relleno ∈ {1, 2, 3} y espesor_relleno ≥ 0 válidos (y abertura_mm ≠ -1 en UI)\nEntonces: aplica tabla por clase y espesor (≤ 5 vs > 5 mm). En Back, si difiere, emite alerta.\nAlguno vacío, -1 o inválido → INDETERMINADO.",
+      "description": "Dado: clasificacion_relleno ∈ {1, 2, 3} y espesor_relleno válidos, o -1 en alguno (abertura_mm ≠ -1 en UI)\nEntonces: si relleno1 = -1 (aun con espesor = 0) o espesor = -1 con relleno mineral, aporta 0; en otro caso aplica tabla oficial. En Back, si difiere, emite alerta.\nAlguno vacío o código inválido → INDETERMINADO.",
       "columns": [
         "r_relleno",
         "r76_relleno",
@@ -2579,7 +2579,7 @@
       "layer": "UI / Back"
     },
     "rmr.r_intemperismo.CAL.1": {
-      "description": "Dado: intemperismo ∈ {UWF..RS} válido (y abertura_mm ≠ -1 en UI)\nEntonces: asigna puntaje '76 y '89 según tabla oficial. En Back, si difiere, emite alerta.\nintemperismo vacío, -1 o inválido → INDETERMINADO.",
+      "description": "Dado: intemperismo ∈ {UWF..RS} o -1 (y abertura_mm ≠ -1 en UI)\nEntonces: asigna puntaje '76 y '89 según tabla oficial (-1 aporta 0). En Back, si difiere, emite alerta.\nintemperismo vacío o inválido → INDETERMINADO.",
       "columns": [
         "r_intemperismo",
         "r76_intemperismo",
@@ -2875,13 +2875,6 @@
       "description": "Cuando: Siempre\nEntonces: Campo Nro Muestra obligatorio\nEfecto: VACIO · Bloquea guardado en UI",
       "columns": [
         "nro_muestra"
-      ],
-      "source_doc": "05_ENSAYOS_PLT.md"
-    },
-    "plt.nro_caja.OBL": {
-      "description": "Cuando: Siempre\nEntonces: Campo Nro Caja obligatorio\nEfecto: VACIO · Bloquea guardado en UI",
-      "columns": [
-        "nro_caja"
       ],
       "source_doc": "05_ENSAYOS_PLT.md"
     },
@@ -4857,7 +4850,7 @@
       "operations": [
         "preview"
       ],
-      "description": "Cuando: edita profundidad en UI\nEntonces: copia en solo lectura de de la corrida LGG que contiene esa profundidad (si es cota huérfana ≥ 0, deja vacío sin rellenar 0.00; si cambia a -1 en una fila ya vinculada, conserva de).\nCuando: importa Excel\nEntonces: conserva de original a 2 decimales sin sustituirlo por 0.00 ni por otra corrida.",
+      "description": "Cuando: edita profundidad en UI\nEntonces: copia en solo lectura de de la corrida LGG que contiene esa profundidad (si es cota huérfana ≥ 0, deja vacío sin rellenar 0.00; si cambia a -1 en una fila ya vinculada, conserva de; si cae en límite compartido entre dos corridas contiguas, asigna por defecto la corrida que abre y permite conmutar al cierre anterior en la estación interactiva).\nCuando: importa Excel\nEntonces: conserva de original a 2 decimales sin sustituirlo por 0.00 ni por otra corrida.",
       "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
       "enabled": true
     },
@@ -4878,7 +4871,7 @@
       "operations": [
         "preview"
       ],
-      "description": "Cuando: edita profundidad en UI\nEntonces: copia en solo lectura a de la corrida LGG que contiene esa profundidad (si es cota huérfana ≥ 0, deja vacío sin rellenar 0.00; si cambia a -1 en una fila ya vinculada, conserva a).\nCuando: importa Excel\nEntonces: conserva a original a 2 decimales sin sustituirlo.",
+      "description": "Cuando: edita profundidad en UI\nEntonces: copia en solo lectura a de la corrida LGG que contiene esa profundidad (si es cota huérfana ≥ 0, deja vacío sin rellenar 0.00; si cambia a -1 en una fila ya vinculada, conserva a; en límite compartido permite conmutar entre cierre #N e inicio #(N+1) en la estación interactiva).\nCuando: importa Excel\nEntonces: conserva a original a 2 decimales sin sustituirlo.",
       "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
       "enabled": true
     },
@@ -4886,7 +4879,7 @@
       "code": "profundidad.COD.1",
       "back_code": null,
       "legacy_code": null,
-      "name": "UI Profundidad: formato decimal, -1 y negativos",
+      "name": "UI Profundidad: formato decimal, tope EOH LGG y carga Excel",
       "module": "ESTRUCTURAL",
       "field": "profundidad",
       "columns": [
@@ -4899,7 +4892,7 @@
       "operations": [
         "preview"
       ],
-      "description": "Cuando: edita manualmente y confirma\nEntonces: redondea a 2 decimales, admite -1 exacto y valores ≥ 0 hasta 999.99, rechazando negativos ≠ -1.\nCuando: importa Excel\nEntonces: conserva el valor original sin sustituirlo.",
+      "description": "Cuando: edita manualmente y confirma en grilla\nEntonces: redondea a 2 decimales, admite -1 exacto (si aplica) y valores ≥ 0 hasta 999.99, rechazando negativos ≠ -1.\nCuando: edita en estación interactiva con corridas LGG declaradas\nEntonces: acota el máximo permitido a max_a_LGG (EOH LGG), solo habilita -1 cuando tipo_estructura = SE o lito1 ∈ {OVD, QT}, limpia -1 a vacío si cambia tipo_estructura/lito1 fuera de esos casos, avanza automáticamente la cota sugerida al añadir + Siguiente estructura sin repetir la anterior, y advierte en vivo si la cota ya existe en otra fila del taladro.\nCuando: importa Excel\nEntonces: conserva el valor original sin sustituirlo.",
       "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
       "enabled": true
     },
@@ -4907,7 +4900,7 @@
       "code": "profundidad.TRN.1",
       "back_code": null,
       "legacy_code": null,
-      "name": "UI Profundidad: autocompletado de tramo y fila",
+      "name": "UI Profundidad: autocompletado de tramo y desempate en extremo",
       "module": "ESTRUCTURAL",
       "field": "profundidad",
       "columns": [
@@ -4920,7 +4913,7 @@
       "operations": [
         "preview"
       ],
-      "description": "Cuando: cambia profundidad en UI hacia una cota ≥ 0 válida en LGG\nEntonces: asigna de, a, corrida (solo lectura), lito1..3 y dureza_pared de la corrida LGG coincidente (si cae en límite exacto entre corridas contiguas, toma la nueva [de, a) y usa a inclusivo solo en el cierre final); si es ≥ 0 huérfana fuera de LGG, limpia tramo y derivados sin poner 0.00; si cambia a -1, conserva (de, a) y derivados ya vinculados a LGG.",
+      "description": "Cuando: cambia profundidad en UI hacia una cota ≥ 0 válida en LGG\nEntonces: asigna de, a, corrida (solo lectura), lito1..3 y dureza_pared de la corrida LGG coincidente (si cae en límite exacto entre corridas contiguas, toma por defecto la nueva [de, a), usa a inclusivo solo en el cierre final, y en estación interactiva muestra conmutador para elegir entre el cierre #N y el inicio #(N+1)); si es ≥ 0 huérfana fuera de LGG, limpia tramo y derivados sin poner 0.00; si cambia a -1, conserva (de, a) y derivados ya vinculados a LGG.",
       "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
       "enabled": true
     },
@@ -4928,7 +4921,7 @@
       "code": "tipo_estructura.LIM.1",
       "back_code": null,
       "legacy_code": null,
-      "name": "UI Estructura: lista cerrada y carga Excel",
+      "name": "UI Estructura: lista cerrada, automatización SE y carga Excel",
       "module": "ESTRUCTURAL",
       "field": "tipo_estructura",
       "columns": [
@@ -4941,7 +4934,7 @@
       "operations": [
         "preview"
       ],
-      "description": "Cuando: edita en UI\nEntonces: ofrece solo {JN, RF, F-10, F+10, SZ, BED, VN, CON, SE, DQ, -1}.\nCuando: importa Excel\nEntonces: conserva cualquier otro código sin sustituirlo por -1 ni JN.",
+      "description": "Cuando: edita en UI\nEntonces: ofrece solo {JN, RF, F-10, F+10, SZ, BED, VN, CON, SE, DQ, -1}; en estación interactiva evita limpiar a vacío al pulsar de nuevo la opción activa, al seleccionar SE fija ángulos en alfa=-1, beta=-1, dip=\"\", azimuth=\"\" y al salir de SE limpia profundidad = -1 si lito1 ∉ {OVD, QT}.\nCuando: importa Excel\nEntonces: conserva cualquier otro código sin sustituirlo por -1 ni JN.",
       "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
       "enabled": true
     },
@@ -5054,7 +5047,7 @@
       "code": "forma.LIM.1",
       "back_code": null,
       "legacy_code": null,
-      "name": "UI Forma: lista cerrada (1–6, -1) y carga Excel",
+      "name": "UI Forma: lista cerrada (1–6, -1), coherencia Rugosidad y carga Excel",
       "module": "ESTRUCTURAL",
       "field": "forma",
       "columns": [
@@ -5067,7 +5060,7 @@
       "operations": [
         "preview"
       ],
-      "description": "Cuando: edita en UI\nEntonces: ofrece solo {1..6, -1} (Plano a Irregular + Sin dato) y distingue vacío de -1. (Brecha UI: corregir structuralColumns.tsx, que actualmente lista etiquetas 1..9, y evitar relleno automático con 4 en ExcelImportModal).\nCuando: importa Excel\nEntonces: conserva vacíos, -1 y códigos fuera de rango (7..9) tal cual.",
+      "description": "Cuando: edita en UI\nEntonces: ofrece solo {1..6, -1} (Plano a Irregular + Sin dato) y distingue vacío de -1; en estación interactiva restringe nuevas selecciones según la tabla Rugosidad × Forma (y solo S/I si rugosidad = -1), permitiendo corregir valores heredados.\nCuando: importa Excel\nEntonces: conserva vacíos, -1 y códigos fuera de rango (7..9) tal cual.",
       "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
       "enabled": true
     },
@@ -5138,7 +5131,7 @@
       "code": "weathering.LIM.1",
       "back_code": null,
       "legacy_code": null,
-      "name": "UI Weathering: lista cerrada y carga Excel",
+      "name": "UI Weathering: lista cerrada, guardas ISRM y carga Excel",
       "module": "ESTRUCTURAL",
       "field": "weathering",
       "columns": [
@@ -5151,7 +5144,7 @@
       "operations": [
         "preview"
       ],
-      "description": "Cuando: edita en UI\nEntonces: ofrece solo {UWF, SWD, MWM, HWA, CWC, RS, -1} y distingue vacío de -1.\nCuando: importa Excel\nEntonces: conserva el valor original sin sustituir inválidos o vacíos por UWF ni -1.",
+      "description": "Cuando: edita en UI\nEntonces: ofrece solo {UWF, SWD, MWM, HWA, CWC, RS, -1} y distingue vacío de -1; en estación interactiva deshabilita nuevas selecciones con contradicción extrema contra dureza_pared (ALERTA: UWF con R0, RS con R2..R6) y advierte CWC/RS en SE.\nCuando: importa Excel\nEntonces: conserva el valor original sin sustituir inválidos o vacíos por UWF ni -1.",
       "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
       "enabled": true
     },
@@ -5180,7 +5173,7 @@
       "code": "dureza_pared.LIM.1",
       "back_code": null,
       "legacy_code": null,
-      "name": "UI Dureza: lista cerrada, herencia y carga Excel",
+      "name": "UI Dureza: lista cerrada, herencia, guardas ISRM y carga Excel",
       "module": "ESTRUCTURAL",
       "field": "dureza_pared",
       "columns": [
@@ -5193,7 +5186,7 @@
       "operations": [
         "preview"
       ],
-      "description": "Cuando: edita en UI\nEntonces: ofrece solo {R0..R6, -1} (sin alias R3+), distingue vacío de -1, y autocompleta editable desde resistencia LGG al ingresar profundidad.\nCuando: importa Excel\nEntonces: conserva vacíos, -1 y códigos inválidos tal cual, sin sustituirlos por R4 ni por LGG.",
+      "description": "Cuando: edita en UI\nEntonces: ofrece solo {R0..R6, -1} (sin alias R3+), distingue vacío de -1, y autocompleta editable desde resistencia LGG al ingresar profundidad; en estación interactiva deshabilita nuevas selecciones con contradicción extrema contra weathering (ALERTA) o con ≥ +3 rangos sobre LGG (ALERTA), manteniendo corregibles valores heredados.\nCuando: importa Excel\nEntonces: conserva vacíos, -1 y códigos inválidos tal cual, sin sustituirlos por R4 ni por LGG.",
       "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
       "enabled": true
     },
@@ -5222,7 +5215,7 @@
       "code": "geotecnico.LIM.1",
       "back_code": null,
       "legacy_code": null,
-      "name": "UI Geotécnico: límite de texto y carga Excel",
+      "name": "UI Geotécnico: límite de texto, bloqueo numérico y carga Excel",
       "module": "ESTRUCTURAL",
       "field": "geotecnico",
       "columns": [
@@ -5235,7 +5228,7 @@
       "operations": [
         "preview"
       ],
-      "description": "Cuando: edita manualmente\nEntonces: recorta espacios, pasa a mayúsculas y restringe a 25 caracteres.\nCuando: importa Excel\nEntonces: recorta espacios, convierte nulos literales en vacío y conserva -1 o cadenas inválidas sin inventar responsable.",
+      "description": "Cuando: edita manualmente\nEntonces: recorta espacios, pasa a mayúsculas, restringe a 25 caracteres, limpia nulos literales (nan, none, null) a vacío \"\" e impide confirmar valores puramente numéricos o -1 en la estación interactiva.\nCuando: importa Excel\nEntonces: recorta espacios, convierte nulos literales en vacío y conserva -1 o cadenas inválidas sin inventar responsable.",
       "source_doc": "03_01_LOGUEO_ESTRUCTURAL.md",
       "enabled": true
     },

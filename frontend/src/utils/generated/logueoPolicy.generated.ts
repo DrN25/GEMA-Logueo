@@ -3017,7 +3017,7 @@ export const LOGUEO_POLICY = {
       "nro_caja": {
         "kind": "text",
         "allow_minus_one": false,
-        "mandatory": true,
+        "mandatory": false,
         "max_length": 10,
         "pattern": "^[1-9]\\d*([-/]\\d*)?$"
       },

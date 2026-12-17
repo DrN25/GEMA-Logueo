@@ -40,7 +40,6 @@ _R_INDEX_RE = re.compile(r"^R([0-6])$", re.IGNORECASE)
 PLT_MANDATORY_FIELDS: Tuple[Tuple[str, str], ...] = (
     ("fecha", "Fecha"),
     ("nro_muestra", "Nro Muestra"),
-    ("nro_caja", "Nro Caja"),
     ("corrida_desde", "Corrida Desde"),
     ("corrida_hasta", "Corrida Hasta"),
     ("from_m", "From"),

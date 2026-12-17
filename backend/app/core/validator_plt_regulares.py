@@ -494,9 +494,7 @@ class PltRegularesValidator:
             if not muestra_str:
                 reg_err("Nro Muestra", "CAT_CAMPO_OBLIGATORIO_VACIO", "El campo Nro Muestra es obligatorio y se encuentra vacío.")
 
-            if caja_raw is None or clean_str(caja_raw) == "":
-                reg_err("Nro Caja", "CAT_CAMPO_OBLIGATORIO_VACIO", "El campo Nro Caja es obligatorio y se encuentra vacío.")
-            elif not is_valid_caja(caja_raw):
+            if caja_raw is not None and clean_str(caja_raw) != "" and not is_valid_caja(caja_raw):
                 reg_err("Nro Caja", "CAT_PLT_CAJA_INVALIDA", f"Nro de Caja '{caja_raw}' no es válido (debe ser un entero positivo >= 1 o rango ej. '34-35').")
 
             if campana_raw is None or clean_str(campana_raw) == "":

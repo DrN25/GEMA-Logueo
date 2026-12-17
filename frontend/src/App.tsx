@@ -2441,6 +2441,7 @@ export default function App() {
       } else if (idPrefix === 'struct-cell') {
         setSelectedEstRowIndex(index);
       } else if (idPrefix === 'plt-cell') {
+        (window as unknown as { __gemaPltAlertFocusTs?: number }).__gemaPltAlertFocusTs = Date.now();
         setSelectedPltRowIndex(index);
       }
       if (idPrefix === 'lgg-cell' && fieldName) {
@@ -2480,14 +2481,26 @@ export default function App() {
         return;
       }
       if (fieldName && idPrefix === 'plt-cell') {
-        setTimeout(() => {
-          dispatchFocusGridCell({
-            idPrefix,
-            rowIndex: index!,
-            colKey: fieldName,
-            openEditor: true,
-          });
-        }, 70);
+        let attempts = 0;
+        const tryDispatchPltFocus = () => {
+          const isInteractiveReady = Boolean(document.getElementById('plt-step-3'));
+          const isGridReady = Boolean(
+            document.getElementById(`plt-cell-td-${index}-${fieldName}`) ||
+            document.getElementById(`plt-cell-${fieldName}-${index}`)
+          );
+          if (isInteractiveReady || isGridReady || attempts >= 6) {
+            dispatchFocusGridCell({
+              idPrefix,
+              rowIndex: index!,
+              colKey: fieldName,
+              openEditor: true,
+            });
+            return;
+          }
+          attempts += 1;
+          setTimeout(tryDispatchPltFocus, 65);
+        };
+        setTimeout(tryDispatchPltFocus, 70);
         return;
       }
     }

@@ -153,6 +153,7 @@ export default function PltInteractiveRegistro({
   const [fallbackPicker, setFallbackPicker] = useState<PltTaladroPickerItem[]>([]);
   const activeCardRef = useRef<HTMLElement | null>(null);
   const prevSelectedIdxRef = useRef<number | null>(null);
+  const suppressCardScrollRef = useRef<boolean>(false);
 
   const showFormulas = true;
 
@@ -206,6 +207,13 @@ export default function PltInteractiveRegistro({
 
   // Mantiene visible la tarjeta activa dentro del grid con scroll cuando hay >8 muestras
   useEffect(() => {
+    const alertFocusTs =
+      (window as unknown as { __gemaPltAlertFocusTs?: number }).__gemaPltAlertFocusTs || 0;
+    if (suppressCardScrollRef.current || Date.now() - alertFocusTs < 900) {
+      suppressCardScrollRef.current = false;
+      prevSelectedIdxRef.current = selectedIdx;
+      return;
+    }
     if (
       prevSelectedIdxRef.current !== null &&
       prevSelectedIdxRef.current !== selectedIdx &&
@@ -249,6 +257,7 @@ export default function PltInteractiveRegistro({
         targetIdx < ensayosPlt.length &&
         targetIdx !== selectedIdx
       ) {
+        suppressCardScrollRef.current = true;
         onSelectRow(targetIdx);
       }
 
@@ -270,29 +279,57 @@ export default function PltInteractiveRegistro({
         setShowSpecimenOverride(true);
       }
 
-      const resolveId = (): string => {
-        if (rawKey === 'ejecutadoPor') return 'plt-batch-ejecutadoPor';
-        if (rawKey === 'taladro') return 'plt-step-1';
+      const resolveCandidates = (): string[] => {
+        if (rawKey === 'ejecutadoPor') {
+          return ['plt-interactive-ejecutadoPor', 'plt-batch-ejecutadoPor'];
+        }
+        if (rawKey === 'taladro') return ['plt-step-1'];
+        if (rawKey === 'campana') return ['plt-interactive-campana'];
         if (
           rawKey === 'litologia_1' ||
           rawKey === 'litologia_2' ||
           rawKey === 'litologia_3' ||
-          rawKey === 'tipo_litologico' ||
-          rawKey === 'factor_k'
+          rawKey === 'tipo_litologico'
         ) {
-          return isIndivLito
-            ? 'plt-interactive-lito-specimen'
-            : 'plt-interactive-lito-batch';
+          return [
+            isIndivLito ? 'plt-interactive-lito-specimen' : 'plt-interactive-lito-batch',
+          ];
         }
-        return `plt-interactive-${rawKey}`;
+        if (rawKey === 'factor_k') {
+          return [
+            'plt-interactive-factor_k',
+            isIndivLito ? 'plt-interactive-lito-specimen' : 'plt-interactive-lito-batch',
+          ];
+        }
+        if (rawKey === 'verif_corrida') {
+          return ['plt-interactive-long_de_corrida_m', 'plt-interactive-from_m'];
+        }
+        if (rawKey === 'verif_de_longitud') {
+          return ['plt-interactive-long_de_muestra_mm', 'plt-interactive-to_m'];
+        }
+        return [`plt-interactive-${rawKey}`];
       };
 
-      setTimeout(() => {
-        const el = document.getElementById(resolveId());
-        if (!el) return;
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const candidates = resolveCandidates();
+      let tries = 0;
+      const attemptFocus = () => {
+        let el: HTMLElement | null = null;
+        for (const cand of candidates) {
+          el = document.getElementById(cand);
+          if (el) break;
+        }
+        if (!el) {
+          if (tries < 4) {
+            tries += 1;
+            setTimeout(attemptFocus, 70);
+          }
+          return;
+        }
+        el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+        el.classList.remove('plt-focus-pulse');
+        void el.offsetWidth;
         el.classList.add('plt-focus-pulse');
-        setTimeout(() => el.classList.remove('plt-focus-pulse'), 1800);
+        setTimeout(() => el?.classList.remove('plt-focus-pulse'), 1900);
         if (
           el instanceof HTMLInputElement ||
           el instanceof HTMLSelectElement ||
@@ -300,11 +337,20 @@ export default function PltInteractiveRegistro({
           el instanceof HTMLTextAreaElement
         ) {
           el.focus({ preventScroll: true });
+          if (el instanceof HTMLInputElement && el.type !== 'date' && !el.readOnly) {
+            el.select();
+          }
         } else {
           const inner = el.querySelector('input, select, button') as HTMLElement | null;
-          inner?.focus({ preventScroll: true });
+          if (inner) {
+            inner.focus({ preventScroll: true });
+          } else {
+            el.focus({ preventScroll: true });
+          }
         }
-      }, 90);
+      };
+
+      setTimeout(attemptFocus, 110);
     };
 
     const onFocusGrid = (evt: Event) => {
@@ -1191,6 +1237,7 @@ export default function PltInteractiveRegistro({
                     Campaña (BD)
                   </label>
                   <input
+                    id="plt-interactive-campana"
                     readOnly
                     value={collar?.campana || '—'}
                     className={`${fieldCls} font-mono cursor-default opacity-85`}
@@ -1817,9 +1864,10 @@ export default function PltInteractiveRegistro({
                                 </span>
                                 <div
                                   id="plt-interactive-corrida_desde"
+                                  tabIndex={-1}
                                   aria-readonly="true"
                                   title="Autocompletado en solo lectura desde la corrida LGG coincidente"
-                                  className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2.5 flex items-center justify-between font-mono cursor-default ${lggSurfaceCls}`}
+                                  className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2.5 flex items-center justify-between font-mono cursor-default focus:outline-none ${lggSurfaceCls}`}
                                 >
                                   <span className="text-xs font-black tabular-nums">
                                     {cDeVal !== null ? cDeVal.toFixed(2) : '—'}
@@ -1837,9 +1885,10 @@ export default function PltInteractiveRegistro({
                                 </span>
                                 <div
                                   id="plt-interactive-corrida_hasta"
+                                  tabIndex={-1}
                                   aria-readonly="true"
                                   title="Autocompletado en solo lectura desde la corrida LGG coincidente"
-                                  className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2.5 flex items-center justify-between font-mono cursor-default ${lggSurfaceCls}`}
+                                  className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2.5 flex items-center justify-between font-mono cursor-default focus:outline-none ${lggSurfaceCls}`}
                                 >
                                   <span className="text-xs font-black tabular-nums">
                                     {cHaVal !== null ? cHaVal.toFixed(2) : '—'}
@@ -1856,8 +1905,10 @@ export default function PltInteractiveRegistro({
                                   <span className="truncate">Corrida LGG Asignada</span>
                                 </span>
                                 <div
+                                  id="plt-interactive-long_de_corrida_m"
+                                  tabIndex={-1}
                                   aria-readonly="true"
-                                  className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2.5 flex items-center justify-center font-mono text-xs font-black truncate ${lggSurfaceCls}`}
+                                  className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2.5 flex items-center justify-center font-mono text-xs font-black truncate focus:outline-none ${lggSurfaceCls}`}
                                 >
                                   {activeMatchedLgg.status === 'EXACT' && activeMatchedLgg.corrida
                                     ? `#${activeMatchedLgg.index + 1} · ${
@@ -2109,8 +2160,10 @@ export default function PltInteractiveRegistro({
                               enabled={showFormulas}
                             >
                               <div
+                                id="plt-interactive-long_de_muestra_mm"
+                                tabIndex={-1}
                                 aria-readonly="true"
-                                className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2 flex items-center justify-center gap-1 font-mono cursor-help ${
+                                className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2 flex items-center justify-center gap-1 font-mono cursor-help focus:outline-none ${
                                   safeNumOrNull(activeRow.long_de_muestra_mm) !== null
                                     ? 'plt-computed-slate'
                                     : 'plt-computed-neutral'
@@ -2139,8 +2192,10 @@ export default function PltInteractiveRegistro({
                               enabled={showFormulas}
                             >
                               <div
+                                id="plt-interactive-fact_corr"
+                                tabIndex={-1}
                                 aria-readonly="true"
-                                className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2 flex items-center justify-center font-mono cursor-help ${
+                                className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2 flex items-center justify-center font-mono cursor-help focus:outline-none ${
                                   safeNumOrNull(activeRow.fact_corr) !== null
                                     ? 'plt-computed-cyan'
                                     : 'plt-computed-neutral'
@@ -2170,8 +2225,10 @@ export default function PltInteractiveRegistro({
                               enabled={showFormulas}
                             >
                               <div
+                                id="plt-interactive-is_mpa"
+                                tabIndex={-1}
                                 aria-readonly="true"
-                                className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2 flex items-center justify-center font-mono cursor-help ${
+                                className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2 flex items-center justify-center font-mono cursor-help focus:outline-none ${
                                   safeNumOrNull(activeRow.is_mpa) !== null
                                     ? 'plt-computed-indigo'
                                     : 'plt-computed-neutral'
@@ -2201,8 +2258,10 @@ export default function PltInteractiveRegistro({
                               enabled={showFormulas}
                             >
                               <div
+                                id="plt-interactive-is_50_mpa"
+                                tabIndex={-1}
                                 aria-readonly="true"
-                                className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2 flex items-center justify-center font-mono cursor-help ${
+                                className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2 flex items-center justify-center font-mono cursor-help focus:outline-none ${
                                   safeNumOrNull(activeRow.is_50_mpa) !== null
                                     ? 'plt-computed-slate'
                                     : 'plt-computed-neutral'
@@ -2233,8 +2292,10 @@ export default function PltInteractiveRegistro({
                               enabled={showFormulas}
                             >
                               <div
+                                id="plt-interactive-factor_k"
+                                tabIndex={-1}
                                 aria-readonly="true"
-                                className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2 flex items-center justify-center font-mono cursor-help ${
+                                className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2 flex items-center justify-center font-mono cursor-help focus:outline-none ${
                                   safePositiveNum(activeRow.factor_k) !== null
                                     ? 'plt-computed-amber'
                                     : 'plt-computed-neutral'
@@ -2264,8 +2325,10 @@ export default function PltInteractiveRegistro({
                               enabled={showFormulas}
                             >
                               <div
+                                id="plt-interactive-ucs"
+                                tabIndex={-1}
                                 aria-readonly="true"
-                                className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2 flex items-center justify-center font-mono cursor-help ${
+                                className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2 flex items-center justify-center font-mono cursor-help focus:outline-none ${
                                   safeNumOrNull(activeRow.ucs) !== null
                                     ? 'plt-computed-emerald'
                                     : 'plt-computed-neutral'
@@ -2292,8 +2355,10 @@ export default function PltInteractiveRegistro({
                             enabled={showFormulas}
                           >
                             <div
+                              id="plt-interactive-isrm_indice_r"
+                              tabIndex={-1}
                               aria-live="polite"
-                              className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-3 flex items-center justify-between gap-2 transition-colors cursor-help ${activeIsrm.palette.surface}`}
+                              className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-3 flex items-center justify-between gap-2 transition-colors cursor-help focus:outline-none ${activeIsrm.palette.surface}`}
                             >
                               <span className="flex items-center gap-2 min-w-0">
                                 <activeIsrm.Icon size={15} className="shrink-0" aria-hidden="true" />

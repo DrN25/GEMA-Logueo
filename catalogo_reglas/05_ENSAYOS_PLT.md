@@ -203,13 +203,13 @@ Para campos numéricos físicos (`d_mm`, `p_instr_kn`, `long_de_muestra_mm`), el
 #### `nro_caja` — Número o Rango de Caja Portatestigo
 
 - **Columna en BD:** `NroCaja` · **Tipo:** VARCHAR(10) · **Nulable en BD:** SÍ · **Origen del valor:** Digitación manual
-- **Cobertura:** Obligatoriedad ✔ · Formato y tipo ✔ · Límites físicos ✔ · Cruces con LGG ✔ · Fórmulas geomecánicas ✔ · Restricciones de BD ✔
-- **Avance:** 0 de 2 decididas
+- **Cobertura:** Obligatoriedad (Opcional) · Formato y tipo ✔ · Límites físicos ✔ · Cruces con LGG ✔ · Fórmulas geomecánicas ✔ · Restricciones de BD ✔
+- **Avance:** 1 de 2 decididas
 
 | ID | Qué hace | Dónde opera | Cuándo aplica | Severidad · Efecto | Dónde en código | Ficha | Estado en sistema | Decisión | Comentario |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `nro_caja.OBL.1` | Campo Nro Caja obligatorio | Revisión Excel / Frontend | Siempre | `VACIO` · Bloquea guardado en UI | validator_plt_regulares.py:496-497 / mandatoryRules.ts:119, 420-435 | PLT-MAN-001 | Activa | [ ] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
-| `nro_caja.FMT.1` | Formato de caja válido: entero positivo o rango (ej. 34-35) | Revisión Excel (Backend) | Si caja no está vacía | `ALERTA` · Formato de caja inválido | validator_plt_regulares.py:498-500 | PLT-CAJ-001 | Activa | [ ] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
+| `nro_caja.OBL.1` | Campo Nro Caja obligatorio | Revisión Excel / Frontend | Eliminada (el campo vacío no bloquea guardado en BD) | `—` · Sin bloqueo | `evaluators/plt.py` / `validator_plt_regulares.py:497` | PLT-MAN-001 | Eliminada | [ ] Mantener<br>[ ] Modificar<br>[x] Eliminar<br>[ ] En duda | Permite guardar ensayos en BD aun sin número de caja registrado. |
+| `nro_caja.FMT.1` | Formato de caja válido: entero positivo o rango (ej. 34-35) | Revisión Excel / Frontend | Si caja no está vacía | `ALERTA` · Formato de caja inválido | validator_plt_regulares.py:497-498 | PLT-CAJ-001 | Activa | [ ] Mantener<br>[ ] Modificar<br>[ ] Eliminar<br>[ ] En duda |  |
 
 **Brechas (solo hechos, sin decisión):**
 - En UI la columna tiene tipo `number` (`pltColumns.tsx:169`), lo que dificulta la entrada de rangos como `34-35` en interfaz gráfica.
@@ -1806,9 +1806,9 @@ Para campos numéricos físicos (`d_mm`, `p_instr_kn`, `long_de_muestra_mm`), el
 
 ### Ficha PLT-MAN-001: Obligatoriedad de Campos Técnicos en Ensayos PLT
 
-**Regla atómica:** Exige que cada fila de ensayo cuente con los parámetros técnicos de entrada completos (`fecha`, `nro_muestra`, `nro_caja`, `corrida_desde`, `corrida_hasta`, `from_m`, `to_m`, `long_de_muestra_mm`, `este_m`, `norte_m`, `elevacion_msnm`, `tipo_de_ensayo`, `diametro_taladro_nominacion`, `litologia_1`, `d_mm`, `p_instr_kn`, `tipo_rotura_code`, `direccion_rotura_code`, `ejecutadoPor`), excluyendo de obligatoriedad manual las 10 variables calculadas automáticamente por fórmulas o cascadas litológicas.
+**Regla atómica:** Exige que cada fila de ensayo cuente con los parámetros técnicos de entrada completos (`fecha`, `nro_muestra`, `corrida_desde`, `corrida_hasta`, `from_m`, `to_m`, `long_de_muestra_mm`, `este_m`, `norte_m`, `elevacion_msnm`, `tipo_de_ensayo`, `diametro_taladro_nominacion`, `litologia_1`, `d_mm`, `p_instr_kn`, `tipo_rotura_code`, `direccion_rotura_code`, `ejecutadoPor`), excluyendo de obligatoriedad manual `nro_caja` (opcional) y las variables calculadas automáticamente por fórmulas o cascadas litológicas.
 
-**Usado en filas de hoja:** `campana.OBL.1`, `fecha.OBL.1`, `taladro.OBL.1`, `nro_muestra.OBL.1`, `nro_caja.OBL.1`, `ejecutadoPor.OBL.1`, `corrida_desde.OBL.1`, `corrida_hasta.OBL.1`, `from_m.OBL.1`, `to_m.OBL.1`, `long_de_muestra_mm.OBL.1`, `este_m.OBL.1`, `norte_m.OBL.1`, `elevacion_msnm.OBL.1`, `tipo_de_ensayo.OBL.1`, `diametro_taladro_nominacion.OBL.1`, `d_mm.OBL.1`, `litologia_1.OBL.1`, `p_instr_kn.OBL.1`, `tipo_rotura_code.OBL.1`, `direccion_rotura_code.OBL.1`
+**Usado en filas de hoja:** `campana.OBL.1`, `fecha.OBL.1`, `taladro.OBL.1`, `nro_muestra.OBL.1`, `ejecutadoPor.OBL.1`, `corrida_desde.OBL.1`, `corrida_hasta.OBL.1`, `from_m.OBL.1`, `to_m.OBL.1`, `long_de_muestra_mm.OBL.1`, `este_m.OBL.1`, `norte_m.OBL.1`, `elevacion_msnm.OBL.1`, `tipo_de_ensayo.OBL.1`, `diametro_taladro_nominacion.OBL.1`, `d_mm.OBL.1`, `litologia_1.OBL.1`, `p_instr_kn.OBL.1`, `tipo_rotura_code.OBL.1`, `direccion_rotura_code.OBL.1`
 
 #### Tabla de manifestaciones
 | Capa | Implementación | Condición exacta | Severidad | Relación con la regla | Estado |

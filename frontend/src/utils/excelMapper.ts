@@ -306,7 +306,7 @@ export const EXPECTED_PLT_FIELDS: MappingField[] = [
   { key: 'campana', label: 'Campaña / Año', required: false, synonyms: ['campana', 'campaña', 'campaign', 'year', 'anio'] },
   { key: 'fecha', label: 'Fecha', required: false, synonyms: ['fecha', 'date'] },
   { key: 'nro_muestra', label: 'Nro Muestra', required: true, synonyms: ['nromuestra', 'nro_muestra', 'nromuest', 'muestra', 'sample', 'sampleno'] },
-  { key: 'nro_caja', label: 'Nro Caja', required: true, synonyms: ['nrocaja', 'nro_caja', 'caja', 'box', 'boxno'] },
+  { key: 'nro_caja', label: 'Nro Caja', required: false, synonyms: ['nrocaja', 'nro_caja', 'caja', 'box', 'boxno'] },
   { key: 'corrida_desde', label: 'Corrida Desde (m)', required: false, synonyms: ['corridadesde', 'corrida_desde', 'run_from', 'c_desde', 'corridadesdem'] },
   { key: 'corrida_hasta', label: 'Corrida Hasta (m)', required: false, synonyms: ['corridahasta', 'corrida_hasta', 'run_to', 'c_hasta', 'corridahastam'] },
   { key: 'from_m', label: 'From (de: m)', required: true, synonyms: ['from', 'desde', 'de', 'from_m', 'de_m', 'fromm', 'dem'] },
