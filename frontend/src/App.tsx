@@ -50,6 +50,7 @@ import {
   type ProjectScope,
 } from './utils/projectScope';
 import PltView from './features/plt/PltView';
+import type { PltSearchParams, PltSubTab } from './features/plt/pltApi';
 import { normalizeEstStrengthOrKeep } from './features/structural/estUiHelpers';
 import RqdDashboard from './features/dashboard/RqdDashboard';
 import ReportsPdf from './features/reports/ReportsPdf';
@@ -182,6 +183,20 @@ export default function App() {
   const [currentView, setCurrentView] = useState<string>(() => {
     return localStorage.getItem('geolog_active_view') || 'dashboard';
   });
+  const [pltSubTab, setPltSubTab] = useState<PltSubTab>(() => {
+    const saved = localStorage.getItem('geolog_plt_subtab');
+    return saved === 'resumen' || saved === 'registro' || saved === 'explorador'
+      ? saved
+      : 'resumen';
+  });
+  const [pltExplorerPreset, setPltExplorerPreset] = useState<Partial<PltSearchParams> | null>(null);
+  useEffect(() => {
+    try {
+      localStorage.setItem('geolog_plt_subtab', pltSubTab);
+    } catch {
+      // ignore
+    }
+  }, [pltSubTab]);
   const [taladros, setTaladros] = useState<TaladroSummary[]>([]);
   const [activeTaladro, setActiveTaladro] = useState<Taladro | null>(() => {
     try {
@@ -2390,6 +2405,7 @@ export default function App() {
     } else if (isPlt) {
       targetView = 'reports_plt';
       idPrefix = 'plt-cell';
+      setPltSubTab('registro');
     }
 
     setCurrentView(targetView);
@@ -2674,6 +2690,8 @@ export default function App() {
           }}
           selectedProject={selectedProject}
           onProjectChange={handleProjectScopeChange}
+          pltSubTab={pltSubTab}
+          onPltSubTabChange={setPltSubTab}
         />
       </div>
 
@@ -2713,7 +2731,10 @@ export default function App() {
           )}
 
           {/* Empty state si el usuario navega a una pestaña sin taladro activo */}
-          {!activeTaladro && currentView !== 'dashboard' && currentView !== 'revision' && (
+          {!activeTaladro &&
+            currentView !== 'dashboard' &&
+            currentView !== 'revision' &&
+            currentView !== 'reports_plt' && (
             <NoTaladroSelectedView
               sectionLabel={{
                 collar: 'Collar y Survey',
@@ -2942,22 +2963,35 @@ export default function App() {
                 />
               </div>
 
-              {/* Vista Ensayos PLT */}
-              <div className={currentView === 'reports_plt' ? "flex-1 flex flex-col min-h-0" : "hidden"}>
-                <PltView
-                  ensayos_plt={activeTaladro.ensayos_plt || []}
-                  onEnsayosPltChange={handleEnsayosPltChange}
-                  corridas={activeTaladro.corridas}
-                  collar={activeTaladro}
-                  alerts={activeAlerts}
-                  onImportExcel={handleImportPltExcelData}
-                  darkMode={darkMode}
-                  selectedRowIndex={selectedPltRowIndex}
-                  onSelectRow={setSelectedPltRowIndex}
-                />
-              </div>
             </>
           )}
+
+          {/* Vista Ensayos PLT Regulares (Resumen y Consulta Global disponibles sin sondaje activo) */}
+          <div className={currentView === 'reports_plt' ? "flex-1 flex flex-col min-h-0" : "hidden"}>
+            <PltView
+              apiBase={API_BASE}
+              selectedProject={selectedProject}
+              pltSubTab={pltSubTab}
+              onPltSubTabChange={setPltSubTab}
+              explorerPreset={pltExplorerPreset}
+              onExplorerPresetConsumed={() => setPltExplorerPreset(null)}
+              onSetExplorerPreset={setPltExplorerPreset}
+              activeTaladroName={activeTaladro ? activeTaladro.name : null}
+              onOpenTaladro={(codigo) => {
+                void handleSelectTaladro(codigo, false);
+                setPltSubTab('registro');
+              }}
+              ensayos_plt={activeTaladro?.ensayos_plt || []}
+              onEnsayosPltChange={handleEnsayosPltChange}
+              corridas={activeTaladro?.corridas || []}
+              collar={activeTaladro}
+              alerts={activeAlerts}
+              onImportExcel={handleImportPltExcelData}
+              darkMode={darkMode}
+              selectedRowIndex={selectedPltRowIndex}
+              onSelectRow={setSelectedPltRowIndex}
+            />
+          </div>
 
           {/* 3. VISTAS LIGERAS CONDICIONALES (Se montan bajo demanda) */}
           {activeTaladro && currentView === 'rmr' && (

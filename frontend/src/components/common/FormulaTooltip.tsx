@@ -587,13 +587,13 @@ export const FORMULA_DEFS: Record<string, FormulaDef> = {
 
   plt_verif_longitud: {
     title: "Verificación de Longitud PLT",
-    equation: "Validez = ((to − from) × 1000) > D",
-    description: "Verifica que la longitud de la muestra en milímetros sea mayor que el diámetro D para garantizar un ensayo válido.",
+    equation: "Validez = ((to − from) × 1000) ≥ D",
+    description: "Verifica que la longitud de la muestra en milímetros sea mayor o igual que el diámetro D para garantizar un ensayo válido (ASTM D5731).",
     inputs: ["from (m)", "to (m)", "D (mm)"],
     calcExplanation: (p) => {
       if (!p) return "";
       const longMm = ((p.to ?? 0) - (p.from ?? 0)) * 1000;
-      return `(${p.to ?? '—'} − ${p.from ?? '—'}) × 1000 = ${longMm.toFixed(1)} mm > D: ${p.d ?? '—'} mm → ${p.valid ? 'OK' : 'Error'}`;
+      return `(${p.to ?? '—'} − ${p.from ?? '—'}) × 1000 = ${longMm.toFixed(1)} mm ≥ D: ${p.d ?? '—'} mm → ${p.valid ? 'OK' : 'Error'}`;
     }
   }
 };

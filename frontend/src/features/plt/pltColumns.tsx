@@ -61,9 +61,9 @@ export function getPltColumns({
       headerBgClass: GRID_HEADER_TONE.sticky,
       renderCell: () => {
         const yearNow = String(new Date().getFullYear());
-        const campaignVal = collar.campana
-          ? collar.campana.match(/\d{4}/)?.[0] || collar.name?.match(/\d+/)?.[0] || yearNow
-          : collar.name?.match(/\d+/)?.[0] || yearNow;
+        const campaignVal = collar?.campana
+          ? String(collar.campana).match(/\d{4}/)?.[0] || collar?.name?.match(/\d+/)?.[0] || yearNow
+          : collar?.name?.match(/\d+/)?.[0] || yearNow;
         return (
           <div className="text-center text-slate-500 font-bold py-1.5 select-all">
             {campaignVal}
@@ -93,7 +93,7 @@ export function getPltColumns({
       headerBgClass: GRID_HEADER_TONE.sticky,
       renderCell: () => (
         <div className="text-center text-slate-400 font-bold py-1.5 truncate px-1 select-all">
-          {collar.name || 'TALADRO'}
+          {collar?.name || 'TALADRO'}
         </div>
       )
     },
@@ -247,7 +247,7 @@ export function getPltColumns({
       label: 'Diám. Taladro',
       width: 'w-28',
       type: 'select',
-      options: ['', 'BQ', 'NQ', 'HQ', 'HQ3', 'PQ'],
+      options: ['', 'BQ', 'NQ', 'NQ3', 'HQ', 'HQ3', 'PQ', 'PQ3'],
       headerBgClass: GRID_HEADER_TONE.blue,
       cellClassName: getCellSectionClass('diametro_taladro_nominacion')
     },
@@ -364,7 +364,7 @@ export function getPltColumns({
       label: 'Dirección rotura',
       width: 'w-32',
       type: 'select',
-      options: ['', 'Pa', 'Pe', 'NA'],
+      options: ['', 'Pa', 'Pe', 'NA', 'I'],
       headerBgClass: GRID_HEADER_TONE.amber,
       cellClassName: getCellSectionClass('direccion_rotura_code')
     },
@@ -385,8 +385,8 @@ export function getPltColumns({
       cellClassName: getCellSectionClass('is_mpa'),
       renderCell: (row) => (
         <FormulaTooltipTrigger formulaId="plt_is_mpa" params={{ p: row.p_instr_kn, d: row.d_mm, val: row.is_mpa }} position="bottom">
-          <div className="text-center text-slate-200 py-1.5 font-bold font-mono select-all">
-            {typeof row.is_mpa === 'number' ? row.is_mpa.toFixed(2) : row.is_mpa}
+          <div className="text-center text-slate-800 dark:text-slate-200 py-1.5 font-bold font-mono select-all">
+            {typeof row.is_mpa === 'number' ? row.is_mpa.toFixed(2) : (row.is_mpa || '—')}
           </div>
         </FormulaTooltipTrigger>
       )
@@ -400,8 +400,8 @@ export function getPltColumns({
       cellClassName: getCellSectionClass('fact_corr'),
       renderCell: (row) => (
         <FormulaTooltipTrigger formulaId="plt_fact_corr" params={{ d: row.d_mm, val: row.fact_corr }} position="bottom">
-          <div className="text-center text-slate-400 py-1.5 font-medium font-mono select-all">
-            {typeof row.fact_corr === 'number' ? row.fact_corr.toFixed(3) : row.fact_corr}
+          <div className="text-center text-slate-600 dark:text-slate-400 py-1.5 font-medium font-mono select-all">
+            {typeof row.fact_corr === 'number' ? row.fact_corr.toFixed(3) : (row.fact_corr || '—')}
           </div>
         </FormulaTooltipTrigger>
       )
@@ -415,8 +415,8 @@ export function getPltColumns({
       cellClassName: getCellSectionClass('is_50_mpa'),
       renderCell: (row) => (
         <FormulaTooltipTrigger formulaId="plt_is50" params={{ is: row.is_mpa, f: row.fact_corr, val: row.is_50_mpa }} position="bottom">
-          <div className="text-center text-slate-200 py-1.5 font-bold font-mono select-all">
-            {typeof row.is_50_mpa === 'number' ? row.is_50_mpa.toFixed(2) : row.is_50_mpa}
+          <div className="text-center text-cyan-700 dark:text-cyan-300 py-1.5 font-bold font-mono select-all">
+            {typeof row.is_50_mpa === 'number' ? row.is_50_mpa.toFixed(2) : (row.is_50_mpa || '—')}
           </div>
         </FormulaTooltipTrigger>
       )
@@ -430,8 +430,8 @@ export function getPltColumns({
       cellClassName: getCellSectionClass('factor_k'),
       renderCell: (row) => (
         <FormulaTooltipTrigger formulaId="plt_factor_k" params={{ lito1: row.litologia_1, lito2: row.litologia_2, lito3: row.litologia_3, val: row.factor_k }} position="bottom">
-          <div className="text-center text-slate-400 py-1.5 font-medium font-mono select-all">
-            {row.factor_k}
+          <div className="text-center text-amber-700 dark:text-amber-300 py-1.5 font-bold font-mono select-all">
+            {typeof row.factor_k === 'number' ? row.factor_k.toFixed(2) : (row.factor_k || '—')}
           </div>
         </FormulaTooltipTrigger>
       )
@@ -445,8 +445,8 @@ export function getPltColumns({
       cellClassName: getCellSectionClass('ucs'),
       renderCell: (row) => (
         <FormulaTooltipTrigger formulaId="plt_ucs" params={{ is50: row.is_50_mpa, k: row.factor_k, val: row.ucs }} position="bottom">
-          <div className="text-center text-emerald-400 py-1.5 font-black font-mono select-all">
-            {typeof row.ucs === 'number' ? row.ucs.toFixed(2) : row.ucs}
+          <div className="text-center text-emerald-700 dark:text-emerald-400 py-1.5 font-black font-mono select-all">
+            {typeof row.ucs === 'number' ? row.ucs.toFixed(2) : (row.ucs || '—')}
           </div>
         </FormulaTooltipTrigger>
       )
@@ -463,8 +463,8 @@ export function getPltColumns({
         const isStrong = ['R4', 'R5', 'R6'].includes(String(val));
         return (
           <FormulaTooltipTrigger formulaId="plt_isrm" params={{ ucs: row.ucs, val }} position="bottom">
-            <div className={`text-center py-1.5 font-bold truncate px-1 select-all ${isStrong ? 'text-orange-400 font-black' : 'text-slate-400'}`}>
-              {val}
+            <div className={`text-center py-1.5 font-bold truncate px-1 select-all ${isStrong ? 'text-orange-600 dark:text-orange-400 font-black' : 'text-slate-600 dark:text-slate-400'}`}>
+              {val || '—'}
             </div>
           </FormulaTooltipTrigger>
         );
@@ -488,10 +488,10 @@ export function getPltColumns({
       headerBgClass: GRID_HEADER_TONE.sticky,
       renderCell: (_, idx, isSelected) => {
         if (!isSelected) {
-          return null; // Oculta botones de acción en filas inactivas para máxima ligereza
+          return null;
         }
         return (
-          <div className="flex justify-center items-center gap-1.5 h-full bg-navy-950/95 px-1">
+          <div className="flex justify-center items-center gap-1.5 h-full bg-white/95 dark:bg-navy-950/95 px-1">
             {duplicateRow && (
               <button
                 type="button"

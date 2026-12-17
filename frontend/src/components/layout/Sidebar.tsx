@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Home,
   MapPin,
@@ -5,6 +6,8 @@ import {
   Share2,
   TrendingUp,
   BarChart2,
+  BarChart3,
+  Search,
   Moon,
   Sun,
   Calculator,
@@ -12,9 +15,11 @@ import {
   CheckCircle2,
   AlertCircle,
   ChevronRight,
+  ChevronDown,
   Layers,
   X
 } from 'lucide-react';
+import type { PltSubTab } from '../../features/plt/pltApi';
 import {
   PROJECT_ALL_OPTION,
   PROJECT_SELECTOR_OPTIONS,
@@ -39,6 +44,8 @@ interface SidebarProps {
   onCloseMobile?: () => void;
   selectedProject: ProjectScope;
   onProjectChange: (project: ProjectScope) => void;
+  pltSubTab?: PltSubTab;
+  onPltSubTabChange?: (tab: PltSubTab) => void;
 }
 
 export default function Sidebar({
@@ -52,7 +59,10 @@ export default function Sidebar({
   onCloseMobile,
   selectedProject,
   onProjectChange,
+  pltSubTab = 'resumen',
+  onPltSubTabChange,
 }: SidebarProps) {
+  const [isPltExpanded, setIsPltExpanded] = useState(true);
   // Mantener 100% de los nombres de secciones y categorías originales
   const menuItems = [
     { id: 'dashboard', label: 'Home / Dashboard', icon: Home, category: 'GENERAL' },
@@ -207,6 +217,111 @@ export default function Sidebar({
               {items.map(item => {
                 const isActive = currentView === item.id;
                 const Icon = item.icon;
+                const isPltParent = item.id === 'reports_plt';
+
+                if (isPltParent) {
+                  const pltChildren: { id: PltSubTab; label: string; icon: typeof BarChart3; badge?: string }[] = [
+                    { id: 'resumen', label: 'Resumen', icon: BarChart3 },
+                    {
+                      id: 'registro',
+                      label: 'Registro por Sondaje',
+                      icon: Layers,
+                      ...(selectedTaladro ? { badge: selectedTaladro } : {}),
+                    },
+                    { id: 'explorador', label: 'Consulta Global', icon: Search },
+                  ];
+
+                  return (
+                    <div key={item.id}>
+                      <div className="flex items-stretch">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (currentView !== 'reports_plt' && onPltSubTabChange) {
+                              onPltSubTabChange('resumen');
+                            }
+                            setIsPltExpanded(true);
+                            onViewChange(item.id);
+                          }}
+                          aria-current={isActive ? 'page' : undefined}
+                          className={`flex-1 min-w-0 flex items-center gap-2.5 px-3 py-2 rounded-l-lg text-xs text-left transition-all duration-150 group relative ${
+                            isActive
+                              ? 'bg-cyan-500/10 text-cyan-300 font-bold border-l-2 border-cyan-400'
+                              : 'hover:bg-navy-900/60 hover:text-slate-100 text-slate-400'
+                          }`}
+                        >
+                          <Icon
+                            size={15}
+                            className={`${
+                              isActive
+                                ? 'text-cyan-400'
+                                : 'text-slate-500 group-hover:text-cyan-400'
+                            } transition-colors shrink-0`}
+                          />
+                          <span className="text-left leading-tight break-words font-medium">
+                            {item.label}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsPltExpanded((prev) => !prev)}
+                          aria-expanded={isPltExpanded}
+                          aria-controls="sidebar-plt-sections"
+                          aria-label={isPltExpanded ? 'Ocultar secciones de Ensayos PLT' : 'Mostrar secciones de Ensayos PLT'}
+                          className="px-2 rounded-r-lg text-slate-400 hover:bg-navy-900/60 hover:text-slate-100 transition-colors cursor-pointer"
+                        >
+                          {isPltExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                        </button>
+                      </div>
+
+                      {onPltSubTabChange && (
+                        <div
+                          id="sidebar-plt-sections"
+                          hidden={!isPltExpanded}
+                          className="ml-4 mt-1 space-y-0.5 border-l border-navy-800/80 pl-2.5"
+                        >
+                          {pltChildren.map(({ id: subId, label: subLabel, icon: SubIcon, badge }) => {
+                            const subActive = isActive && pltSubTab === subId;
+                            return (
+                              <button
+                                key={subId}
+                                type="button"
+                                onClick={() => {
+                                  if (currentView !== 'reports_plt') {
+                                    onViewChange('reports_plt');
+                                  }
+                                  onPltSubTabChange(subId);
+                                }}
+                                aria-current={subActive ? 'page' : undefined}
+                                className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors group cursor-pointer ${
+                                  subActive
+                                    ? 'bg-cyan-500/10 text-cyan-300 font-bold border-l-2 border-cyan-400'
+                                    : 'text-slate-400 hover:text-slate-100 hover:bg-navy-900/50'
+                                }`}
+                              >
+                                <span className="flex items-center gap-2 min-w-0">
+                                  <SubIcon
+                                    size={13}
+                                    className={`shrink-0 ${
+                                      subActive ? 'text-cyan-400' : 'text-slate-500 group-hover:text-cyan-400'
+                                    }`}
+                                    aria-hidden="true"
+                                  />
+                                  <span className="truncate text-[11px]">{subLabel}</span>
+                                </span>
+                                {badge && (
+                                  <span className="px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/35 text-[9px] font-mono font-bold shrink-0">
+                                    {badge}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
 
                 return (
                   <button

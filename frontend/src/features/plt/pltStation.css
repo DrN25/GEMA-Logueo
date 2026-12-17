@@ -1,0 +1,571 @@
+/* Superficies y botones semánticos de la Estación PLT Regulares (idéntico en estructura y contraste a Mapeo PLT y LGG) */
+
+@keyframes plt-modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.plt-modal-in {
+  animation: plt-modal-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plt-modal-in {
+    animation: none;
+  }
+}
+
+/* Lienzo exterior contrastante detrás de las tarjetas principales */
+.plt-station-canvas {
+  background-color: #030711;
+  border-color: #162540;
+}
+.light .plt-station-canvas {
+  background-color: #d8e2ee;
+  border-color: #b4c3d6;
+}
+
+/* Tarjetas principales de sección (permite acento border-l-4 sin !important en border-color) */
+.plt-section-card {
+  background-color: #0c182e;
+  border-color: #1e3354;
+}
+.light .plt-section-card {
+  background-color: #ffffff;
+  border-color: #b0c0d4;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.06);
+}
+
+/* Menú desplegable sólido (100% opaco) */
+.plt-dropdown-menu {
+  background-color: #081224;
+  border-color: #334155;
+  box-shadow: 0 18px 38px rgba(2, 6, 23, 0.65);
+}
+.light .plt-dropdown-menu {
+  background-color: #ffffff;
+  border-color: #94a3b8;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+}
+
+/* Bahía interior hundida en Sección 3 */
+.plt-workwell {
+  background-color: #060c18;
+  border-color: #192b47;
+}
+.light .plt-workwell {
+  background-color: #e4ecf5;
+  border-color: #b9c8db;
+}
+
+/* Sub-bloques agrupadores internos estilo Logueo LGG y Mapeo PLT */
+.plt-subblock-surface {
+  background-color: rgba(15, 29, 52, 0.62);
+  border-color: rgba(38, 66, 107, 0.72);
+}
+.light .plt-subblock-surface {
+  background-color: #eef3f8;
+  border-color: #c5d2e2;
+}
+
+/* Superficie de inputs alineada exactamente con Logueo (.lgg-input-surface) */
+.plt-input-surface,
+.plt-station-canvas .lgg-input-surface {
+  background-color: rgba(6, 14, 29, 0.92);
+  border-color: rgba(51, 65, 85, 0.9);
+  color: #e2e8f0;
+}
+.plt-input-surface:focus,
+.plt-input-surface:focus-within,
+.plt-station-canvas .lgg-input-surface:focus-within {
+  background-color: rgba(4, 10, 22, 0.98);
+  border-color: #22d3ee;
+}
+.light .plt-input-surface,
+.light select.plt-input-surface,
+.light input.plt-input-surface,
+.light textarea.plt-input-surface,
+.light .plt-station-canvas .lgg-input-surface {
+  background-color: #ffffff;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+.light .plt-input-surface:focus,
+.light .plt-input-surface:focus-within,
+.light select.plt-input-surface:focus,
+.light input.plt-input-surface:focus,
+.light textarea.plt-input-surface:focus,
+.light .plt-station-canvas .lgg-input-surface:focus-within {
+  background-color: #ffffff;
+  border-color: #0891b2;
+}
+
+.plt-station-canvas input::placeholder,
+.plt-station-canvas textarea::placeholder,
+.view-modal input::placeholder,
+.view-modal textarea::placeholder,
+.plt-input-surface::placeholder,
+.plt-input-surface input::placeholder {
+  font-weight: 400 !important;
+  text-transform: none !important;
+  color: #64748b !important;
+  opacity: 1 !important;
+}
+.light .plt-station-canvas input::placeholder,
+.light .plt-station-canvas textarea::placeholder,
+.light .view-modal input::placeholder,
+.light .view-modal textarea::placeholder,
+.light .plt-input-surface::placeholder,
+.light .plt-input-surface input::placeholder {
+  color: #94a3b8 !important;
+  font-weight: 400 !important;
+  text-transform: none !important;
+  opacity: 1 !important;
+}
+
+/* Ítems del menú desplegable */
+.plt-menu-item {
+  color: #e2e8f0;
+}
+.plt-menu-item:hover {
+  background-color: rgba(6, 182, 212, 0.14);
+}
+.plt-menu-item-selected {
+  background-color: rgba(8, 145, 178, 0.24);
+  color: #67e8f9;
+}
+.light .plt-menu-item {
+  color: #1e293b;
+}
+.light .plt-menu-item:hover {
+  background-color: #e0f2fe;
+}
+.light .plt-menu-item-selected {
+  background-color: #cffafe;
+  color: #0e7490;
+}
+
+.plt-menu-create {
+  background-color: rgba(6, 182, 212, 0.12);
+  color: #22d3ee;
+}
+.plt-menu-create:hover {
+  background-color: rgba(6, 182, 212, 0.24);
+}
+.light .plt-menu-create {
+  background-color: #e0f2fe;
+  color: #0369a1;
+}
+.light .plt-menu-create:hover {
+  background-color: #bae6fd;
+}
+
+.plt-formula-row {
+  background-color: transparent;
+  transition: background-color 150ms ease;
+}
+.plt-formula-row:hover {
+  background-color: rgba(6, 182, 212, 0.14);
+}
+.light .plt-formula-row:hover {
+  background-color: #e0f2fe;
+}
+
+/* Modal fullscreen PLT con contraste limpio en modo claro y oscuro */
+.plt-modal-panel {
+  background-color: #060d1b;
+  border-color: #1e3354;
+  color: #f1f5f9;
+}
+.light .plt-modal-panel {
+  background-color: #f8fafc;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+.plt-modal-header {
+  background-color: #0b162a;
+  border-color: #1e3354;
+}
+.light .plt-modal-header {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+}
+
+/* Inspector geométrico fijo debajo del diagrama */
+.plt-inspector-box {
+  background-color: #071021;
+  border-color: #1e3354;
+}
+.light .plt-inspector-box {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.plt-gauge-track {
+  background-color: #0b162a;
+  border-color: #1e3354;
+}
+.light .plt-gauge-track {
+  background-color: #e2e8f0;
+  border-color: #cbd5e1;
+}
+
+/* Tarjetas de muestra (paleta idéntica en estructura a Mapeo, acento activo Cyan de Logueo) */
+.plt-sample-card {
+  background-color: #102042;
+  border-color: #315394;
+}
+.plt-sample-card:hover {
+  border-color: #38bdf8;
+  background-color: #152952;
+}
+.plt-sample-card-active {
+  background-color: #0e2640;
+  border-color: #22d3ee;
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.45), 0 8px 20px rgba(2, 6, 23, 0.52);
+}
+.light .plt-sample-card {
+  background-color: #dde8fd;
+  border-color: #82a9f0;
+}
+.light .plt-sample-card:hover {
+  border-color: #0284c7;
+  background-color: #e6effe;
+}
+.light .plt-sample-card-active {
+  background-color: #e6faff;
+  border-color: #0891b2;
+  box-shadow: 0 0 0 1px rgba(8, 145, 178, 0.35), 0 8px 18px rgba(8, 145, 178, 0.16);
+}
+
+.plt-sample-head {
+  background-color: #152954;
+  border-color: #29467e;
+}
+.plt-sample-card-active .plt-sample-head {
+  background-color: #123659;
+  border-color: rgba(34, 211, 238, 0.42);
+}
+.light .plt-sample-head {
+  background-color: #cadbfa;
+  border-color: #9cbbf3;
+}
+.light .plt-sample-card-active .plt-sample-head {
+  background-color: #ccf5fe;
+  border-color: #67e8f9;
+}
+
+.plt-sample-triad {
+  border-color: #29467e;
+}
+.plt-sample-triad > * + * {
+  border-left: 1px solid #29467e;
+}
+.plt-sample-card-active .plt-sample-triad {
+  border-color: rgba(34, 211, 238, 0.32);
+}
+.plt-sample-card-active .plt-sample-triad > * + * {
+  border-left: 1px solid rgba(34, 211, 238, 0.32);
+}
+.light .plt-sample-triad {
+  border-color: #acc6f5;
+}
+.light .plt-sample-triad > * + * {
+  border-left: 1px solid #acc6f5;
+}
+.light .plt-sample-card-active .plt-sample-triad {
+  border-color: #99e9f8;
+}
+.light .plt-sample-card-active .plt-sample-triad > * + * {
+  border-left: 1px solid #99e9f8;
+}
+
+.plt-sample-footer {
+  background-color: #0c1936;
+  border-color: #29467e;
+}
+.plt-sample-card-active .plt-sample-footer {
+  background-color: #081e33;
+  border-color: rgba(34, 211, 238, 0.32);
+}
+.light .plt-sample-footer {
+  background-color: #d2e0fb;
+  border-color: #acc6f5;
+}
+.light .plt-sample-card-active .plt-sample-footer {
+  background-color: #d8f7fd;
+  border-color: #99e9f8;
+}
+
+/* Campos autocalculados estilo ComputedField */
+.plt-computed-neutral {
+  background-color: rgba(15, 29, 52, 0.50);
+  border-color: rgba(71, 85, 105, 0.72);
+  color: #cbd5e1;
+}
+.light .plt-computed-neutral {
+  background-color: #f8fafc;
+  border-color: #94a3b8;
+  color: #334155;
+}
+
+.plt-computed-slate {
+  background-color: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.62);
+  color: #7dd3fc;
+}
+.light .plt-computed-slate {
+  background-color: #e0f2fe;
+  border-color: #0284c7;
+  color: #075985;
+}
+
+.plt-computed-cyan {
+  background-color: rgba(6, 182, 212, 0.14);
+  border-color: rgba(34, 211, 238, 0.65);
+  color: #67e8f9;
+}
+.light .plt-computed-cyan {
+  background-color: #cffafe;
+  border-color: #0891b2;
+  color: #155e75;
+}
+
+.plt-computed-emerald {
+  background-color: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.65);
+  color: #6ee7b7;
+}
+.light .plt-computed-emerald {
+  background-color: #d1fae5;
+  border-color: #059669;
+  color: #065f46;
+}
+
+.plt-computed-amber {
+  background-color: rgba(245, 158, 11, 0.14);
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fcd34d;
+}
+.light .plt-computed-amber {
+  background-color: #fef3c7;
+  border-color: #d97706;
+  color: #92400e;
+}
+
+.plt-computed-red,
+.plt-computed-rose {
+  background-color: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.72);
+  color: #fca5a5;
+}
+.light .plt-computed-red,
+.light .plt-computed-rose {
+  background-color: #fee2e2;
+  border-color: #dc2626;
+  color: #991b1b;
+}
+
+.plt-computed-indigo {
+  background-color: rgba(99, 102, 241, 0.15);
+  border-color: rgba(129, 140, 248, 0.68);
+  color: #c7d2fe;
+}
+.light .plt-computed-indigo {
+  background-color: #e0e7ff;
+  border-color: #4f46e5;
+  color: #3730a3;
+}
+
+/* Botones semánticos */
+.plt-toggle-idle {
+  background-color: rgba(15, 29, 52, 0.65);
+  border-color: #334155;
+  color: #e2e8f0;
+}
+.plt-toggle-idle:hover:not(:disabled) {
+  background-color: #162a47;
+  border-color: #475569;
+}
+.light .plt-toggle-idle {
+  background-color: #ffffff;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+.light .plt-toggle-idle:hover:not(:disabled) {
+  background-color: #f1f5f9;
+  border-color: #64748b;
+}
+
+.plt-btn-amber {
+  background-color: rgba(245, 158, 11, 0.10);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fbbf24;
+}
+.plt-btn-amber:hover:not(:disabled) {
+  background-color: rgba(245, 158, 11, 0.20);
+  border-color: #fbbf24;
+}
+.light .plt-btn-amber {
+  background-color: #fef3c7;
+  border-color: #d97706;
+  color: #78350f;
+}
+.light .plt-btn-amber:hover:not(:disabled) {
+  background-color: #fde68a;
+  border-color: #b45309;
+}
+
+.plt-btn-sky {
+  background-color: rgba(14, 165, 233, 0.10);
+  border-color: rgba(56, 189, 248, 0.40);
+  color: #38bdf8;
+}
+.plt-btn-sky:hover:not(:disabled) {
+  background-color: rgba(14, 165, 233, 0.20);
+  border-color: #38bdf8;
+}
+.light .plt-btn-sky {
+  background-color: #e0f2fe;
+  border-color: #0284c7;
+  color: #0369a1;
+}
+.light .plt-btn-sky:hover:not(:disabled) {
+  background-color: #bae6fd;
+  border-color: #0369a1;
+}
+
+.plt-btn-cyan {
+  background-color: #0891b2;
+  border-color: #06b6d4;
+  color: #ffffff;
+}
+.plt-btn-cyan:hover:not(:disabled) {
+  background-color: #0e7490;
+  border-color: #22d3ee;
+}
+.light .plt-btn-cyan {
+  background-color: #0891b2;
+  border-color: #0e7490;
+  color: #ffffff;
+}
+.light .plt-btn-cyan:hover:not(:disabled) {
+  background-color: #0e7490;
+  border-color: #155e75;
+}
+
+.plt-btn-teal {
+  background-color: rgba(20, 184, 166, 0.10);
+  border-color: rgba(20, 184, 166, 0.42);
+  color: #2dd4bf;
+}
+.plt-btn-teal:hover:not(:disabled) {
+  background-color: rgba(20, 184, 166, 0.20);
+  border-color: #2dd4bf;
+}
+.light .plt-btn-teal {
+  background-color: #ccfbf1;
+  border-color: #0d9488;
+  color: #115e59;
+}
+.light .plt-btn-teal:hover:not(:disabled) {
+  background-color: #99f6e4;
+  border-color: #0f766e;
+}
+
+.plt-btn-emerald {
+  background-color: rgba(16, 185, 129, 0.10);
+  border-color: rgba(16, 185, 129, 0.42);
+  color: #34d399;
+}
+.plt-btn-emerald:hover:not(:disabled) {
+  background-color: rgba(16, 185, 129, 0.20);
+  border-color: #34d399;
+}
+.light .plt-btn-emerald {
+  background-color: #d1fae5;
+  border-color: #059669;
+  color: #065f46;
+}
+.light .plt-btn-emerald:hover:not(:disabled) {
+  background-color: #a7f3d0;
+  border-color: #047857;
+}
+
+.plt-btn-rose {
+  background-color: rgba(244, 63, 94, 0.10);
+  border-color: rgba(244, 63, 94, 0.42);
+  color: #fb7185;
+}
+.plt-btn-rose:hover:not(:disabled) {
+  background-color: rgba(244, 63, 94, 0.20);
+  border-color: #fb7185;
+}
+.light .plt-btn-rose {
+  background-color: #fecdd3;
+  border-color: #e11d48;
+  color: #881337;
+}
+.light .plt-btn-rose:hover:not(:disabled) {
+  background-color: #fda4af;
+  border-color: #be123c;
+}
+
+/* Tabla de especímenes en Vista Interactiva */
+.plt-table-shell {
+  background-color: #081122;
+  border-color: #1e3354;
+}
+.light .plt-table-shell {
+  background-color: #ffffff;
+  border-color: #b4c3d6;
+}
+.plt-table-head {
+  background-color: #0d1a31;
+  color: #94a3b8;
+}
+.light .plt-table-head {
+  background-color: #e9eff7;
+  color: #334155;
+}
+.plt-table-row {
+  border-color: rgba(30, 51, 84, 0.75);
+}
+.plt-table-row:hover {
+  background-color: rgba(30, 51, 84, 0.35);
+}
+.plt-table-row-selected {
+  background-color: rgba(6, 182, 212, 0.12);
+}
+.light .plt-table-row {
+  border-color: #dbe3ee;
+}
+.light .plt-table-row:hover {
+  background-color: #f8fafc;
+}
+.light .plt-table-row-selected {
+  background-color: #ecfeff;
+}
+
+/* En tablas con boxShadow inset (--grid-cell-border), evitar doble línea inferior con .border-separate */
+.geotech-grid-table td {
+  border-bottom-width: 0 !important;
+}
+
+@keyframes pltPulseFocus {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(34, 211, 238, 0);
+  }
+  25%, 65% {
+    box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.85), 0 0 14px rgba(14, 165, 233, 0.45);
+  }
+}
+.plt-focus-pulse {
+  animation: pltPulseFocus 1.8s ease-out;
+}

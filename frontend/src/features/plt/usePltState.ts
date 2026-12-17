@@ -1,10 +1,13 @@
 import { useState, useCallback } from 'react';
 import * as XLSX from 'xlsx';
-import type { EnsayoPlt } from '../../App';
+import type { EnsayoPlt } from '../../types/taladro';
+import { NOMINAL_DIAMETERS } from '../../utils/catalogData';
 import {
-  NOMINAL_DIAMETERS,
-  resolveLithologyCascade
-} from '../../utils/catalogData';
+  applyPltRowFormulas,
+  parseNextSampleNumber,
+  todayIsoDate,
+  type ApplyPltFormulasOptions,
+} from './pltFormulas';
 
 interface UsePltStateProps {
   ensayos_plt: EnsayoPlt[];
@@ -23,32 +26,30 @@ export function usePltState({
   selectedRowIndex,
   onSelectRow
 }: UsePltStateProps) {
-  const [activeSubTab, setActiveSubTab] = useState<'plt' | 'dashboard' | 'qaqc'>('plt');
+  const [activeSubTab, setActiveSubTab] = useState<'plt' | 'qaqc'>('plt');
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
-  const cleanNum = (val: any): number => {
-    const num = parseFloat(val);
-    return isNaN(num) || num === -1 ? 0 : num;
-  };
+  const proyecto = collar?.proyecto || '';
 
-  const resolveIsrmIndex = (ucs: number): string => {
-    if (ucs <= 0.25) return "Suelo";
-    if (ucs <= 1.0) return "R0";
-    if (ucs <= 5.0) return "R1";
-    if (ucs <= 25.0) return "R2";
-    if (ucs <= 50.0) return "R3";
-    if (ucs <= 100.0) return "R4";
-    if (ucs <= 250.0) return "R5";
-    return "R6";
-  };
+  const buildFormulaOptionsForKeys = (keys: string[]): ApplyPltFormulasOptions => ({
+    syncDiameterFromNominal: keys.includes('diametro_taladro_nominacion'),
+    syncNominalFromDiameter: keys.includes('d_mm'),
+    autoLinkCorrida: keys.includes('from_m') || keys.includes('to_m'),
+    recomputeLithology:
+      keys.includes('litologia_1') ||
+      keys.includes('litologia_2') ||
+      keys.includes('litologia_3'),
+  });
 
   const handleCellChange = useCallback((rowIdx: number, key: keyof EnsayoPlt, value: any) => {
     const updated = [...ensayos_plt];
-    const row = { ...updated[rowIdx] } as any;
+    const target = updated[rowIdx];
+    if (!target) return;
+    const row = { ...target } as any;
 
     const numericKeys = [
       'corrida_desde', 'corrida_hasta', 'from_m', 'to_m',
-      'este_m', 'norte_m', 'elevacion_msnm', 'd_mm', 'p_instr_kn'
+      'este_m', 'norte_m', 'elevacion_msnm', 'd_mm', 'p_instr_kn', 'factor_k'
     ];
 
     if (value === null || value === undefined || value === '') {
@@ -57,7 +58,7 @@ export function usePltState({
       if (typeof value === 'string' && (value.trim() === '-' || value.endsWith('.'))) {
         // Preservar entrada parcial mientras el usuario escribe
       } else {
-        const parsed = parseFloat(value);
+        const parsed = parseFloat(String(value).replace(',', '.'));
         if (!isNaN(parsed)) {
           value = parsed;
         } else {
@@ -68,180 +69,173 @@ export function usePltState({
 
     row[key] = value;
 
-    // A. CO-SINCRONIZACIÓN DE DIÁMETRO DE TALADRO <-> D (MM)
-    if (key === 'diametro_taladro_nominacion') {
-      const nominal = NOMINAL_DIAMETERS[value as string];
-      if (nominal) row.d_mm = nominal;
-    } else if (key === 'd_mm') {
-      const valNum = parseFloat(value);
-      if (!isNaN(valNum) && valNum > 0) {
-        const closestCode = Object.entries(NOMINAL_DIAMETERS).find(([_, v]) => Math.abs(v - valNum) < 0.2);
-        if (closestCode) row.diametro_taladro_nominacion = closestCode[0];
-      }
-    }
+    const computed = applyPltRowFormulas(
+      row as EnsayoPlt,
+      corridas,
+      proyecto,
+      buildFormulaOptionsForKeys([String(key)])
+    );
 
-    // B. CÁLCULO DE INTERVALOS, METRAJES Y AUTOCOMPLETADO INTELIGENTE DESDE LGG [2]
-    if (key === 'from_m' || key === 'to_m' || key === 'corrida_desde' || key === 'corrida_hasta') {
-      const rawFrom = key === 'from_m' ? value : row.from_m;
-      const rawTo = key === 'to_m' ? value : row.to_m;
-      const rawCd = key === 'corrida_desde' ? value : row.corrida_desde;
-      const rawCh = key === 'corrida_hasta' ? value : row.corrida_hasta;
-      const from = parseFloat(rawFrom);
-      const to = parseFloat(rawTo);
-      let c_desde = parseFloat(rawCd);
-      let c_hasta = parseFloat(rawCh);
-
-      // Autocompletado inteligente desde LGG al escribir From/To
-      if ((key === 'from_m' || key === 'to_m') && !isNaN(from) && !isNaN(to)) {
-        const match = corridas.find(c => c.de <= from && to <= c.a);
-        if (match) {
-          c_desde = match.de;
-          c_hasta = match.a;
-          row.corrida_desde = match.de;
-          row.corrida_hasta = match.a;
-
-          // Sugerencia automática de litologías de LGG [2]
-          row.litologia_1 = match.lito1 || '';
-          row.litologia_2 = match.lito2 === '-1' ? '' : (match.lito2 || '');
-          row.litologia_3 = match.lito3 === '-1' ? '' : (match.lito3 || '');
-
-          if (row.litologia_1) {
-            const resCascade = resolveLithologyCascade(row.litologia_1, row.litologia_2, row.litologia_3, 'litologia_1', row.litologia_1);
-            row.litologia_1 = resCascade.lito1;
-            row.litologia_2 = resCascade.lito2;
-            row.litologia_3 = resCascade.lito3;
-            row.tipo_litologico = resCascade.clase;
-            row.factor_k = resCascade.k;
-          }
-        }
-      }
-
-      row.long_de_muestra_mm = (!isNaN(from) && !isNaN(to)) ? parseFloat(((to - from) * 1000).toFixed(1)) : '';
-      row.long_de_corrida_m = (!isNaN(c_desde) && !isNaN(c_hasta)) ? parseFloat((c_hasta - c_desde).toFixed(2)) : '';
-
-      // Verif. corrida -> Corrida Desde <= From <= To <= Corrida Hasta
-      if (!isNaN(from) && !isNaN(to) && !isNaN(c_desde) && !isNaN(c_hasta)) {
-        row.verif_corrida = (c_desde <= from && from <= to && to <= c_hasta) ? 'OK' : 'Error';
-      } else {
-        row.verif_corrida = '';
-      }
-    }
-
-    // C. CASCADA DE LITOLOGÍAS (ENFOQUE DE LIDERAZGO DE MAYOR NÚMERO)
-    if (key === 'litologia_1' || key === 'litologia_2' || key === 'litologia_3') {
-      const l1 = key === 'litologia_1' ? value : (row.litologia_1 || '');
-      const l2 = key === 'litologia_2' ? value : (row.litologia_2 || '');
-      const l3 = key === 'litologia_3' ? value : (row.litologia_3 || '');
-      if (value && value !== '-1') {
-        const resCascade = resolveLithologyCascade(l1, l2, l3, key, value);
-        row.litologia_1 = resCascade.lito1;
-        row.litologia_2 = resCascade.lito2;
-        row.litologia_3 = resCascade.lito3;
-        row.tipo_litologico = resCascade.clase;
-        row.factor_k = resCascade.k;
-      } else if (key === 'litologia_1' && !value) {
-        row.tipo_litologico = '';
-        row.factor_k = '' as any;
-      }
-    }
-
-    // D. CÁLCULOS MATEMÁTICOS DEL ENSAYO PLT (CÁLCULO CON PRECISIÓN ABSOLUTA)
-    const d = cleanNum(row.d_mm);
-    const p = cleanNum(row.p_instr_kn);
-    const long_muestra = cleanNum(row.long_de_muestra_mm);
-
-    // Verif. de longitud -> Long. de Muestra (mm) > D (mm)
-    if (row.long_de_muestra_mm !== '' && row.long_de_muestra_mm !== null && row.long_de_muestra_mm !== undefined && d > 0) {
-      row.verif_de_longitud = long_muestra > d ? 'OK' : 'Error';
-    } else {
-      row.verif_de_longitud = '';
-    }
-
-    if (d > 0 && p > 0) {
-      // 1. Calcular valores intermedios brutos (Doble Precisión de JS)
-      const is_raw = (p * 1000) / (d * d);              // 3.8626222...
-      const fact_corr_raw = Math.pow(d / 50.0, 0.45);   // 1.0938676...
-      const is_50_raw = is_raw * fact_corr_raw;          // 4.2252115...
-      const k = parseFloat(row.factor_k as any) || 10.0; // 13.34
-      const ucs_raw = is_50_raw * k;                     // 56.3643...
-
-      // 2. Redondear ÚNICAMENTE al guardar/mostrar en las celdas
-      row.is_mpa = parseFloat(is_raw.toFixed(2));              // Muestra: 3.86
-      row.fact_corr = parseFloat(fact_corr_raw.toFixed(3));    // Muestra: 1.094
-
-      // Is(50) calculado con precisión absoluta ahora da exactamente 4.23 (4.2252... redondeado arriba)
-      row.is_50_mpa = parseFloat(is_50_raw.toFixed(2));        // Muestra: 4.23 (¡Corregido!)
-
-      // UCS calculado con precisión absoluta da 56.36
-      row.ucs = parseFloat(ucs_raw.toFixed(2));                // Muestra: 56.36
-      row.isrm_indice_r = resolveIsrmIndex(row.ucs);
-    } else {
-      row.is_mpa = '' as any;
-      row.fact_corr = '' as any;
-      row.is_50_mpa = '' as any;
-      row.ucs = '' as any;
-      row.isrm_indice_r = '';
-    }
-
-    updated[rowIdx] = row as any;
+    updated[rowIdx] = computed;
     onEnsayosPltChange(updated);
-  }, [ensayos_plt, onEnsayosPltChange, corridas, collar.fecha_registro]);
+  }, [ensayos_plt, onEnsayosPltChange, corridas, proyecto]);
+
+  const updateRowPatch = useCallback(
+    (
+      rowIdx: number,
+      patch: Partial<EnsayoPlt>,
+      explicitOptions?: ApplyPltFormulasOptions
+    ) => {
+      const updated = [...ensayos_plt];
+      const target = updated[rowIdx];
+      if (!target) return;
+
+      const merged = { ...target, ...patch } as EnsayoPlt;
+      const autoOpts = buildFormulaOptionsForKeys(Object.keys(patch));
+      const mergedOpts: ApplyPltFormulasOptions = {
+        ...autoOpts,
+        ...explicitOptions,
+      };
+      updated[rowIdx] = applyPltRowFormulas(merged, corridas, proyecto, mergedOpts);
+      onEnsayosPltChange(updated);
+    },
+    [ensayos_plt, onEnsayosPltChange, corridas, proyecto]
+  );
+
+  const applyBatchPatch = useCallback(
+    (
+      patch: Partial<EnsayoPlt>,
+      explicitOptions?: ApplyPltFormulasOptions
+    ) => {
+      if (ensayos_plt.length === 0) return;
+      const autoOpts = buildFormulaOptionsForKeys(Object.keys(patch));
+      const mergedOpts: ApplyPltFormulasOptions = {
+        ...autoOpts,
+        ...explicitOptions,
+      };
+      const updated = ensayos_plt.map((r) =>
+        applyPltRowFormulas({ ...r, ...patch } as EnsayoPlt, corridas, proyecto, mergedOpts)
+      );
+      onEnsayosPltChange(updated);
+    },
+    [ensayos_plt, onEnsayosPltChange, corridas, proyecto]
+  );
+
+  const reorderRows = useCallback(
+    (fromIdx: number, toIdx: number) => {
+      if (
+        fromIdx === toIdx ||
+        fromIdx < 0 ||
+        toIdx < 0 ||
+        fromIdx >= ensayos_plt.length ||
+        toIdx >= ensayos_plt.length
+      ) {
+        return;
+      }
+      const next = [...ensayos_plt];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      const selectedRef =
+        selectedRowIndex !== null ? ensayos_plt[selectedRowIndex] : null;
+      onEnsayosPltChange(next);
+      if (selectedRef) {
+        const newIdx = next.indexOf(selectedRef);
+        onSelectRow(newIdx >= 0 ? newIdx : toIdx);
+      } else {
+        onSelectRow(toIdx);
+      }
+    },
+    [ensayos_plt, onEnsayosPltChange, selectedRowIndex, onSelectRow]
+  );
+
+  const addSpecimenFromCorrida = useCallback(
+    (corrida?: any) => {
+      const lastRow = ensayos_plt[ensayos_plt.length - 1];
+      const nextSample = parseNextSampleNumber(ensayos_plt);
+      const hasCoord = (v: any) => v !== undefined && v !== null && v !== '';
+
+      const nominal =
+        String(lastRow?.diametro_taladro_nominacion || collar?.diametro || '')
+          .trim()
+          .toUpperCase();
+      const nominalD = nominal && NOMINAL_DIAMETERS[nominal] ? NOMINAL_DIAMETERS[nominal] : '';
+
+      const fechaBase =
+        lastRow?.fecha ||
+        (collar?.fecha_registro ? String(collar.fecha_registro).slice(0, 10) : '') ||
+        todayIsoDate();
+
+      const corridaDe = corrida && typeof corrida.de === 'number' ? corrida.de : undefined;
+      const corridaA = corrida && typeof corrida.a === 'number' ? corrida.a : undefined;
+      const l1 = corrida?.lito1 ? String(corrida.lito1).trim().toUpperCase() : (lastRow?.litologia_1 || '');
+      const l2 = corrida?.lito2 && corrida.lito2 !== '-1'
+        ? String(corrida.lito2).trim().toUpperCase()
+        : (lastRow?.litologia_2 || '');
+      const l3 = corrida?.lito3 && corrida.lito3 !== '-1'
+        ? String(corrida.lito3).trim().toUpperCase()
+        : (lastRow?.litologia_3 || '');
+
+      const draftRow: EnsayoPlt = {
+        fecha: fechaBase,
+        nro_muestra: nextSample,
+        nro_caja: lastRow?.nro_caja ?? ('' as any),
+        from_m: corridaDe !== undefined ? corridaDe : ('' as any),
+        to_m: corridaA !== undefined ? parseFloat(Math.min(corridaA, (corridaDe ?? 0) + 0.15).toFixed(2)) : ('' as any),
+        verif_corrida: '',
+        long_de_corrida_m: '' as any,
+        este_m: hasCoord(lastRow?.este_m)
+          ? lastRow!.este_m
+          : hasCoord(collar?.collar_este)
+          ? collar.collar_este
+          : ('' as any),
+        norte_m: hasCoord(lastRow?.norte_m)
+          ? lastRow!.norte_m
+          : hasCoord(collar?.collar_norte)
+          ? collar.collar_norte
+          : ('' as any),
+        elevacion_msnm: hasCoord(lastRow?.elevacion_msnm)
+          ? lastRow!.elevacion_msnm
+          : hasCoord(collar?.collar_cota)
+          ? collar.collar_cota
+          : ('' as any),
+        long_de_muestra_mm: '' as any,
+        tipo_de_ensayo: lastRow?.tipo_de_ensayo || '',
+        diametro_taladro_nominacion: nominal,
+        litologia_1: l1,
+        litologia_2: l2,
+        litologia_3: l3,
+        tipo_litologico: '',
+        d_mm: (lastRow?.d_mm || nominalD || '') as any,
+        verif_de_longitud: '',
+        p_instr_kn: '' as any,
+        tipo_rotura_code: '',
+        direccion_rotura_code: '',
+        ejecutadoPor: lastRow?.ejecutadoPor || '',
+        is_mpa: '' as any,
+        fact_corr: '' as any,
+        is_50_mpa: '' as any,
+        factor_k: '' as any,
+        ucs: '' as any,
+        isrm_indice_r: '',
+        observaciones: '',
+        corrida_desde: corridaDe !== undefined ? corridaDe : lastRow?.corrida_desde,
+        corrida_hasta: corridaA !== undefined ? corridaA : lastRow?.corrida_hasta,
+      };
+
+      const computed = applyPltRowFormulas(draftRow, corridas, proyecto, {
+        recomputeLithology: Boolean(l1),
+      });
+
+      const updated = [...ensayos_plt, computed];
+      onEnsayosPltChange(updated);
+      onSelectRow(updated.length - 1);
+    },
+    [ensayos_plt, onEnsayosPltChange, onSelectRow, corridas, collar, proyecto]
+  );
 
   const addRow = useCallback(() => {
-    const lastRow = ensayos_plt[ensayos_plt.length - 1];
-    const newIdx = ensayos_plt.length + 1;
-    const hasLastTo = lastRow && typeof lastRow.to_m === 'number';
-    const nextFrom = hasLastTo ? lastRow.to_m : 0.0;
-    const nextTo = parseFloat((nextFrom + 0.15).toFixed(2));
-    const hasCoord = (v: any) => v !== undefined && v !== null && v !== '';
-    const lastCd = lastRow?.corrida_desde;
-    const lastCh = lastRow?.corrida_hasta;
-    const hasCorrida = typeof lastCd === 'number' && typeof lastCh === 'number';
-    const newRow: EnsayoPlt = {
-      fecha: lastRow ? lastRow.fecha : (collar.fecha_registro || new Date().toISOString().split('T')[0]),
-      nro_muestra: `M${newIdx.toString().padStart(2, '0')}`,
-      nro_caja: lastRow ? lastRow.nro_caja : 1,
-      from_m: nextFrom,
-      to_m: nextTo,
-      verif_corrida: hasCorrida && lastCd <= nextFrom && nextTo <= lastCh ? 'OK' : '',
-      long_de_corrida_m: hasCorrida ? parseFloat((lastCh - lastCd).toFixed(2)) : ('' as any),
-      este_m: hasCoord(collar.collar_este) ? collar.collar_este : ('' as any),
-      norte_m: hasCoord(collar.collar_norte) ? collar.collar_norte : ('' as any),
-      elevacion_msnm: hasCoord(collar.collar_cota) ? collar.collar_cota : ('' as any),
-      long_de_muestra_mm: 150.0,
-      tipo_de_ensayo: '',
-      diametro_taladro_nominacion: '',
-      d_mm: '' as any,
-      verif_de_longitud: '',
-      p_instr_kn: '' as any,
-      tipo_rotura_code: '',
-      direccion_rotura_code: '',
-      ejecutadoPor: lastRow ? lastRow.ejecutadoPor : 'CBA',
-      is_mpa: '' as any,
-      fact_corr: '' as any,
-      is_50_mpa: '' as any,
-      factor_k: '' as any,
-      ucs: '' as any,
-      isrm_indice_r: '',
-      observaciones: '',
-      corrida_desde: lastRow ? lastRow.corrida_desde : ('' as any),
-      corrida_hasta: lastRow ? lastRow.corrida_hasta : ('' as any),
-      litologia_1: '',
-      litologia_2: '',
-      litologia_3: '',
-      tipo_litologico: ''
-    };
-
-    const newRows = [...ensayos_plt, newRow];
-    onEnsayosPltChange(newRows);
-    onSelectRow(newRows.length - 1);
-
-    setTimeout(() => {
-      const nextId = `plt-cell-${ensayos_plt.length}-nro_muestra`;
-      const el = document.getElementById(nextId) as HTMLInputElement;
-      if (el) { el.focus(); el.select(); }
-    }, 100);
-  }, [ensayos_plt, onEnsayosPltChange, collar, onSelectRow]);
+    addSpecimenFromCorrida(undefined);
+  }, [addSpecimenFromCorrida]);
 
   const deleteRow = useCallback((rowIdx: number) => {
     const updated = ensayos_plt.filter((_, idx) => idx !== rowIdx);
@@ -270,14 +264,14 @@ export function usePltState({
   const handleExportExcel = useCallback(() => {
     try {
       const yearNow = String(new Date().getFullYear());
-      const campaignVal = collar.campana
-        ? collar.campana.match(/\d{4}/)?.[0] || collar.name?.match(/\d+/)?.[0] || yearNow
-        : collar.name?.match(/\d+/)?.[0] || yearNow;
+      const campaignVal = collar?.campana
+        ? String(collar.campana).match(/\d{4}/)?.[0] || collar?.name?.match(/\d+/)?.[0] || yearNow
+        : collar?.name?.match(/\d+/)?.[0] || yearNow;
       const exportRows = ensayos_plt.map((plt) => {
         return {
           'Campaña': campaignVal,
           'Fecha': plt.fecha,
-          'Taladro': collar.name || '',
+          'Taladro': collar?.name || '',
           'Nro Muestra': plt.nro_muestra,
           'Nro Caja': plt.nro_caja,
           'Corrida Desde (m)': plt.corrida_desde || 0,
@@ -315,7 +309,7 @@ export function usePltState({
       const ws = XLSX.utils.json_to_sheet(exportRows);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'ENSAYO PLT');
-      XLSX.writeFile(wb, `${collar.name || 'TALADRO'}_Ensayos_PLT.xlsx`);
+      XLSX.writeFile(wb, `${collar?.name || 'TALADRO'}_Ensayos_PLT.xlsx`);
     } catch (err) {
       console.error(err);
       alert('Error al exportar los datos a Excel.');
@@ -330,7 +324,11 @@ export function usePltState({
     selectedRowIndex,
     setSelectedRowIndex: onSelectRow,
     handleCellChange,
+    updateRowPatch,
+    applyBatchPatch,
+    reorderRows,
     addRow,
+    addSpecimenFromCorrida,
     deleteRow,
     duplicateRow,
     handleExportExcel

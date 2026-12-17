@@ -1,0 +1,2526 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  AlertTriangle,
+  Box,
+  CheckCircle2,
+  CircleDashed,
+  Compass,
+  Copy,
+  Download,
+  FlaskConical,
+  GripVertical,
+  Hammer,
+  Info,
+  Layers3,
+  Link2,
+  Pickaxe,
+  Plus,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  Table2,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import { FormulaTooltipTrigger } from '../../components/common/FormulaTooltip';
+import {
+  FOCUS_GRID_CELL_EVENT,
+  type FocusCellEventDetail,
+} from '../../components/common/grid/types';
+import type { Collar, EnsayoPlt } from '../../types/taladro';
+import type { ValidationAlert } from '../../types/validation';
+import GeologoCombobox from '../shared/interactive/GeologoCombobox';
+import PltCoreDiagram from './PltCoreDiagram';
+import { PltLithoBadge, PltUnitBadge, getLithoAccentColor } from './PltLithoBadge';
+import PltLithologySelector from './PltLithologySelector';
+import PltNumericField from './PltNumericField';
+import PltTaladroPicker from './PltTaladroPicker';
+import { fetchTaladroPicker, type PltTaladroPickerItem } from './pltApi';
+import {
+  ISRM_PALETTE,
+  PLT_DIAMETER_OPTIONS,
+  PLT_DIRECTION_OPTIONS,
+  PLT_ROTURE_OPTIONS,
+  PLT_TEST_TYPE_OPTIONS,
+  applyPltRowFormulas,
+  formatSampleCode,
+  getIsrmDenom,
+  getPltFieldLimits,
+  isPltSpecimenBlank,
+  normalizePltFecha,
+  safeNumOrNull,
+  safePositiveNum,
+  sanitizePltDecimal,
+  type ApplyPltFormulasOptions,
+} from './pltFormulas';
+
+interface PltInteractiveRegistroProps {
+  apiBase: string;
+  activeTaladroName: string;
+  pickerTaladros?: PltTaladroPickerItem[];
+  pickerLoading?: boolean;
+  collar: Collar | null | undefined;
+  corridas: any[];
+  ensayosPlt: EnsayoPlt[];
+  alerts?: ValidationAlert[];
+  darkMode?: boolean;
+  selectedRowIndex: number | null;
+  onSelectRow: (index: number | null) => void;
+  onOpenTaladro: (taladro: string) => void;
+  onPatchRow: (
+    rowIdx: number,
+    patch: Partial<EnsayoPlt>,
+    options?: ApplyPltFormulasOptions
+  ) => void;
+  onPatchBatch: (
+    patch: Partial<EnsayoPlt>,
+    options?: ApplyPltFormulasOptions
+  ) => void;
+  onReorderRows: (fromIdx: number, toIdx: number) => void;
+  onAddSpecimenFromCorrida: (corrida?: any) => void;
+  onDeleteRow: (rowIdx: number) => void;
+  onSwitchToTable: () => void;
+  onOpenImport: () => void;
+  onExportExcel: () => void;
+}
+
+const fieldCls =
+  'plt-input-surface w-full min-w-0 h-[34px] rounded-lg border px-2.5 py-1.5 text-xs font-semibold placeholder:font-normal placeholder:normal-case placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-cyan-500/50 disabled:opacity-50';
+
+const leftChevron =
+  'polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%)';
+const midChevron =
+  'polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%, 10px 50%)';
+
+const stepsMeta = [
+  { id: 'plt-step-1', label: '1. Sondaje y Corrida', icon: Layers3 },
+  { id: 'plt-step-2', label: '2. Lote y Litología', icon: Box },
+  { id: 'plt-step-3', label: '3. Ensayos PLT', icon: FlaskConical },
+] as const;
+
+function getIsrmBannerInfo(isrm?: string | null) {
+  const code = String(isrm || '').trim().toUpperCase();
+  const denom = getIsrmDenom(isrm);
+  const palette = ISRM_PALETTE[code] || ISRM_PALETTE[String(isrm || '')] || ISRM_PALETTE['Sin clase'];
+  const Icon =
+    code === 'R0' || code === 'R1'
+      ? ShieldAlert
+      : code === 'R2' || code === 'R3'
+      ? Hammer
+      : code === 'R4' || code === 'R5' || code === 'R6'
+      ? ShieldCheck
+      : code === 'SUELO'
+      ? CircleDashed
+      : Pickaxe;
+  return { code: String(isrm || '').trim(), denom, palette, Icon };
+}
+
+export default function PltInteractiveRegistro({
+  apiBase,
+  activeTaladroName,
+  pickerTaladros = [],
+  pickerLoading = false,
+  collar,
+  corridas = [],
+  ensayosPlt = [],
+  alerts = [],
+  darkMode = false,
+  selectedRowIndex,
+  onSelectRow,
+  onOpenTaladro,
+  onPatchRow,
+  onPatchBatch,
+  onReorderRows,
+  onAddSpecimenFromCorrida,
+  onDeleteRow,
+  onSwitchToTable,
+  onOpenImport,
+  onExportExcel,
+}: PltInteractiveRegistroProps) {
+  const [showSpecimenOverride, setShowSpecimenOverride] = useState(false);
+  const [deleteCandidateIdx, setDeleteCandidateIdx] = useState<number | null>(null);
+  const [switchTableModalOpen, setSwitchTableModalOpen] = useState(false);
+  const [selectedCorridaKey, setSelectedCorridaKey] = useState<string>('');
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+  const [fallbackPicker, setFallbackPicker] = useState<PltTaladroPickerItem[]>([]);
+  const activeCardRef = useRef<HTMLElement | null>(null);
+  const prevSelectedIdxRef = useRef<number | null>(null);
+
+  const showFormulas = true;
+
+  useEffect(() => {
+    if (pickerTaladros.length > 0 || fallbackPicker.length > 0) return;
+    let alive = true;
+    fetchTaladroPicker(apiBase)
+      .then((items) => {
+        if (alive) setFallbackPicker(items);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [apiBase, pickerTaladros.length, fallbackPicker.length]);
+
+  const effectivePickerTaladros =
+    pickerTaladros.length > 0 ? pickerTaladros : fallbackPicker;
+
+  const selectedIdx = useMemo(() => {
+    if (ensayosPlt.length === 0) return 0;
+    if (
+      selectedRowIndex === null ||
+      selectedRowIndex < 0 ||
+      selectedRowIndex >= ensayosPlt.length
+    ) {
+      return 0;
+    }
+    return selectedRowIndex;
+  }, [ensayosPlt.length, selectedRowIndex]);
+
+  const effectiveProject = collar?.proyecto || '';
+
+  const computedRows = useMemo(
+    () => ensayosPlt.map((r) => applyPltRowFormulas(r, corridas, effectiveProject)),
+    [ensayosPlt, corridas, effectiveProject]
+  );
+
+  // Sincroniza selección inicial válida
+  useEffect(() => {
+    if (ensayosPlt.length === 0) {
+      if (selectedRowIndex !== null) onSelectRow(null);
+    } else if (
+      selectedRowIndex === null ||
+      selectedRowIndex < 0 ||
+      selectedRowIndex >= ensayosPlt.length
+    ) {
+      onSelectRow(0);
+    }
+  }, [ensayosPlt.length, selectedRowIndex, onSelectRow]);
+
+  // Mantiene visible la tarjeta activa dentro del grid con scroll cuando hay >8 muestras
+  useEffect(() => {
+    if (
+      prevSelectedIdxRef.current !== null &&
+      prevSelectedIdxRef.current !== selectedIdx &&
+      computedRows.length > 8
+    ) {
+      activeCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    prevSelectedIdxRef.current = selectedIdx;
+  }, [selectedIdx, computedRows.length]);
+
+  // Sincroniza corrida de referencia LGG respecto a la muestra activa
+  useEffect(() => {
+    if (!Array.isArray(corridas) || corridas.length === 0) {
+      setSelectedCorridaKey('');
+      return;
+    }
+    const cur = computedRows[selectedIdx];
+    if (cur) {
+      const cd = safeNumOrNull(cur.corrida_desde);
+      const ch = safeNumOrNull(cur.corrida_hasta);
+      if (cd !== null && ch !== null) {
+        const idxMatch = corridas.findIndex(
+          (c) => Math.abs(Number(c.de) - cd) < 1e-3 && Math.abs(Number(c.a) - ch) < 1e-3
+        );
+        if (idxMatch >= 0) {
+          setSelectedCorridaKey(String(idxMatch));
+          return;
+        }
+      }
+    }
+    if (selectedCorridaKey === '' || Number(selectedCorridaKey) >= corridas.length) {
+      setSelectedCorridaKey('0');
+    }
+  }, [corridas, selectedIdx]);
+
+  // Enfoque programático desde ValidationPanel / PltQaqcPanel
+  useEffect(() => {
+    const focusFieldTarget = (rawKey: string, targetIdx: number) => {
+      if (
+        targetIdx >= 0 &&
+        targetIdx < ensayosPlt.length &&
+        targetIdx !== selectedIdx
+      ) {
+        onSelectRow(targetIdx);
+      }
+
+      const targetRow = ensayosPlt[targetIdx];
+      const baseRow = ensayosPlt[0];
+      const isIndivLito =
+        (rawKey === 'litologia_1' ||
+          rawKey === 'litologia_2' ||
+          rawKey === 'litologia_3' ||
+          rawKey === 'tipo_litologico' ||
+          rawKey === 'factor_k') &&
+        targetRow &&
+        baseRow &&
+        (String(targetRow.litologia_1 || '') !== String(baseRow.litologia_1 || '') ||
+          String(targetRow.litologia_2 || '') !== String(baseRow.litologia_2 || '') ||
+          String(targetRow.litologia_3 || '') !== String(baseRow.litologia_3 || ''));
+
+      if (isIndivLito) {
+        setShowSpecimenOverride(true);
+      }
+
+      const resolveId = (): string => {
+        if (rawKey === 'ejecutadoPor') return 'plt-batch-ejecutadoPor';
+        if (rawKey === 'taladro') return 'plt-step-1';
+        if (
+          rawKey === 'litologia_1' ||
+          rawKey === 'litologia_2' ||
+          rawKey === 'litologia_3' ||
+          rawKey === 'tipo_litologico' ||
+          rawKey === 'factor_k'
+        ) {
+          return isIndivLito
+            ? 'plt-interactive-lito-specimen'
+            : 'plt-interactive-lito-batch';
+        }
+        return `plt-interactive-${rawKey}`;
+      };
+
+      setTimeout(() => {
+        const el = document.getElementById(resolveId());
+        if (!el) return;
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.add('plt-focus-pulse');
+        setTimeout(() => el.classList.remove('plt-focus-pulse'), 1800);
+        if (
+          el instanceof HTMLInputElement ||
+          el instanceof HTMLSelectElement ||
+          el instanceof HTMLButtonElement ||
+          el instanceof HTMLTextAreaElement
+        ) {
+          el.focus({ preventScroll: true });
+        } else {
+          const inner = el.querySelector('input, select, button') as HTMLElement | null;
+          inner?.focus({ preventScroll: true });
+        }
+      }, 90);
+    };
+
+    const onFocusGrid = (evt: Event) => {
+      const detail = (evt as CustomEvent<FocusCellEventDetail>).detail;
+      if (!detail || detail.idPrefix !== 'plt-cell') return;
+      focusFieldTarget(detail.colKey || 'd_mm', detail.rowIndex ?? 0);
+    };
+
+    const onFocusPlt = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ rowIndex?: number; colKey?: string }>).detail;
+      if (!detail) return;
+      focusFieldTarget(detail.colKey || 'd_mm', detail.rowIndex ?? selectedIdx);
+    };
+
+    window.addEventListener(FOCUS_GRID_CELL_EVENT, onFocusGrid);
+    window.addEventListener('gema:focus-plt-field', onFocusPlt);
+    return () => {
+      window.removeEventListener(FOCUS_GRID_CELL_EVENT, onFocusGrid);
+      window.removeEventListener('gema:focus-plt-field', onFocusPlt);
+    };
+  }, [ensayosPlt, selectedIdx, onSelectRow]);
+
+  useEffect(() => {
+    if (deleteCandidateIdx === null && !switchTableModalOpen) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDeleteCandidateIdx(null);
+        setSwitchTableModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, [deleteCandidateIdx, switchTableModalOpen]);
+
+  const activeRow = computedRows[selectedIdx] ?? null;
+  const activeIsrm = activeRow ? getIsrmBannerInfo(activeRow.isrm_indice_r) : null;
+  const batchRef = computedRows[0] ?? null;
+
+  const pltAlertsCount = useMemo(
+    () => (alerts || []).filter((a) => (a?.fieldId || a?.field || '').startsWith('plt-')).length,
+    [alerts]
+  );
+
+  const executorSuggestions = useMemo(() => {
+    const out: string[] = [];
+    if (collar?.geologo) out.push(String(collar.geologo));
+    for (const r of ensayosPlt) {
+      if (r?.ejecutadoPor) out.push(String(r.ejecutadoPor));
+    }
+    return out;
+  }, [collar?.geologo, ensayosPlt]);
+
+  const batchAccent = useMemo(
+    () =>
+      getLithoAccentColor(
+        batchRef?.litologia_1,
+        batchRef?.litologia_2,
+        batchRef?.litologia_3,
+        batchRef?.tipo_litologico,
+        effectiveProject
+      ),
+    [
+      batchRef?.litologia_1,
+      batchRef?.litologia_2,
+      batchRef?.litologia_3,
+      batchRef?.tipo_litologico,
+      effectiveProject,
+    ]
+  );
+
+  const corridaTestCounts = useMemo(() => {
+    const map = new Map<number, number>();
+    corridas.forEach((c, cIdx) => {
+      const cDe = safeNumOrNull(c?.de);
+      const cA = safeNumOrNull(c?.a);
+      if (cDe === null || cA === null) {
+        map.set(cIdx, 0);
+        return;
+      }
+      const count = computedRows.filter((r) => {
+        const f = safeNumOrNull(r.from_m);
+        const t = safeNumOrNull(r.to_m);
+        return f !== null && t !== null && cDe <= f + 1e-4 && t <= cA + 1e-4;
+      }).length;
+      map.set(cIdx, count);
+    });
+    return map;
+  }, [corridas, computedRows]);
+
+  const selectedCorridaObj = useMemo(() => {
+    const idx = Number(selectedCorridaKey);
+    if (!Number.isFinite(idx) || idx < 0 || idx >= corridas.length) return null;
+    return corridas[idx];
+  }, [corridas, selectedCorridaKey]);
+
+  const corridaRefLitos = useMemo(() => {
+    if (!selectedCorridaObj) return [];
+    return [selectedCorridaObj.lito1, selectedCorridaObj.lito2, selectedCorridaObj.lito3].filter(
+      (v): v is string => Boolean(v && v !== '-' && v !== '-1' && v !== 'NR')
+    );
+  }, [selectedCorridaObj]);
+
+  const batchLitoDiffersFromCorrida = useMemo(() => {
+    if (!selectedCorridaObj?.lito1 || !batchRef?.litologia_1) return false;
+    const c1 = String(selectedCorridaObj.lito1 || '').trim().toUpperCase();
+    const c2 = String(selectedCorridaObj.lito2 || '').replace('-1', '').trim().toUpperCase();
+    const c3 = String(selectedCorridaObj.lito3 || '').replace('-1', '').trim().toUpperCase();
+    const b1 = String(batchRef.litologia_1 || '').trim().toUpperCase();
+    const b2 = String(batchRef.litologia_2 || '').trim().toUpperCase();
+    const b3 = String(batchRef.litologia_3 || '').trim().toUpperCase();
+    return c1 !== b1 || c2 !== b2 || c3 !== b3;
+  }, [selectedCorridaObj, batchRef]);
+
+  const scrollToStep = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleCardDrop = (targetIdx: number) => {
+    if (dragIdx !== null && dragIdx !== targetIdx) {
+      onReorderRows(dragIdx, targetIdx);
+    }
+    setDragIdx(null);
+    setDragOverIdx(null);
+  };
+
+  const requestDeleteRow = (idx: number) => {
+    const target = computedRows[idx];
+    if (!target) return;
+    if (isPltSpecimenBlank(target)) {
+      onDeleteRow(idx);
+    } else {
+      setDeleteCandidateIdx(idx);
+    }
+  };
+
+  const applyCollarDefaultsToBatch = () => {
+    if (!collar || computedRows.length === 0) return;
+    const patch: Partial<EnsayoPlt> = {};
+    if (collar.fecha_registro) patch.fecha = normalizePltFecha(collar.fecha_registro);
+    if (collar.geologo) patch.ejecutadoPor = String(collar.geologo).trim().toUpperCase();
+    if (collar.diametro) patch.diametro_taladro_nominacion = String(collar.diametro).trim().toUpperCase();
+    if (selectedCorridaObj?.lito1 && String(selectedCorridaObj.lito1) !== '-1') {
+      patch.litologia_1 = String(selectedCorridaObj.lito1).trim().toUpperCase();
+      patch.litologia_2 =
+        selectedCorridaObj.lito2 && selectedCorridaObj.lito2 !== '-1'
+          ? String(selectedCorridaObj.lito2).trim().toUpperCase()
+          : '';
+      patch.litologia_3 =
+        selectedCorridaObj.lito3 && selectedCorridaObj.lito3 !== '-1'
+          ? String(selectedCorridaObj.lito3).trim().toUpperCase()
+          : '';
+    }
+    onPatchBatch(patch, {
+      syncDiameterFromNominal: Boolean(patch.diametro_taladro_nominacion),
+      recomputeLithology: Boolean(patch.litologia_1),
+    });
+  };
+
+  const copyCollarCoordsToActive = () => {
+    if (!collar || !activeRow) return;
+    onPatchRow(selectedIdx, {
+      este_m: collar.collar_este ?? ('' as any),
+      norte_m: collar.collar_norte ?? ('' as any),
+      elevacion_msnm: collar.collar_cota ?? ('' as any),
+    });
+  };
+
+  const applySelectedCorridaToActive = () => {
+    if (!selectedCorridaObj || !activeRow) return;
+    const cDe = safeNumOrNull(selectedCorridaObj.de);
+    const cA = safeNumOrNull(selectedCorridaObj.a);
+    const l1 = String(selectedCorridaObj.lito1 || '').trim().toUpperCase();
+    const l2 = String(selectedCorridaObj.lito2 || '').trim().toUpperCase();
+    const l3 = String(selectedCorridaObj.lito3 || '').trim().toUpperCase();
+    const patch: Partial<EnsayoPlt> = {
+      corrida_desde: cDe ?? undefined,
+      corrida_hasta: cA ?? undefined,
+    };
+    if (l1 && l1 !== '-1') {
+      patch.litologia_1 = l1;
+      patch.litologia_2 = l2 && l2 !== '-1' ? l2 : '';
+      patch.litologia_3 = l3 && l3 !== '-1' ? l3 : '';
+    }
+    onPatchRow(selectedIdx, patch, {
+      autoLinkCorrida: false,
+      recomputeLithology: Boolean(l1 && l1 !== '-1'),
+    });
+  };
+
+  const formatCoordDisplay = (val: unknown) => {
+    const n = safeNumOrNull(val);
+    return n !== null ? n.toFixed(2) : '—';
+  };
+
+  const isrmBadge = (indice?: string | null) => {
+    const code = String(indice || '').trim().toUpperCase();
+    return (
+      ISRM_PALETTE[code] ||
+      ISRM_PALETTE[String(indice || '')] ||
+      ISRM_PALETTE['Sin clase']
+    ).badge;
+  };
+
+  const deleteCandidateRow =
+    deleteCandidateIdx !== null ? computedRows[deleteCandidateIdx] ?? null : null;
+
+  return (
+    <div className="plt-station-canvas mx-auto max-w-7xl space-y-4 rounded-2xl border p-2.5 sm:p-4 select-none animate-fade-in text-left">
+      {/* Barra superior compacta idéntica a Mapeo PltInteractiveRegistro */}
+      <div className="plt-section-card flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-4 py-2.5 shadow-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-100">
+            <span className="h-2.5 w-2.5 rounded-full bg-cyan-500" />
+            <span>{activeTaladroName ? `Sondaje ${activeTaladroName}` : 'Sin sondaje'}</span>
+          </span>
+
+          <span
+            className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-bold ${
+              computedRows.length > 0
+                ? 'plt-computed-cyan'
+                : 'border-navy-800 bg-navy-900/60 text-slate-300'
+            }`}
+          >
+            {computedRows.length} {computedRows.length === 1 ? 'muestra' : 'muestras'}
+          </span>
+
+          {effectiveProject && (
+            <span
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                String(effectiveProject).toLowerCase().includes('chalco')
+                  ? 'border-cyan-500/35 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300'
+                  : 'border-indigo-500/35 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300'
+              }`}
+            >
+              {effectiveProject}
+            </span>
+          )}
+
+          {pltAlertsCount > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300">
+              <AlertTriangle size={11} />
+              <span>{pltAlertsCount} alertas QA</span>
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSwitchTableModalOpen(true)}
+            className="plt-btn-amber inline-flex items-center gap-2 h-8 px-3 rounded-lg border-2 text-xs font-black tracking-wide transition-all active:scale-95 cursor-pointer whitespace-nowrap"
+            title="Cambiar al modo tabla clásica y análisis QA/QC"
+          >
+            <Table2 size={14} />
+            <span>Vista Tabla</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Cinta Chevron 3 Pasos en forma de flechas (idéntica a Mapeo) */}
+      <nav aria-label="Secciones de registro PLT">
+        <ol className="grid grid-cols-3 gap-1">
+          {stepsMeta.map(({ id, label, icon: Icon }, i) => (
+            <li key={id} className="min-w-0">
+              <a
+                href={`#${id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToStep(id);
+                }}
+                style={{ clipPath: i === 0 ? leftChevron : midChevron }}
+                className={`flex min-h-9 items-center justify-center gap-2 px-3 py-1.5 text-center text-xs font-bold leading-tight transition-all hover:brightness-110 sm:px-5 ${
+                  i === 0
+                    ? 'rounded-l-lg bg-sky-600 text-white dark:bg-sky-700'
+                    : i === 1
+                    ? 'bg-cyan-600 text-white dark:bg-cyan-700'
+                    : 'plt-toggle-idle rounded-r-lg border'
+                }`}
+              >
+                <Icon size={14} className="hidden shrink-0 sm:block" aria-hidden="true" />
+                <span className="truncate">{label}</span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      {/* ================================================================
+          SECCIÓN 1: SONDAJE, CORRIDA LGG Y REFERENCIA (idéntica a Mapeo)
+          ================================================================ */}
+      <section
+        id="plt-step-1"
+        className="plt-section-card relative z-30 overflow-visible rounded-2xl border border-l-4 border-l-sky-500 p-4 shadow-sm sm:p-5 space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-navy-800/80 pb-2.5">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sky-500/35 bg-sky-500/15 text-sky-600 dark:text-sky-400">
+              <Layers3 size={16} />
+            </span>
+            <h3 className="text-xs font-black uppercase tracking-wider text-slate-100">
+              1. Sondaje, Corrida LGG y Referencia
+            </h3>
+          </div>
+
+          {collar?.fecha_registro && (
+            <span className="rounded-md border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 font-mono text-[11px] font-bold text-sky-700 dark:text-sky-300">
+              Collar: {normalizePltFecha(collar.fecha_registro)}
+            </span>
+          )}
+        </div>
+
+        <div className="plt-subblock-surface rounded-xl border p-3.5">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="sm:col-span-2">
+              <PltTaladroPicker
+                taladros={effectivePickerTaladros}
+                selectedTaladro={activeTaladroName}
+                loading={pickerLoading && effectivePickerTaladros.length === 0}
+                label="Sondaje / Taladro"
+                onSelect={(codigo) => {
+                  if (codigo && codigo !== activeTaladroName) {
+                    onOpenTaladro(codigo);
+                  }
+                }}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">
+                Proyecto
+              </label>
+              <input
+                readOnly
+                value={effectiveProject || '—'}
+                className={`${fieldCls} cursor-default font-bold`}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">
+                Corrida LGG ({corridas.length} tramos)
+              </label>
+              <select
+                aria-label="Seleccionar corrida LGG de referencia"
+                disabled={corridas.length === 0}
+                value={selectedCorridaKey}
+                onChange={(e) => setSelectedCorridaKey(e.target.value)}
+                className={`${fieldCls} font-mono cursor-pointer`}
+              >
+                {corridas.length === 0 ? (
+                  <option value="" className="bg-navy-950 text-slate-400">
+                    Sin corridas LGG
+                  </option>
+                ) : (
+                  corridas.map((c, idx) => {
+                    const count = corridaTestCounts.get(idx) || 0;
+                    return (
+                      <option
+                        key={c.id ?? idx}
+                        value={String(idx)}
+                        className="bg-navy-950 text-slate-100"
+                      >
+                        #{idx + 1} · {Number(c.de).toFixed(2)}–{Number(c.a).toFixed(2)} m
+                        {c.lito1 ? ` · ${c.lito1}` : ''}
+                        {count > 0 ? ` (${count} PLT)` : ''}
+                      </option>
+                    );
+                  })
+                )}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Datos de Logueo - GEMA · Referencia (idéntico en distribución a Mapeo) */}
+        <div className="plt-subblock-surface rounded-xl border p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-xs font-extrabold tracking-wide text-sky-700 dark:text-sky-400">
+              Datos de Sondaje y Corrida – GEMA · Referencia
+            </h4>
+            <div className="flex flex-wrap items-center gap-2">
+              {selectedCorridaObj && activeRow && (
+                <button
+                  type="button"
+                  onClick={applySelectedCorridaToActive}
+                  className="plt-toggle-idle inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer"
+                >
+                  <Link2 size={12} />
+                  <span>Enlazar corrida a activa</span>
+                </button>
+              )}
+              {selectedCorridaObj && (
+                <button
+                  type="button"
+                  onClick={() => onAddSpecimenFromCorrida(selectedCorridaObj)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-bold text-cyan-700 transition-colors hover:bg-cyan-500/20 dark:text-cyan-300 cursor-pointer"
+                >
+                  <Plus size={12} />
+                  <span>Nuevo ensayo en corrida</span>
+                </button>
+              )}
+              {collar && ensayosPlt.length > 0 && (
+                <button
+                  type="button"
+                  onClick={applyCollarDefaultsToBatch}
+                  className="inline-flex items-center gap-1 rounded-lg border border-sky-500/35 bg-sky-500/10 px-2.5 py-1 text-[11px] font-bold text-sky-700 transition-colors hover:bg-sky-500/20 dark:text-sky-300 cursor-pointer"
+                >
+                  <Sparkles size={12} />
+                  <span>Heredar cabecera y litología al lote</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {collar ? (
+            <dl className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3 lg:flex lg:flex-wrap lg:items-start lg:justify-between lg:gap-x-6 lg:gap-y-3">
+              <div className="min-w-0">
+                <dt className="text-[10px] font-bold uppercase text-slate-400">
+                  Diám. / Inclinación
+                </dt>
+                <dd className="mt-0.5 font-mono font-bold text-slate-100">
+                  {collar.diametro || '—'} ·{' '}
+                  {collar.inclinacion !== undefined && collar.inclinacion !== null
+                    ? `${collar.inclinacion}°`
+                    : '—'}
+                </dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-[10px] font-bold uppercase text-slate-400">
+                  Campaña / EOH
+                </dt>
+                <dd className="mt-0.5 font-mono font-bold text-slate-100">
+                  {collar.campana || '—'} ·{' '}
+                  {collar.prof_final_eoh !== undefined && collar.prof_final_eoh !== null
+                    ? `${Number(collar.prof_final_eoh).toFixed(2)} m`
+                    : '—'}
+                </dd>
+              </div>
+              <div className="col-span-2 min-w-0 sm:col-span-2 lg:col-span-1">
+                <dt className="text-[10px] font-bold uppercase text-slate-400">
+                  Litología de Corrida LGG
+                </dt>
+                <dd className="mt-1 flex flex-wrap items-center gap-1.5">
+                  {corridaRefLitos.length > 0 ? (
+                    corridaRefLitos.map((code, idx) => (
+                      <PltLithoBadge
+                        key={`${code}-${idx}`}
+                        code={code}
+                        proyecto={effectiveProject}
+                        fallbackCode={selectedCorridaObj?.lito1}
+                      />
+                    ))
+                  ) : (
+                    <span className="text-slate-400">Sin corrida / litología</span>
+                  )}
+                  {selectedCorridaObj?.de !== undefined && selectedCorridaObj?.a !== undefined && (
+                    <span className="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-700 dark:text-sky-300">
+                      {Number(selectedCorridaObj.de).toFixed(2)}–{Number(selectedCorridaObj.a).toFixed(2)} m
+                    </span>
+                  )}
+                </dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-[10px] font-bold uppercase text-slate-400">
+                  Este / Norte (Collar)
+                </dt>
+                <dd className="mt-0.5 font-mono text-[11px] font-semibold text-slate-200 tabular-nums whitespace-nowrap">
+                  {formatCoordDisplay(collar.collar_este)} / {formatCoordDisplay(collar.collar_norte)}
+                </dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-[10px] font-bold uppercase text-slate-400">
+                  Cota / Geólogo
+                </dt>
+                <dd className="mt-0.5 font-mono font-bold text-slate-100 whitespace-nowrap">
+                  {formatCoordDisplay(collar.collar_cota)} msnm · {collar.geologo || '—'}
+                </dd>
+              </div>
+            </dl>
+          ) : (
+            <p className="mt-2 text-xs text-slate-400">
+              Selecciona un sondaje para visualizar su collar y enlazar las corridas de logueo LGG.
+            </p>
+          )}
+        </div>
+      </section>
+
+      {/* ================================================================
+          SECCIÓN 2: DATOS DEL LOTE DE MUESTRAS Y CLASIFICACIÓN LITOLÓGICA
+          ================================================================ */}
+      <section
+        id="plt-step-2"
+        style={batchAccent ? { borderLeftColor: batchAccent.bg } : undefined}
+        className="plt-section-card relative z-20 rounded-2xl border border-l-4 border-l-cyan-500 p-4 shadow-sm sm:p-5 space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-navy-800/80 pb-2.5">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-cyan-500/35 bg-cyan-500/15 text-cyan-600 dark:text-cyan-300">
+              <Box size={16} />
+            </span>
+            <h3 className="text-xs font-black uppercase tracking-wider text-slate-100">
+              2. Datos del lote de muestras y clasificación litológica
+            </h3>
+          </div>
+        </div>
+
+        {!batchRef ? (
+          <div className="plt-subblock-surface flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed p-5 text-xs text-slate-400">
+            <span>El sondaje {activeTaladroName} aún no tiene ensayos PLT en sesión.</span>
+            <div className="flex flex-wrap items-center gap-2">
+              {selectedCorridaObj && (
+                <button
+                  type="button"
+                  onClick={() => onAddSpecimenFromCorrida(selectedCorridaObj)}
+                  className="plt-btn-sky inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold cursor-pointer"
+                >
+                  <Plus size={14} />
+                  <span>Crear ensayo en corrida #{Number(selectedCorridaKey) + 1}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onAddSpecimenFromCorrida(undefined)}
+                className="plt-btn-cyan inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-bold shadow-sm cursor-pointer"
+              >
+                <Plus size={14} />
+                <span>Agregar ensayo</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 items-start">
+            {/* Izquierda: Datos compartidos del lote en sub-bloque 2x3 compacto */}
+            <div className="xl:col-span-6 plt-subblock-surface rounded-xl border p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 pb-0.5">
+                <span className="text-[11px] font-black uppercase tracking-widest text-slate-400">
+                  Datos del Lote
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">
+                    Campaña (BD)
+                  </label>
+                  <input
+                    readOnly
+                    value={collar?.campana || '—'}
+                    className={`${fieldCls} font-mono cursor-default opacity-85`}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">
+                    Fecha de ensayo
+                  </label>
+                  <input
+                    id="plt-batch-fecha"
+                    type="date"
+                    value={normalizePltFecha(batchRef.fecha)}
+                    onChange={(e) => onPatchBatch({ fecha: e.target.value })}
+                    className={`${fieldCls} font-mono`}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="plt-batch-ejecutadoPor"
+                    className="block text-[11px] font-bold uppercase tracking-wide text-slate-400"
+                  >
+                    Ejecutado por
+                  </label>
+                  <GeologoCombobox
+                    id="plt-batch-ejecutadoPor"
+                    apiBase={apiBase}
+                    policyModule="plt"
+                    policyField="ejecutadoPor"
+                    disallowNumericAndMinusOne
+                    suggestions={executorSuggestions}
+                    placeholder="Siglas..."
+                    value={batchRef.ejecutadoPor || ''}
+                    onChange={(v) => onPatchBatch({ ejecutadoPor: v })}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">
+                    Diám. Nominal
+                  </label>
+                  <select
+                    aria-label="Diámetro nominal del lote"
+                    value={batchRef.diametro_taladro_nominacion || ''}
+                    onChange={(e) =>
+                      onPatchBatch(
+                        { diametro_taladro_nominacion: e.target.value },
+                        { syncDiameterFromNominal: true }
+                      )
+                    }
+                    className={fieldCls}
+                  >
+                    <option value="" className="bg-navy-950 text-slate-400">—</option>
+                    {PLT_DIAMETER_OPTIONS.map((d) => (
+                      <option key={d} value={d} className="bg-navy-950 text-slate-100">
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">
+                    Tipo de ensayo
+                  </label>
+                  <select
+                    aria-label="Tipo de ensayo del lote"
+                    value={batchRef.tipo_de_ensayo || ''}
+                    onChange={(e) => onPatchBatch({ tipo_de_ensayo: e.target.value })}
+                    className={fieldCls}
+                  >
+                    <option value="" className="bg-navy-950 text-slate-400">—</option>
+                    {PLT_TEST_TYPE_OPTIONS.map((t) => (
+                      <option key={t.code} value={t.code} className="bg-navy-950 text-slate-100">
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">
+                    Dir. por lote
+                  </label>
+                  <select
+                    aria-label="Dirección de rotura por lote"
+                    value={batchRef.direccion_rotura_code || ''}
+                    onChange={(e) => onPatchBatch({ direccion_rotura_code: e.target.value })}
+                    className={`${fieldCls} font-mono`}
+                  >
+                    <option value="" className="bg-navy-950 text-slate-400">— Por ensayo —</option>
+                    {PLT_DIRECTION_OPTIONS.map((d) => (
+                      <option key={d.code} value={d.code} className="bg-navy-950 text-slate-100">
+                        {d.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* Derecha: Bloque único de Litología estilo Mapeo */}
+            <div id="plt-interactive-lito-batch" className="xl:col-span-6 rounded-xl">
+              <PltLithologySelector
+                title="Clasificación Litológica"
+                lito1={batchRef.litologia_1}
+                lito2={batchRef.litologia_2}
+                lito3={batchRef.litologia_3}
+                grupo={batchRef.tipo_litologico}
+                factorK={batchRef.factor_k}
+                proyecto={effectiveProject}
+                showFormulas={showFormulas}
+                headerRight={
+                  batchLitoDiffersFromCorrida ? (
+                    <span className="inline-flex items-center gap-1 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                      <AlertTriangle size={11} />
+                      Litología distinta a corrida
+                    </span>
+                  ) : !batchRef.litologia_1 || !batchRef.litologia_2 ? (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-sky-600 dark:text-sky-400">
+                      <Info size={11} />
+                      Selecciona Lito 1 y Lito 2
+                    </span>
+                  ) : null
+                }
+                onChangeField={(k, v) => {
+                  if (k === 'factor_k') {
+                    onPatchBatch({ factor_k: (v ?? '') as any }, { recomputeLithology: false });
+                  } else {
+                    onPatchBatch({ [k]: String(v ?? '') }, { recomputeLithology: true });
+                  }
+                }}
+              />
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* ================================================================
+          SECCIÓN 3: MUESTRAS Y ENSAYOS PLT (BAHÍA HUNDIDA CONTRASTANTE)
+          ================================================================ */}
+      <section
+        id="plt-step-3"
+        className="relative z-10 overflow-hidden rounded-2xl border border-navy-800 shadow-sm"
+      >
+        <div className="plt-section-card flex flex-wrap items-center justify-between gap-2 border-b border-navy-800/80 border-l-4 border-l-emerald-500 px-4 py-3 sm:px-5">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-500/35 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+              <FlaskConical size={16} />
+            </span>
+            <h3 className="text-xs font-black uppercase tracking-wider text-slate-100">
+              3. Muestras y Ensayos PLT
+            </h3>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedCorridaObj && (
+              <button
+                type="button"
+                onClick={() => onAddSpecimenFromCorrida(selectedCorridaObj)}
+                className="plt-btn-sky inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer"
+              >
+                <Plus size={13} />
+                <span>Nuevo en corrida #{Number(selectedCorridaKey) + 1}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onAddSpecimenFromCorrida(undefined)}
+              className="plt-btn-cyan inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold shadow-sm transition-colors cursor-pointer"
+            >
+              <Plus size={13} />
+              <span>Agregar ensayo</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Bahía interior contrastante idéntica a Mapeo .plt-workwell */}
+        <div className="plt-workwell p-3.5 sm:p-4 space-y-4">
+          {computedRows.length === 0 ? (
+            <div className="plt-section-card rounded-xl border border-dashed p-8 text-center space-y-3">
+              <p className="text-xs text-slate-400">
+                No hay ensayos PLT registrados para {activeTaladroName}.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {selectedCorridaObj && (
+                  <button
+                    type="button"
+                    onClick={() => onAddSpecimenFromCorrida(selectedCorridaObj)}
+                    className="plt-btn-sky inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-bold shadow-md cursor-pointer"
+                  >
+                    <Plus size={14} />
+                    <span>Agregar en corrida #{Number(selectedCorridaKey) + 1}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onAddSpecimenFromCorrida(undefined)}
+                  className="plt-btn-cyan inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-bold shadow-md cursor-pointer"
+                >
+                  <Plus size={14} />
+                  <span>Agregar ensayo</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* Contenedor propio .plt-section-card para el selector de muestras */}
+              <div className="plt-section-card rounded-xl border p-3">
+                <div className="mb-2.5 flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <span>Muestras del sondaje ({computedRows.length})</span>
+                  <span className="font-medium normal-case tracking-normal opacity-80">
+                    Selecciona o arrastra para reordenar
+                  </span>
+                </div>
+
+                <div
+                  className={`grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 ${
+                    computedRows.length > 8 ? 'max-h-[305px] overflow-y-auto pr-1' : ''
+                  }`}
+                >
+                  {computedRows.map((row, idx) => {
+                    const isActive = idx === selectedIdx;
+                    const isDragging = idx === dragIdx;
+                    const isDragOver = idx === dragOverIdx && dragIdx !== idx;
+                    const blank = isPltSpecimenBlank(row);
+                    const sampleLabel = row.nro_muestra || `M${String(idx + 1).padStart(2, '0')}`;
+                    const fullCode = formatSampleCode(activeTaladroName, sampleLabel);
+
+                    const fVal = safeNumOrNull(row.from_m);
+                    const tVal = safeNumOrNull(row.to_m);
+                    const dVal = safePositiveNum(row.d_mm);
+                    const longVal = safePositiveNum(row.long_de_muestra_mm);
+                    const pVal = safePositiveNum(row.p_instr_kn);
+                    const is50Val = safeNumOrNull(row.is_50_mpa);
+                    const ucsVal = safeNumOrNull(row.ucs);
+                    const hasValidity = Boolean(row.verif_de_longitud);
+                    const isGeomValid = row.verif_de_longitud === 'OK';
+                    const rot = String(row.tipo_rotura_code || '').trim().toUpperCase();
+                    const dir = String(row.direccion_rotura_code || '').trim();
+
+                    return (
+                      <article
+                        key={row.id ?? idx}
+                        ref={isActive ? activeCardRef : undefined}
+                        draggable
+                        onDragStart={(e) => {
+                          setDragIdx(idx);
+                          e.dataTransfer.effectAllowed = 'move';
+                          e.dataTransfer.setData('text/plain', String(idx));
+                        }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = 'move';
+                          if (dragOverIdx !== idx) setDragOverIdx(idx);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          handleCardDrop(idx);
+                        }}
+                        onDragEnd={() => {
+                          setDragIdx(null);
+                          setDragOverIdx(null);
+                        }}
+                        className={`group flex flex-col justify-between overflow-hidden rounded-xl border text-left transition-all duration-150 ${
+                          isDragging ? 'opacity-50 scale-[0.98]' : ''
+                        } ${
+                          isDragOver
+                            ? 'border-sky-400 ring-2 ring-sky-400/50 bg-sky-500/10'
+                            : isActive
+                            ? 'plt-sample-card-active border-2 ring-2 ring-cyan-500/20'
+                            : 'plt-sample-card'
+                        }`}
+                      >
+                        {/* Cabecera contenida: ordinal badge + código completo + trash (sin repetir M01) */}
+                        <div className="plt-sample-head flex items-center justify-between gap-1.5 border-b px-2.5 py-1.5">
+                          <button
+                            type="button"
+                            aria-pressed={isActive}
+                            onClick={() => {
+                              onSelectRow(idx);
+                              setShowSpecimenOverride(false);
+                            }}
+                            className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 rounded-md py-0.5"
+                          >
+                            <GripVertical
+                              size={13}
+                              className="shrink-0 cursor-grab text-slate-400 opacity-55 transition-opacity group-hover:opacity-100 active:cursor-grabbing"
+                              aria-hidden="true"
+                            />
+                            <span
+                              className={`flex h-[24px] min-w-[24px] px-1 shrink-0 items-center justify-center rounded-md font-mono text-[11px] font-black transition-colors ${
+                                isActive
+                                  ? 'bg-cyan-600 text-white shadow-sm'
+                                  : 'plt-toggle-idle border'
+                              }`}
+                            >
+                              {idx + 1}
+                            </span>
+                            <span
+                              title={fullCode}
+                              className="truncate font-mono text-[13px] font-black tracking-tight text-slate-100"
+                            >
+                              {fullCode}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => requestDeleteRow(idx)}
+                            title={blank ? 'Eliminar ensayo vacío' : `Eliminar ${fullCode}`}
+                            aria-label={`Eliminar ${fullCode}`}
+                            className="plt-btn-rose shrink-0 inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-colors cursor-pointer"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+
+                        {/* Cuerpo seleccionable: tramo + L≥D + tríada (P | Is50 | UCS) + footer clasificación */}
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          onClick={() => {
+                            onSelectRow(idx);
+                            setShowSpecimenOverride(false);
+                          }}
+                          className="flex flex-1 flex-col justify-between text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+                        >
+                          <div className="flex items-center justify-between gap-2 px-3 py-1.5 font-mono text-[10.5px] tabular-nums">
+                            <span className="truncate text-slate-400">
+                              <strong className="font-bold text-slate-100">
+                                {fVal !== null && tVal !== null
+                                  ? `${fVal.toFixed(2)}–${tVal.toFixed(2)} m`
+                                  : 'Sin tramo'}
+                              </strong>
+                              {dVal !== null && (
+                                <span className="ml-1 text-[10px] opacity-80">· D:{dVal}</span>
+                              )}
+                            </span>
+
+                            <span
+                              className={`shrink-0 inline-flex items-center gap-0.5 font-bold ${
+                                hasValidity
+                                  ? isGeomValid
+                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    : 'text-rose-600 dark:text-rose-400'
+                                  : 'text-slate-400'
+                              }`}
+                              title="Validez geométrica Longitud (L ≥ D)"
+                            >
+                              {hasValidity ? (
+                                isGeomValid ? (
+                                  <CheckCircle2 size={10} />
+                                ) : (
+                                  <AlertTriangle size={10} />
+                                )
+                              ) : null}
+                              <span>L≥D:{hasValidity ? (isGeomValid ? 'SÍ' : 'NO') : longVal ?? '—'}</span>
+                            </span>
+                          </div>
+
+                          <div className="plt-sample-triad grid grid-cols-3 border-t font-mono tabular-nums">
+                            <div className="px-2 py-2.5 text-center">
+                              <span className="block text-[9.5px] font-bold tracking-wider text-slate-400">
+                                <span className="uppercase">P</span> (kN)
+                              </span>
+                              <strong className="mt-0.5 block text-[15px] leading-tight font-black text-slate-100">
+                                {pVal !== null ? pVal.toFixed(2) : '—'}
+                              </strong>
+                            </div>
+                            <div className="px-2 py-2.5 text-center">
+                              <span className="block text-[9.5px] font-bold tracking-wider text-slate-400">
+                                <span className="uppercase">Is50</span> (MPa)
+                              </span>
+                              <strong className="mt-0.5 block text-[15px] leading-tight font-black text-sky-600 dark:text-sky-300">
+                                {is50Val !== null ? is50Val.toFixed(2) : '—'}
+                              </strong>
+                            </div>
+                            <div className="px-2 py-2.5 text-center">
+                              <span className="block text-[9.5px] font-bold tracking-wider text-slate-400">
+                                <span className="uppercase">UCS</span> (MPa)
+                              </span>
+                              <strong className="mt-0.5 block text-[15px] leading-tight font-black text-amber-600 dark:text-amber-300">
+                                {ucsVal !== null ? ucsVal.toFixed(1) : '—'}
+                              </strong>
+                            </div>
+                          </div>
+
+                          <div className="plt-sample-footer flex items-center justify-between gap-1.5 border-t px-2.5 py-1.5 text-[10px] font-mono">
+                            <div className="flex items-center gap-1 min-w-0">
+                              <span
+                                className={`rounded border px-1.5 py-0.5 font-extrabold shadow-xs ${
+                                  rot === 'M'
+                                    ? 'border-emerald-500 bg-emerald-600 text-white'
+                                    : rot
+                                    ? 'border-amber-500 bg-amber-600 text-white'
+                                    : 'plt-toggle-idle'
+                                }`}
+                                title="Tipo de rotura"
+                              >
+                                {rot || '—'}
+                              </span>
+                              <span
+                                className={`rounded border px-1.5 py-0.5 font-bold shadow-xs ${
+                                  dir
+                                    ? 'border-sky-500 bg-sky-600 text-white'
+                                    : 'plt-toggle-idle'
+                                }`}
+                                title="Dirección de rotura"
+                              >
+                                {dir || '—'}
+                              </span>
+                              {row.tipo_de_ensayo && (
+                                <span className="plt-toggle-idle rounded border px-1.5 py-0.5 font-bold">
+                                  {row.tipo_de_ensayo}
+                                </span>
+                              )}
+                            </div>
+
+                            <span
+                              className={`shrink-0 rounded border px-1.5 py-0.5 font-black ${isrmBadge(
+                                row.isrm_indice_r
+                              )}`}
+                              title="Índice de resistencia ISRM"
+                            >
+                              {row.isrm_indice_r || '—'}
+                            </span>
+                          </div>
+                        </button>
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Editor Visual del Ensayo Activo (idéntico a Mapeo: lg:col-span-4 izq / lg:col-span-8 der) */}
+              {activeRow && (
+                <div className="grid gap-4 lg:grid-cols-12 items-start">
+                  <div className="space-y-3 lg:col-span-4">
+                    <PltCoreDiagram
+                      sampleCode={formatSampleCode(activeTaladroName, activeRow.nro_muestra)}
+                      dMm={activeRow.d_mm}
+                      longMm={activeRow.long_de_muestra_mm}
+                      fromM={activeRow.from_m}
+                      toM={activeRow.to_m}
+                      corridaDesde={activeRow.corrida_desde}
+                      corridaHasta={activeRow.corrida_hasta}
+                      pKn={activeRow.p_instr_kn}
+                      tipoEnsayo={activeRow.tipo_de_ensayo}
+                      rotura={activeRow.tipo_rotura_code}
+                      direccion={activeRow.direccion_rotura_code}
+                      nominacion={activeRow.diametro_taladro_nominacion}
+                      isMpa={activeRow.is_mpa}
+                      factCorr={activeRow.fact_corr}
+                      is50={activeRow.is_50_mpa}
+                      factorK={activeRow.factor_k}
+                      ucs={activeRow.ucs}
+                      isrm={activeRow.isrm_indice_r}
+                      verifCorrida={activeRow.verif_corrida}
+                      verifLongitud={activeRow.verif_de_longitud}
+                      darkMode={darkMode}
+                      showFormulas={showFormulas}
+                      onPatchFields={(patch) => onPatchRow(selectedIdx, patch)}
+                    />
+
+                    <div className="plt-section-card rounded-xl border p-3.5 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <Compass size={13} className="text-sky-500" />
+                          <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-300">
+                            Coordenadas WGS84 · {activeRow.nro_muestra || 'Muestra'}
+                          </h4>
+                        </div>
+                        {collar && (
+                          <button
+                            type="button"
+                            onClick={copyCollarCoordsToActive}
+                            className="plt-btn-sky inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold transition-colors cursor-pointer"
+                            title="Copiar coordenadas Este, Norte y Cota del collar del sondaje"
+                          >
+                            <Copy size={10} />
+                            <span>Copiar de collar</span>
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="plt-subblock-surface rounded-xl border p-2.5">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                          <PltNumericField
+                            id="plt-interactive-este_m"
+                            field="este_m"
+                            label="Este"
+                            unit="m"
+                            value={activeRow.este_m}
+                            placeholder="Este (X)"
+                            onCommit={(val) =>
+                              onPatchRow(selectedIdx, { este_m: val ?? ('' as any) })
+                            }
+                          />
+                          <PltNumericField
+                            id="plt-interactive-norte_m"
+                            field="norte_m"
+                            label="Norte"
+                            unit="m"
+                            value={activeRow.norte_m}
+                            placeholder="Norte (Y)"
+                            onCommit={(val) =>
+                              onPatchRow(selectedIdx, { norte_m: val ?? ('' as any) })
+                            }
+                          />
+                          <PltNumericField
+                            id="plt-interactive-elevacion_msnm"
+                            field="elevacion_msnm"
+                            label="Elevación"
+                            unit="msnm"
+                            value={activeRow.elevacion_msnm}
+                            placeholder="Elevación"
+                            onCommit={(val) =>
+                              onPatchRow(selectedIdx, { elevacion_msnm: val ?? ('' as any) })
+                            }
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Columna Derecha (lg:col-span-8) · Sub-bloques claramente separados */}
+                  <div className="space-y-4 lg:col-span-8">
+                    <div className="plt-section-card rounded-xl border p-4 space-y-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-navy-800/80 pb-2.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-lg bg-cyan-600 px-2.5 py-1 font-mono text-sm font-black tracking-tight text-white">
+                            {formatSampleCode(activeTaladroName, activeRow.nro_muestra)}
+                          </span>
+                          {activeRow.litologia_1 && (
+                            <PltLithoBadge
+                              code={activeRow.litologia_1}
+                              proyecto={effectiveProject}
+                              size="xs"
+                            />
+                          )}
+                          {activeRow.litologia_2 && activeRow.litologia_2 !== '-1' && (
+                            <PltLithoBadge
+                              code={activeRow.litologia_2}
+                              proyecto={effectiveProject}
+                              fallbackCode={activeRow.litologia_1}
+                              size="xs"
+                            />
+                          )}
+                          {activeRow.litologia_3 && activeRow.litologia_3 !== '-1' && (
+                            <PltLithoBadge
+                              code={activeRow.litologia_3}
+                              proyecto={effectiveProject}
+                              fallbackCode={activeRow.litologia_2 || activeRow.litologia_1}
+                              size="xs"
+                            />
+                          )}
+                          {activeRow.tipo_litologico && (
+                            <PltUnitBadge grupo={activeRow.tipo_litologico} size="xs" />
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => requestDeleteRow(selectedIdx)}
+                          className="plt-btn-rose inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer"
+                        >
+                          <Trash2 size={12} />
+                          <span>Eliminar ensayo</span>
+                        </button>
+                      </div>
+
+                      {/* Sub-bloque 1: Identificación, Corrida LGG y Carga */}
+                      <div className="plt-subblock-surface rounded-xl border p-3 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] font-black uppercase tracking-widest text-slate-400">
+                            Tramo en Corrida LGG, Dimensiones y Carga P
+                          </span>
+                          {corridas.length > 0 && (
+                            <select
+                              aria-label="Enlazar corrida LGG al ensayo activo"
+                              value=""
+                              onChange={(e) => {
+                                const cIdx = Number(e.target.value);
+                                const c = corridas[cIdx];
+                                if (!c) return;
+                                const l1 = String(c.lito1 || '').trim().toUpperCase();
+                                const l2 = String(c.lito2 || '').trim().toUpperCase();
+                                const l3 = String(c.lito3 || '').trim().toUpperCase();
+                                const patch: Partial<EnsayoPlt> = {
+                                  corrida_desde: Number(c.de),
+                                  corrida_hasta: Number(c.a),
+                                };
+                                if (l1 && l1 !== '-1') {
+                                  patch.litologia_1 = l1;
+                                  patch.litologia_2 = l2 && l2 !== '-1' ? l2 : '';
+                                  patch.litologia_3 = l3 && l3 !== '-1' ? l3 : '';
+                                }
+                                onPatchRow(selectedIdx, patch, {
+                                  autoLinkCorrida: false,
+                                  recomputeLithology: Boolean(l1 && l1 !== '-1'),
+                                });
+                              }}
+                              className="plt-input-surface rounded-md border px-2 py-0.5 text-[11px] font-bold text-cyan-600 dark:text-cyan-300 cursor-pointer"
+                            >
+                              <option value="" className="bg-navy-950 text-slate-400">
+                                + Enlazar corrida LGG...
+                              </option>
+                              {corridas.map((c, cIdx) => (
+                                <option
+                                  key={c.id ?? cIdx}
+                                  value={String(cIdx)}
+                                  className="bg-navy-950 text-slate-100"
+                                >
+                                  #{cIdx + 1} · {Number(c.de).toFixed(2)}–{Number(c.a).toFixed(2)} m
+                                  {c.lito1 ? ` (${c.lito1})` : ''}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
+
+                        {/* Fila 1: 4 columnas generosas para Muestra, Caja, From, To, Corr Desde, Corr Hasta */}
+                        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                          <div className="space-y-1">
+                            <label
+                              htmlFor="plt-interactive-nro_muestra"
+                              className="block text-[11px] font-bold uppercase tracking-wide text-slate-400"
+                            >
+                              Nro Muestra
+                            </label>
+                            <input
+                              id="plt-interactive-nro_muestra"
+                              type="text"
+                              maxLength={20}
+                              autoComplete="off"
+                              value={activeRow.nro_muestra || ''}
+                              onChange={(e) =>
+                                onPatchRow(selectedIdx, {
+                                  nro_muestra: e.target.value.toUpperCase(),
+                                })
+                              }
+                              className={`${fieldCls} text-center font-mono font-bold uppercase`}
+                            />
+                          </div>
+
+                          <div className="space-y-1">
+                            <label
+                              htmlFor="plt-interactive-nro_caja"
+                              className="block text-[11px] font-bold uppercase tracking-wide text-slate-400"
+                            >
+                              Nro Caja
+                            </label>
+                            <input
+                              id="plt-interactive-nro_caja"
+                              type="text"
+                              maxLength={10}
+                              autoComplete="off"
+                              value={activeRow.nro_caja ?? ''}
+                              onChange={(e) =>
+                                onPatchRow(selectedIdx, { nro_caja: e.target.value as any })
+                              }
+                              className={`${fieldCls} text-center font-mono`}
+                            />
+                          </div>
+
+                          <div className="space-y-1">
+                            <label
+                              htmlFor="plt-interactive-diametro_taladro_nominacion"
+                              className="block text-[11px] font-bold uppercase tracking-wide text-slate-400"
+                            >
+                              Diám. Taladro
+                            </label>
+                            <select
+                              id="plt-interactive-diametro_taladro_nominacion"
+                              value={activeRow.diametro_taladro_nominacion || ''}
+                              onChange={(e) =>
+                                onPatchRow(selectedIdx, {
+                                  diametro_taladro_nominacion: e.target.value,
+                                })
+                              }
+                              className={fieldCls}
+                            >
+                              <option value="" className="bg-navy-950 text-slate-400">—</option>
+                              {PLT_DIAMETER_OPTIONS.map((d) => (
+                                <option key={d} value={d} className="bg-navy-950 text-slate-100">
+                                  {d}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <PltNumericField
+                            id="plt-interactive-from_m"
+                            field="from_m"
+                            label="From"
+                            unit="m"
+                            value={activeRow.from_m}
+                            step={0.05}
+                            onCommit={(val) =>
+                              onPatchRow(selectedIdx, { from_m: val ?? ('' as any) })
+                            }
+                          />
+
+                          <PltNumericField
+                            id="plt-interactive-to_m"
+                            field="to_m"
+                            label="To"
+                            unit="m"
+                            value={activeRow.to_m}
+                            step={0.05}
+                            onCommit={(val) =>
+                              onPatchRow(selectedIdx, { to_m: val ?? ('' as any) })
+                            }
+                          />
+
+                          <PltNumericField
+                            id="plt-interactive-d_mm"
+                            field="d_mm"
+                            label="Diámetro D"
+                            unit="mm"
+                            value={activeRow.d_mm}
+                            step={0.5}
+                            onCommit={(val) =>
+                              onPatchRow(selectedIdx, { d_mm: val ?? ('' as any) })
+                            }
+                          />
+
+                          <PltNumericField
+                            id="plt-interactive-corrida_desde"
+                            field="corrida_desde"
+                            label="Corrida Desde"
+                            unit="m"
+                            value={activeRow.corrida_desde}
+                            step={0.5}
+                            onCommit={(val) =>
+                              onPatchRow(selectedIdx, { corrida_desde: val ?? undefined })
+                            }
+                          />
+
+                          <PltNumericField
+                            id="plt-interactive-corrida_hasta"
+                            field="corrida_hasta"
+                            label="Corrida Hasta"
+                            unit="m"
+                            value={activeRow.corrida_hasta}
+                            step={0.5}
+                            onCommit={(val) =>
+                              onPatchRow(selectedIdx, { corrida_hasta: val ?? undefined })
+                            }
+                          />
+
+                          <PltNumericField
+                            id="plt-interactive-p_instr_kn"
+                            field="p_instr_kn"
+                            label="Fuerza P"
+                            unit="kN"
+                            value={activeRow.p_instr_kn}
+                            step={0.25}
+                            accent={
+                              (safePositiveNum(activeRow.p_instr_kn) ?? 0) > 60 ? 'amber' : 'rose'
+                            }
+                            warning={
+                              (safePositiveNum(activeRow.p_instr_kn) ?? 0) > 60
+                                ? '> 60 kN · Documentar'
+                                : null
+                            }
+                            onCommit={(val) =>
+                              onPatchRow(selectedIdx, { p_instr_kn: val ?? ('' as any) })
+                            }
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 pt-1">
+                          <div className="space-y-1">
+                            <label
+                              htmlFor="plt-interactive-fecha"
+                              className="block text-[11px] font-bold uppercase tracking-wide text-slate-400"
+                            >
+                              Fecha ensayo
+                            </label>
+                            <input
+                              id="plt-interactive-fecha"
+                              type="date"
+                              value={normalizePltFecha(activeRow.fecha)}
+                              onChange={(e) => onPatchRow(selectedIdx, { fecha: e.target.value })}
+                              className={`${fieldCls} font-mono`}
+                            />
+                          </div>
+
+                          <div className="space-y-1">
+                            <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">
+                              Ejecutado por
+                            </label>
+                            <GeologoCombobox
+                              id="plt-interactive-ejecutadoPor"
+                              apiBase={apiBase}
+                              policyModule="plt"
+                              policyField="ejecutadoPor"
+                              disallowNumericAndMinusOne
+                              suggestions={executorSuggestions}
+                              placeholder="Siglas..."
+                              value={activeRow.ejecutadoPor || ''}
+                              onChange={(v) => onPatchRow(selectedIdx, { ejecutadoPor: v })}
+                            />
+                          </div>
+
+                          <div className="space-y-1">
+                            <label
+                              htmlFor="plt-interactive-tipo_de_ensayo"
+                              className="block text-[11px] font-bold uppercase tracking-wide text-slate-400"
+                            >
+                              Tipo de ensayo
+                            </label>
+                            <select
+                              id="plt-interactive-tipo_de_ensayo"
+                              value={activeRow.tipo_de_ensayo || ''}
+                              onChange={(e) =>
+                                onPatchRow(selectedIdx, { tipo_de_ensayo: e.target.value })
+                              }
+                              className={fieldCls}
+                            >
+                              <option value="" className="bg-navy-950 text-slate-400">—</option>
+                              {PLT_TEST_TYPE_OPTIONS.map((t) => (
+                                <option key={t.code} value={t.code} className="bg-navy-950 text-slate-100">
+                                  {t.label}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Sub-bloque 2: Modos de Rotura separados en 2 paneles distintos */}
+                      <div className="grid gap-3 sm:grid-cols-2 items-stretch">
+                        <div
+                          id="plt-interactive-direccion_rotura_code"
+                          className="plt-subblock-surface rounded-xl border p-3 space-y-2 flex flex-col justify-between"
+                        >
+                          <span className="block text-[11px] font-black uppercase tracking-widest text-slate-400">
+                            Dirección de Rotura
+                          </span>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {PLT_DIRECTION_OPTIONS.map((opt) => {
+                              const active =
+                                String(activeRow.direccion_rotura_code || '').toUpperCase() ===
+                                opt.code.toUpperCase();
+                              return (
+                                <button
+                                  key={opt.code}
+                                  type="button"
+                                  onClick={() =>
+                                    onPatchRow(selectedIdx, {
+                                      direccion_rotura_code: active ? '' : opt.code,
+                                    })
+                                  }
+                                  className={`rounded-lg border px-2.5 py-1.5 text-left text-xs font-bold transition-all cursor-pointer ${
+                                    active
+                                      ? 'border-sky-500 bg-sky-600 text-white shadow-sm'
+                                      : 'plt-toggle-idle'
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div
+                          id="plt-interactive-tipo_rotura_code"
+                          className="plt-subblock-surface rounded-xl border p-3 space-y-2 flex flex-col justify-between"
+                        >
+                          <span className="block text-[11px] font-black uppercase tracking-widest text-slate-400">
+                            Tipo de Rotura
+                          </span>
+                          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                            {PLT_ROTURE_OPTIONS.map((opt) => {
+                              const active =
+                                String(activeRow.tipo_rotura_code || '').toUpperCase() === opt.code;
+                              return (
+                                <button
+                                  key={opt.code}
+                                  type="button"
+                                  onClick={() =>
+                                    onPatchRow(selectedIdx, {
+                                      tipo_rotura_code: active ? '' : opt.code,
+                                    })
+                                  }
+                                  className={`rounded-lg border px-2 py-1.5 text-center text-xs font-bold transition-all cursor-pointer ${
+                                    active
+                                      ? opt.code === 'M'
+                                        ? 'border-emerald-500 bg-emerald-600 text-white shadow-sm'
+                                        : 'border-amber-500 bg-amber-600 text-white shadow-sm'
+                                      : 'plt-toggle-idle'
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Sub-bloque 3: Resultados Calculados con Tooltips de Fórmula + Banner ISRM */}
+                      <div className="plt-subblock-surface rounded-xl border p-3 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-black uppercase tracking-widest text-slate-400">
+                            Resultados Calculados y Clasificación ISRM
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+                          <div className="flex flex-col gap-1 min-w-0">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">
+                              Long. (mm)
+                            </span>
+                            <FormulaTooltipTrigger
+                              formulaId="plt_long_muestra"
+                              params={{
+                                from: activeRow.from_m ?? '—',
+                                to: activeRow.to_m ?? '—',
+                                val: activeRow.long_de_muestra_mm ?? '—',
+                              }}
+                              position="top"
+                              enabled={showFormulas}
+                            >
+                              <div
+                                aria-readonly="true"
+                                className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2 flex items-center justify-center gap-1 font-mono cursor-help ${
+                                  safeNumOrNull(activeRow.long_de_muestra_mm) !== null
+                                    ? 'plt-computed-slate'
+                                    : 'plt-computed-neutral'
+                                }`}
+                              >
+                                <span className="text-xs font-black tabular-nums">
+                                  {safeNumOrNull(activeRow.long_de_muestra_mm) !== null
+                                    ? Number(activeRow.long_de_muestra_mm).toFixed(1)
+                                    : '—'}
+                                </span>
+                              </div>
+                            </FormulaTooltipTrigger>
+                          </div>
+
+                          <div className="flex flex-col gap-1 min-w-0">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">
+                              Factor f
+                            </span>
+                            <FormulaTooltipTrigger
+                              formulaId="plt_fact_corr"
+                              params={{
+                                d: activeRow.d_mm ?? '—',
+                                val: activeRow.fact_corr ?? '—',
+                              }}
+                              position="top"
+                              enabled={showFormulas}
+                            >
+                              <div
+                                aria-readonly="true"
+                                className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2 flex items-center justify-center font-mono cursor-help ${
+                                  safeNumOrNull(activeRow.fact_corr) !== null
+                                    ? 'plt-computed-cyan'
+                                    : 'plt-computed-neutral'
+                                }`}
+                              >
+                                <span className="text-xs font-black tabular-nums">
+                                  {safeNumOrNull(activeRow.fact_corr) !== null
+                                    ? Number(activeRow.fact_corr).toFixed(3)
+                                    : '—'}
+                                </span>
+                              </div>
+                            </FormulaTooltipTrigger>
+                          </div>
+
+                          <div className="flex flex-col gap-1 min-w-0">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">
+                              Is (MPa)
+                            </span>
+                            <FormulaTooltipTrigger
+                              formulaId="plt_is_mpa"
+                              params={{
+                                p: activeRow.p_instr_kn ?? '—',
+                                d: activeRow.d_mm ?? '—',
+                                val: activeRow.is_mpa ?? '—',
+                              }}
+                              position="top"
+                              enabled={showFormulas}
+                            >
+                              <div
+                                aria-readonly="true"
+                                className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2 flex items-center justify-center font-mono cursor-help ${
+                                  safeNumOrNull(activeRow.is_mpa) !== null
+                                    ? 'plt-computed-indigo'
+                                    : 'plt-computed-neutral'
+                                }`}
+                              >
+                                <span className="text-xs font-black tabular-nums">
+                                  {safeNumOrNull(activeRow.is_mpa) !== null
+                                    ? Number(activeRow.is_mpa).toFixed(2)
+                                    : '—'}
+                                </span>
+                              </div>
+                            </FormulaTooltipTrigger>
+                          </div>
+
+                          <div className="flex flex-col gap-1 min-w-0">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">
+                              Is(50) (MPa)
+                            </span>
+                            <FormulaTooltipTrigger
+                              formulaId="plt_is50"
+                              params={{
+                                is: activeRow.is_mpa ?? '—',
+                                f: activeRow.fact_corr ?? '—',
+                                val: activeRow.is_50_mpa ?? '—',
+                              }}
+                              position="top"
+                              enabled={showFormulas}
+                            >
+                              <div
+                                aria-readonly="true"
+                                className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2 flex items-center justify-center font-mono cursor-help ${
+                                  safeNumOrNull(activeRow.is_50_mpa) !== null
+                                    ? 'plt-computed-slate'
+                                    : 'plt-computed-neutral'
+                                }`}
+                              >
+                                <span className="text-xs font-black tabular-nums">
+                                  {safeNumOrNull(activeRow.is_50_mpa) !== null
+                                    ? Number(activeRow.is_50_mpa).toFixed(2)
+                                    : '—'}
+                                </span>
+                              </div>
+                            </FormulaTooltipTrigger>
+                          </div>
+
+                          <div className="flex flex-col gap-1 min-w-0">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">
+                              Factor K
+                            </span>
+                            <FormulaTooltipTrigger
+                              formulaId="plt_factor_k"
+                              params={{
+                                lito1: activeRow.litologia_1,
+                                lito2: activeRow.litologia_2,
+                                lito3: activeRow.litologia_3,
+                                val: activeRow.factor_k ?? '—',
+                              }}
+                              position="top"
+                              enabled={showFormulas}
+                            >
+                              <div
+                                aria-readonly="true"
+                                className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2 flex items-center justify-center font-mono cursor-help ${
+                                  safePositiveNum(activeRow.factor_k) !== null
+                                    ? 'plt-computed-amber'
+                                    : 'plt-computed-neutral'
+                                }`}
+                              >
+                                <span className="text-xs font-black tabular-nums">
+                                  {safePositiveNum(activeRow.factor_k) !== null
+                                    ? Number(activeRow.factor_k).toFixed(2)
+                                    : '—'}
+                                </span>
+                              </div>
+                            </FormulaTooltipTrigger>
+                          </div>
+
+                          <div className="flex flex-col gap-1 min-w-0">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">
+                              UCS (MPa)
+                            </span>
+                            <FormulaTooltipTrigger
+                              formulaId="plt_ucs"
+                              params={{
+                                is50: activeRow.is_50_mpa ?? '—',
+                                k: activeRow.factor_k ?? '—',
+                                val: activeRow.ucs ?? '—',
+                              }}
+                              position="top"
+                              enabled={showFormulas}
+                            >
+                              <div
+                                aria-readonly="true"
+                                className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-2 flex items-center justify-center font-mono cursor-help ${
+                                  safeNumOrNull(activeRow.ucs) !== null
+                                    ? 'plt-computed-emerald'
+                                    : 'plt-computed-neutral'
+                                }`}
+                              >
+                                <span className="text-xs font-black tabular-nums">
+                                  {safeNumOrNull(activeRow.ucs) !== null
+                                    ? Number(activeRow.ucs).toFixed(1)
+                                    : '—'}
+                                </span>
+                              </div>
+                            </FormulaTooltipTrigger>
+                          </div>
+                        </div>
+
+                        {activeIsrm && (
+                          <FormulaTooltipTrigger
+                            formulaId="plt_isrm"
+                            params={{
+                              ucs: safeNumOrNull(activeRow.ucs) ?? undefined,
+                              val: activeIsrm.code || '—',
+                            }}
+                            position="top"
+                            enabled={showFormulas}
+                          >
+                            <div
+                              aria-live="polite"
+                              className={`h-[34px] rounded-lg border-[1.5px] border-dashed px-3 flex items-center justify-between gap-2 transition-colors cursor-help ${activeIsrm.palette.surface}`}
+                            >
+                              <span className="flex items-center gap-2 min-w-0">
+                                <activeIsrm.Icon size={15} className="shrink-0" aria-hidden="true" />
+                                <span className="text-xs font-black truncate">
+                                  {activeIsrm.code
+                                    ? `Clasificación ISRM · ${activeIsrm.code}${
+                                        activeIsrm.denom ? `: ${activeIsrm.denom}` : ''
+                                      }`
+                                    : 'Clasificación ISRM: Completa dimensiones D, fuerza P y factor K'}
+                                </span>
+                              </span>
+                              {activeIsrm.code && safeNumOrNull(activeRow.ucs) !== null && (
+                                <span className="shrink-0 font-mono text-[11px] font-black">
+                                  {Number(activeRow.ucs).toFixed(1)} MPa
+                                </span>
+                              )}
+                            </div>
+                          </FormulaTooltipTrigger>
+                        )}
+                      </div>
+
+                      {/* Sub-bloque 4: Observaciones + Litología individual opcional */}
+                      <div className="plt-subblock-surface rounded-xl border p-3 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label
+                            htmlFor="plt-interactive-observaciones"
+                            className="text-[11px] font-black uppercase tracking-widest text-slate-400"
+                          >
+                            Observaciones del Ensayo
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => setShowSpecimenOverride((v) => !v)}
+                            className="text-[11px] font-bold text-cyan-600 hover:underline dark:text-cyan-400 cursor-pointer"
+                          >
+                            {showSpecimenOverride
+                              ? 'Ocultar litología individual'
+                              : '¿Litología distinta en este ensayo?'}
+                          </button>
+                        </div>
+                        <input
+                          id="plt-interactive-observaciones"
+                          type="text"
+                          maxLength={300}
+                          placeholder="Notas específicas del testigo o falla..."
+                          value={activeRow.observaciones || ''}
+                          onChange={(e) =>
+                            onPatchRow(selectedIdx, { observaciones: e.target.value })
+                          }
+                          className={fieldCls}
+                        />
+
+                        {showSpecimenOverride && (
+                          <div id="plt-interactive-lito-specimen" className="rounded-xl pt-1">
+                            <PltLithologySelector
+                              title={`Clasificación Litológica · ${activeRow.nro_muestra || 'Muestra'}`}
+                              lito1={activeRow.litologia_1}
+                              lito2={activeRow.litologia_2}
+                              lito3={activeRow.litologia_3}
+                              grupo={activeRow.tipo_litologico}
+                              factorK={activeRow.factor_k}
+                              proyecto={effectiveProject}
+                              showFormulas={showFormulas}
+                              onChangeField={(k, v) => {
+                                if (k === 'factor_k') {
+                                  onPatchRow(
+                                    selectedIdx,
+                                    { factor_k: (v ?? '') as any },
+                                    { recomputeLithology: false }
+                                  );
+                                } else {
+                                  onPatchRow(
+                                    selectedIdx,
+                                    { [k]: String(v ?? '') },
+                                    { recomputeLithology: true }
+                                  );
+                                }
+                              }}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ================================================================
+          MATRIZ DE ESPECÍMENES (Importar / Exportar / Tabla limpia)
+          ================================================================ */}
+      {computedRows.length > 0 && (
+        <section
+          aria-label="Tabla de registro del lote de muestras"
+          className="plt-section-card rounded-2xl border p-4 sm:p-5 space-y-4 shadow-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-navy-800/80 pb-3">
+            <div className="flex items-center gap-2.5">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                Tabla de registro del lote de muestras
+              </h4>
+              <span className="rounded-md border border-navy-800 bg-navy-900/50 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-400">
+                {computedRows.length} {computedRows.length === 1 ? 'ensayo' : 'ensayos'}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={onOpenImport}
+                className="plt-btn-teal inline-flex items-center justify-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer"
+              >
+                <Upload size={13} aria-hidden="true" />
+                <span>Importar CSV / XLSX</span>
+              </button>
+              <button
+                type="button"
+                onClick={onExportExcel}
+                disabled={computedRows.length === 0}
+                className="plt-btn-emerald inline-flex items-center justify-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors disabled:opacity-40 cursor-pointer"
+              >
+                <Download size={13} aria-hidden="true" />
+                <span>Exportar Excel</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onAddSpecimenFromCorrida(undefined)}
+                className="plt-btn-cyan inline-flex items-center justify-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-bold shadow-sm transition-colors cursor-pointer"
+              >
+                <Plus size={13} aria-hidden="true" />
+                <span>Agregar ensayo</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="plt-table-shell overflow-x-auto rounded-xl border">
+            <table className="w-full min-w-[960px] text-left text-xs">
+              <thead className="plt-table-head text-xs font-bold">
+                <tr>
+                  <th className="w-20 px-2 py-2.5 text-center">Muestra</th>
+                  <th className="min-w-[170px] px-2 py-2.5 text-center">Código</th>
+                  <th className="w-20 px-1.5 py-2.5 text-center">From (m)</th>
+                  <th className="w-20 px-1.5 py-2.5 text-center">To (m)</th>
+                  <th className="w-20 px-1.5 py-2.5 text-center">D (mm)</th>
+                  <th className="w-20 px-1.5 py-2.5 text-center">L (mm)</th>
+                  <th className="w-20 px-1.5 py-2.5 text-center">P (kN)</th>
+                  <th className="w-24 px-1.5 py-2.5 text-center">Dirección</th>
+                  <th className="w-24 px-1.5 py-2.5 text-center">Rotura</th>
+                  <th className="w-16 px-2 py-2.5 text-center">Is(50)</th>
+                  <th className="w-16 px-2 py-2.5 text-center">UCS</th>
+                  <th className="w-16 px-2 py-2.5 text-center">ISRM</th>
+                  <th className="w-14 px-2 py-2.5 text-center">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                {computedRows.map((row, idx) => {
+                  const isSel = idx === selectedIdx;
+                  const sampleLabel = row.nro_muestra || `M${String(idx + 1).padStart(2, '0')}`;
+                  const isrmCls = row.isrm_indice_r || '';
+
+                  return (
+                    <tr
+                      key={row.id ?? idx}
+                      onClick={() => onSelectRow(idx)}
+                      className={`plt-table-row border-t cursor-pointer transition-colors ${
+                        isSel ? 'plt-table-row-selected' : ''
+                      }`}
+                    >
+                      <td className="px-2 py-1.5 text-center">
+                        <span
+                          className={`inline-flex h-7 min-w-[2.4rem] items-center justify-center rounded-lg px-1.5 font-mono text-xs font-black ${
+                            isSel ? 'bg-cyan-600 text-white' : 'plt-toggle-idle border'
+                          }`}
+                        >
+                          {sampleLabel}
+                        </span>
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <input
+                          readOnly
+                          aria-label={`Código muestra fila ${idx + 1}`}
+                          value={formatSampleCode(activeTaladroName, sampleLabel)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectRow(idx);
+                          }}
+                          className="plt-input-surface w-full rounded-lg border px-2 py-1.5 font-mono text-xs font-bold focus:outline-none"
+                        />
+                      </td>
+                      {(['from_m', 'to_m', 'd_mm'] as const).map((k) => {
+                        const lim = getPltFieldLimits(k);
+                        return (
+                          <td key={k} className="px-1.5 py-1.5">
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              aria-label={`${k} fila ${idx + 1}`}
+                              placeholder="—"
+                              value={row[k] ?? ''}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onSelectRow(idx);
+                              }}
+                              onChange={(e) => {
+                                const s = sanitizePltDecimal(
+                                  e.target.value,
+                                  lim.intDigits,
+                                  lim.decDigits
+                                );
+                                if (!s) {
+                                  onPatchRow(idx, { [k]: '' as any });
+                                } else if (!s.endsWith('.')) {
+                                  const n = Number(s);
+                                  onPatchRow(idx, { [k]: Number.isFinite(n) ? n : (s as any) });
+                                } else {
+                                  onPatchRow(idx, { [k]: s as any });
+                                }
+                              }}
+                              onBlur={(e) => {
+                                const clean = String(e.target.value || '')
+                                  .trim()
+                                  .replace(',', '.');
+                                if (!clean) {
+                                  onPatchRow(idx, { [k]: '' as any });
+                                  return;
+                                }
+                                const n = Number(clean);
+                                onPatchRow(idx, {
+                                  [k]: Number.isFinite(n)
+                                    ? Number(n.toFixed(lim.decDigits))
+                                    : ('' as any),
+                                });
+                              }}
+                              className="plt-input-surface w-full rounded-lg border px-2 py-1.5 text-right font-mono text-xs font-semibold tabular-nums focus:outline-none focus:ring-1 focus:ring-cyan-500/50"
+                            />
+                          </td>
+                        );
+                      })}
+                      <td className="px-1.5 py-1.5 text-right font-mono font-bold text-slate-300 tabular-nums">
+                        {safeNumOrNull(row.long_de_muestra_mm) !== null
+                          ? Number(row.long_de_muestra_mm).toFixed(1)
+                          : '—'}
+                      </td>
+                      <td className="px-1.5 py-1.5">
+                        {(() => {
+                          const lim = getPltFieldLimits('p_instr_kn');
+                          return (
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              aria-label={`p_instr_kn fila ${idx + 1}`}
+                              placeholder="—"
+                              value={row.p_instr_kn ?? ''}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onSelectRow(idx);
+                              }}
+                              onChange={(e) => {
+                                const s = sanitizePltDecimal(
+                                  e.target.value,
+                                  lim.intDigits,
+                                  lim.decDigits
+                                );
+                                if (!s) {
+                                  onPatchRow(idx, { p_instr_kn: '' as any });
+                                } else if (!s.endsWith('.')) {
+                                  const n = Number(s);
+                                  onPatchRow(idx, { p_instr_kn: Number.isFinite(n) ? n : (s as any) });
+                                } else {
+                                  onPatchRow(idx, { p_instr_kn: s as any });
+                                }
+                              }}
+                              onBlur={(e) => {
+                                const clean = String(e.target.value || '')
+                                  .trim()
+                                  .replace(',', '.');
+                                if (!clean) {
+                                  onPatchRow(idx, { p_instr_kn: '' as any });
+                                  return;
+                                }
+                                const n = Number(clean);
+                                onPatchRow(idx, {
+                                  p_instr_kn: Number.isFinite(n)
+                                    ? Number(n.toFixed(lim.decDigits))
+                                    : ('' as any),
+                                });
+                              }}
+                              className="plt-input-surface w-full rounded-lg border px-2 py-1.5 text-right font-mono text-xs font-semibold tabular-nums focus:outline-none focus:ring-1 focus:ring-cyan-500/50"
+                            />
+                          );
+                        })()}
+                      </td>
+                      <td className="px-1.5 py-1.5">
+                        <select
+                          aria-label={`Dirección fila ${idx + 1}`}
+                          value={row.direccion_rotura_code || ''}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectRow(idx);
+                          }}
+                          onChange={(e) =>
+                            onPatchRow(idx, { direccion_rotura_code: e.target.value })
+                          }
+                          className="plt-input-surface w-full rounded-lg border px-2 py-1.5 font-mono text-xs font-bold focus:outline-none focus:ring-1 focus:ring-cyan-500/50"
+                        >
+                          <option value="" className="bg-navy-950 text-slate-400">—</option>
+                          {PLT_DIRECTION_OPTIONS.map((d) => (
+                            <option key={d.code} value={d.code} className="bg-navy-950 text-slate-100">
+                              {d.code}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="px-1.5 py-1.5">
+                        <select
+                          aria-label={`Rotura fila ${idx + 1}`}
+                          value={row.tipo_rotura_code || ''}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectRow(idx);
+                          }}
+                          onChange={(e) =>
+                            onPatchRow(idx, { tipo_rotura_code: e.target.value })
+                          }
+                          className="plt-input-surface w-full rounded-lg border px-2 py-1.5 font-mono text-xs font-extrabold focus:outline-none focus:ring-1 focus:ring-cyan-500/50"
+                        >
+                          <option value="" className="bg-navy-950 text-slate-400">—</option>
+                          {PLT_ROTURE_OPTIONS.map((r) => (
+                            <option key={r.code} value={r.code} className="bg-navy-950 text-slate-100">
+                              {r.code}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="px-2 py-1.5 text-right font-mono font-bold text-sky-600 dark:text-sky-300 tabular-nums">
+                        <FormulaTooltipTrigger
+                          formulaId="plt_is50"
+                          params={{
+                            is: row.is_mpa ?? '—',
+                            f: row.fact_corr ?? '—',
+                            val: row.is_50_mpa ?? '—',
+                          }}
+                          position="top"
+                          enabled={showFormulas}
+                          className="cursor-help"
+                        >
+                          {safeNumOrNull(row.is_50_mpa) !== null
+                            ? Number(row.is_50_mpa).toFixed(2)
+                            : '—'}
+                        </FormulaTooltipTrigger>
+                      </td>
+                      <td className="px-2 py-1.5 text-right font-mono font-black text-amber-600 dark:text-amber-300 tabular-nums">
+                        <FormulaTooltipTrigger
+                          formulaId="plt_ucs"
+                          params={{
+                            is50: row.is_50_mpa ?? '—',
+                            k: row.factor_k ?? '—',
+                            val: row.ucs ?? '—',
+                          }}
+                          position="top"
+                          enabled={showFormulas}
+                          className="cursor-help"
+                        >
+                          {safeNumOrNull(row.ucs) !== null ? Number(row.ucs).toFixed(1) : '—'}
+                        </FormulaTooltipTrigger>
+                      </td>
+                      <td className="px-2 py-1.5 text-center">
+                        <FormulaTooltipTrigger
+                          formulaId="plt_isrm"
+                          params={{
+                            ucs: safeNumOrNull(row.ucs) ?? undefined,
+                            val: isrmCls || '—',
+                          }}
+                          position="top"
+                          enabled={showFormulas}
+                          className="cursor-help"
+                        >
+                          <span
+                            className={`inline-block rounded border px-1.5 py-0.5 font-mono text-[10px] font-black ${isrmBadge(
+                              isrmCls
+                            )}`}
+                          >
+                            {isrmCls || '—'}
+                          </span>
+                        </FormulaTooltipTrigger>
+                      </td>
+                      <td className="px-2 py-1.5 text-center">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            requestDeleteRow(idx);
+                          }}
+                          title="Eliminar ensayo"
+                          aria-label={`Eliminar fila ${formatSampleCode(activeTaladroName, sampleLabel)}`}
+                          className="plt-btn-rose inline-flex items-center justify-center rounded-md border p-1.5 transition-colors cursor-pointer"
+                        >
+                          <Trash2 size={13} aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* Modal de Confirmación al cambiar a Vista Tabla (idéntico a Mapeo / Logueo) */}
+      {switchTableModalOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="plt-switch-table-title"
+            className="fixed inset-0 view-modal z-[150] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs text-left"
+            onClick={() => setSwitchTableModalOpen(false)}
+          >
+            <div
+              className="plt-modal-in w-full max-w-md rounded-2xl border border-navy-800 bg-navy-950 p-5 shadow-2xl space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-400 shrink-0">
+                    <Table2 size={20} />
+                  </span>
+                  <div>
+                    <h3 id="plt-switch-table-title" className="text-sm font-black text-slate-100">
+                      ¿Cambiar a Vista Tabla?
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Modo hoja de cálculo y Análisis QA/QC PLT
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSwitchTableModalOpen(false)}
+                  aria-label="Cerrar confirmación"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-navy-800/70 transition-colors cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 flex items-start gap-2.5 text-xs text-emerald-400">
+                <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
+                <p className="font-semibold leading-relaxed">
+                  Todos los cambios realizados en los ensayos PLT se mantendrán intactos; no perderás ninguna edición al cambiar de vista.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setSwitchTableModalOpen(false)}
+                  className="plt-toggle-idle h-9 px-4 rounded-lg border text-xs font-bold transition-colors cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSwitchTableModalOpen(false);
+                    onSwitchToTable();
+                  }}
+                  className="plt-btn-amber inline-flex items-center gap-1.5 h-9 px-4 rounded-lg border-2 text-xs font-black transition-colors cursor-pointer"
+                >
+                  <Table2 size={14} />
+                  <span>Sí, cambiar a Vista Tabla</span>
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Modal de Confirmación de Eliminación */}
+      {deleteCandidateRow &&
+        deleteCandidateIdx !== null &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Confirmar eliminación de ensayo PLT"
+            onClick={() => setDeleteCandidateIdx(null)}
+            className="fixed inset-0 view-modal z-50 flex items-center justify-center bg-navy-950/80 p-4 backdrop-blur-md animate-fade-in text-left"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="glass-panel w-full max-w-md overflow-hidden rounded-2xl border border-navy-800 bg-navy-950 text-slate-100 shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-navy-800 px-5 py-4">
+                <div className="flex items-center gap-2.5">
+                  <span className="rounded-lg bg-rose-500/15 p-2 text-rose-500">
+                    <Trash2 size={17} />
+                  </span>
+                  <div>
+                    <h4 className="text-sm font-extrabold">
+                      Eliminar muestra{' '}
+                      {formatSampleCode(activeTaladroName, deleteCandidateRow.nro_muestra)}
+                    </h4>
+                    <p className="text-[11px] text-slate-400">
+                      Este ensayo ya tiene datos ingresados
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDeleteCandidateIdx(null)}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-navy-800 hover:text-slate-100"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="space-y-3 p-5 text-xs text-slate-300">
+                <p>
+                  Se eliminará el registro{' '}
+                  <strong className="font-mono text-slate-100">
+                    {formatSampleCode(activeTaladroName, deleteCandidateRow.nro_muestra)}
+                  </strong>
+                  {safePositiveNum(deleteCandidateRow.p_instr_kn) !== null && (
+                    <> (Fuerza P = {Number(deleteCandidateRow.p_instr_kn).toFixed(2)} kN)</>
+                  )}
+                  . Recuerda guardar los cambios del sondaje para persistir en SQL Server.
+                </p>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setDeleteCandidateIdx(null)}
+                    className="plt-toggle-idle rounded-xl border px-4 py-2 text-xs font-bold cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = deleteCandidateIdx;
+                      setDeleteCandidateIdx(null);
+                      onDeleteRow(target);
+                    }}
+                    className="plt-btn-rose inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-bold cursor-pointer"
+                  >
+                    <Trash2 size={13} />
+                    <span>Eliminar ensayo</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+    </div>
+  );
+}

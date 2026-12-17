@@ -551,7 +551,9 @@ class GemaMigrationEngine:
         now = datetime.datetime.now()
         existing = {
             p.EnsayoPLT_ID: p
-            for p in self.db.query(models.EnsayoPLT).filter_by(SondajeID=sondaje_id).all()
+            for p in self.db.query(models.EnsayoPLT)
+            .filter_by(SondajeID=sondaje_id, OrigenPLT="REGULAR")
+            .all()
         }
         used_ids = set()
 

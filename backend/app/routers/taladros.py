@@ -142,7 +142,10 @@ def _build_dashboard_aggs(db: Session):
     plt_agg = db.query(
         models.EnsayoPLT.SondajeID.label("sid"),
         func.count().label("plt_count"),
-    ).filter(models.EnsayoPLT.SondajeID.isnot(None)).group_by(models.EnsayoPLT.SondajeID).subquery()
+    ).filter(
+        models.EnsayoPLT.SondajeID.isnot(None),
+        models.EnsayoPLT.OrigenPLT == "REGULAR",
+    ).group_by(models.EnsayoPLT.SondajeID).subquery()
 
     survey_agg = db.query(
         models.Survey.SondajeID.label("sid"),
@@ -663,7 +666,12 @@ def get_taladro(
 
     # 4. Recuperar Ensayos PLT (sin valores inventados cuando BD tiene NULL)
     ensayos_plt_list = []
-    db_plts = db.query(models.EnsayoPLT).filter_by(SondajeID=s.SondajeID).order_by(models.EnsayoPLT.From_m).all()
+    db_plts = (
+        db.query(models.EnsayoPLT)
+        .filter_by(SondajeID=s.SondajeID, OrigenPLT="REGULAR")
+        .order_by(models.EnsayoPLT.From_m, models.EnsayoPLT.EnsayoPLT_ID)
+        .all()
+    )
     for plt in db_plts:
         espesor_mm = round(float(plt.Espesor_D_cm * 10), 2) if plt.Espesor_D_cm is not None else None
         cd_val = float(plt.CorridaDesde_m) if plt.CorridaDesde_m is not None else None
