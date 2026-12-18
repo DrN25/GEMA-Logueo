@@ -204,16 +204,18 @@ class GemaMigrationEngine:
         self.campana_cache[cache_key] = campana_row.CampañaID
         return campana_row.CampañaID
 
-    def resolve_turno(self, code_str: str) -> int:
-        """Resuelve dinámicamente el TurnoID a partir de cadenas del Excel o JSON."""
-        if not code_str:
-            return self.turno_cache.get("D") # Default a Día (ID 1)
+    def resolve_turno(self, code_str: str | None) -> int | None:
+        """Resuelve dinámicamente el TurnoID a partir de cadenas del Excel o JSON sin inventar default."""
+        if not code_str or not str(code_str).strip():
+            return None
         clean = str(code_str).strip().upper()
+        if clean in ("-1", "-1.0", "NONE", "NULL", "N/A"):
+            return None
         if clean in ["DIA", "DAY", "D"]:
-            return self.turno_cache.get("D", 1)
+            return self.turno_cache.get("D")
         if clean in ["NOCHE", "NIGHT", "N"]:
-            return self.turno_cache.get("N", 2)
-        return self.turno_cache.get(clean, 1)
+            return self.turno_cache.get("N")
+        return self.turno_cache.get(clean)
 
     def resolve_geotecnico(self, name_str: str) -> int:
         if not name_str:
@@ -248,14 +250,14 @@ class GemaMigrationEngine:
         clean = lambda v: str(v).strip().upper() if v is not None and str(v).strip() not in ("", "-", "-1", "None") else None
         c1, c2, c3 = clean(l1), clean(l2), clean(l3)
         if not c1:
-            return None, 10.0
+            return None, None
 
         fk_map = self._get_factor_k_map()
         for key in ((c1, c2, c3), (c1, c2, None), (c1, None, None)):
             hit = fk_map.get(key)
             if hit is not None:
                 return hit
-        return None, 10.0  # Default factor K = 10
+        return None, None
 
     def migrate_sondaje_collar(self, data: dict) -> int:
         """Migra la metadata y coordenadas del pozo a GEMA."""
@@ -264,7 +266,7 @@ class GemaMigrationEngine:
         
         sondaje = self.db.query(models.Sondaje).filter_by(CodigoSondaje=sondaje_code).first()
 
-        resolved_turno_id = self.resolve_turno(data.get("turno", "D"))
+        resolved_turno_id = self.resolve_turno(data.get("turno"))
         raw_proj = str(data.get("proyecto") or "").strip()
         resolved_project = normalize_concrete_project(raw_proj) or raw_proj
         if not sondaje:
@@ -861,9 +863,9 @@ class GemaMigrationEngine:
                 ("Is50_MPa", self.sanitize_val(plt.get("is_50_mpa")), True),
                 ("UCS_MPa", self.sanitize_val(plt.get("ucs")), True),
                 ("FactorK_ID", factor_k_id, False),
-                ("TipoLitologico", "" if plt.get("tipo_litologico") is None else str(plt.get("tipo_litologico")), False),
-                ("EjecutadoPor", "" if plt.get("ejecutadoPor") is None else str(plt.get("ejecutadoPor")), False),
-                ("Observaciones", "" if plt.get("observaciones") is None else str(plt.get("observaciones")), False),
+                ("TipoLitologico", self.sanitize_val(plt.get("tipo_litologico"), str), False),
+                ("EjecutadoPor", self.sanitize_val(plt.get("ejecutadoPor"), str), False),
+                ("Observaciones", self.sanitize_val(plt.get("observaciones"), str), False),
             )
             if is_new_plt:
                 for attr, val, _is_num in plt_fields:

@@ -61,22 +61,22 @@ export default function CollarSurveyForm({
     proyecto: '',
     geologo: '',
     diametro: '',
-    inclinacion: 90,
+    inclinacion: '' as unknown as number,
     campana: '',
     fecha_registro: '',
     // Proyectado
-    collar_este_proyectado: 0,
-    collar_norte_proyectado: 0,
-    collar_cota_proyectado: 0,
-    prof_final_eoh_proyectada: 0,
+    collar_este_proyectado: '' as unknown as number,
+    collar_norte_proyectado: '' as unknown as number,
+    collar_cota_proyectado: '' as unknown as number,
+    prof_final_eoh_proyectada: '' as unknown as number,
     comentarios_proyectado: '',
     // Oficial
-    collar_este: 0,
-    collar_norte: 0,
-    collar_cota: 0,
-    prof_final_eoh: 0,
+    collar_este: '' as unknown as number,
+    collar_norte: '' as unknown as number,
+    collar_cota: '' as unknown as number,
+    prof_final_eoh: '' as unknown as number,
     comentarios: '',
-    turno: 'D'
+    turno: ''
   };
 
   const safeSurveys = surveys || [];
@@ -438,10 +438,11 @@ export default function CollarSurveyForm({
           <label className="text-xs font-bold text-slate-400 uppercase tracking-widest block">Turno</label>
           <select
             id="header-turno"
-            value={safeCollar.turno || 'D'}
+            value={safeCollar.turno || ''}
             onChange={(e) => onCollarChange({ ...safeCollar, turno: e.target.value })}
             className="w-full bg-navy-950 border border-navy-800 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 font-semibold cursor-pointer transition-all"
           >
+            <option value="" className="py-1.5">Sin registrar</option>
             <option value="D" className="py-1.5">Día</option>
             <option value="N" className="py-1.5">Noche</option>
           </select>

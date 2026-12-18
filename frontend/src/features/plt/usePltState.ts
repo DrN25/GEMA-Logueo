@@ -75,7 +75,10 @@ export function usePltState({
       row as EnsayoPlt,
       corridas,
       proyecto,
-      buildFormulaOptionsForKeys([String(key)])
+      {
+        ...buildFormulaOptionsForKeys([String(key)]),
+        changedKeys: [String(key)],
+      }
     );
 
     updated[rowIdx] = computed;
@@ -92,11 +95,13 @@ export function usePltState({
       const target = updated[rowIdx];
       if (!target) return;
 
+      const patchKeys = Object.keys(patch);
       const merged = { ...target, ...patch } as EnsayoPlt;
-      const autoOpts = buildFormulaOptionsForKeys(Object.keys(patch));
+      const autoOpts = buildFormulaOptionsForKeys(patchKeys);
       const mergedOpts: ApplyPltFormulasOptions = {
         ...autoOpts,
         ...explicitOptions,
+        changedKeys: explicitOptions?.changedKeys ?? patchKeys,
       };
       updated[rowIdx] = applyPltRowFormulas(merged, corridas, proyecto, mergedOpts);
       onEnsayosPltChange(updated);
@@ -110,14 +115,21 @@ export function usePltState({
       explicitOptions?: ApplyPltFormulasOptions
     ) => {
       if (ensayos_plt.length === 0) return;
-      const autoOpts = buildFormulaOptionsForKeys(Object.keys(patch));
+      const patchKeys = Object.keys(patch);
+      if (patchKeys.length === 0) return;
+      const autoOpts = buildFormulaOptionsForKeys(patchKeys);
       const mergedOpts: ApplyPltFormulasOptions = {
         ...autoOpts,
         ...explicitOptions,
+        changedKeys: explicitOptions?.changedKeys ?? patchKeys,
       };
-      const updated = ensayos_plt.map((r) =>
-        applyPltRowFormulas({ ...r, ...patch } as EnsayoPlt, corridas, proyecto, mergedOpts)
-      );
+      const updated = ensayos_plt.map((r) => {
+        const hasDiff = patchKeys.some((k) => (r as any)[k] !== (patch as any)[k]);
+        if (!hasDiff && !explicitOptions?.recomputeLithology && !explicitOptions?.syncDiameterFromNominal && !explicitOptions?.autoLinkCorrida) {
+          return r;
+        }
+        return applyPltRowFormulas({ ...r, ...patch } as EnsayoPlt, corridas, proyecto, mergedOpts);
+      });
       onEnsayosPltChange(updated);
     },
     [ensayos_plt, onEnsayosPltChange, corridas, proyecto]

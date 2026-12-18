@@ -161,7 +161,7 @@ class TaladroSchema(BaseModel):
     collar_cota: BlankFloat = None
     prof_final_eoh: BlankFloat = None
     comentarios: Optional[str] = ""
-    turno: str = "D"
+    turno: Optional[str] = ""
 
     # Tablas hijas
     surveys: List[SurveySchema] = []

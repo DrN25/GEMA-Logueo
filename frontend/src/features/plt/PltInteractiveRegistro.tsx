@@ -149,6 +149,7 @@ export default function PltInteractiveRegistro({
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
   const [fallbackPicker, setFallbackPicker] = useState<PltTaladroPickerItem[]>([]);
+  const [section2Scope, setSection2Scope] = useState<'active' | 'batch'>('batch');
   const activeCardRef = useRef<HTMLElement | null>(null);
   const prevSelectedIdxRef = useRef<number | null>(null);
   const suppressCardScrollRef = useRef<boolean>(false);
@@ -386,6 +387,60 @@ export default function PltInteractiveRegistro({
   const activeRow = computedRows[selectedIdx] ?? null;
   const activeIsrm = activeRow ? getIsrmBannerInfo(activeRow.isrm_indice_r) : null;
   const batchRef = computedRows[0] ?? null;
+  const batchHeterogeneity = useMemo(() => {
+    if (computedRows.length <= 1) {
+      return { isMixed: false, mixedFields: [] as string[] };
+    }
+    const checkFields: { key: keyof EnsayoPlt; label: string; upper?: boolean }[] = [
+      { key: 'fecha', label: 'Fecha' },
+      { key: 'ejecutadoPor', label: 'Ejecutado por', upper: true },
+      { key: 'diametro_taladro_nominacion', label: 'Diám. Nominal', upper: true },
+      { key: 'tipo_de_ensayo', label: 'Tipo de ensayo', upper: true },
+      { key: 'direccion_rotura_code', label: 'Dirección', upper: true },
+      { key: 'litologia_1', label: 'Litología 1', upper: true },
+      { key: 'litologia_2', label: 'Litología 2', upper: true },
+      { key: 'litologia_3', label: 'Litología 3', upper: true },
+      { key: 'factor_k', label: 'Factor K' },
+    ];
+    const mixedFields: string[] = [];
+    for (const f of checkFields) {
+      const vals = new Set(
+        computedRows.map((r) => {
+          const raw = (r as any)?.[f.key];
+          if (raw === null || raw === undefined) return '';
+          const s = String(raw).trim();
+          return f.upper ? s.toUpperCase() : s;
+        })
+      );
+      if (vals.size > 1) mixedFields.push(f.label);
+    }
+    return { isMixed: mixedFields.length > 0, mixedFields };
+  }, [computedRows]);
+
+  const section2InitKeyRef = useRef<string>('');
+  useEffect(() => {
+    const key = `${activeTaladroName}::${computedRows.length > 1 ? 'multi' : 'single'}`;
+    if (section2InitKeyRef.current !== key) {
+      section2InitKeyRef.current = key;
+      setSection2Scope(computedRows.length > 1 && batchHeterogeneity.isMixed ? 'active' : 'batch');
+    }
+  }, [activeTaladroName, computedRows.length, batchHeterogeneity.isMixed]);
+
+  const effectiveSection2Scope: 'active' | 'batch' =
+    computedRows.length > 1 ? section2Scope : 'batch';
+  const section2Ref =
+    effectiveSection2Scope === 'active' ? (activeRow ?? batchRef) : batchRef;
+
+  const applySection2Patch = (
+    patch: Partial<EnsayoPlt>,
+    opts?: ApplyPltFormulasOptions
+  ) => {
+    if (effectiveSection2Scope === 'active' && activeRow) {
+      onPatchRow(selectedIdx, patch, opts);
+    } else {
+      onPatchBatch(patch, opts);
+    }
+  };
   const maxDrillDepth = useMemo(
     () => getPltMaxDrillDepth(corridas, collar),
     [corridas, collar]
@@ -1201,13 +1256,52 @@ export default function PltInteractiveRegistro({
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-cyan-500/35 bg-cyan-500/15 text-cyan-600 dark:text-cyan-300">
               <Box size={16} />
             </span>
-            <h3 className="text-xs font-black uppercase tracking-wider text-slate-100">
-              2. Datos del lote de muestras y clasificación litológica
-            </h3>
+            <div className="min-w-0">
+              <h3 className="text-xs font-black uppercase tracking-wider text-slate-100">
+                2. Datos del lote de muestras y clasificación litológica
+              </h3>
+              {computedRows.length > 1 && batchHeterogeneity.isMixed && (
+                <p className="text-[10.5px] font-semibold text-amber-600 dark:text-amber-300">
+                  Este sondaje tiene {computedRows.length} muestras con valores distintos ({batchHeterogeneity.mixedFields.slice(0, 4).join(', ')}{batchHeterogeneity.mixedFields.length > 4 ? '…' : ''}).
+                </p>
+              )}
+            </div>
           </div>
+
+          {computedRows.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                Editar:
+              </span>
+              <div className="inline-flex rounded-lg border border-navy-700/80 bg-navy-950/60 p-0.5 text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => setSection2Scope('active')}
+                  className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
+                    effectiveSection2Scope === 'active'
+                      ? 'bg-cyan-600 text-white shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  Solo muestra activa ({activeRow?.nro_muestra || `#${selectedIdx + 1}`})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSection2Scope('batch')}
+                  className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
+                    effectiveSection2Scope === 'batch'
+                      ? 'bg-amber-600 text-white shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  Todo el lote ({computedRows.length})
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
-        {!batchRef ? (
+        {!section2Ref ? (
           <div className="plt-subblock-surface flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed p-5 text-xs text-slate-400">
             <span>El sondaje {activeTaladroName} aún no tiene ensayos PLT en sesión.</span>
             <button
@@ -1249,8 +1343,8 @@ export default function PltInteractiveRegistro({
                   <input
                     id="plt-batch-fecha"
                     type="date"
-                    value={normalizePltFecha(batchRef.fecha)}
-                    onChange={(e) => onPatchBatch({ fecha: e.target.value })}
+                    value={normalizePltFecha(section2Ref.fecha)}
+                    onChange={(e) => applySection2Patch({ fecha: e.target.value })}
                     className={`${fieldCls} font-mono`}
                   />
                 </div>
@@ -1270,8 +1364,8 @@ export default function PltInteractiveRegistro({
                     disallowNumericAndMinusOne
                     suggestions={executorSuggestions}
                     placeholder="Siglas..."
-                    value={batchRef.ejecutadoPor || ''}
-                    onChange={(v) => onPatchBatch({ ejecutadoPor: v })}
+                    value={section2Ref.ejecutadoPor || ''}
+                    onChange={(v) => applySection2Patch({ ejecutadoPor: v })}
                   />
                 </div>
 
@@ -1281,9 +1375,9 @@ export default function PltInteractiveRegistro({
                   </label>
                   <select
                     aria-label="Diámetro nominal del lote"
-                    value={batchRef.diametro_taladro_nominacion || ''}
+                    value={section2Ref.diametro_taladro_nominacion || ''}
                     onChange={(e) =>
-                      onPatchBatch(
+                      applySection2Patch(
                         { diametro_taladro_nominacion: e.target.value },
                         { syncDiameterFromNominal: true }
                       )
@@ -1305,8 +1399,8 @@ export default function PltInteractiveRegistro({
                   </label>
                   <select
                     aria-label="Tipo de ensayo del lote"
-                    value={batchRef.tipo_de_ensayo || ''}
-                    onChange={(e) => onPatchBatch({ tipo_de_ensayo: e.target.value })}
+                    value={section2Ref.tipo_de_ensayo || ''}
+                    onChange={(e) => applySection2Patch({ tipo_de_ensayo: e.target.value })}
                     className={fieldCls}
                   >
                     <option value="" className="bg-navy-950 text-slate-400">—</option>
@@ -1320,12 +1414,12 @@ export default function PltInteractiveRegistro({
 
                 <div className="space-y-1">
                   <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                    Dir. por lote
+                    {effectiveSection2Scope === 'active' ? 'Dir. muestra activa' : 'Dir. por lote'}
                   </label>
                   <select
                     aria-label="Dirección de rotura por lote"
-                    value={batchRef.direccion_rotura_code || ''}
-                    onChange={(e) => onPatchBatch({ direccion_rotura_code: e.target.value })}
+                    value={section2Ref.direccion_rotura_code || ''}
+                    onChange={(e) => applySection2Patch({ direccion_rotura_code: e.target.value })}
                     className={`${fieldCls} font-mono`}
                   >
                     <option value="" className="bg-navy-950 text-slate-400">— Por ensayo —</option>
@@ -1342,12 +1436,16 @@ export default function PltInteractiveRegistro({
             {/* Derecha: Bloque único de Litología estilo Mapeo */}
             <div id="plt-interactive-lito-batch" className="min-w-0 xl:col-span-6 rounded-xl">
               <PltLithologySelector
-                title="Clasificación Litológica"
-                lito1={batchRef.litologia_1}
-                lito2={batchRef.litologia_2}
-                lito3={batchRef.litologia_3}
-                grupo={batchRef.tipo_litologico}
-                factorK={batchRef.factor_k}
+                title={
+                  effectiveSection2Scope === 'active'
+                    ? `Clasificación Litológica · ${activeRow?.nro_muestra || 'Muestra'}`
+                    : 'Clasificación Litológica (Todo el lote)'
+                }
+                lito1={section2Ref.litologia_1}
+                lito2={section2Ref.litologia_2}
+                lito3={section2Ref.litologia_3}
+                grupo={section2Ref.tipo_litologico}
+                factorK={section2Ref.factor_k}
                 proyecto={effectiveProject}
                 showFormulas={showFormulas}
                 headerRight={
@@ -1356,7 +1454,7 @@ export default function PltInteractiveRegistro({
                       <AlertTriangle size={11} />
                       Litología distinta a corrida
                     </span>
-                  ) : !batchRef.litologia_1 || !batchRef.litologia_2 ? (
+                  ) : !section2Ref.litologia_1 || !section2Ref.litologia_2 ? (
                     <span className="inline-flex items-center gap-1 text-[10px] font-medium text-sky-600 dark:text-sky-400">
                       <Info size={11} />
                       Selecciona Lito 1 y Lito 2
@@ -1365,9 +1463,9 @@ export default function PltInteractiveRegistro({
                 }
                 onChangeField={(k, v) => {
                   if (k === 'factor_k') {
-                    onPatchBatch({ factor_k: (v ?? '') as any }, { recomputeLithology: false });
+                    applySection2Patch({ factor_k: (v ?? '') as any }, { recomputeLithology: false });
                   } else {
-                    onPatchBatch({ [k]: String(v ?? '') }, { recomputeLithology: true });
+                    applySection2Patch({ [k]: String(v ?? '') }, { recomputeLithology: true });
                   }
                 }}
               />

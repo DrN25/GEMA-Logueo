@@ -55,9 +55,9 @@ export default function CreateTaladroModal({
   const [proyecto, setProyecto] = useState<ConcreteProject>(() =>
     resolveDefaultCreationProject(selectedProject)
   );
-  const [geologo, setGeologo] = useState('RD/RB');
+  const [geologo, setGeologo] = useState('');
   const [diametro, setDiametro] = useState('');
-  const [inclinacion, setInclinacion] = useState(-60.0);
+  const [inclinacion, setInclinacion] = useState<number | string>('');
   const [campana, setCampana] = useState(() =>
     resolveDefaultCreationCampana(availableCampanas)
   );
@@ -65,7 +65,7 @@ export default function CreateTaladroModal({
   const [newCampanaYear, setNewCampanaYear] = useState(() => String(getCurrentCalendarYear() + 1));
   const [campanaAddError, setCampanaAddError] = useState<string | null>(null);
   const [addingCampana, setAddingCampana] = useState(false);
-  const [turno, setTurno] = useState('D');
+  const [turno, setTurno] = useState('');
   const [remoteDupInfo, setRemoteDupInfo] = useState<{ name: string; proyecto?: string | null } | null>(null);
   const [isCheckingDup, setIsCheckingDup] = useState(false);
   const [pendingMismatchTaladro, setPendingMismatchTaladro] = useState<Taladro | null>(null);
@@ -121,18 +121,18 @@ export default function CreateTaladroModal({
     proyecto,
     geologo,
     diametro,
-    inclinacion,
+    inclinacion: inclinacion === '' ? ('' as unknown as number) : Number(inclinacion),
     campana,
     fecha_registro: toLocalDateStr(new Date()),
-    collar_este_proyectado: 0.0,
-    collar_norte_proyectado: 0.0,
-    collar_cota_proyectado: 0.0,
-    prof_final_eoh_proyectada: 0.0,
+    collar_este_proyectado: '' as unknown as number,
+    collar_norte_proyectado: '' as unknown as number,
+    collar_cota_proyectado: '' as unknown as number,
+    prof_final_eoh_proyectada: '' as unknown as number,
     comentarios_proyectado: '',
-    collar_este: 0.0,
-    collar_norte: 0.0,
-    collar_cota: 0.0,
-    prof_final_eoh: 0.0,
+    collar_este: '' as unknown as number,
+    collar_norte: '' as unknown as number,
+    collar_cota: '' as unknown as number,
+    prof_final_eoh: '' as unknown as number,
     comentarios: '',
     turno,
     surveys: [],
@@ -312,9 +312,8 @@ export default function CreateTaladroModal({
                 <PolicyInput
                   policyModule="collar"
                   policyField="inclinacion"
-                  required
                   value={inclinacion}
-                  onValueChange={(val) => setInclinacion(val === '' ? 0 : Number(val))}
+                  onValueChange={(val) => setInclinacion(val === '' ? '' : Number(val))}
                   className="w-full bg-navy-950 border border-navy-800 rounded-lg px-3 py-2 text-slate-100 text-xs focus:outline-none focus:ring-1 focus:ring-cyan-500 font-semibold"
                 />
               </div>
@@ -391,6 +390,7 @@ export default function CreateTaladroModal({
                   onChange={(e) => setTurno(e.target.value)}
                   className="w-full bg-navy-950 border border-navy-800 rounded-lg px-2 py-2 text-slate-100 text-xs focus:outline-none focus:ring-1 focus:ring-cyan-500 font-semibold"
                 >
+                  <option value="">Sin registrar</option>
                   <option value="D">Día</option>
                   <option value="N">Noche</option>
                 </select>

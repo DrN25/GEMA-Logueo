@@ -310,6 +310,8 @@ export interface ApplyPltFormulasOptions {
   syncDiameterFromNominal?: boolean;
   autoLinkCorrida?: boolean;
   recomputeLithology?: boolean;
+  /** Campos editados explícitamente: evita recalcular o truncar otras columnas derivadas de BD. */
+  changedKeys?: string[];
 }
 
 export function applyPltRowFormulas(
@@ -319,6 +321,9 @@ export function applyPltRowFormulas(
   options: ApplyPltFormulasOptions = {}
 ): EnsayoPlt {
   const row: any = { ...rawRow };
+  const touches = options.changedKeys ? new Set(options.changedKeys) : null;
+  const isUnscoped = touches === null;
+  const touched = (...keys: string[]) => (touches ? keys.some((k) => touches.has(k)) : false);
 
   if (options.syncDiameterFromNominal) {
     const nom = String(row.diametro_taladro_nominacion || '').trim().toUpperCase();
@@ -336,6 +341,7 @@ export function applyPltRowFormulas(
 
   const from = safeNumOrNull(row.from_m);
   const to = safeNumOrNull(row.to_m);
+  let litoChangedByCorrida = false;
 
   if (options.autoLinkCorrida) {
     if (from !== null && to !== null) {
@@ -351,7 +357,7 @@ export function applyPltRowFormulas(
           row.litologia_1 = runL1;
           row.litologia_2 = runL2 && runL2 !== '-1' ? runL2 : '';
           row.litologia_3 = runL3 && runL3 !== '-1' ? runL3 : '';
-          options = { ...options, recomputeLithology: true };
+          litoChangedByCorrida = true;
         }
       } else {
         row.corrida_desde = '' as any;
@@ -363,23 +369,40 @@ export function applyPltRowFormulas(
   const cDesde = safeNumOrNull(row.corrida_desde);
   const cHasta = safeNumOrNull(row.corrida_hasta);
 
-  if (from !== null && to !== null) {
-    row.long_de_muestra_mm = roundHalfUp((to - from) * 1000, 1);
-  } else {
-    row.long_de_muestra_mm = '';
+  const shouldUpdateSampleLen =
+    touched('from_m', 'to_m') ||
+    (isUnscoped && safeNumOrNull(row.long_de_muestra_mm) === null);
+  if (shouldUpdateSampleLen) {
+    if (from !== null && to !== null) {
+      row.long_de_muestra_mm = roundHalfUp((to - from) * 1000, 1);
+    } else {
+      row.long_de_muestra_mm = '';
+    }
   }
 
-  if (cDesde !== null && cHasta !== null) {
-    row.long_de_corrida_m = roundHalfUp(cHasta - cDesde, 2);
-  } else {
-    row.long_de_corrida_m = '';
+  const shouldUpdateCorrLen =
+    touched('corrida_desde', 'corrida_hasta') ||
+    Boolean(options.autoLinkCorrida) ||
+    (isUnscoped && safeNumOrNull(row.long_de_corrida_m) === null);
+  if (shouldUpdateCorrLen) {
+    if (cDesde !== null && cHasta !== null) {
+      row.long_de_corrida_m = roundHalfUp(cHasta - cDesde, 3);
+    } else {
+      row.long_de_corrida_m = '';
+    }
   }
 
-  if (from !== null && to !== null && cDesde !== null && cHasta !== null) {
-    row.verif_corrida =
-      cDesde <= from + 1e-4 && from <= to + 1e-4 && to <= cHasta + 1e-4 ? 'OK' : 'Error';
-  } else {
-    row.verif_corrida = '';
+  const shouldUpdateVerifCorr =
+    touched('from_m', 'to_m', 'corrida_desde', 'corrida_hasta') ||
+    Boolean(options.autoLinkCorrida) ||
+    (isUnscoped && !String(row.verif_corrida || '').trim());
+  if (shouldUpdateVerifCorr) {
+    if (from !== null && to !== null && cDesde !== null && cHasta !== null) {
+      row.verif_corrida =
+        cDesde <= from + 1e-4 && from <= to + 1e-4 && to <= cHasta + 1e-4 ? 'OK' : 'Error';
+    } else {
+      row.verif_corrida = '';
+    }
   }
 
   // Derivación estricta por proyecto (SSOT): nunca cae en 10.0 falso
@@ -387,7 +410,8 @@ export function applyPltRowFormulas(
   const l2 = String(row.litologia_2 || '').trim().toUpperCase();
   const l3 = String(row.litologia_3 || '').trim().toUpperCase();
 
-  if (options.recomputeLithology) {
+  const shouldRecomputeLito = Boolean(options.recomputeLithology) || litoChangedByCorrida;
+  if (shouldRecomputeLito) {
     if (l1 && l1 !== '-1') {
       const derived = resolveLithologyDerived(l1, l2, l3, proyecto);
       row.tipo_litologico = derived.grupo || '';
@@ -401,39 +425,83 @@ export function applyPltRowFormulas(
   const dVal = safePositiveNum(row.d_mm);
   const pVal = safePositiveNum(row.p_instr_kn);
   const longMuestra = safePositiveNum(row.long_de_muestra_mm);
+  const dChanged = touched('d_mm') || Boolean(options.syncDiameterFromNominal);
+  const pChanged = touched('p_instr_kn');
+  const kChanged = touched('factor_k') || shouldRecomputeLito;
 
   // Regla ASTM / SQL Server: longitud de muestra >= diámetro D
-  if (longMuestra !== null && dVal !== null) {
-    row.verif_de_longitud = longMuestra + 1e-6 >= dVal ? 'OK' : 'Error';
-  } else {
-    row.verif_de_longitud = '';
+  const shouldUpdateVerifLong =
+    touched('from_m', 'to_m') ||
+    dChanged ||
+    (isUnscoped && !String(row.verif_de_longitud || '').trim());
+  if (shouldUpdateVerifLong) {
+    if (longMuestra !== null && dVal !== null) {
+      row.verif_de_longitud = longMuestra + 1e-6 >= dVal ? 'OK' : 'Error';
+    } else {
+      row.verif_de_longitud = '';
+    }
   }
 
   const kVal = safePositiveNum(row.factor_k);
 
-  if (dVal !== null && pVal !== null) {
-    const isRaw = (pVal * 1000) / (dVal * dVal);
-    const factCorrRaw = Math.pow(dVal / 50.0, 0.45);
-    const is50Raw = isRaw * factCorrRaw;
+  const shouldRecomputeMech =
+    dChanged ||
+    pChanged ||
+    (isUnscoped &&
+      dVal !== null &&
+      pVal !== null &&
+      (safeNumOrNull(row.is_mpa) === null ||
+        safeNumOrNull(row.fact_corr) === null ||
+        safeNumOrNull(row.is_50_mpa) === null));
 
-    row.is_mpa = roundHalfUp(isRaw, 2);
-    row.fact_corr = roundHalfUp(factCorrRaw, 3);
-    row.is_50_mpa = roundHalfUp(is50Raw, 2);
+  const shouldRecomputeUcs =
+    shouldRecomputeMech ||
+    kChanged ||
+    (isUnscoped &&
+      dVal !== null &&
+      pVal !== null &&
+      kVal !== null &&
+      (safeNumOrNull(row.ucs) === null || !String(row.isrm_indice_r || '').trim()));
 
-    if (kVal !== null) {
-      const ucsVal = roundHalfUp(is50Raw * kVal, 2);
+  if (shouldRecomputeMech) {
+    if (dVal !== null && pVal !== null) {
+      const isRaw = (pVal * 1000) / (dVal * dVal);
+      const factCorrRaw = Math.pow(dVal / 50.0, 0.45);
+      const is50Raw = isRaw * factCorrRaw;
+
+      row.is_mpa = roundHalfUp(isRaw, 4);
+      row.fact_corr = roundHalfUp(factCorrRaw, 4);
+      row.is_50_mpa = roundHalfUp(is50Raw, 4);
+
+      if (kVal !== null) {
+        const ucsVal = roundHalfUp(is50Raw * kVal, 3);
+        row.ucs = ucsVal;
+        row.isrm_indice_r = resolveIsrmIndex(ucsVal);
+      } else {
+        row.ucs = '' as any;
+        row.isrm_indice_r = '';
+      }
+    } else {
+      row.is_mpa = '' as any;
+      row.fact_corr = '' as any;
+      row.is_50_mpa = '' as any;
+      row.ucs = '' as any;
+      row.isrm_indice_r = '';
+    }
+  } else if (shouldRecomputeUcs) {
+    const existingIs50 = safePositiveNum(row.is_50_mpa);
+    const is50Base =
+      dVal !== null && pVal !== null
+        ? ((pVal * 1000) / (dVal * dVal)) * Math.pow(dVal / 50.0, 0.45)
+        : existingIs50;
+    if (is50Base !== null && kVal !== null) {
+      const ucsVal = roundHalfUp(is50Base * kVal, 3);
       row.ucs = ucsVal;
       row.isrm_indice_r = resolveIsrmIndex(ucsVal);
     } else {
       row.ucs = '' as any;
       row.isrm_indice_r = '';
     }
-  } else {
-    row.is_mpa = '' as any;
-    row.fact_corr = '' as any;
-    row.is_50_mpa = '' as any;
-    row.ucs = '' as any;
-    row.isrm_indice_r = '';
   }
 
   return row as EnsayoPlt;

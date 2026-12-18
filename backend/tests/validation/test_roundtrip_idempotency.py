@@ -517,7 +517,7 @@ def test_historical_nulls_preserved_without_fake_defaults_on_get(isolated_sqlite
         plt_row = models.EnsayoPLT(
             CodigoMuestra="M01",
             CampañaID=camp.CampañaID,
-            OrigenPLT="MANUAL",
+            OrigenPLT="REGULAR",
             SondajeID=sond.SondajeID,
             NroMuestra="M01",
             NroCaja=1,

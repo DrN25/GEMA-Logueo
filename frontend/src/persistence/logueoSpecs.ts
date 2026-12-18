@@ -40,7 +40,7 @@ export const COLLAR_SPECS: readonly FieldSpec<Taladro>[] = [
   { key: 'collar_cota', label: 'Collar Cota', kind: 'num' },
   { key: 'prof_final_eoh', label: 'Profundidad Final (EOH)', kind: 'num' },
   { key: 'comentarios', label: 'Comentarios', kind: 'str' },
-  { key: 'turno', label: 'Turno', kind: 'upper', fallback: 'D' },
+  { key: 'turno', label: 'Turno', kind: 'upper' },
   { key: 'nivel_freatico', label: 'Nivel Freático', kind: 'num' },
   { key: 'collar_eoh', label: 'Collar EOH', kind: 'num' },
 ];
@@ -248,7 +248,11 @@ export function diffPltSection(
 ): ArrayDiffSummary {
   const bPlt = canonicalizePltRows(beforeRows);
   const aPlt = canonicalizePltRows(afterRows);
+  const beforeIds = Array.isArray(beforeRows) ? beforeRows.map((r) => (r as any)?.id) : undefined;
+  const afterIds = Array.isArray(afterRows) ? afterRows.map((r) => (r as any)?.id) : undefined;
   return diffArraysBySpec(bPlt, aPlt, PLT_REGULAR_SPECS, {
+    beforeIds,
+    afterIds,
     rowLabel: (r, i) => {
       const label =
         r.nro_muestra !== undefined && r.nro_muestra !== null && String(r.nro_muestra) !== ''

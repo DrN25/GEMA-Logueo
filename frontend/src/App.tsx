@@ -50,6 +50,7 @@ import {
   type ProjectScope,
 } from './utils/projectScope';
 import PltView from './features/plt/PltView';
+import { applyPltRowFormulas } from './features/plt/pltFormulas';
 import { savePltRegistro, type PltSearchParams, type PltSubTab } from './features/plt/pltApi';
 import { normalizeEstStrengthOrKeep } from './features/structural/estUiHelpers';
 import RqdDashboard from './features/dashboard/RqdDashboard';
@@ -62,7 +63,6 @@ import { fetchTaladroPreview, type ValidationIssue } from './services/validation
 import { normalizeImportedStructuralRows } from './utils/excelImportNormalizer';
 import { syncStructuralRowsWithCorridas } from './features/structural/estUiHelpers';
 import type { SsotValidationGate } from './components/common/SaveConfirmModal';
-import { resolveLithologyCascade } from './utils/catalogData';
 import { calculateRowRmr } from './utils/formulaEngine';
 import { computeTaladroHash } from './utils/hashUtils';
 import {
@@ -1601,9 +1601,9 @@ export default function App() {
         const defaultTal: Taladro = {
           name,
           proyecto: resolveDefaultCreationProject(selectedProject),
-          geologo: "RD/RB",
+          geologo: "",
           diametro: "",
-          inclinacion: -60.0,
+          inclinacion: '' as unknown as number,
           campana: formatCampanaName(getCurrentCalendarYear()),
           fecha_registro: toLocalDateStr(new Date()),
           collar_este_proyectado: '' as unknown as number,
@@ -1616,7 +1616,7 @@ export default function App() {
           collar_cota: '' as unknown as number,
           prof_final_eoh: '' as unknown as number,
           comentarios: "",
-          turno: "D",
+          turno: "",
           surveys: [],
           corridas: [],
           discontinuidades: [],
@@ -1714,22 +1714,22 @@ export default function App() {
       const newTal: Taladro = {
         name: createNewWithName.trim().toUpperCase(),
         proyecto: resolveDefaultCreationProject(selectedProject, activeTaladro?.proyecto),
-        geologo: activeTaladro?.geologo || "RD/RB",
+        geologo: activeTaladro?.geologo || "",
         diametro: "",
-        inclinacion: activeTaladro?.inclinacion || -60.0,
+        inclinacion: activeTaladro?.inclinacion ?? ('' as unknown as number),
         campana: activeTaladro?.campana || formatCampanaName(getCurrentCalendarYear()),
         fecha_registro: toLocalDateStr(new Date()),
-        collar_este_proyectado: 0.0,
-        collar_norte_proyectado: 0.0,
-        collar_cota_proyectado: 0.0,
-        prof_final_eoh_proyectada: 0.0,
+        collar_este_proyectado: '' as unknown as number,
+        collar_norte_proyectado: '' as unknown as number,
+        collar_cota_proyectado: '' as unknown as number,
+        prof_final_eoh_proyectada: '' as unknown as number,
         comentarios_proyectado: '',
-        collar_este: 0.0,
-        collar_norte: 0.0,
-        collar_cota: 0.0,
-        prof_final_eoh: 0.0,
+        collar_este: '' as unknown as number,
+        collar_norte: '' as unknown as number,
+        collar_cota: '' as unknown as number,
+        prof_final_eoh: '' as unknown as number,
         comentarios: '',
-        turno: activeTaladro?.turno || "D",
+        turno: activeTaladro?.turno || "",
         surveys: [],
         corridas: importedRows,
         discontinuidades: [],
@@ -1754,22 +1754,22 @@ export default function App() {
         const newTal: Taladro = {
           name: trimmedName,
           proyecto: resolveDefaultCreationProject(selectedProject, activeTaladro?.proyecto),
-          geologo: activeTaladro?.geologo || "RD/RB",
+          geologo: activeTaladro?.geologo || "",
           diametro: "",
-          inclinacion: activeTaladro?.inclinacion || -60.0,
+          inclinacion: activeTaladro?.inclinacion ?? ('' as unknown as number),
           campana: activeTaladro?.campana || formatCampanaName(getCurrentCalendarYear()),
           fecha_registro: toLocalDateStr(new Date()),
-          collar_este_proyectado: 0.0,
-          collar_norte_proyectado: 0.0,
-          collar_cota_proyectado: 0.0,
-          prof_final_eoh_proyectada: 0.0,
+          collar_este_proyectado: '' as unknown as number,
+          collar_norte_proyectado: '' as unknown as number,
+          collar_cota_proyectado: '' as unknown as number,
+          prof_final_eoh_proyectada: '' as unknown as number,
           comentarios_proyectado: '',
-          collar_este: 0.0,
-          collar_norte: 0.0,
-          collar_cota: 0.0,
-          prof_final_eoh: 0.0,
+          collar_este: '' as unknown as number,
+          collar_norte: '' as unknown as number,
+          collar_cota: '' as unknown as number,
+          prof_final_eoh: '' as unknown as number,
           comentarios: '',
-          turno: activeTaladro?.turno || "D",
+          turno: activeTaladro?.turno || "",
           surveys: [],
           corridas: item.rows,
           discontinuidades: [],
@@ -1829,122 +1829,65 @@ export default function App() {
   const handleImportPltExcelData = (importedRows: any[]) => {
     if (!activeTaladro) return;
 
-    const cleanNum = (val: any): number => {
+    const cleanNumOrEmpty = (val: any): number | '' => {
+      if (val === null || val === undefined || val === '') return '';
       const num = parseFloat(val);
-      return isNaN(num) || num === -1 ? 0 : num;
+      return isNaN(num) || num === -1 ? '' : num;
     };
 
-    const resolveIsrmIndex = (ucs: number): string => {
-      if (ucs <= 0.25) return "Suelo";
-      if (ucs <= 1.0) return "R0";
-      if (ucs <= 5.0) return "R1";
-      if (ucs <= 25.0) return "R2";
-      if (ucs <= 50.0) return "R3";
-      if (ucs <= 100.0) return "R4";
-      if (ucs <= 250.0) return "R5";
-      return "R6";
-    };
+    const resolvedRows: EnsayoPlt[] = importedRows.map((r, index) => {
+      const from = cleanNumOrEmpty(r.from_m);
+      const to = cleanNumOrEmpty(r.to_m);
+      const match =
+        from !== '' && to !== ''
+          ? activeTaladro.corridas.find((c) => Number(c.de) <= Number(from) && Number(to) <= Number(c.a))
+          : undefined;
 
-    const resolvedRows = importedRows.map((r, index) => {
-      const from = parseFloat(r.from_m) || 0;
-      const to = parseFloat(r.to_m) || 0;
+      const rawL1 = String(r.litologia_1 || (match?.lito1 ?? '')).trim().toUpperCase();
+      const rawL2 = String(r.litologia_2 || (match?.lito2 ?? '')).replace('-1', '').trim().toUpperCase();
+      const rawL3 = String(r.litologia_3 || (match?.lito3 ?? '')).replace('-1', '').trim().toUpperCase();
 
-      // Cruce espacial para ubicar la corrida correspondiente de LGG
-      const match = activeTaladro.corridas.find(c => c.de <= from && to <= c.a);
-
-      let c_desde = r.corrida_desde !== undefined ? parseFloat(r.corrida_desde) || 0 : 0;
-      let c_hasta = r.corrida_hasta !== undefined ? parseFloat(r.corrida_hasta) || 0 : 0;
-
-      // AUTOCOMPLETADO GEOLÓGICO:
-      // Se ignoran datos externos y se extrae la información del taladro actual
-      let lito1 = 'MZB';
-      let lito2 = '-';
-      let lito3 = '-';
-
-      if (match) {
-        c_desde = match.de;
-        c_hasta = match.a;
-        lito1 = match.lito1;
-        lito2 = (match.lito2 === "-1" || !match.lito2) ? "-" : match.lito2;
-        lito3 = (match.lito3 === "-1" || !match.lito3) ? "-" : match.lito3;
-      }
-
-      // Se ejecuta la resolución en cascada geomecánica oficial
-      const resCascade = resolveLithologyCascade(
-        lito1,
-        lito2,
-        lito3,
-        'litologia_1',
-        lito1
-      );
-
-      const resolvedLito1 = resCascade.lito1;
-      const resolvedLito2 = resCascade.lito2 === "-" ? "-1" : resCascade.lito2;
-      const resolvedLito3 = resCascade.lito3 === "-" ? "-1" : resCascade.lito3;
-      const tipo_litologico = resCascade.clase;
-      const factor_k = resCascade.k;
-
-      const d = cleanNum(r.d_mm);
-      const p = cleanNum(r.p_instr_kn);
-      const long_muestra = parseFloat(((to - from) * 1000).toFixed(1));
-      const long_corrida = parseFloat((c_hasta - c_desde).toFixed(2));
-
-      const verif_de_longitud = (long_muestra > d && d > 0) ? "OK" : "Error";
-      const verif_corrida = (c_desde <= from && from <= to && to <= c_hasta) ? "OK" : "Error";
-
-      let is_mpa = 0;
-      let fact_corr = 0;
-      let is_50_mpa = 0;
-      let ucs = 0;
-      let isrm_indice_r = 'R0';
-
-      if (d > 0 && p > 0) {
-        const is_raw = (p * 1000) / (d * d);
-        const fact_corr_raw = Math.pow(d / 50.0, 0.45);
-        const is_50_raw = is_raw * fact_corr_raw;
-        const ucs_raw = is_50_raw * factor_k;
-
-        is_mpa = parseFloat(is_raw.toFixed(2));
-        fact_corr = parseFloat(fact_corr_raw.toFixed(3));
-        is_50_mpa = parseFloat(is_50_raw.toFixed(2));
-        ucs = parseFloat(ucs_raw.toFixed(2));
-        isrm_indice_r = resolveIsrmIndex(ucs);
-      }
-
-      return {
-        fecha: r.fecha || toLocalDateStr(new Date()),
+      const draftRow: EnsayoPlt = {
+        fecha: r.fecha || '',
         nro_muestra: r.nro_muestra || `M${(index + 1).toString().padStart(2, '0')}`,
-        nro_caja: parseInt(r.nro_caja) || 1,
-        from_m: from,
-        to_m: to,
-        verif_corrida,
-        long_de_corrida_m: long_corrida,
-        este_m: parseFloat(r.este_m) || activeTaladro.collar_este || 0.0,
-        norte_m: parseFloat(r.norte_m) || activeTaladro.collar_norte || 0.0,
-        elevacion_msnm: parseFloat(r.elevacion_msnm) || activeTaladro.collar_cota || 0.0,
-        long_de_muestra_mm: long_muestra,
-        tipo_de_ensayo: r.tipo_de_ensayo || 'D',
-        diametro_taladro_nominacion: r.diametro_taladro_nominacion || 'HQ',
-        litologia_1: resolvedLito1,
-        litologia_2: resolvedLito2,
-        litologia_3: resolvedLito3,
-        tipo_litologico,
-        d_mm: d,
-        verif_de_longitud,
-        p_instr_kn: p,
-        tipo_rotura_code: r.tipo_rotura_code || 'M',
-        direccion_rotura_code: r.direccion_rotura_code || 'NA',
-        ejecutadoPor: r.ejecutadoPor || 'CBA',
-        is_mpa,
-        fact_corr,
-        is_50_mpa,
-        factor_k,
-        ucs,
-        isrm_indice_r,
-        observaciones: r.observaciones || '',
-        corrida_desde: c_desde,
-        corrida_hasta: c_hasta
+        nro_caja: r.nro_caja !== undefined && r.nro_caja !== null && r.nro_caja !== '' ? (parseInt(r.nro_caja, 10) || ('' as any)) : ('' as any),
+        from_m: from as any,
+        to_m: to as any,
+        verif_corrida: '',
+        long_de_corrida_m: '' as any,
+        este_m: cleanNumOrEmpty(r.este_m) !== '' ? cleanNumOrEmpty(r.este_m) : (activeTaladro.collar_este ?? ('' as any)),
+        norte_m: cleanNumOrEmpty(r.norte_m) !== '' ? cleanNumOrEmpty(r.norte_m) : (activeTaladro.collar_norte ?? ('' as any)),
+        elevacion_msnm: cleanNumOrEmpty(r.elevacion_msnm) !== '' ? cleanNumOrEmpty(r.elevacion_msnm) : (activeTaladro.collar_cota ?? ('' as any)),
+        long_de_muestra_mm: '' as any,
+        tipo_de_ensayo: String(r.tipo_de_ensayo || '').trim(),
+        diametro_taladro_nominacion: String(r.diametro_taladro_nominacion || '').trim().toUpperCase(),
+        litologia_1: rawL1,
+        litologia_2: rawL2,
+        litologia_3: rawL3,
+        tipo_litologico: String(r.tipo_litologico || ''),
+        d_mm: cleanNumOrEmpty(r.d_mm) as any,
+        verif_de_longitud: '',
+        p_instr_kn: cleanNumOrEmpty(r.p_instr_kn) as any,
+        tipo_rotura_code: String(r.tipo_rotura_code || '').trim().toUpperCase(),
+        direccion_rotura_code: String(r.direccion_rotura_code || '').trim(),
+        ejecutadoPor: String(r.ejecutadoPor || '').trim().toUpperCase(),
+        is_mpa: cleanNumOrEmpty(r.is_mpa) as any,
+        fact_corr: cleanNumOrEmpty(r.fact_corr) as any,
+        is_50_mpa: cleanNumOrEmpty(r.is_50_mpa) as any,
+        factor_k: cleanNumOrEmpty(r.factor_k) as any,
+        ucs: cleanNumOrEmpty(r.ucs) as any,
+        isrm_indice_r: String(r.isrm_indice_r || ''),
+        observaciones: String(r.observaciones || ''),
+        corrida_desde: match ? match.de : (cleanNumOrEmpty(r.corrida_desde) as any),
+        corrida_hasta: match ? match.a : (cleanNumOrEmpty(r.corrida_hasta) as any),
       };
+
+      return applyPltRowFormulas(draftRow, activeTaladro.corridas, activeTaladro.proyecto, {
+        autoLinkCorrida: from !== '' && to !== '',
+        recomputeLithology: Boolean(rawL1),
+        syncDiameterFromNominal: Boolean(draftRow.diametro_taladro_nominacion) && draftRow.d_mm === '',
+        changedKeys: ['from_m', 'to_m', 'd_mm', 'p_instr_kn'],
+      });
     });
 
     handleEnsayosPltChange(resolvedRows);

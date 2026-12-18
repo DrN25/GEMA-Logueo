@@ -330,7 +330,7 @@ def get_dashboard_stats(
         last_geo_row = sondaje_q.with_entities(models.Sondaje.Geotecnico).order_by(
             models.Sondaje.FechaRegistro.desc()
         ).first()
-        last_geologo = last_geo_row[0] if last_geo_row and last_geo_row[0] else "RD/RB"
+        last_geologo = last_geo_row[0] if last_geo_row and last_geo_row[0] else ""
 
         # Total ensayos PLT regulares en el subconjunto filtrado
         total_plt = (
@@ -483,9 +483,9 @@ def list_taladros(
                 "name": s.CodigoSondaje,
                 "campana": campana_nombre or "",
                 "proyecto": normalize_concrete_project(s.Proyecto) or (s.Proyecto or ""),
-                "geologo": s.Geotecnico or "RD/RB",
+                "geologo": s.Geotecnico or "",
                 "diametro": (s.DiametroPerfora or "").strip(),
-                "inclinacion": float(s.InclinacionTaladro) if s.InclinacionTaladro is not None else -60.0,
+                "inclinacion": float(s.InclinacionTaladro) if s.InclinacionTaladro is not None else None,
                 "fecha_registro": s.FechaRegistro.strftime("%Y-%m-%d") if s.FechaRegistro else "",
                 "corridas_count": int(corridas_count or 0),
                 "estructuras_count": int(estructuras_count or 0),
@@ -568,7 +568,7 @@ def get_taladro(
         lambda: {t.TurnoID: t.Codigo.strip() for t in db.query(models.Turno).all()},
     )
     campana_str = camp_map.get(s.CampañaID, "")
-    turno_global = turno_map.get(s.TurnoID, "D") if s.TurnoID else "D"
+    turno_global = turno_map.get(s.TurnoID, "") if s.TurnoID else ""
     plt_lookup_maps = load_plt_lookup_maps(db, lito_map=lito_map)
 
     # 1. Recuperar Trayectorias (Surveys)
@@ -628,7 +628,7 @@ def get_taladro(
             espesor=float(c.EspesorRelleno) if c.EspesorRelleno is not None else -1.0,
             agua_obs=c.PresenciaAgua or "-1",
             geologo=geotecnico_map.get(c.GeotecnicoID) or None,
-            campana=camp_map.get(c.CampañaID) or (campana_str or None),
+            campana=camp_map.get(c.CampañaID),
             comentarios=c.Comentarios if c.Comentarios is not None else "",
         ))
 
@@ -661,8 +661,6 @@ def get_taladro(
                 if de_ <= prof <= corr_a[i]:
                     corrida_num = corr_num[i]
                     break
-        if corrida_num is None:
-            corrida_num = 1
 
         l1_code = lito_map.get(d.Litologia1ID, "")
         l2_code = lito_map.get(d.Litologia2ID, "")
@@ -695,7 +693,7 @@ def get_taladro(
             agua=d.PresenciaAgua or "-1",
             geotecnico=geotecnico_map.get(d.GeotecnicoID, ""),
             comentario=d.IntervaloComentario if d.IntervaloComentario is not None else "",
-            campana=camp_map.get(d.CampañaID) or (campana_str or None),
+            campana=camp_map.get(d.CampañaID),
             corrida=corrida_num
         ))
 
@@ -782,7 +780,7 @@ def save_taladro(
             # 1. Guardar Sondaje y Collar (Soporta fallback de proyectados internos)
             sondaje_id = engine.migrate_sondaje_collar(taladro.dict())
             campana_id = engine.resolve_campana(taladro.campana or str(current_calendar_year()))
-            geotecnico_id = engine.resolve_geotecnico(taladro.geologo or "RD/RB")
+            geotecnico_id = engine.resolve_geotecnico(taladro.geologo) if (taladro.geologo and taladro.geologo.strip()) else None
 
             # 2. Guardar Surveys / Trayectorias
             surveys_list = [s.dict() for s in taladro.surveys]
