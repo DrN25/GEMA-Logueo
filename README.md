@@ -8,10 +8,10 @@ Sistema web para el **logueo geotécnico de testigos diamantinos**, cálculo con
 
 ## Acceso en línea
 
-| Entorno | URL | Notas |
+| Modalidad | URL | Notas |
 |---|---|---|
-| **Nube (Netlify + VPS)** | https://gema-logueo.netlify.app | Trabaja contra el servidor VPS y BD en la nube |
-| **Equipo local / Laptop** | https://logueo.mapeogema.dpdns.org/ | Requiere tener el servidor local encendido en el equipo host |
+| **Autohosteado** | https://logueo.mapeogema.dpdns.org/ | Desplegado desde el equipo host; requiere tener el servidor encendido para acceder |
+| **Localhost (desarrollo)** | http://localhost:5173 | Acceso directo en el mismo equipo tras ejecutar `iniciar_proyecto.bat` |
 
 ---
 
@@ -52,7 +52,6 @@ GEMA-Logueo/
 ├── frontend/
 │   ├── package.json            # Dependencias y scripts Vite/Vitest/TypeScript
 │   ├── vite.config.ts          # Puerto 5173 + proxy /api -> 127.0.0.1:8000
-│   ├── netlify.toml            # Configuración de despliegue SPA
 │   └── src/                    # Módulos Collar, LGG, EST, RMR, PLT, Reportes
 └── tests/                      # Pruebas JS/MJS de soporte (almacenamiento, registro)
 ```
