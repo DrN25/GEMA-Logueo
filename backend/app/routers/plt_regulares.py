@@ -16,6 +16,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
 from sqlalchemy import asc, case, desc, func, or_
+from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
 
 from app import models
@@ -1144,14 +1145,40 @@ def save_plt_registro_taladro(
     try:
         parsed_rows = [EnsayoPltSchema.model_validate(item) for item in raw_rows]
     except ValidationError as exc:
-        raise HTTPException(status_code=422, detail=exc.errors()) from exc
+        clean_errors = [
+            {"loc": list(err.get("loc", ())), "msg": str(err.get("msg", "")), "type": str(err.get("type", ""))}
+            for err in exc.errors()
+        ]
+        raise HTTPException(status_code=422, detail=clean_errors) from exc
 
     engine = GemaMigrationEngine(db)
     camp_obj = db.query(models.Campaña).filter_by(CampañaID=s.CampañaID).first() if s.CampañaID else None
     campana_name = str(raw_payload.get("campana") or (camp_obj.NombreCampaña if camp_obj else "") or current_calendar_year())
-    campana_id = engine.resolve_campana(campana_name)
-    engine.migrate_ensayos_plt(s.SondajeID, campana_id, [p.model_dump() for p in parsed_rows])
-    db.commit()
+    try:
+        campana_id = engine.resolve_campana(campana_name)
+        engine.migrate_ensayos_plt(s.SondajeID, campana_id, [p.model_dump() for p in parsed_rows])
+        db.commit()
+    except DataError as de:
+        db.rollback()
+        raise HTTPException(
+            status_code=422,
+            detail=f"Valor PLT excede la longitud o rango numérico permitido en SQL Server: {str(de.orig)}",
+        ) from de
+    except IntegrityError as ie:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail=f"Conflicto de integridad al guardar Ensayos PLT: {str(ie.orig)}",
+        ) from ie
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail=f"Error al guardar Ensayos PLT: {str(exc)}",
+        ) from exc
 
     saved_rows = serialize_regular_plt_rows(db, s.SondajeID)
     return {

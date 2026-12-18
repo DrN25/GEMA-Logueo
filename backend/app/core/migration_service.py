@@ -260,13 +260,33 @@ class GemaMigrationEngine:
         return None, None
 
     def migrate_sondaje_collar(self, data: dict) -> int:
-        """Migra la metadata y coordenadas del pozo a GEMA."""
-        sondaje_code = str(data.get("name")).strip()
+        """Migra la metadata y coordenadas del pozo a GEMA preservando SondajeID al renombrar y NULLs reales."""
+        sondaje_code = str(data.get("name") or "").strip()
+        original_name = str(data.get("original_name") or "").strip()
         camp_id = self.resolve_campana(data.get("campana") or str(current_calendar_year()))
-        
-        sondaje = self.db.query(models.Sondaje).filter_by(CodigoSondaje=sondaje_code).first()
+
+        def _find_sondaje_ci(code: str):
+            return (
+                self.db.query(models.Sondaje)
+                .filter(func.upper(func.trim(models.Sondaje.CodigoSondaje)) == code.upper())
+                .first()
+            )
+
+        is_rename = bool(original_name) and original_name.upper() != sondaje_code.upper()
+        if is_rename:
+            sondaje = _find_sondaje_ci(original_name)
+            conflict = _find_sondaje_ci(sondaje_code)
+            if conflict and (not sondaje or conflict.SondajeID != sondaje.SondajeID):
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"No se puede renombrar '{original_name}' a '{sondaje_code}' porque ya existe un sondaje con ese código ('{conflict.CodigoSondaje}').",
+                )
+        else:
+            sondaje = _find_sondaje_ci(sondaje_code)
 
         resolved_turno_id = self.resolve_turno(data.get("turno"))
+        diam_val = self.sanitize_val(data.get("diametro"), str)
+        geo_val = self.sanitize_val(data.get("geologo"), str)
         raw_proj = str(data.get("proyecto") or "").strip()
         resolved_project = normalize_concrete_project(raw_proj) or raw_proj
         if not sondaje:
@@ -279,10 +299,10 @@ class GemaMigrationEngine:
                 SondajeID=int(max_id) + 1,
                 CodigoSondaje=sondaje_code,
                 CampañaID=camp_id,
-                DiametroPerfora=data.get("diametro") or "",
+                DiametroPerfora=diam_val,
                 InclinacionTaladro=incl_val,
                 Proyecto=resolved_project,
-                Geotecnico=data.get("geologo") or "",
+                Geotecnico=geo_val,
                 TurnoID=resolved_turno_id,
                 FechaRegistro=datetime.datetime.now()
             )
@@ -290,11 +310,13 @@ class GemaMigrationEngine:
             self.db.flush()
         else:
             incl_val = self.sanitize_val(data.get("inclinacion"))
+            if is_rename or sondaje.CodigoSondaje != sondaje_code:
+                set_if_changed(sondaje, "CodigoSondaje", sondaje_code)
             set_if_changed(sondaje, "CampañaID", camp_id)
-            set_if_changed(sondaje, "DiametroPerfora", data.get("diametro") or "")
+            set_if_changed(sondaje, "DiametroPerfora", diam_val)
             set_if_changed(sondaje, "InclinacionTaladro", incl_val, numeric=True)
             set_if_changed(sondaje, "Proyecto", resolved_project)
-            set_if_changed(sondaje, "Geotecnico", data.get("geologo") or "")
+            set_if_changed(sondaje, "Geotecnico", geo_val)
             set_if_changed(sondaje, "TurnoID", resolved_turno_id)
 
         # Guardar Collar (Oficial y Proyectado — sin mutar 0.0 a fallback ni -1 a 0)
@@ -302,21 +324,27 @@ class GemaMigrationEngine:
         norte_of = self.sanitize_val(data.get("collar_norte"))
         cota_of = self.sanitize_val(data.get("collar_cota"))
         eoh_of = self.sanitize_val(data.get("prof_final_eoh"))
-        com_of = "" if data.get("comentarios") is None else str(data.get("comentarios"))
-        com_proy = "" if data.get("comentarios_proyectado") is None else str(data.get("comentarios_proyectado"))
+        com_of = self.sanitize_val(data.get("comentarios"), str)
+        com_proy = self.sanitize_val(data.get("comentarios_proyectado"), str)
         este_p = self.sanitize_val(data.get("collar_este_proyectado"))
         norte_p = self.sanitize_val(data.get("collar_norte_proyectado"))
         cota_p = self.sanitize_val(data.get("collar_cota_proyectado"))
         eoh_p = self.sanitize_val(data.get("prof_final_eoh_proyectada"))
 
+        if este_of is None or norte_of is None or cota_of is None or eoh_of is None:
+            raise HTTPException(
+                status_code=422,
+                detail="Las coordenadas oficiales del Collar (Este, Norte, Cota) y EOH son obligatorias.",
+            )
+
         collar = self.db.query(models.Collar).filter_by(SondajeID=sondaje.SondajeID).first()
         if not collar:
             collar = models.Collar(
                 SondajeID=sondaje.SondajeID,
-                CoordenadaEste=este_of if este_of is not None else 0.0,
-                CoordenadaNorte=norte_of if norte_of is not None else 0.0,
-                Elevacion=cota_of if cota_of is not None else 0.0,
-                ProfundidadTotal=eoh_of if eoh_of is not None else 0.0,
+                CoordenadaEste=este_of,
+                CoordenadaNorte=norte_of,
+                Elevacion=cota_of,
+                ProfundidadTotal=eoh_of,
                 Comentarios=com_of,
                 CoordenadaEsteProyectado=este_p,
                 CoordenadaNorteProyectado=norte_p,
@@ -328,10 +356,10 @@ class GemaMigrationEngine:
             self.db.add(collar)
             self.db.flush()
         else:
-            set_if_changed(collar, "CoordenadaEste", este_of if este_of is not None else 0.0, numeric=True)
-            set_if_changed(collar, "CoordenadaNorte", norte_of if norte_of is not None else 0.0, numeric=True)
-            set_if_changed(collar, "Elevacion", cota_of if cota_of is not None else 0.0, numeric=True)
-            set_if_changed(collar, "ProfundidadTotal", eoh_of if eoh_of is not None else 0.0, numeric=True)
+            set_if_changed(collar, "CoordenadaEste", este_of, numeric=True)
+            set_if_changed(collar, "CoordenadaNorte", norte_of, numeric=True)
+            set_if_changed(collar, "Elevacion", cota_of, numeric=True)
+            set_if_changed(collar, "ProfundidadTotal", eoh_of, numeric=True)
             set_if_changed(collar, "Comentarios", com_of)
             set_if_changed(collar, "CoordenadaEsteProyectado", este_p, numeric=True)
             set_if_changed(collar, "CoordenadaNorteProyectado", norte_p, numeric=True)
@@ -833,7 +861,7 @@ class GemaMigrationEngine:
             valida_long = True if verif_long == "OK" else (False if verif_long == "Error" else None)
 
             plt_fields = (
-                ("CodigoMuestra", (nro_muestra_str or f"M{idx_plt + 1}")[:20], False),
+                ("CodigoMuestra", (nro_muestra_str or f"M{idx_plt + 1}")[:30], False),
                 ("CampañaID", campana_id, False),
                 ("FechaEnsayo", fecha_ensayo, False),
                 ("LitologiaID_1", l1_id, False),
@@ -844,7 +872,7 @@ class GemaMigrationEngine:
                 ("TipoFracturaPLT_ID", _resolve_cache(self.fractura_plt_cache, plt.get("tipo_rotura_code")), False),
                 ("DireccionID", _resolve_cache(self.direccion_ruptura_cache, plt.get("direccion_rotura_code")), False),
                 ("ResistenciaISRM_ID", _resolve_cache(self.resistencia_isrm_cache, plt.get("isrm_indice_r")), False),
-                ("NroMuestra", nro_muestra_str[:8] if nro_muestra_str else None, False),
+                ("NroMuestra", nro_muestra_str if nro_muestra_str else None, False),
                 ("NroCaja", str(nro_caja_val) if nro_caja_val is not None else None, False),
                 ("CorridaDesde_m", self.sanitize_val(plt.get("corrida_desde")), True),
                 ("CorridaHasta_m", self.sanitize_val(plt.get("corrida_hasta")), True),

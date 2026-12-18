@@ -1,4 +1,4 @@
-from pydantic import BeforeValidator, BaseModel, Field
+from pydantic import BeforeValidator, BaseModel, Field, field_validator
 from typing import Annotated, Any, List, Optional
 
 
@@ -134,12 +134,79 @@ class EnsayoPltSchema(BaseModel):
     isrm_indice_r: Optional[str] = None
     observaciones: Optional[str] = ""
 
+    @field_validator("nro_muestra")
+    @classmethod
+    def _validate_nro_muestra_len(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and len(str(v).strip()) > 8:
+            raise ValueError("N° de muestra excede el máximo de 8 caracteres en SQL Server.")
+        return v
+
+    @field_validator("nro_caja")
+    @classmethod
+    def _validate_nro_caja_len(cls, v: Optional[int]) -> Optional[int]:
+        if v is not None and len(str(v)) > 10:
+            raise ValueError("N° de caja excede el máximo de 10 caracteres en SQL Server.")
+        return v
+
+    @field_validator("ejecutadoPor")
+    @classmethod
+    def _validate_ejecutado_por_len(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and len(str(v).strip()) > 15:
+            raise ValueError("Ejecutado por excede el máximo de 15 caracteres en SQL Server.")
+        return v
+
+    @field_validator("tipo_litologico")
+    @classmethod
+    def _validate_tipo_litologico_len(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and len(str(v).strip()) > 20:
+            raise ValueError("Tipo litológico excede el máximo de 20 caracteres en SQL Server.")
+        return v
+
+    @field_validator("observaciones")
+    @classmethod
+    def _validate_observaciones_len(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and len(str(v)) > 300:
+            raise ValueError("Observaciones PLT excede el máximo de 300 caracteres en SQL Server.")
+        return v
+
+    @field_validator("is_mpa", "is_50_mpa", "p_instr_kn")
+    @classmethod
+    def _validate_decimal_8_4(cls, v: Optional[float]) -> Optional[float]:
+        if v is not None and abs(v) >= 10000.0:
+            raise ValueError("Valor numérico fuera del rango permitido de SQL Server DECIMAL(8,4) (-9999.9999 a 9999.9999).")
+        return v
+
+    @field_validator("fact_corr")
+    @classmethod
+    def _validate_fact_corr_decimal_7_4(cls, v: Optional[float]) -> Optional[float]:
+        if v is not None and abs(v) >= 1000.0:
+            raise ValueError("Factor de corrección fuera del rango DECIMAL(7,4) (-999.9999 a 999.9999).")
+        return v
+
+    @field_validator("ucs")
+    @classmethod
+    def _validate_ucs_decimal_9_3(cls, v: Optional[float]) -> Optional[float]:
+        if v is not None and abs(v) >= 1000000.0:
+            raise ValueError("UCS fuera del rango DECIMAL(9,3) (-999999.999 a 999999.999).")
+        return v
+
+    @field_validator("elevacion_msnm")
+    @classmethod
+    def _validate_elevacion_decimal_8_2(cls, v: Optional[float]) -> Optional[float]:
+        if v is not None and abs(v) >= 1000000.0:
+            raise ValueError("Elevación fuera del rango DECIMAL(8,2).")
+        return v
+
 
 class TaladroSchema(BaseModel):
     name: str = Field(..., description="Código único del taladro (ej. FEGT25-001)")
     original_name: Optional[str] = Field(
         default=None,
         description="Nombre anterior cuando se renombra el sondaje antes de guardar",
+    )
+    mode: Optional[str] = Field(
+        default=None,
+        description="Modo explícito opcional: 'create' o 'update'",
     )
     proyecto: str
     geologo: str
@@ -168,4 +235,42 @@ class TaladroSchema(BaseModel):
     corridas: List[CorridaSchema] = []
     discontinuidades: List[DiscontinuidadSchema] = []
     ensayos_plt: List[EnsayoPltSchema] = []
+
+    @field_validator("name")
+    @classmethod
+    def _validate_name_len(cls, v: str) -> str:
+        clean = str(v or "").strip()
+        if not clean:
+            raise ValueError("El código de sondaje es obligatorio.")
+        if len(clean) > 50:
+            raise ValueError("El código de sondaje excede el máximo de 50 caracteres en SQL Server.")
+        return clean
+
+    @field_validator("diametro")
+    @classmethod
+    def _validate_diametro_len(cls, v: str) -> str:
+        if v is not None and len(str(v).strip()) > 10:
+            raise ValueError("El diámetro de perforación excede el máximo de 10 caracteres en SQL Server.")
+        return v
+
+    @field_validator("geologo")
+    @classmethod
+    def _validate_geologo_len(cls, v: str) -> str:
+        if v is not None and len(str(v).strip()) > 100:
+            raise ValueError("El geólogo excede el máximo de 100 caracteres en SQL Server.")
+        return v
+
+    @field_validator("comentarios", "comentarios_proyectado")
+    @classmethod
+    def _validate_comentarios_len(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and len(str(v)) > 500:
+            raise ValueError("Los comentarios del collar exceden el máximo de 500 caracteres en SQL Server.")
+        return v
+
+    @field_validator("inclinacion")
+    @classmethod
+    def _validate_inclinacion_range(cls, v: Optional[float]) -> Optional[float]:
+        if v is not None and abs(v) >= 1000.0:
+            raise ValueError("La inclinación está fuera del rango DECIMAL(5,2).")
+        return v
 

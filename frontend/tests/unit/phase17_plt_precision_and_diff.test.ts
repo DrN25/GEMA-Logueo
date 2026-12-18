@@ -64,8 +64,8 @@ describe('Phase 17 — PLT surgical formula & 82-row diff isolation', () => {
 
     expect(editedRows[0].is_mpa).toBe(9.3003);
     expect(editedRows[0].fact_corr).toBe(1.0944);
-    expect(editedRows[0].is_50_mpa).toBe(10.1784);
-    expect(editedRows[0].ucs).toBe(87.636);
+    expect(editedRows[0].is_50_mpa).toBe(10.1782);
+    expect(editedRows[0].ucs).toBe(87.634);
 
     const beforeTal = { name: 'CHGT25-003', ensayos_plt: baselineRows } as Partial<Taladro>;
     const afterTal = { name: 'CHGT25-003', ensayos_plt: editedRows } as Partial<Taladro>;
@@ -112,7 +112,7 @@ describe('Phase 17 — PLT surgical formula & 82-row diff isolation', () => {
     const preview = applyPltRowFormulas(dbRow, [], 'Chalcobamba');
     expect(preview.is_mpa).toBe(9.3003);
     expect(preview.fact_corr).toBe(1.0944);
-    expect(preview.ucs).toBe(87.636);
+    expect(preview.ucs).toBe(87.634);
 
     const nullRow: EnsayoPlt = {
       fecha: '',

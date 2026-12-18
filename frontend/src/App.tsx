@@ -50,7 +50,7 @@ import {
   type ProjectScope,
 } from './utils/projectScope';
 import PltView from './features/plt/PltView';
-import { applyPltRowFormulas } from './features/plt/pltFormulas';
+import { applyPltRowFormulas, safeNumOrNull } from './features/plt/pltFormulas';
 import { savePltRegistro, type PltSearchParams, type PltSubTab } from './features/plt/pltApi';
 import { normalizeEstStrengthOrKeep } from './features/structural/estUiHelpers';
 import RqdDashboard from './features/dashboard/RqdDashboard';
@@ -1855,9 +1855,9 @@ export default function App() {
         to_m: to as any,
         verif_corrida: '',
         long_de_corrida_m: '' as any,
-        este_m: cleanNumOrEmpty(r.este_m) !== '' ? cleanNumOrEmpty(r.este_m) : (activeTaladro.collar_este ?? ('' as any)),
-        norte_m: cleanNumOrEmpty(r.norte_m) !== '' ? cleanNumOrEmpty(r.norte_m) : (activeTaladro.collar_norte ?? ('' as any)),
-        elevacion_msnm: cleanNumOrEmpty(r.elevacion_msnm) !== '' ? cleanNumOrEmpty(r.elevacion_msnm) : (activeTaladro.collar_cota ?? ('' as any)),
+        este_m: (cleanNumOrEmpty(r.este_m) !== '' ? cleanNumOrEmpty(r.este_m) : (activeTaladro.collar_este ?? '')) as any,
+        norte_m: (cleanNumOrEmpty(r.norte_m) !== '' ? cleanNumOrEmpty(r.norte_m) : (activeTaladro.collar_norte ?? '')) as any,
+        elevacion_msnm: (cleanNumOrEmpty(r.elevacion_msnm) !== '' ? cleanNumOrEmpty(r.elevacion_msnm) : (activeTaladro.collar_cota ?? '')) as any,
         long_de_muestra_mm: '' as any,
         tipo_de_ensayo: String(r.tipo_de_ensayo || '').trim(),
         diametro_taladro_nominacion: String(r.diametro_taladro_nominacion || '').trim().toUpperCase(),
@@ -1885,7 +1885,7 @@ export default function App() {
       return applyPltRowFormulas(draftRow, activeTaladro.corridas, activeTaladro.proyecto, {
         autoLinkCorrida: from !== '' && to !== '',
         recomputeLithology: Boolean(rawL1),
-        syncDiameterFromNominal: Boolean(draftRow.diametro_taladro_nominacion) && draftRow.d_mm === '',
+        syncDiameterFromNominal: Boolean(draftRow.diametro_taladro_nominacion) && safeNumOrNull(draftRow.d_mm) === null,
         changedKeys: ['from_m', 'to_m', 'd_mm', 'p_instr_kn'],
       });
     });
@@ -2214,14 +2214,10 @@ export default function App() {
             : {};
 
         if (originalName && originalName !== activeTaladro.name) {
-          try {
-            await fetch(`${API_BASE}/api/taladros/${encodeURIComponent(originalName)}`, {
-              method: 'DELETE',
-              headers: buildProjectScopeHeaders(effectiveScope),
-            });
-          } catch (delErr) {
-            console.error("Failed to delete old taladro after rename:", delErr);
-          }
+          // El backend renombra CodigoSondaje in-place preservando SondajeID y todos sus hijos (incluidos PLT).
+          // No se debe hacer DELETE del nombre anterior (causaba pérdida permanente de PLTs).
+          logueoDraftStore.renameEntityDraft('core', originalName, activeTaladro.name);
+          logueoDraftStore.renameEntityDraft('plt', originalName, activeTaladro.name);
           discardLocalTaladro(originalName);
           removeStoredLggRunIndex(originalName);
           void clearSondajePhotoDrafts(originalName);

@@ -4,8 +4,8 @@ from datetime import date, datetime, timedelta
 from fastapi import APIRouter, Body, HTTPException, Depends, Query
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
-from sqlalchemy import func, case, or_
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import func, case, or_, text
+from sqlalchemy.exc import DataError, IntegrityError
 from typing import Any, Dict, List, Literal, Optional
 
 from app.schemas import TaladroSchema, CorridaSchema, SurveySchema, DiscontinuidadSchema, EnsayoPltSchema
@@ -739,7 +739,11 @@ def validate_and_parse_taladro_payload(
     try:
         return TaladroSchema.model_validate(raw_payload)
     except ValidationError as exc:
-        raise HTTPException(status_code=422, detail=exc.errors()) from exc
+        clean_errors = [
+            {"loc": list(err.get("loc", ())), "msg": str(err.get("msg", "")), "type": str(err.get("type", ""))}
+            for err in exc.errors()
+        ]
+        raise HTTPException(status_code=422, detail=clean_errors) from exc
 
 
 @router.post("")
@@ -773,6 +777,24 @@ def save_taladro(
             },
         )
     taladro.proyecto = canonical_proj
+    clean_name = taladro.name.strip()
+    orig_name = (taladro.original_name or "").strip()
+    if not orig_name or orig_name.upper() == clean_name.upper():
+        existing_ci = (
+            db.query(models.Sondaje)
+            .filter(func.upper(func.trim(models.Sondaje.CodigoSondaje)) == clean_name.upper())
+            .first()
+        )
+        if existing_ci:
+            if (taladro.mode or "").strip().lower() == "create" or (
+                not orig_name and existing_ci.CodigoSondaje.strip() != clean_name
+            ):
+                raise HTTPException(
+                    status_code=409,
+                    detail={
+                        "message": f"Ya existe un sondaje con el código '{existing_ci.CodigoSondaje}' (insensible a mayúsculas).",
+                    },
+                )
     for attempt in range(2):
         try:
             engine = GemaMigrationEngine(db)
@@ -820,6 +842,12 @@ def save_taladro(
                 "photo_key_map": {k: f"id_{v}" for k, v in (draft_photo_map or {}).items()},
             }
 
+        except DataError as de:
+            db.rollback()
+            raise HTTPException(
+                status_code=422,
+                detail=f"Valor excede la longitud o rango numérico permitido en SQL Server: {str(de.orig)}",
+            )
         except IntegrityError as ie:
             db.rollback()
             err_str = str(ie.orig).lower()
@@ -851,6 +879,27 @@ def delete_taladro(
             detail=f"No se puede eliminar '{name}' porque pertenece al proyecto '{s.Proyecto}', distinto al proyecto activo '{project_scope}'.",
         )
         
+    # Proteger FKs externas con ON DELETE NO_ACTION en SQL Server antes de eliminar
+    blocking_deps: List[str] = []
+    for ext_table in ("lab.Muestra", "dbo.SondajeDominio"):
+        try:
+            cnt = db.execute(
+                text(f"SELECT COUNT(*) FROM {ext_table} WHERE SondajeID = :sid"),
+                {"sid": s.SondajeID},
+            ).scalar() or 0
+            if cnt > 0:
+                blocking_deps.append(f"{ext_table}: {cnt}")
+        except Exception:
+            pass
+    if blocking_deps:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"No se puede eliminar '{name}' porque tiene registros vinculados en otras tablas "
+                f"({', '.join(blocking_deps)})."
+            ),
+        )
+
     try:
         db.delete(s)
         db.commit()

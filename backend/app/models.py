@@ -305,7 +305,7 @@ class EnsayoPLT(Base):
     __tablename__ = "EnsayoPLT"
     __table_args__ = {"schema": "plt"}
     EnsayoPLT_ID = Column(Integer, primary_key=True, autoincrement=True)
-    CodigoMuestra = Column(String(20), nullable=False)
+    CodigoMuestra = Column(String(30), nullable=False)
     CampañaID = Column(Integer, ForeignKey("dbo.Campañas.CampañaID"), nullable=False)
     LitologiaID_1 = Column(Integer, ForeignKey("dbo.Litologias.LitologiaID"), nullable=True)
     LitologiaID_2 = Column(Integer, ForeignKey("dbo.Litologias.LitologiaID"), nullable=True)
