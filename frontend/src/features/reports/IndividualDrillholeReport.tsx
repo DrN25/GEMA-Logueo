@@ -408,18 +408,8 @@ export default function IndividualDrillholeReport({
         </section>
       </ReportPageSheet>
 
-      {/* Hoja 3: 4.1 Litología principal y resistencia + 5. Clasificación geomecánica + Firmas */}
+      {/* Hoja 3: 5. Clasificación geomecánica + Firmas */}
       <ReportPageSheet pageNumber={3} meta={meta}>
-        <section className="seccion">
-          <SubHeading>4.1 Litología principal y resistencia de campo</SubHeading>
-          <ReportTable
-            headers={['LITO 1', 'Longitud (m)', 'Resistencia ISRM', 'Longitud (m)']}
-            rows={sec04.lito_res_paired_rows.map((r) => [r.lito, r.lito_m, r.resistencia, r.res_m])}
-          />
-          <p className="parrafo">{sec04.dom_texto}</p>
-          <p className="pie-nota">{sec04.formulas_caption}</p>
-        </section>
-
         <section className="seccion">
           <SectionTitle num="5" title="CLASIFICACIÓN GEOMECÁNICA" />
           <ReportTable

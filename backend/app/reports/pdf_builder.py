@@ -538,16 +538,6 @@ def build_individual_pdf_bytes(report_data: Dict[str, Any], figures: Dict[str, b
     )
     _add_figure(pdf, figures["fig3"], sec04["fig3_caption"])
 
-    _add_subheading(pdf, "4.1 Litología principal y resistencia de campo", min_follow_h=55.0)
-    _add_data_table(
-        pdf,
-        ["LITO 1", "Longitud (m)", "Resistencia ISRM", "Longitud (m)"],
-        [[r["lito"], r["lito_m"], r["resistencia"], r["res_m"]] for r in sec04["lito_res_paired_rows"]],
-        [2100, 2240, 3480, 2260],
-    )
-    _add_body(pdf, sec04["dom_texto"])
-    _add_caption(pdf, sec04["formulas_caption"])
-
     # 5. CLASIFICACIÓN GEOMECÁNICA
     sec05 = report_data["sec05"]
     fig4_total_h, _, _ = _figure_block_height(figures["fig4"], sec05["fig4_caption"], pdf, 5.85 * 72.0)

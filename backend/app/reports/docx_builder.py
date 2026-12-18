@@ -556,16 +556,6 @@ def build_individual_docx_bytes(report_data: Dict[str, Any], figures: Dict[str, 
     )
     _add_figure(doc, figures["fig3"], sec04["fig3_caption"])
 
-    _add_subheading(doc, "4.1 Litología principal y resistencia de campo")
-    _add_data_table(
-        doc,
-        ["LITO 1", "Longitud (m)", "Resistencia ISRM", "Longitud (m)"],
-        [[r["lito"], r["lito_m"], r["resistencia"], r["res_m"]] for r in sec04["lito_res_paired_rows"]],
-        [2100, 2240, 3480, 2260],
-    )
-    _add_body(doc, sec04["dom_texto"])
-    _add_caption(doc, sec04["formulas_caption"])
-
     # 5. CLASIFICACIÓN GEOMECÁNICA
     _add_section_bar(doc, "5.  CLASIFICACIÓN GEOMECÁNICA")
     sec05 = report_data["sec05"]

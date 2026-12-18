@@ -230,6 +230,7 @@ def test_individual_report_preview_docx_and_pdf_endpoints():
             assert "5.  CLASIFICACIÓN GEOMECÁNICA" in doc_xml
             assert "1.1 Trayectoria" not in doc_xml
             assert "3.2 Condición" not in doc_xml
+            assert "4.1 Litología principal" not in doc_xml
             assert "5.2 Tramos prioritarios" not in doc_xml
             assert "6.  ENSAYOS, QA/QC Y CONCLUSIONES" not in doc_xml
 
