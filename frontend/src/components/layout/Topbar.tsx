@@ -67,32 +67,41 @@ export default function Topbar({
               setActiveTaladro(null);
               setCurrentView('dashboard');
             }}
-            className="flex items-center gap-1.5 bg-navy-900 hover:bg-navy-850 text-slate-300 hover:text-slate-100 border border-navy-800 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm active:scale-95 whitespace-nowrap shrink-0"
+            className="flex items-center gap-1.5 bg-navy-900 hover:bg-navy-850 text-slate-300 hover:text-slate-100 border border-navy-800 px-2.5 xl:px-3 h-8 sm:h-9 rounded-lg text-xs font-bold transition-all shadow-sm active:scale-95 whitespace-nowrap shrink-0"
+            title="Volver al Panel"
           >
-            <ArrowLeft size={14} />
-            <span className="hidden sm:inline">Volver al Panel</span>
+            <ArrowLeft size={14} className="shrink-0" />
+            <span className="hidden sm:inline xl:hidden">Volver</span>
+            <span className="hidden xl:inline">Volver al Panel</span>
           </button>
         )}
 
         {/* Etiqueta de Proyecto Activo (solo lectura en Topbar; modificable en el Sidebar) */}
         <div
           aria-label="Proyecto activo"
-          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 h-8 shadow-sm min-w-0 ${getProjectBadgeClass(
+          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 h-8 sm:h-9 shadow-sm min-w-0 ${getProjectBadgeClass(
             selectedProject,
           )}`}
           title="Proyecto activo — cámbialo desde el selector inferior de la barra lateral"
         >
           <Layers size={13} className="shrink-0 opacity-90" />
-          <span className="text-[11px] sm:text-xs font-extrabold tracking-wide truncate max-w-[140px] sm:max-w-none">
-            {selectedProject === PROJECT_ALL_OPTION ? 'Todos los Proyectos' : selectedProject}
+          <span className="text-[11px] sm:text-xs font-extrabold tracking-wide truncate max-w-[120px] xl:max-w-none">
+            {selectedProject === PROJECT_ALL_OPTION ? (
+              <>
+                <span className="2xl:hidden">Todos</span>
+                <span className="hidden 2xl:inline">Todos los Proyectos</span>
+              </>
+            ) : (
+              selectedProject
+            )}
           </span>
         </div>
       </div>
 
-      <div className="flex items-center gap-2 md:gap-4 shrink-0">
+      <div className="flex items-center gap-1.5 xl:gap-2.5 shrink-0">
         {/* Indicador de Estado de Servidor / BD */}
         <div
-          className="hidden md:flex items-center gap-2 pr-3 border-r border-navy-800 whitespace-nowrap shrink-0"
+          className="hidden md:flex items-center gap-1.5 pr-2 border-r border-navy-800 whitespace-nowrap shrink-0"
           title={syncMessage}
         >
           <span
@@ -104,7 +113,7 @@ export default function Topbar({
                   : 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]'
             }`}
           />
-          <span className="text-xs text-slate-400 font-semibold hidden lg:inline">
+          <span className="text-xs text-slate-400 font-semibold hidden 2xl:inline">
             {syncStatus === 'saving'
               ? 'Guardando datos...'
               : !dbOnline || syncStatus === 'offline'
@@ -114,15 +123,16 @@ export default function Topbar({
         </div>
 
         {/* Acciones Generales Topbar */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={onOpenCatalogs}
-            className="flex items-center gap-1.5 bg-sky-500/10 border border-sky-500/40 hover:bg-sky-500/20 hover:border-sky-400 text-sky-700 dark:text-sky-400 px-3 md:px-4 py-2 rounded-lg text-xs font-bold transition-all shadow-[0_0_12px_rgba(14,165,233,0.12)] active:scale-95 shrink-0 whitespace-nowrap"
+            className="flex items-center gap-1.5 bg-sky-500/10 border border-sky-500/40 hover:bg-sky-500/20 hover:border-sky-400 text-sky-700 dark:text-sky-400 px-2.5 xl:px-3 h-8 sm:h-9 rounded-lg text-xs font-bold transition-all shadow-[0_0_12px_rgba(14,165,233,0.12)] active:scale-95 shrink-0 whitespace-nowrap"
             title="Ver Catálogos Geomecánicos de Referencia"
           >
             <BookOpen size={14} className="text-sky-700 dark:text-sky-400 shrink-0" />
-            <span className="hidden md:inline">Catálogo de Logueo</span>
+            <span className="hidden 2xl:inline">Catálogo de Logueo</span>
+            <span className="hidden md:inline 2xl:hidden">Cat. Logueo</span>
           </button>
 
           <SplitSaveDiscardControls
