@@ -271,7 +271,13 @@ export default function Dashboard({
   const filterLabel = advancedFilters.campana
     ? `Campaña ${formatCampanaLabel(advancedFilters.campana)}`
     : advancedFilters.fechaDesde || advancedFilters.fechaHasta
-      ? `${advancedFilters.fechaDesde || 'Inicio'} → ${advancedFilters.fechaHasta || 'Hoy'}`
+      ? (
+          <span className="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5 leading-snug">
+            <span className="whitespace-nowrap">{advancedFilters.fechaDesde || 'Inicio'}</span>
+            <span aria-hidden="true">→</span>
+            <span className="whitespace-nowrap">{advancedFilters.fechaHasta || 'Hoy'}</span>
+          </span>
+        )
       : activeDateRange === 'hoy'
         ? 'Hoy'
         : activeDateRange === 'ayer'
@@ -518,7 +524,7 @@ export default function Dashboard({
                 <label className="text-[11px] font-black text-cyan-400 uppercase tracking-wider block">
                   RQD % (Mín – Máx)
                 </label>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-1.5">
                   <input
                     type="text"
                     inputMode="decimal"
@@ -550,7 +556,7 @@ export default function Dashboard({
                 <label className="text-[11px] font-black text-slate-400 uppercase tracking-wider block">
                   Rango Registro (Desde / Hasta)
                 </label>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-1.5">
                   <input
                     type="date"
                     aria-label="Fecha registro desde"
@@ -589,7 +595,7 @@ export default function Dashboard({
           tone="cyan"
           label="Filtro Activo"
           value={filterLabel}
-          valueClassName="!text-base !font-sans"
+          valueClassName="text-sm sm:text-base font-sans"
           subtitle={formatDate(dateObj)}
           icon={<Calendar size={19} />}
         />
@@ -634,7 +640,7 @@ export default function Dashboard({
           tone="violet"
           label="Último Geólogo"
           value={kpis?.geologo_mas_reciente || 'RD/RB'}
-          valueClassName="!text-base !font-sans"
+          valueClassName="text-sm sm:text-base font-sans"
           subtitle={
             advancedFilters.geologo && advancedFilters.geologo === kpis?.geologo_mas_reciente
               ? 'Filtro activo (clic para quitar)'
