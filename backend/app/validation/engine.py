@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
+from typing import AbstractSet, Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 from app.validation.contracts import (
     Operation,
@@ -127,13 +127,22 @@ class RuleEvaluationEngine:
         draft_revision: int = 0,
         ruleset_version: str = "",
         derived: Optional[Dict[str, Any]] = None,
+        include_modules: Optional[AbstractSet[str]] = None,
+        exclude_modules: Optional[AbstractSet[str]] = None,
     ) -> TaladroValidationResult:
         ordered = self.registry.ordered_rules()
         outcomes: Dict[str, RuleOutcome] = {}
         collected_findings: List[RuleFinding] = []
 
-        # Determine which rules must execute (those applying to operation + transitive deps)
-        needed: set[str] = {r.code for r in ordered if r.applies_to(operation)}
+        def _module_selected(r: RuleSpec) -> bool:
+            if include_modules is not None and r.module not in include_modules:
+                return False
+            if exclude_modules is not None and r.module in exclude_modules:
+                return False
+            return True
+
+        # Determine which rules must execute (selected rules applying to operation + transitive deps)
+        needed: set[str] = {r.code for r in ordered if r.applies_to(operation) and _module_selected(r)}
         changed = True
         while changed:
             changed = False
@@ -186,7 +195,7 @@ class RuleEvaluationEngine:
                 findings=list(findings_tuple),
                 indeterminate_count=result.indeterminate_count,
             )
-            if applies and findings_tuple:
+            if applies and _module_selected(rule) and findings_tuple:
                 collected_findings.extend(findings_tuple)
 
         summary = {

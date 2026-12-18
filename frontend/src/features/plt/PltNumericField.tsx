@@ -120,7 +120,9 @@ export default function PltNumericField({
     if (!trimmed) {
       setTypingHint(null);
       setDraft('');
-      onCommit(null);
+      if (value !== null && value !== undefined && value !== '') {
+        onCommit(null);
+      }
       return;
     }
     const parsed = Number(trimmed);
@@ -146,7 +148,10 @@ export default function PltNumericField({
     }
     setTypingHint(null);
     setDraft(String(rounded));
-    onCommit(rounded);
+    const prevNum = value === null || value === undefined || value === '' ? null : Number(value);
+    if (prevNum !== rounded) {
+      onCommit(rounded);
+    }
   };
 
   const applyStep = (delta: number) => {

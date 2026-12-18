@@ -1,9 +1,9 @@
 """HTTP endpoints exposing real-time SSOT validation preview and active rule catalog."""
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.validation.adapters.payload_adapter import snapshot_from_payload
@@ -39,7 +39,10 @@ class TaladroPreviewRequest(BaseModel):
 
 
 @router.post("/taladro/preview")
-def preview_taladro_validation(payload: TaladroPreviewRequest) -> Dict[str, Any]:
+def preview_taladro_validation(
+    payload: TaladroPreviewRequest,
+    scope: Literal["all", "core", "plt"] = Query("all"),
+) -> Dict[str, Any]:
     """Evaluate a live in-memory taladro draft with zero database queries."""
     service = get_validation_service()
     raw = payload.model_dump()
@@ -49,6 +52,7 @@ def preview_taladro_validation(payload: TaladroPreviewRequest) -> Dict[str, Any]
         Operation.PREVIEW,
         request_id=payload.request_id,
         draft_revision=payload.draft_revision,
+        scope=scope,
     )
     return result.to_preview_response()
 

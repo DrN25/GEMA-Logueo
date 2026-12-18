@@ -6,7 +6,7 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 from sqlalchemy import func, case, or_
 from sqlalchemy.exc import IntegrityError
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from app.schemas import TaladroSchema, CorridaSchema, SurveySchema, DiscontinuidadSchema, EnsayoPltSchema
 from app.database import get_db
@@ -20,8 +20,11 @@ from app.core.projects import (
     projects_match,
     resolve_request_project_scope,
 )
-from app.validation.adapters.payload_adapter import snapshot_from_payload
-from app.validation.contracts import Operation
+from app.services.plt_regular_serializer import (
+    load_plt_lookup_maps,
+    normalize_strength,
+    serialize_regular_plt_rows,
+)
 from app.validation.service import ValidationService, get_validation_service
 from app.routers.lgg_photos import delete_sondaje_photos, promote_draft_photos, rename_sondaje_photos
 
@@ -46,18 +49,6 @@ def parse_taladro_name(name: str):
 def make_taladro_name(prefix: str, year: int, number: int) -> str:
     year_str = str(year)[-2:]
     return f"{prefix}{year_str}-{number:03d}"
-
-def normalize_strength(val) -> str:
-    if val is None:
-        return "-1"
-    val_str = str(val).strip().upper()
-    if val_str in ("", "-1", "-1.0", "NONE", "NULL", "S/D", "-"):
-        return "-1"
-    if val_str in ("0", "1", "2", "3", "4", "5", "6"):
-        return f"R{val_str}"
-    if val_str in ("R0", "R1", "R2", "R3", "R4", "R5", "R6"):
-        return val_str
-    return "-1"
 
 def to_m(val) -> Optional[float]:
     """Convierte valor numérico a float finito sin mutar negativos ni vacíos a 0.0."""
@@ -561,14 +552,9 @@ def get_taladro(
     # Pre-cargar diccionarios de resolución reversa (ID -> Texto) para evitar N+1 queries
     lito_map = {l.LitologiaID: l.CodigoLitologia.strip() for l in db.query(models.Litologia).all()}
     est_map = {e.TipoEstructuraID: e.CodigoEstructura.strip() for e in db.query(models.TipoEstructura).all()}
-    rotura_map = {r.TipoFracturaPLT_ID: r.Codigo.strip() for r in db.query(models.TipoFracturaPLT).all()}
-    dir_map = {d.DireccionID: d.Codigo.strip() for d in db.query(models.DireccionRuptura).all()}
-    isrm_map = {r.ResistenciaISRM_ID: r.Codigo.strip() for r in db.query(models.ResistenciaISRM).all()}
     geotecnico_map = {g.GeotecnicoID: g.NombreCompleto.strip() for g in db.query(models.Geotecnico).all()}
-    tipo_ensayo_map = {t.TipoEnsayoPLT_ID: t.Codigo.strip() for t in db.query(models.TipoEnsayoPLT).all()}
-    diametro_map = {d.DiametroID: d.Codigo.strip() for d in db.query(models.DiametroPerfora).all()}
-    factor_k_map = {fk.FactorK_ID: float(fk.FactorK) for fk in db.query(models.FactorK_PLT).all()}
     camp_map = {c.CampañaID: c.NombreCampaña.strip() for c in db.query(models.Campaña).all()}
+    plt_lookup_maps = load_plt_lookup_maps(db, lito_map=lito_map)
 
     # 1. Recuperar Trayectorias (Surveys)
     surveys_list = []
@@ -699,63 +685,7 @@ def get_taladro(
         ))
 
     # 4. Recuperar Ensayos PLT (sin valores inventados cuando BD tiene NULL)
-    ensayos_plt_list = []
-    db_plts = (
-        db.query(models.EnsayoPLT)
-        .filter_by(SondajeID=s.SondajeID, OrigenPLT="REGULAR")
-        .order_by(models.EnsayoPLT.From_m, models.EnsayoPLT.EnsayoPLT_ID)
-        .all()
-    )
-    for plt in db_plts:
-        espesor_mm = round(float(plt.Espesor_D_cm * 10), 2) if plt.Espesor_D_cm is not None else None
-        cd_val = float(plt.CorridaDesde_m) if plt.CorridaDesde_m is not None else None
-        ch_val = float(plt.CorridaHasta_m) if plt.CorridaHasta_m is not None else None
-        from_val = float(plt.From_m) if plt.From_m is not None else None
-        to_val = float(plt.To_m) if plt.To_m is not None else None
-        verif_corr = ""
-        if cd_val is not None and ch_val is not None and from_val is not None and to_val is not None:
-            verif_corr = "OK" if (cd_val <= from_val <= to_val <= ch_val) else "Error"
-        verif_long = "OK" if plt.MuestraValidaLong is True else ("Error" if plt.MuestraValidaLong is False else "")
-        s_caja = str(plt.NroCaja).strip() if plt.NroCaja is not None else ""
-        nro_caja_val = int(s_caja) if (s_caja and s_caja.lstrip("-").isdigit()) else None
-        raw_dir = dir_map.get(plt.DireccionID, "")
-        dir_code = "NA" if raw_dir.upper() == "NA" else raw_dir
-
-        ensayos_plt_list.append(EnsayoPltSchema(
-            id=plt.EnsayoPLT_ID,
-            fecha=plt.FechaEnsayo.strftime("%Y-%m-%d") if plt.FechaEnsayo else "",
-            nro_muestra=plt.NroMuestra if plt.NroMuestra is not None else "",
-            nro_caja=nro_caja_val,
-            corrida_desde=cd_val,
-            corrida_hasta=ch_val,
-            from_m=from_val,
-            to_m=to_val,
-            verif_corrida=verif_corr,
-            long_de_corrida_m=float(plt.LongCorrida_m) if plt.LongCorrida_m is not None else None,
-            este_m=float(plt.CoordenadaEste) if plt.CoordenadaEste is not None else None,
-            norte_m=float(plt.CoordenadaNorte) if plt.CoordenadaNorte is not None else None,
-            elevacion_msnm=float(plt.Elevacion) if plt.Elevacion is not None else None,
-            long_de_muestra_mm=float(plt.LongMuestra_mm) if plt.LongMuestra_mm is not None else None,
-            tipo_de_ensayo=tipo_ensayo_map.get(plt.TipoEnsayoPLT_ID, ""),
-            diametro_taladro_nominacion=diametro_map.get(plt.DiametroID, ""),
-            litologia_1=lito_map.get(plt.LitologiaID_1, ""),
-            litologia_2=lito_map.get(plt.LitologiaID_2, ""),
-            litologia_3=lito_map.get(plt.LitologiaID_3, ""),
-            tipo_litologico=plt.TipoLitologico if plt.TipoLitologico is not None else "",
-            d_mm=espesor_mm,
-            verif_de_longitud=verif_long,
-            p_instr_kn=float(plt.FuerzaP_kN) if plt.FuerzaP_kN is not None else None,
-            tipo_rotura_code=rotura_map.get(plt.TipoFracturaPLT_ID, ""),
-            direccion_rotura_code=dir_code,
-            ejecutadoPor=plt.EjecutadoPor if plt.EjecutadoPor is not None else "",
-            is_mpa=float(plt.Is_MPa) if plt.Is_MPa is not None else None,
-            fact_corr=float(plt.FactorCorr) if plt.FactorCorr is not None else None,
-            is_50_mpa=float(plt.Is50_MPa) if plt.Is50_MPa is not None else None,
-            factor_k=factor_k_map.get(plt.FactorK_ID),
-            ucs=float(plt.UCS_MPa) if plt.UCS_MPa is not None else None,
-            isrm_indice_r=isrm_map.get(plt.ResistenciaISRM_ID, ""),
-            observaciones=plt.Observaciones if plt.Observaciones is not None else ""
-        ))
+    ensayos_plt_list = serialize_regular_plt_rows(db, s.SondajeID, lookup_maps=plt_lookup_maps)
 
     return TaladroSchema(
         name=name,
@@ -788,23 +718,11 @@ def get_taladro(
 def validate_and_parse_taladro_payload(
     raw_payload: Dict[str, Any],
     service: ValidationService,
+    *,
+    scope: Literal["all", "core"] = "all",
 ) -> TaladroSchema:
     """Evalúa el sondaje en la compuerta SSOT Operation.SAVE antes de tocar Pydantic o BD."""
-    snapshot = snapshot_from_payload(raw_payload)
-    val_result = service.evaluate_taladro(snapshot, Operation.SAVE)
-    if not val_result.can_save:
-        blocking_issues = [f.to_front_dict() for f in val_result.findings if f.blocking]
-        warnings = [f.to_front_dict() for f in val_result.findings if not f.blocking]
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "message": "El sondaje tiene errores críticos o campos obligatorios vacíos (SSOT).",
-                "summary": val_result.summary,
-                "issues": blocking_issues,
-                "warnings": warnings,
-                "ruleset_version": val_result.ruleset_version,
-            },
-        )
+    service.enforce_save_gate(raw_payload, scope=scope)
     try:
         return TaladroSchema.model_validate(raw_payload)
     except ValidationError as exc:
@@ -814,6 +732,7 @@ def validate_and_parse_taladro_payload(
 @router.post("")
 def save_taladro(
     raw_payload: Dict[str, Any] = Body(...),
+    scope: Literal["all", "core"] = Query("all", description="Alcance de guardado: 'core' excluye ensayos PLT y no sobrescribe PLT en BD."),
     project_scope: Optional[str] = Depends(resolve_request_project_scope),
     db: Session = Depends(get_db),
     service: ValidationService = Depends(get_validation_service),
@@ -824,7 +743,7 @@ def save_taladro(
     simultáneos leyendo el mismo MAX(SondajeID), ya que la tabla no es IDENTITY), se
     reintenta 1 vez — el segundo intento calcula el MAX actualizado y no vuelve a colisionar.
     """
-    taladro = validate_and_parse_taladro_payload(raw_payload, service)
+    taladro = validate_and_parse_taladro_payload(raw_payload, service, scope=scope)
     canonical_proj = normalize_concrete_project(taladro.proyecto)
     if not canonical_proj:
         raise HTTPException(
@@ -866,9 +785,10 @@ def save_taladro(
                 sondaje_id, campana_id, geotecnico_id, discontinuidades_list, proyecto=canonical_proj
             )
 
-            # 5. Guardar Ensayos PLT
-            plt_list = [p.dict() for p in taladro.ensayos_plt]
-            engine.migrate_ensayos_plt(sondaje_id, campana_id, plt_list)
+            # 5. Guardar Ensayos PLT solo cuando scope == 'all' (evita mezclar avances Core vs PLT)
+            if scope != "core":
+                plt_list = [p.dict() for p in taladro.ensayos_plt]
+                engine.migrate_ensayos_plt(sondaje_id, campana_id, plt_list)
 
             db.commit()
             if taladro.original_name and taladro.original_name.strip().upper() != taladro.name.strip().upper():

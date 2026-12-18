@@ -50,7 +50,7 @@ import {
   type ProjectScope,
 } from './utils/projectScope';
 import PltView from './features/plt/PltView';
-import type { PltSearchParams, PltSubTab } from './features/plt/pltApi';
+import { savePltRegistro, type PltSearchParams, type PltSubTab } from './features/plt/pltApi';
 import { normalizeEstStrengthOrKeep } from './features/structural/estUiHelpers';
 import RqdDashboard from './features/dashboard/RqdDashboard';
 import ReportsPdf from './features/reports/ReportsPdf';
@@ -65,7 +65,21 @@ import type { SsotValidationGate } from './components/common/SaveConfirmModal';
 import { resolveLithologyCascade } from './utils/catalogData';
 import { calculateRowRmr } from './utils/formulaEngine';
 import { computeTaladroHash } from './utils/hashUtils';
-import { computeTaladroDiff, computeAllTaladrosDiff, type TaladroDiffSummary } from './utils/diffUtils';
+import {
+  canonicalizeCoreTaladro,
+  canonicalizePltRows,
+  logueoDraftStore,
+} from './persistence/logueoSpecs';
+import {
+  buildLogueoSaveAuditReport,
+  type SaveAuditReport,
+} from './persistence/saveReport';
+import type { PersistenceScope } from './persistence/canonical';
+import {
+  computeTaladroDiff,
+  computeScopedDiffSummary,
+  type TaladroDiffSummary,
+} from './utils/diffUtils';
 import {
   clearSinglePhotoDraft,
   clearSondajePhotoDrafts,
@@ -427,16 +441,13 @@ export default function App() {
     backendReadyRef.current = backendReady;
   }, [backendReady]);
 
-  // Snapshot y Hash del estado del taladro en BD
-  const [dbSnapshotHash, setDbSnapshotHash] = useState<number | null>(() => {
+  // Snapshot y Hash separados por módulo (siempre como string hexadecimal para evitar NaN -> null)
+  const [, setDbSnapshotHash] = useState<string | null>(() => {
     try {
       const savedName = localStorage.getItem('geolog_active_taladro_name');
       if (savedName) {
         const savedHash = localStorage.getItem(`geolog_snapshot_hash_${savedName}`);
-        if (savedHash) {
-          const parsed = Number(savedHash);
-          return isNaN(parsed) ? null : parsed;
-        }
+        return savedHash && savedHash.trim() ? savedHash.trim() : null;
       }
     } catch (e) {}
     return null;
@@ -457,6 +468,8 @@ export default function App() {
     return null;
   });
 
+  const isNewTaladroOriginRef = useRef<boolean>(false);
+
   // Modal de resultado de guardado con reporte de revisión
   const [saveResultModal, setSaveResultModal] = useState<{
     show: boolean;
@@ -464,17 +477,29 @@ export default function App() {
     message: string;
     details?: string;
     diffSummary?: TaladroDiffSummary | null;
+    auditReport?: SaveAuditReport | null;
   }>({ show: false, success: false, message: '' });
 
-  // Modal de pre-confirmación de guardado
-  const [showSaveConfirmModal, setShowSaveConfirmModal] = useState<boolean>(false);
+  // Modales desacoplados por módulo ('core' | 'plt') y alcance ('active' | 'all')
+  const [saveModalState, setSaveModalState] = useState<{
+    show: boolean;
+    scope: PersistenceScope;
+    target: 'active' | 'all';
+  }>({ show: false, scope: 'core', target: 'active' });
 
-  // Modal de confirmación para descartar cambios
-  const [showDiscardModal, setShowDiscardModal] = useState<boolean>(false);
+  const [discardModalState, setDiscardModalState] = useState<{
+    show: boolean;
+    scope: PersistenceScope;
+    target: 'active' | 'all';
+  }>({ show: false, scope: 'core', target: 'active' });
+
+  const [coreDirtyActive, setCoreDirtyActive] = useState<boolean>(false);
+  const [pltDirtyActive, setPltDirtyActive] = useState<boolean>(false);
+  const [draftSyncTick, setDraftSyncTick] = useState<number>(0);
 
   // Contador reactivo de taladros con cambios pendientes
   const [unsavedTaladrosCount, setUnsavedTaladrosCount] = useState<number>(() => {
-    return getUnsavedTaladros().length;
+    return getPendingTaladroNames().length;
   });
 
   const hasPendingChanges = syncStatus === 'unsaved' || unsavedTaladrosCount > 0;
@@ -491,8 +516,10 @@ export default function App() {
   // Nombres de TODOS los taladros pendientes (para marcar badge BORRADOR en filas de BD)
   const pendingTaladroNames = useMemo(
     () => getPendingTaladroNames(),
-    [activeTaladro, syncStatus, unsavedTaladrosCount]
+    [activeTaladro, syncStatus, unsavedTaladrosCount, draftSyncTick]
   );
+
+  const activeScope: PersistenceScope = currentView === 'reports_plt' ? 'plt' : 'core';
 
   // Motor SSOT en tiempo real (preview debounced + invalidación síncrona ante edición)
   const ssotValidation = useTaladroValidation(
@@ -500,15 +527,63 @@ export default function App() {
     { debounceMs: 300, enabled: Boolean(activeTaladro) }
   );
 
-  const ssotValidationGate: SsotValidationGate | undefined = activeTaladro
-    ? {
-        canSave: ssotValidation.result?.can_save ?? false,
-        isValidating: ssotValidation.isValidating,
-        isFresh: ssotValidation.isFresh,
-        error: ssotValidation.error,
-        issues: ssotValidation.result?.issues ?? [],
-      }
-    : undefined;
+  const filterGate = (modulePred: (m: string) => boolean): SsotValidationGate | undefined => {
+    if (!activeTaladro) return undefined;
+    const allIssues = ssotValidation.result?.issues ?? [];
+    const scopedIssues = allIssues.filter((i) => modulePred(i.module));
+    return {
+      canSave: ssotValidation.result ? !scopedIssues.some((i) => i.blocking) : false,
+      isValidating: ssotValidation.isValidating,
+      isFresh: ssotValidation.isFresh,
+      error: ssotValidation.error,
+      issues: scopedIssues,
+    };
+  };
+
+  const coreSsotValidationGate = filterGate((m) => m !== 'PLT');
+  const pltSsotValidationGate = filterGate((m) => m === 'PLT');
+
+  const corePendingIds = useMemo(
+    () => logueoDraftStore.getPendingIds('core'),
+    [activeTaladro, syncStatus, unsavedTaladrosCount, draftSyncTick]
+  );
+  const pltPendingIds = useMemo(
+    () => logueoDraftStore.getPendingIds('plt'),
+    [activeTaladro, syncStatus, unsavedTaladrosCount, draftSyncTick]
+  );
+
+  const coreSummary = useMemo(
+    () => ({
+      scope: 'core' as const,
+      label: 'Logueo / Estructural',
+      entityName: activeTaladro?.name || null,
+      activeDirty: coreDirtyActive,
+      pendingCount: corePendingIds.length,
+      pendingNames: corePendingIds,
+      blockingCount: coreSsotValidationGate?.issues.filter((i) => i.blocking).length ?? 0,
+    }),
+    [activeTaladro?.name, coreDirtyActive, corePendingIds, coreSsotValidationGate]
+  );
+
+  const pltSummary = useMemo(
+    () => ({
+      scope: 'plt' as const,
+      label: 'Ensayos PLT Regulares',
+      entityName: activeTaladro?.name || null,
+      activeDirty: pltDirtyActive,
+      pendingCount: pltPendingIds.length,
+      pendingNames: pltPendingIds,
+      blockingCount: pltSsotValidationGate?.issues.filter((i) => i.blocking).length ?? 0,
+    }),
+    [activeTaladro?.name, pltDirtyActive, pltPendingIds, pltSsotValidationGate]
+  );
+
+  const isActiveEntityNewForPlt = Boolean(
+    activeTaladro &&
+      !dbSnapshotData &&
+      (isNewTaladroOriginRef.current ||
+        logueoDraftStore.getDraft('core', activeTaladro.name)?.origin === 'new')
+  );
 
   // Initialize & persist theme class + selectedProject
   useEffect(() => {
@@ -1333,44 +1408,112 @@ export default function App() {
         if (selectSeq !== selectTaladroReqSeqRef.current) return;
 
         // Snapshot original de la BD (fuente de verdad para revisión y dirty detection)
-        const dbSnapshot = JSON.parse(JSON.stringify(data));
+        const dbSnapshot: Taladro = JSON.parse(JSON.stringify(data));
         const dbHash = computeTaladroHash(data);
+        isNewTaladroOriginRef.current = false;
         setDbSnapshotData(dbSnapshot);
         setDbSnapshotHash(dbHash);
         setCachedSnapshotData(data.name, dbSnapshot);
         setCachedSnapshotHash(data.name, dbHash);
 
-        // Verificar si existe un borrador con cambios pendientes en localStorage
-        let taladroToActivate = data;
-        let isUnsaved = false;
+        // Restaurar independientemente borradores Core y PLT si realmente difieren de BD
+        let coreSource: Taladro = data;
+        let coreUnsaved = false;
+        let pltSource: EnsayoPlt[] = data.ensayos_plt || [];
+        let pltUnsaved = false;
+
         try {
-          if (isTaladroPending(name)) {
+          const coreDraftEnv = logueoDraftStore.getDraft<Partial<Taladro>>('core', data.name);
+          if (coreDraftEnv?.draft) {
+            const coreSync = logueoDraftStore.syncDraft({
+              entityId: data.name,
+              scope: 'core',
+              origin: 'db',
+              baseline: dbSnapshot,
+              draft: { ...coreDraftEnv.draft, name: data.name, ensayos_plt: [] },
+              canonicalize: canonicalizeCoreTaladro,
+            });
+            if (coreSync.isDirty) {
+              coreSource = { ...data, ...coreDraftEnv.draft, ensayos_plt: [] };
+              coreUnsaved = true;
+            }
+          } else if (isTaladroPending(name)) {
             const cachedDraftStr = getCachedTaladroRaw(name);
             if (cachedDraftStr) {
               const cachedDraft = JSON.parse(cachedDraftStr);
-              if (!cachedDraft.ensayos_plt) cachedDraft.ensayos_plt = [];
-              if (computeTaladroHash(cachedDraft) !== dbHash) {
-                taladroToActivate = cachedDraft;
-                isUnsaved = true;
+              const coreSync = logueoDraftStore.syncDraft({
+                entityId: data.name,
+                scope: 'core',
+                origin: 'db',
+                baseline: dbSnapshot,
+                draft: { ...cachedDraft, ensayos_plt: [] },
+                canonicalize: canonicalizeCoreTaladro,
+              });
+              if (coreSync.isDirty) {
+                coreSource = { ...cachedDraft, ensayos_plt: [] };
+                coreUnsaved = true;
+              }
+            }
+          }
+
+          const pltDraftEnv = logueoDraftStore.getDraft<EnsayoPlt[]>('plt', data.name);
+          if (pltDraftEnv?.draft) {
+            const pltSync = logueoDraftStore.syncDraft({
+              entityId: data.name,
+              scope: 'plt',
+              origin: 'db',
+              baseline: dbSnapshot.ensayos_plt || [],
+              draft: pltDraftEnv.draft,
+              canonicalize: canonicalizePltRows,
+            });
+            if (pltSync.isDirty) {
+              pltSource = pltDraftEnv.draft;
+              pltUnsaved = true;
+            }
+          } else if (isTaladroPending(name)) {
+            const cachedDraftStr = getCachedTaladroRaw(name);
+            if (cachedDraftStr) {
+              const cachedDraft = JSON.parse(cachedDraftStr);
+              if (Array.isArray(cachedDraft?.ensayos_plt)) {
+                const pltSync = logueoDraftStore.syncDraft({
+                  entityId: data.name,
+                  scope: 'plt',
+                  origin: 'db',
+                  baseline: dbSnapshot.ensayos_plt || [],
+                  draft: cachedDraft.ensayos_plt,
+                  canonicalize: canonicalizePltRows,
+                });
+                if (pltSync.isDirty) {
+                  pltSource = cachedDraft.ensayos_plt;
+                  pltUnsaved = true;
+                }
               }
             }
           }
         } catch (err) {
-          console.warn("Error leyendo borrador de localStorage:", err);
+          console.warn("Error leyendo borradores locales:", err);
         }
 
+        const taladroToActivate: Taladro = { ...coreSource, ensayos_plt: pltSource };
+        const isUnsaved = coreUnsaved || pltUnsaved;
+
         if (!isUnsaved) {
-          // Si el taladro no tiene modificaciones pendientes, resguardar copia limpia y desmarcar en pending
-          setCachedTaladro(name, data);
+          evictTaladro(name);
+          setCachedSnapshotData(data.name, dbSnapshot);
+          setCachedSnapshotHash(data.name, dbHash);
           removePendingTaladro(name);
         } else {
+          setCachedTaladro(name, taladroToActivate);
           addPendingTaladro(name);
         }
 
+        setCoreDirtyActive(coreUnsaved);
+        setPltDirtyActive(pltUnsaved);
         setActiveTaladro(taladroToActivate);
         setOriginalName(data.name);
         setSyncStatus(isUnsaved ? 'unsaved' : 'synced');
-        setUnsavedTaladrosCount(getUnsavedTaladros().length);
+        setDraftSyncTick((n) => n + 1);
+        setUnsavedTaladrosCount(getPendingTaladroNames().length);
         if (shouldSwitchView) {
           setCurrentView('collar');
         }
@@ -1403,34 +1546,57 @@ export default function App() {
           );
         }
 
-        // Buscar si existe un snapshot limpio previo guardado de BD
-        let dbSnapshot = null;
-        let dbHash = null;
-        try {
-          const cachedSnapStr = localStorage.getItem(`geolog_snapshot_data_${name}`);
-          if (cachedSnapStr) {
-            dbSnapshot = JSON.parse(cachedSnapStr);
-            dbHash = computeTaladroHash(dbSnapshot);
-          }
-        } catch (err) {}
+        const existingCoreEnv = logueoDraftStore.getDraft<Partial<Taladro>>('core', name);
+        const existingPltEnv = logueoDraftStore.getDraft<EnsayoPlt[]>('plt', name);
 
-        const isPureLocal = !dbSnapshot;
+        let dbSnapshot: Taladro | null = (existingCoreEnv?.baseline as Taladro | null) ?? null;
         if (!dbSnapshot) {
-          dbHash = null;
+          try {
+            const cachedSnapStr = localStorage.getItem(`geolog_snapshot_data_${name}`);
+            if (cachedSnapStr) dbSnapshot = JSON.parse(cachedSnapStr);
+          } catch (err) {}
         }
 
-        const isUnsaved = isPureLocal || (computeTaladroHash(parsed) !== dbHash);
+        const isPureLocal = existingCoreEnv?.origin === 'new' || (!dbSnapshot && isTaladroPending(name));
+        const dbHash = dbSnapshot ? computeTaladroHash(dbSnapshot) : null;
+        isNewTaladroOriginRef.current = isPureLocal;
+
+        const coreSource = existingCoreEnv?.draft ? { ...parsed, ...existingCoreEnv.draft } : parsed;
+        const pltSource = existingPltEnv?.draft ?? (parsed.ensayos_plt || []);
+        const restoredTal: Taladro = { ...coreSource, ensayos_plt: pltSource };
+
+        const coreSync = logueoDraftStore.syncDraft({
+          entityId: name,
+          scope: 'core',
+          origin: isPureLocal ? 'new' : 'db',
+          baseline: dbSnapshot,
+          draft: { ...restoredTal, ensayos_plt: [] },
+          canonicalize: canonicalizeCoreTaladro,
+        });
+        const pltSync = logueoDraftStore.syncDraft({
+          entityId: name,
+          scope: 'plt',
+          origin: 'db',
+          baseline: dbSnapshot ? dbSnapshot.ensayos_plt || [] : isPureLocal ? [] : null,
+          draft: pltSource,
+          canonicalize: canonicalizePltRows,
+        });
+
+        const isUnsaved = coreSync.isDirty || pltSync.isDirty;
         setDbSnapshotData(dbSnapshot);
         setDbSnapshotHash(dbHash);
-        setActiveTaladro(parsed);
-        setOriginalName(isPureLocal ? null : parsed.name);
+        setCoreDirtyActive(coreSync.isDirty);
+        setPltDirtyActive(pltSync.isDirty);
+        setActiveTaladro(restoredTal);
+        setOriginalName(isPureLocal ? null : restoredTal.name);
         setSyncStatus(isUnsaved ? 'unsaved' : 'synced');
         if (isUnsaved) {
           addPendingTaladro(name);
         } else {
           removePendingTaladro(name);
         }
-        setUnsavedTaladrosCount(getUnsavedTaladros().length);
+        setDraftSyncTick((n) => n + 1);
+        setUnsavedTaladrosCount(getPendingTaladroNames().length);
       } else {
         const defaultTal: Taladro = {
           name,
@@ -1609,6 +1775,14 @@ export default function App() {
           discontinuidades: [],
           ensayos_plt: []
         };
+        logueoDraftStore.syncDraft({
+          entityId: trimmedName,
+          scope: 'core',
+          origin: 'new',
+          baseline: null,
+          draft: { ...newTal, ensayos_plt: [] },
+          canonicalize: canonicalizeCoreTaladro,
+        });
         setCachedTaladro(trimmedName, newTal);
         addPendingTaladro(trimmedName);
         lastCreatedOrActiveName = trimmedName;
@@ -1621,6 +1795,15 @@ export default function App() {
             try {
               const parsed = JSON.parse(cachedStr);
               parsed.corridas = item.rows;
+              const prevEnv = logueoDraftStore.getDraft<Partial<Taladro>>('core', trimmedName);
+              logueoDraftStore.syncDraft({
+                entityId: trimmedName,
+                scope: 'core',
+                origin: prevEnv?.origin || 'db',
+                baseline: prevEnv?.baseline ?? parsed,
+                draft: { ...parsed, ensayos_plt: [] },
+                canonicalize: canonicalizeCoreTaladro,
+              });
               setCachedTaladro(trimmedName, parsed);
               addPendingTaladro(trimmedName);
             } catch (e) {}
@@ -1629,7 +1812,8 @@ export default function App() {
       }
     });
 
-    setUnsavedTaladrosCount(getUnsavedTaladros().length);
+    setDraftSyncTick((n) => n + 1);
+    setUnsavedTaladrosCount(getPendingTaladroNames().length);
 
     if (lastCreatedOrActiveName && lastCreatedOrActiveName !== activeTaladro?.name) {
       handleSelectTaladro(lastCreatedOrActiveName, false);
@@ -1837,8 +2021,139 @@ export default function App() {
     fetchTaladros(page, activeDateRange, searchTerm, isGlobalSearch, advancedFilters);
   };
 
-  const handleSaveActive = async (scopeOverride?: ProjectScope) => {
+  const getBaseCoreWithoutPlt = (t: Taladro): Taladro => ({ ...t, ensayos_plt: [] });
+
+  const formatSaveErrorDetail = (rawDetail: any): string => {
+    if (typeof rawDetail === 'string') return rawDetail;
+    if (Array.isArray(rawDetail)) return rawDetail.map((d: any) => d?.msg || JSON.stringify(d)).join('\n');
+    if (rawDetail && typeof rawDetail === 'object') {
+      const msg = rawDetail.message || 'Error de validación del servidor';
+      const issues = Array.isArray(rawDetail.issues)
+        ? rawDetail.issues.map((i: any) => `[${i.rule_id || i.field}] ${i.message}`).join('\n')
+        : '';
+      return issues ? `${msg}\n${issues}` : msg;
+    }
+    return String(rawDetail || 'Error desconocido');
+  };
+
+  const handleSaveActivePlt = async (scopeOverride?: ProjectScope) => {
     if (!activeTaladro) return;
+    const effectiveScope = scopeOverride ?? selectedProject;
+    const normProj = normalizeConcreteProject(activeTaladro.proyecto);
+    if (effectiveScope !== PROJECT_ALL_OPTION && normProj && !taladroMatchesProjectScope(normProj, effectiveScope)) {
+      setPendingSaveMismatchTarget(normProj);
+      return;
+    }
+
+    const ssotFresh = await ssotValidation.revalidateNow('plt');
+    if (!ssotFresh) {
+      setSaveResultModal({
+        show: true,
+        success: false,
+        message: `No se pueden guardar los Ensayos PLT de ${activeTaladro.name}: validación no disponible.`,
+        details: 'Verifique la conexión con el backend antes de sincronizar con SQL Server.',
+      });
+      return;
+    }
+    if (!ssotFresh.can_save) {
+      const blocking = ssotFresh.issues.filter((i) => i.blocking && i.module === 'PLT');
+      setSaveResultModal({
+        show: true,
+        success: false,
+        message: `No se pueden guardar los Ensayos PLT de ${activeTaladro.name}: ${blocking.length} error(es) bloqueante(s).`,
+        details: blocking.map((i) => `[${i.rule_id}] ${i.message}`).join('\n'),
+      });
+      return;
+    }
+
+    setSyncStatus('saving');
+    setSyncMessage('Sincronizando Ensayos PLT con SQL Server...');
+    try {
+      const diffSummary = computeTaladroDiff(dbSnapshotData, activeTaladro, { scope: 'plt' });
+      const prePltReport = buildLogueoSaveAuditReport({
+        phase: 'preview',
+        moduleScope: 'plt',
+        target: 'active',
+        activeName: activeTaladro.name,
+        activeTaladro,
+        activeSnapshot: dbSnapshotData,
+        isActiveNew: isActiveEntityNewForPlt,
+      });
+      const res = await savePltRegistro(API_BASE, activeTaladro.name, {
+        ensayos_plt: activeTaladro.ensayos_plt || [],
+        proyecto: activeTaladro.proyecto,
+        campana: activeTaladro.campana,
+        collar: activeTaladro,
+        corridas: activeTaladro.corridas || [],
+      });
+      const savedRows: EnsayoPlt[] = Array.isArray(res?.ensayos_plt)
+        ? res.ensayos_plt
+        : activeTaladro.ensayos_plt || [];
+
+      const updatedActive: Taladro = { ...activeTaladro, ensayos_plt: savedRows };
+      const updatedSnapshot: Taladro = dbSnapshotData
+        ? { ...dbSnapshotData, ensayos_plt: JSON.parse(JSON.stringify(savedRows)) }
+        : JSON.parse(JSON.stringify(updatedActive));
+
+      logueoDraftStore.markCleanSaved('plt', activeTaladro.name, savedRows, canonicalizePltRows);
+      setDbSnapshotData(updatedSnapshot);
+      const nextHash = computeTaladroHash(updatedSnapshot);
+      setDbSnapshotHash(nextHash);
+      setCachedSnapshotData(activeTaladro.name, updatedSnapshot);
+      setCachedSnapshotHash(activeTaladro.name, nextHash);
+      setActiveTaladro(updatedActive);
+      setPltDirtyActive(false);
+
+      const coreStillDirty =
+        logueoDraftStore.getPendingIds('core').includes(activeTaladro.name.trim().toUpperCase()) ||
+        hasPendingPhotoDrafts;
+      if (!coreStillDirty) {
+        localStorage.removeItem(getTaladroStorageKey(activeTaladro.name));
+        removePendingTaladro(activeTaladro.name);
+      }
+      setSyncStatus(coreStillDirty ? 'unsaved' : 'synced');
+      setSyncMessage('Ensayos PLT guardados con éxito en SQL Server.');
+      setDraftSyncTick((n) => n + 1);
+      setUnsavedTaladrosCount(getPendingTaladroNames().length);
+
+      const remainingCore = logueoDraftStore.getPendingIds('core');
+      const committedReport: SaveAuditReport = {
+        ...prePltReport,
+        phase: 'committed',
+        timestampIso: new Date().toISOString(),
+        otherModulePendingNames: remainingCore,
+        otherModulePendingCount: remainingCore.length,
+        entities: prePltReport.entities.map((e) => ({ ...e, status: 'saved' })),
+      };
+
+      setSaveResultModal({
+        show: true,
+        success: true,
+        message: `Ensayos PLT de ${activeTaladro.name} guardados en SQL Server (${savedRows.length} registros).`,
+        diffSummary,
+        auditReport: committedReport,
+      });
+      fetchTaladros(page, activeDateRange, searchTerm, isGlobalSearch, advancedFilters);
+    } catch (err: any) {
+      setSyncStatus('unsaved');
+      setSyncMessage(`Fallo al guardar PLT: ${err?.message || 'Error del servidor'}`);
+      setSaveResultModal({
+        show: true,
+        success: false,
+        message: `No se pudieron guardar los Ensayos PLT de ${activeTaladro.name}.`,
+        details: formatSaveErrorDetail(err?.detail || err?.message),
+      });
+    }
+  };
+
+  const handleSaveActive = async (scopeOverride?: ProjectScope, moduleOverride?: PersistenceScope) => {
+    if (!activeTaladro) return;
+    const targetModule = moduleOverride ?? saveModalState.scope ?? activeScope;
+    if (targetModule === 'plt') {
+      await handleSaveActivePlt(scopeOverride);
+      return;
+    }
+
     const effectiveScope = scopeOverride ?? selectedProject;
 
     // 0. Validar coincidencia con selector de proyecto activo antes de guardar
@@ -1848,8 +2163,8 @@ export default function App() {
       return;
     }
 
-    // 1. Revalidación síncrona contra backend SSOT antes de intentar persistir
-    const ssotFresh = await ssotValidation.revalidateNow();
+    // 1. Revalidación síncrona estrictamente para módulo Core (errores PLT NO bloquean Core)
+    const ssotFresh = await ssotValidation.revalidateNow('core');
     if (!ssotFresh) {
       setSaveResultModal({
         show: true,
@@ -1860,7 +2175,7 @@ export default function App() {
       return;
     }
     if (!ssotFresh.can_save) {
-      const blocking = ssotFresh.issues.filter(i => i.blocking);
+      const blocking = ssotFresh.issues.filter(i => i.blocking && i.module !== 'PLT');
       setSaveResultModal({
         show: true,
         success: false,
@@ -1884,12 +2199,9 @@ export default function App() {
     }
 
     setSyncStatus('saving');
-    setSyncMessage("Sincronizando con SQL Server...");
-
-    // 1. Actualizar localStorage como respaldo seguro con safeSetItem
+    setSyncMessage("Sincronizando Logueo / Estructural con SQL Server...");
     setCachedTaladro(activeTaladro.name, activeTaladro);
 
-    // 2. Actualizar summaries
     const summaryIndex = taladros.findIndex(t => t.name === activeTaladro.name);
     if (summaryIndex !== -1) {
       const updatedSummaries = [...taladros];
@@ -1902,12 +2214,11 @@ export default function App() {
     }
 
     try {
-      // 3. POST atómico al backend (todo o nada) con alcance de proyecto
       const savePayload =
         originalName && originalName !== activeTaladro.name
           ? { ...activeTaladro, original_name: originalName }
           : activeTaladro;
-      const res = await fetch(`${API_BASE}/api/taladros`, {
+      const res = await fetch(`${API_BASE}/api/taladros?scope=core`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1923,7 +2234,6 @@ export default function App() {
             ? saveData.photo_key_map
             : {};
 
-        // 4. Si hubo rename, borrar el viejo en BD y en localStorage (la carpeta de fotos ya se movió en POST)
         if (originalName && originalName !== activeTaladro.name) {
           try {
             await fetch(`${API_BASE}/api/taladros/${encodeURIComponent(originalName)}`, {
@@ -1938,78 +2248,104 @@ export default function App() {
           void clearSondajePhotoDrafts(originalName);
         }
 
-        // 5. Calcular revisión de cambios
-        const diffSummary = computeTaladroDiff(dbSnapshotData, activeTaladro);
+        const diffSummary = computeTaladroDiff(dbSnapshotData, activeTaladro, { scope: 'core' });
+        const preCoreReport = buildLogueoSaveAuditReport({
+          phase: 'preview',
+          moduleScope: 'core',
+          target: 'active',
+          activeName: activeTaladro.name,
+          activeTaladro,
+          activeSnapshot: dbSnapshotData,
+          isActiveNew: !dbSnapshotData,
+        });
 
-        // 5b. Rehidratar el estado canónico devuelto por el backend (incluyendo IDs y tipos normalizados)
-        let canonicalTaladro: Taladro = activeTaladro;
+        // Rehidratar Core canónico devuelto por BD sin pisar borradores PLT locales si existen
+        const currentLivePlt = activeTaladro.ensayos_plt || [];
+        let canonicalCore: Taladro = activeTaladro;
         try {
           const reloadRes = await fetch(`${API_BASE}/api/taladros/${encodeURIComponent(activeTaladro.name)}`, {
             headers: buildProjectScopeHeaders(effectiveScope),
           });
           if (reloadRes.ok) {
-            canonicalTaladro = hydrateLoadedTaladro(await reloadRes.json());
-            setActiveTaladro(canonicalTaladro);
-            setCachedTaladro(canonicalTaladro.name, canonicalTaladro);
+            canonicalCore = hydrateLoadedTaladro(await reloadRes.json());
           }
         } catch (reloadErr) {
           console.warn("No se pudo rehidratar desde BD tras guardar; usando estado local:", reloadErr);
         }
 
-        // 5c. Sincronizar borradores locales de fotografías (IndexedDB) contra los IDs finales
         await flushPhotoDraftsAfterSave(
-          canonicalTaladro.name,
+          canonicalCore.name,
           API_BASE,
           photoKeyMap,
-          canonicalTaladro.corridas || []
+          canonicalCore.corridas || []
         );
-        const stillPendingPhotos = await hasSondajePhotoDrafts(canonicalTaladro.name).catch(() => false);
+        const stillPendingPhotos = await hasSondajePhotoDrafts(canonicalCore.name).catch(() => false);
         setHasPendingPhotoDrafts(stillPendingPhotos);
         setPhotoSyncNonce((n) => n + 1);
 
-        // 6. Actualizar snapshot hash y snapshot data
-        const newSnapshot = JSON.parse(JSON.stringify(canonicalTaladro));
-        const newHash = computeTaladroHash(canonicalTaladro);
+        const newSnapshot: Taladro = JSON.parse(JSON.stringify(canonicalCore));
+        const newHash = computeTaladroHash(newSnapshot);
+        isNewTaladroOriginRef.current = false;
         setDbSnapshotData(newSnapshot);
         setDbSnapshotHash(newHash);
-        setCachedSnapshotData(canonicalTaladro.name, newSnapshot);
-        setCachedSnapshotHash(canonicalTaladro.name, newHash);
-        setOriginalName(canonicalTaladro.name);
+        setCachedSnapshotData(canonicalCore.name, newSnapshot);
+        setCachedSnapshotHash(canonicalCore.name, newHash);
+        setOriginalName(canonicalCore.name);
         originProjectBeforeEditRef.current = null;
-        setSyncStatus(stillPendingPhotos ? 'unsaved' : 'synced');
-        removePendingTaladro(canonicalTaladro.name);
-        setUnsavedTaladrosCount(getUnsavedTaladros().length);
-        setSyncMessage("Cambios guardados y revisados con éxito en SQL Server.");
 
-        // 7. Modal de éxito con reporte de revisión
+        if (!stillPendingPhotos) {
+          logueoDraftStore.markCleanSaved('core', canonicalCore.name, getBaseCoreWithoutPlt(canonicalCore), canonicalizeCoreTaladro);
+          setCoreDirtyActive(false);
+        }
+
+        const hasPltDraftPending = logueoDraftStore
+          .getPendingIds('plt')
+          .includes(canonicalCore.name.trim().toUpperCase());
+        const mergedActive: Taladro = {
+          ...canonicalCore,
+          ensayos_plt: hasPltDraftPending ? currentLivePlt : canonicalCore.ensayos_plt || [],
+        };
+        setActiveTaladro(mergedActive);
+
+        if (!stillPendingPhotos && !hasPltDraftPending) {
+          localStorage.removeItem(getTaladroStorageKey(canonicalCore.name));
+          removePendingTaladro(canonicalCore.name);
+        } else {
+          setCachedTaladro(canonicalCore.name, mergedActive);
+          addPendingTaladro(canonicalCore.name);
+        }
+
+        const anyDirtyNow = stillPendingPhotos || hasPltDraftPending;
+        setSyncStatus(anyDirtyNow ? 'unsaved' : 'synced');
+        setDraftSyncTick((n) => n + 1);
+        setUnsavedTaladrosCount(getPendingTaladroNames().length);
+        setSyncMessage("Logueo / Estructural guardado con éxito en SQL Server.");
+
+        const remainingPlt = logueoDraftStore.getPendingIds('plt');
+        const committedCoreReport: SaveAuditReport = {
+          ...preCoreReport,
+          phase: 'committed',
+          timestampIso: new Date().toISOString(),
+          otherModulePendingNames: remainingPlt,
+          otherModulePendingCount: remainingPlt.length,
+          entities: preCoreReport.entities.map((e) => ({ ...e, status: 'saved' })),
+        };
+
         setSaveResultModal({
           show: true,
           success: true,
-          message: diffSummary.isNewTaladro
+          message: diffSummary.isNew
             ? `Nuevo taladro ${activeTaladro.name} creado con éxito en SQL Server.`
             : `Sincronización completada para ${activeTaladro.name}.`,
-          diffSummary
+          diffSummary,
+          auditReport: committedCoreReport,
         });
 
-        // Refetch de la página actual
         fetchTaladros(page, activeDateRange, searchTerm, isGlobalSearch, advancedFilters);
       } else {
         const errorData = await res.json().catch(() => ({ detail: "Error interno del servidor." }));
         const rawDetail = errorData.detail || "Error de consistencia o restricciones en la base de datos.";
-        let detailText: string;
-        if (typeof rawDetail === 'string') {
-          detailText = rawDetail;
-        } else if (Array.isArray(rawDetail)) {
-          detailText = rawDetail.map((d: any) => d?.msg || JSON.stringify(d)).join('\n');
-        } else if (rawDetail && typeof rawDetail === 'object') {
-          const msg = rawDetail.message || 'Error de validación del servidor';
-          const issues = Array.isArray(rawDetail.issues)
-            ? rawDetail.issues.map((i: any) => `[${i.rule_id || i.field}] ${i.message}`).join('\n')
-            : '';
-          detailText = issues ? `${msg}\n${issues}` : msg;
-        } else {
-          detailText = String(rawDetail);
-        }
+        const detailText = formatSaveErrorDetail(rawDetail);
         setSyncStatus('unsaved');
         setSyncMessage(`Fallo al guardar: ${typeof rawDetail === 'object' && rawDetail?.message ? rawDetail.message : detailText}`);
         setSaveResultModal({
@@ -2031,17 +2367,134 @@ export default function App() {
     }
   };
 
-  // ─── MANEJADOR DE CONFIRMACIÓN DE GUARDADO (DESDE MODAL) ─────────────────────
-  const handleConfirmSave = async (scope: 'active' | 'all' = 'active') => {
-    setShowSaveConfirmModal(false);
+  // ─── MANEJADOR DE CONFIRMACIÓN DE GUARDADO (DESDE MODAL DESACOPLADO) ──────────
+  const handleConfirmSave = async (target: 'active' | 'all' = 'active') => {
+    const scopeModule = saveModalState.scope;
+    setSaveModalState((prev) => ({ ...prev, show: false }));
     setIsLoadingTaladro(true);
 
     try {
-      if (scope === 'all') {
-        let unsavedNames = getUnsavedTaladros();
-        if (activeTaladro && !unsavedNames.includes(activeTaladro.name)) {
-          unsavedNames.push(activeTaladro.name);
+      if (target === 'all') {
+        if (scopeModule === 'plt') {
+          const pltPendingNames = logueoDraftStore.getPendingIds('plt');
+          if (activeTaladro && pltDirtyActive && !pltPendingNames.includes(activeTaladro.name.trim().toUpperCase())) {
+            pltPendingNames.push(activeTaladro.name.trim().toUpperCase());
+          }
+          if (pltPendingNames.length === 0) {
+            setIsLoadingTaladro(false);
+            return;
+          }
+          setSyncStatus('saving');
+          setSyncMessage(`Sincronizando Ensayos PLT de ${pltPendingNames.length} sondaje(s)...`);
+
+          let savedCount = 0;
+          let errorsCount = 0;
+          const entityErrors: Record<string, string> = {};
+          const preBatchPltReport = buildLogueoSaveAuditReport({
+            phase: 'preview',
+            moduleScope: 'plt',
+            target: 'all',
+            activeName: activeTaladro?.name || '',
+            activeTaladro,
+            activeSnapshot: dbSnapshotData,
+            isActiveNew: isActiveEntityNewForPlt,
+          });
+
+          for (const name of pltPendingNames) {
+            const isActive = Boolean(activeTaladro && activeTaladro.name.trim().toUpperCase() === name);
+            const pltEnv = logueoDraftStore.getDraft<EnsayoPlt[]>('plt', name);
+            const rowsToSave = isActive && activeTaladro ? activeTaladro.ensayos_plt || [] : pltEnv?.draft || [];
+            const ctxBase = isActive && activeTaladro ? activeTaladro : null;
+
+            if (ctxBase && !taladroMatchesProjectScope(ctxBase.proyecto, selectedProject)) {
+              continue;
+            }
+
+            try {
+              const ssotCheck = await fetchTaladroPreview(
+                {
+                  name,
+                  proyecto: ctxBase?.proyecto || '',
+                  collar: ctxBase || {},
+                  corridas: ctxBase?.corridas || [],
+                  ensayos_plt: rowsToSave,
+                },
+                { requestId: `batch-plt-${name}-${Date.now()}`, draftRevision: 1, scope: 'plt' }
+              );
+              if (!ssotCheck.can_save) {
+                errorsCount++;
+                entityErrors[name] = 'Bloqueado por validaciones QA/QC o campos obligatorios PLT.';
+                continue;
+              }
+              const res = await savePltRegistro(API_BASE, name, {
+                ensayos_plt: rowsToSave,
+                proyecto: ctxBase?.proyecto,
+                campana: ctxBase?.campana,
+                collar: ctxBase || undefined,
+                corridas: ctxBase?.corridas,
+              });
+              const persistedRows: EnsayoPlt[] = Array.isArray(res?.ensayos_plt) ? res.ensayos_plt : rowsToSave;
+              logueoDraftStore.markCleanSaved('plt', name, persistedRows, canonicalizePltRows);
+              savedCount++;
+
+              if (isActive && activeTaladro) {
+                const updatedActive = { ...activeTaladro, ensayos_plt: persistedRows };
+                setActiveTaladro(updatedActive);
+                setPltDirtyActive(false);
+                if (dbSnapshotData) {
+                  const nextSnap = { ...dbSnapshotData, ensayos_plt: JSON.parse(JSON.stringify(persistedRows)) };
+                  setDbSnapshotData(nextSnap);
+                  const nextHash = computeTaladroHash(nextSnap);
+                  setDbSnapshotHash(nextHash);
+                  setCachedSnapshotData(name, nextSnap);
+                  setCachedSnapshotHash(name, nextHash);
+                }
+              }
+            } catch (err: any) {
+              errorsCount++;
+              entityErrors[name] = err?.message || 'Error de red o base de datos al guardar PLT.';
+            }
+          }
+
+          setDraftSyncTick((n) => n + 1);
+          setUnsavedTaladrosCount(getPendingTaladroNames().length);
+          const remainingCore = logueoDraftStore.getPendingIds('core');
+          const committedBatchPltReport: SaveAuditReport = {
+            ...preBatchPltReport,
+            phase: 'committed',
+            timestampIso: new Date().toISOString(),
+            otherModulePendingNames: remainingCore,
+            otherModulePendingCount: remainingCore.length,
+            entities: preBatchPltReport.entities.map((e) => {
+              const errMsg = entityErrors[e.entityName];
+              return errMsg
+                ? { ...e, status: 'error', errorMessage: errMsg }
+                : { ...e, status: 'saved' };
+            }),
+          };
+
+          setSaveResultModal({
+            show: true,
+            success: errorsCount === 0,
+            message:
+              errorsCount === 0
+                ? `Se guardaron Ensayos PLT de ${savedCount} sondaje(s) en SQL Server.`
+                : `Sincronización PLT parcial: ${savedCount} guardados, ${errorsCount} con errores.`,
+            auditReport: committedBatchPltReport,
+          });
+          fetchTaladros(page, activeDateRange, searchTerm, isGlobalSearch, advancedFilters);
+          return;
         }
+
+        // Guardado masivo únicamente del módulo Core (Logueo / Estructural)
+        const pendingSet = new Set<string>([
+          ...logueoDraftStore.getPendingIds('core'),
+          ...getUnsavedTaladros(),
+        ]);
+        if (activeTaladro && coreDirtyActive) {
+          pendingSet.add(activeTaladro.name.trim().toUpperCase());
+        }
+        const unsavedNames = [...pendingSet];
 
         if (unsavedNames.length === 0) {
           setIsLoadingTaladro(false);
@@ -2053,15 +2506,30 @@ export default function App() {
 
         let savedCount = 0;
         let errorsCount = 0;
+        const entityErrors: Record<string, string> = {};
+        const preBatchCoreReport = buildLogueoSaveAuditReport({
+          phase: 'preview',
+          moduleScope: 'core',
+          target: 'all',
+          activeName: activeTaladro?.name || '',
+          activeTaladro,
+          activeSnapshot: dbSnapshotData,
+          isActiveNew: Boolean(activeTaladro && !dbSnapshotData),
+        });
 
         for (const name of unsavedNames) {
-          let taladroData: Taladro | null = (activeTaladro && activeTaladro.name === name) ? activeTaladro : null;
+          const coreEnv = logueoDraftStore.getDraft<Partial<Taladro>>('core', name);
+          let taladroData: Taladro | null =
+            activeTaladro && activeTaladro.name.trim().toUpperCase() === name ? activeTaladro : null;
+          if (!taladroData && coreEnv?.draft) {
+            taladroData = { ...coreEnv.draft, name, ensayos_plt: [] } as Taladro;
+          }
           if (!taladroData) {
             const cachedStr = getCachedTaladroRaw(name);
             if (cachedStr) {
               try {
                 taladroData = JSON.parse(cachedStr);
-              } catch (err) {}
+              } catch {}
             }
           }
 
@@ -2070,26 +2538,28 @@ export default function App() {
           }
 
           if (taladroData) {
-            // Compuerta SSOT backend antes de intentar guardar
             try {
               const ssotCheck = await fetchTaladroPreview(
                 taladroData as unknown as Record<string, unknown>,
                 {
                   requestId: `batch-save-${name}-${Date.now()}`,
                   draftRevision: 1,
+                  scope: 'core',
                 }
               );
               if (!ssotCheck.can_save) {
                 errorsCount++;
+                entityErrors[name] = 'Bloqueado por reglas QA/QC o campos vacíos del módulo Core.';
                 continue;
               }
-            } catch (e) {
+            } catch {
               errorsCount++;
+              entityErrors[name] = 'Error consultando validación SSOT previa al guardado.';
               continue;
             }
 
             try {
-              const res = await fetch(`${API_BASE}/api/taladros`, {
+              const res = await fetch(`${API_BASE}/api/taladros?scope=core`, {
                 method: 'POST',
                 headers: {
                   'Content-Type': 'application/json',
@@ -2110,16 +2580,22 @@ export default function App() {
                   taladroData.corridas || []
                 );
                 savedCount++;
-                removePendingTaladro(name);
+                logueoDraftStore.markCleanSaved('core', name, getBaseCoreWithoutPlt(taladroData), canonicalizeCoreTaladro);
+                if (!logueoDraftStore.getPendingIds('plt').includes(name)) {
+                  removePendingTaladro(name);
+                  localStorage.removeItem(getTaladroStorageKey(name));
+                }
                 const dbSnapshot = JSON.parse(JSON.stringify(taladroData));
                 const dbHash = computeTaladroHash(taladroData);
                 setCachedSnapshotData(name, dbSnapshot);
                 setCachedSnapshotHash(name, dbHash);
               } else {
                 errorsCount++;
+                entityErrors[name] = `Error HTTP (${res.status}) al guardar sondaje.`;
               }
-            } catch (e) {
+            } catch {
               errorsCount++;
+              entityErrors[name] = 'Error de conexión con SQL Server.';
             }
           }
         }
@@ -2128,60 +2604,140 @@ export default function App() {
           const stillPendingPhotos = await hasSondajePhotoDrafts(activeTaladro.name).catch(() => false);
           setHasPendingPhotoDrafts(stillPendingPhotos);
           setPhotoSyncNonce((n) => n + 1);
-          if (isTaladroPending(activeTaladro.name) === false) {
+          const coreStillPending = logueoDraftStore
+            .getPendingIds('core')
+            .includes(activeTaladro.name.trim().toUpperCase());
+          const pltStillPending = logueoDraftStore
+            .getPendingIds('plt')
+            .includes(activeTaladro.name.trim().toUpperCase());
+          setCoreDirtyActive(coreStillPending || stillPendingPhotos);
+          if (!coreStillPending && !stillPendingPhotos) {
+            isNewTaladroOriginRef.current = false;
             const newHash = computeTaladroHash(activeTaladro);
             setDbSnapshotData(JSON.parse(JSON.stringify(activeTaladro)));
             setDbSnapshotHash(newHash);
-            setSyncStatus(stillPendingPhotos ? 'unsaved' : 'synced');
           }
+          setSyncStatus(coreStillPending || pltStillPending || stillPendingPhotos ? 'unsaved' : 'synced');
         }
-        setUnsavedTaladrosCount(getUnsavedTaladros().length);
+        setDraftSyncTick((n) => n + 1);
+        setUnsavedTaladrosCount(getPendingTaladroNames().length);
+
+        const remainingPlt = logueoDraftStore.getPendingIds('plt');
+        const committedBatchCoreReport: SaveAuditReport = {
+          ...preBatchCoreReport,
+          phase: 'committed',
+          timestampIso: new Date().toISOString(),
+          otherModulePendingNames: remainingPlt,
+          otherModulePendingCount: remainingPlt.length,
+          entities: preBatchCoreReport.entities.map((e) => {
+            const errMsg = entityErrors[e.entityName];
+            return errMsg
+              ? { ...e, status: 'error', errorMessage: errMsg }
+              : { ...e, status: 'saved' };
+          }),
+        };
 
         setSaveResultModal({
           show: true,
           success: errorsCount === 0,
           message: errorsCount === 0
             ? `Se guardaron exitosamente ${savedCount} sondaje(s) en SQL Server.`
-            : `Sincronización parcial: ${savedCount} guardados, ${errorsCount} con errores.`
+            : `Sincronización parcial: ${savedCount} guardados, ${errorsCount} con errores.`,
+          auditReport: committedBatchCoreReport,
         });
         fetchTaladros(page, activeDateRange, searchTerm, isGlobalSearch, advancedFilters);
       } else {
-        await handleSaveActive();
+        await handleSaveActive(undefined, scopeModule);
       }
     } finally {
       setIsLoadingTaladro(false);
     }
   };
 
-  // ─── DESCARTAR CAMBIOS NO GUARDADOS (REVERT A BASELINE DE BD) ────────────────
-  const handleConfirmDiscard = (scope: 'active' | 'all' = 'active') => {
-    setShowDiscardModal(false);
+  // ─── DESCARTAR CAMBIOS NO GUARDADOS POR MÓDULO (CORE vs PLT) ─────────────────
+  const handleConfirmDiscard = (target: 'active' | 'all' = 'active') => {
+    const scopeModule = discardModalState.scope;
+    setDiscardModalState((prev) => ({ ...prev, show: false }));
     const recordedOrigin = originProjectBeforeEditRef.current;
 
-    if (scope === 'all') {
-      const unsavedNames = getUnsavedTaladros();
+    if (scopeModule === 'plt') {
+      if (target === 'all') {
+        logueoDraftStore.discardAllDrafts('plt');
+        if (activeTaladro) {
+          const basePlts: EnsayoPlt[] = JSON.parse(JSON.stringify(dbSnapshotData?.ensayos_plt || []));
+          const nextActive: Taladro = { ...activeTaladro, ensayos_plt: basePlts };
+          setActiveTaladro(nextActive);
+          setPltDirtyActive(false);
+          if (!coreDirtyActive && !logueoDraftStore.getPendingIds('core').includes(activeTaladro.name.trim().toUpperCase())) {
+            removePendingTaladro(activeTaladro.name);
+            localStorage.removeItem(getTaladroStorageKey(activeTaladro.name));
+          }
+        }
+        setSyncMessage('Todos los borradores de Ensayos PLT han sido descartados.');
+      } else if (activeTaladro) {
+        logueoDraftStore.discardDraft('plt', activeTaladro.name);
+        const basePlts: EnsayoPlt[] = JSON.parse(JSON.stringify(dbSnapshotData?.ensayos_plt || []));
+        const nextActive: Taladro = { ...activeTaladro, ensayos_plt: basePlts };
+        setActiveTaladro(nextActive);
+        setPltDirtyActive(false);
+        const corePending = logueoDraftStore
+          .getPendingIds('core')
+          .includes(activeTaladro.name.trim().toUpperCase()) || hasPendingPhotoDrafts;
+        if (!corePending) {
+          removePendingTaladro(activeTaladro.name);
+          localStorage.removeItem(getTaladroStorageKey(activeTaladro.name));
+        }
+        setSyncMessage(`Cambios PLT descartados para ${activeTaladro.name}.`);
+      }
+
+      setDraftSyncTick((n) => n + 1);
+      const nextPendingNames = getPendingTaladroNames();
+      setUnsavedTaladrosCount(nextPendingNames.length);
+      if (activeTaladro) {
+        const up = activeTaladro.name.trim().toUpperCase();
+        const activeCoreDirty = logueoDraftStore.getPendingIds('core').includes(up) || hasPendingPhotoDrafts;
+        setSyncStatus(activeCoreDirty ? 'unsaved' : 'synced');
+      }
+      return;
+    }
+
+    // Descartar únicamente módulo Core (Logueo / Estructural) preservando PLT pendiente si existe
+    if (target === 'all') {
+      const coreIds = new Set<string>([
+        ...logueoDraftStore.getPendingIds('core'),
+        ...getUnsavedTaladros(),
+      ]);
       let restoredActiveProject: string | null = null;
       let discardedActiveDraft = false;
 
-      for (const name of unsavedNames) {
+      for (const name of coreIds) {
         void clearSondajePhotoDrafts(name);
+        logueoDraftStore.discardDraft('core', name);
         const snapRaw = localStorage.getItem(getSnapshotStorageKey(name));
         if (snapRaw) {
           try {
-            const parsedSnap = JSON.parse(snapRaw);
+            const parsedSnap: Taladro = JSON.parse(snapRaw);
             const snapHash = computeTaladroHash(parsedSnap);
-            setCachedTaladro(name, parsedSnap);
             setCachedSnapshotData(name, parsedSnap);
             setCachedSnapshotHash(name, snapHash);
-            removePendingTaladro(name);
+            if (!logueoDraftStore.getPendingIds('plt').includes(name.trim().toUpperCase())) {
+              removePendingTaladro(name);
+              localStorage.removeItem(getTaladroStorageKey(name));
+            }
             clearTaladroValidation(name);
             if (activeTaladro && activeTaladro.name.trim().toUpperCase() === name.trim().toUpperCase()) {
-              setActiveTaladro(parsedSnap);
+              const pltEnv = logueoDraftStore.getDraft<EnsayoPlt[]>('plt', name);
+              const restoredWithPlt: Taladro = {
+                ...parsedSnap,
+                ensayos_plt: pltEnv?.draft ?? parsedSnap.ensayos_plt ?? [],
+              };
+              setActiveTaladro(restoredWithPlt);
               setDbSnapshotData(parsedSnap);
               setDbSnapshotHash(snapHash);
+              setCoreDirtyActive(false);
               restoredActiveProject = parsedSnap.proyecto || null;
             }
-          } catch (e) {
+          } catch {
             discardLocalTaladro(name);
             removeStoredLggRunIndex(name);
           }
@@ -2192,6 +2748,8 @@ export default function App() {
             setActiveTaladro(null);
             setDbSnapshotHash(null);
             setDbSnapshotData(null);
+            setCoreDirtyActive(false);
+            setPltDirtyActive(false);
             setCurrentView('dashboard');
             discardedActiveDraft = true;
           }
@@ -2203,11 +2761,14 @@ export default function App() {
           void clearSondajePhotoDrafts(originalName);
         }
       }
+      isNewTaladroOriginRef.current = false;
       setHasPendingPhotoDrafts(false);
       setPhotoSyncNonce((n) => n + 1);
-      setUnsavedTaladrosCount(0);
-      setSyncStatus('synced');
-      setSyncMessage("Todos los cambios no guardados han sido descartados.");
+      setCoreDirtyActive(false);
+      setDraftSyncTick((n) => n + 1);
+      setUnsavedTaladrosCount(getPendingTaladroNames().length);
+      setSyncStatus(pltDirtyActive ? 'unsaved' : 'synced');
+      setSyncMessage('Todos los cambios de Logueo / Estructural han sido descartados.');
       originProjectBeforeEditRef.current = null;
 
       let scopeToFetch: ProjectScope = selectedProject;
@@ -2238,19 +2799,19 @@ export default function App() {
       }
       setHasPendingPhotoDrafts(false);
       setPhotoSyncNonce((n) => n + 1);
+      logueoDraftStore.discardDraft('core', name);
 
       let snap = dbSnapshotData;
       if (!snap) {
         try {
           const snapRaw = localStorage.getItem(getSnapshotStorageKey(name));
           if (snapRaw) snap = JSON.parse(snapRaw);
-        } catch (e) {}
+        } catch {}
       }
 
       const isFromDb = taladros.some(t => t.name.trim().toUpperCase() === name.trim().toUpperCase());
       if (isFromDb && !snap) {
         originProjectBeforeEditRef.current = null;
-        // Fallback para taladros de BD: recargar versión original sin deseleccionar
         handleSelectTaladro(name, false);
         return;
       }
@@ -2258,26 +2819,38 @@ export default function App() {
       originProjectBeforeEditRef.current = null;
 
       if (snap) {
-        const restored = JSON.parse(JSON.stringify(snap));
+        const restored: Taladro = JSON.parse(JSON.stringify(snap));
         const restoredName = restored.name || name;
         if (originalName && originalName !== name) {
           discardLocalTaladro(name);
           removeStoredLggRunIndex(name);
         }
+        const pltDraftEnv = logueoDraftStore.getDraft<EnsayoPlt[]>('plt', restoredName);
+        const restoredWithPlt: Taladro = {
+          ...restored,
+          ensayos_plt: pltDraftEnv?.draft ?? restored.ensayos_plt ?? [],
+        };
         const restoredHash = computeTaladroHash(restored);
-        setActiveTaladro(restored);
+        isNewTaladroOriginRef.current = false;
+        setActiveTaladro(restoredWithPlt);
         setOriginalName(restoredName);
         setDbSnapshotData(restored);
         setDbSnapshotHash(restoredHash);
-        setCachedTaladro(restoredName, restored);
         setCachedSnapshotData(restoredName, restored);
         setCachedSnapshotHash(restoredName, restoredHash);
-        removePendingTaladro(name);
-        removePendingTaladro(restoredName);
+        setCoreDirtyActive(false);
+
+        const pltPending = Boolean(pltDraftEnv);
+        if (!pltPending) {
+          localStorage.removeItem(getTaladroStorageKey(name));
+          localStorage.removeItem(getTaladroStorageKey(restoredName));
+          removePendingTaladro(name);
+          removePendingTaladro(restoredName);
+        }
         clearTaladroValidation(name);
         clearTaladroValidation(restoredName);
-        setSyncStatus('synced');
-        setSyncMessage(`Cambios descartados. Se restauró la versión de la base de datos para ${restoredName}.`);
+        setSyncStatus(pltPending ? 'unsaved' : 'synced');
+        setSyncMessage(`Cambios de Logueo / Estructural descartados para ${restoredName}.`);
 
         if (recordedOrigin && recordedOrigin !== selectedProject && taladroMatchesProjectScope(restored.proyecto, recordedOrigin)) {
           applyProjectScopeChange(recordedOrigin, { immediate: true });
@@ -2287,10 +2860,13 @@ export default function App() {
       } else {
         discardLocalTaladro(name);
         removeStoredLggRunIndex(name);
+        isNewTaladroOriginRef.current = false;
         setActiveTaladro(null);
         setOriginalName(null);
         setDbSnapshotHash(null);
         setDbSnapshotData(null);
+        setCoreDirtyActive(false);
+        setPltDirtyActive(false);
         setCurrentView('dashboard');
         setSyncMessage(`Taladro borrador ${name} descartado.`);
 
@@ -2298,7 +2874,8 @@ export default function App() {
           applyProjectScopeChange(recordedOrigin, { immediate: true });
         }
       }
-      setUnsavedTaladrosCount(getUnsavedTaladros().length);
+      setDraftSyncTick((n) => n + 1);
+      setUnsavedTaladrosCount(getPendingTaladroNames().length);
     }
   };
 
@@ -2321,50 +2898,78 @@ export default function App() {
     };
   }, [activeTaladro?.name, photoSyncNonce]);
 
-  // ─── DIRTY STATE DETECTION CON SNAPSHOT HASH (debounced 300ms) ───────────────
+  // ─── WRITE-ON-DIRTY CANÓNICO SEPARADO POR MÓDULO (debounced 250ms) ──────────
   useEffect(() => {
     if (!activeTaladro) {
-      setSyncStatus('synced');
-      return;
-    }
-    if (syncStatus === 'saving') return;
-
-    // Si el taladro nunca ha estado en BD (borrador puro sin snapshot), siempre es dirty
-    if (dbSnapshotHash === null) {
-      const isKnownInDb = taladros.some(t => t.name.trim().toUpperCase() === activeTaladro.name.trim().toUpperCase());
-      const hasDbSnapshot = !!localStorage.getItem(getSnapshotStorageKey(activeTaladro.name));
-      if (!isKnownInDb && !hasDbSnapshot) {
-        setSyncStatus('unsaved');
-        addPendingTaladro(activeTaladro.name);
-        setUnsavedTaladrosCount(getUnsavedTaladros().length);
+      setCoreDirtyActive(false);
+      setPltDirtyActive(false);
+      const hasAnyStored =
+        logueoDraftStore.getPendingIds('core').length > 0 ||
+        logueoDraftStore.getPendingIds('plt').length > 0;
+      setSyncStatus(hasAnyStored ? 'unsaved' : 'synced');
+      if (hasAnyStored) {
+        setSyncMessage('Existen borradores locales pendientes de guardar.');
       }
       return;
     }
+    if (syncStatus === 'saving' || isLoadingTaladro) return;
 
     const timer = setTimeout(() => {
-      const currentHash = computeTaladroHash(activeTaladro);
-      const isDirty = String(currentHash) !== String(dbSnapshotHash) || hasPendingPhotoDrafts;
-      setSyncStatus(isDirty ? 'unsaved' : 'synced');
-      if (isDirty) {
-        addPendingTaladro(activeTaladro.name);
+      const entityId = activeTaladro.name;
+      const existingCoreEnv = logueoDraftStore.getDraft<Partial<Taladro>>('core', entityId);
+      const existingPltEnv = logueoDraftStore.getDraft<EnsayoPlt[]>('plt', entityId);
+
+      const coreBaseline =
+        dbSnapshotData ?? (existingCoreEnv?.baseline as Taladro | null) ?? null;
+      const isPureNewCore =
+        isNewTaladroOriginRef.current ||
+        existingCoreEnv?.origin === 'new';
+
+      const coreSync = logueoDraftStore.syncDraft({
+        entityId,
+        scope: 'core',
+        origin: isPureNewCore ? 'new' : 'db',
+        baseline: coreBaseline,
+        draft: getBaseCoreWithoutPlt(activeTaladro),
+        canonicalize: canonicalizeCoreTaladro,
+        hasExternalDelta: hasPendingPhotoDrafts,
+      });
+
+      const pltBaseline =
+        dbSnapshotData
+          ? dbSnapshotData.ensayos_plt || []
+          : (existingPltEnv?.baseline ?? (isPureNewCore ? [] : null));
+
+      const pltSync = logueoDraftStore.syncDraft({
+        entityId,
+        scope: 'plt',
+        origin: 'db',
+        baseline: pltBaseline,
+        draft: activeTaladro.ensayos_plt || [],
+        canonicalize: canonicalizePltRows,
+      });
+
+      setCoreDirtyActive(coreSync.isDirty);
+      setPltDirtyActive(pltSync.isDirty);
+
+      const anyDirty = coreSync.isDirty || pltSync.isDirty;
+      if (anyDirty) {
+        setCachedTaladro(entityId, activeTaladro);
+        addPendingTaladro(entityId);
       } else {
-        removePendingTaladro(activeTaladro.name);
+        localStorage.removeItem(getTaladroStorageKey(entityId));
+        removePendingTaladro(entityId);
       }
-      setUnsavedTaladrosCount(getUnsavedTaladros().length);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [activeTaladro, dbSnapshotHash, taladros, hasPendingPhotoDrafts]);
 
-  // ─── AUTO-SAVE A LOCALSTORAGE (debounced 1s) ─────────────────────────────────
-  useEffect(() => {
-    if (!activeTaladro) return;
-    const timer = setTimeout(() => {
-      setCachedTaladro(activeTaladro.name, activeTaladro);
-    }, 1000);
-    return () => clearTimeout(timer);
-  }, [activeTaladro]);
+      setSyncStatus(anyDirty ? 'unsaved' : 'synced');
+      setDraftSyncTick((n) => n + 1);
+      setUnsavedTaladrosCount(getPendingTaladroNames().length);
+    }, 250);
 
-  // ─── VALIDACIÓN QA/QC CON DEBOUNCE (750ms) ──────────────────────────────────
+    return () => clearTimeout(timer);
+  }, [activeTaladro, dbSnapshotData, hasPendingPhotoDrafts, isLoadingTaladro]);
+
+  // ─── VALIDACIÓN QA/QC CON DEBOUNCE (750ms) Y AISLAMIENTO DE MÓDULOS ──────────
 
   const [validationSnapshot, setValidationSnapshot] = useState<typeof activeTaladro>(null);
 
@@ -2391,10 +2996,24 @@ export default function App() {
     };
   };
 
-  const activeAlerts = useMemo((): QaQcAlert[] => {
+  const coreAlerts = useMemo((): QaQcAlert[] => {
     if (!validationSnapshot) return [];
-    return (ssotValidation.result?.issues || []).map(mapSsotIssueToQaQcAlert);
+    return (ssotValidation.result?.issues || [])
+      .filter((i) => i.module !== 'PLT')
+      .map(mapSsotIssueToQaQcAlert);
   }, [validationSnapshot, ssotValidation.result]);
+
+  const pltAlerts = useMemo((): QaQcAlert[] => {
+    if (!validationSnapshot) return [];
+    return (ssotValidation.result?.issues || [])
+      .filter((i) => i.module === 'PLT')
+      .map(mapSsotIssueToQaQcAlert);
+  }, [validationSnapshot, ssotValidation.result]);
+
+  const activeAlerts = useMemo(
+    (): QaQcAlert[] => (activeScope === 'plt' ? pltAlerts : coreAlerts),
+    [activeScope, pltAlerts, coreAlerts]
+  );
 
   // Mapped field focusing logic from ValidationPanel
   const handleFocusField = (fieldId: string) => {
@@ -2724,14 +3343,17 @@ export default function App() {
           sidebarCollapsed={sidebarCollapsed}
           setSidebarCollapsed={setSidebarCollapsed}
           activeTaladro={activeTaladro}
+          activeTaladroName={activeTaladro?.name || null}
+          activeScope={activeScope}
           currentView={currentView}
           selectedProject={selectedProject}
           syncStatus={syncStatus}
           syncMessage={syncMessage}
-          unsavedCount={unsavedTaladrosCount}
           dbOnline={dbOnline}
-          handleSaveActive={() => setShowSaveConfirmModal(true)}
-          onDiscardClick={() => setShowDiscardModal(true)}
+          coreSummary={coreSummary}
+          pltSummary={pltSummary}
+          onOpenSaveModal={(scope, target) => setSaveModalState({ show: true, scope, target })}
+          onOpenDiscardModal={(scope, target) => setDiscardModalState({ show: true, scope, target })}
           setActiveTaladro={setActiveTaladro}
           setCurrentView={setCurrentView}
           onOpenCatalogs={() => setShowCatalogsModal(true)}
@@ -2825,7 +3447,7 @@ export default function App() {
                 <CollarView
                   collar={activeTaladro}
                   surveys={activeTaladro.surveys}
-                  alerts={activeAlerts}
+                  alerts={coreAlerts}
                   onCollarChange={handleCollarChange}
                   onSurveysChange={handleSurveysChange}
                   existingTaladrosNames={taladros.map(t => t.name)}
@@ -2849,7 +3471,7 @@ export default function App() {
                   isActive={currentView === 'lgg'}
                   corridas={activeTaladro.corridas}
                   discontinuidades={activeTaladro.discontinuidades}
-                  alerts={activeAlerts}
+                  alerts={coreAlerts}
                   onCorridasChange={handleCorridasChange}
                   selectedRowIndex={selectedLggRowIndex}
                   onSelectRow={handleSelectLggRow}
@@ -2957,7 +3579,7 @@ export default function App() {
                   profFinalEoh={activeTaladro.prof_final_eoh}
                   waterTableM={activeTaladro.nivel_freatico ?? 97.0}
                   apiBase={API_BASE}
-                  alerts={activeAlerts}
+                  alerts={coreAlerts}
                   onImportExcel={handleImportStructExcelData}
                   darkMode={darkMode}
                   sidebarCollapsed={sidebarCollapsed}
@@ -3008,7 +3630,7 @@ export default function App() {
               onEnsayosPltChange={handleEnsayosPltChange}
               corridas={activeTaladro?.corridas || []}
               collar={activeTaladro}
-              alerts={activeAlerts}
+              alerts={pltAlerts}
               onImportExcel={handleImportPltExcelData}
               darkMode={darkMode}
               selectedRowIndex={selectedPltRowIndex}
@@ -3065,10 +3687,11 @@ export default function App() {
           )}
         </div>
 
-        {/* Floating validation QA/QC panel (handles its own positioning left/right) — hidden on Carga para Revisión */}
+        {/* Floating validation QA/QC panel aislado estrictamente al módulo activo */}
         {activeTaladro && currentView !== 'revision' && (
           <ValidationPanel
             alerts={activeAlerts}
+            moduleLabel={activeScope === 'plt' ? 'PLT' : 'Logueo / EST'}
             onFocusField={handleFocusField}
           />
         )}
@@ -3135,30 +3758,63 @@ export default function App() {
         message={saveResultModal.message}
         details={saveResultModal.details}
         diffSummary={saveResultModal.diffSummary}
+        auditReport={saveResultModal.auditReport}
         activeTaladroName={activeTaladro?.name}
         onClose={() => setSaveResultModal({ show: false, success: false, message: '' })}
       />
 
-      {/* Modal para descartar cambios no guardados */}
+      {/* Modal para descartar cambios no guardados (desacoplado por módulo) */}
       <DiscardModal
-        show={showDiscardModal}
+        show={discardModalState.show}
+        moduleScope={discardModalState.scope}
+        initialTarget={discardModalState.target}
         activeTaladroName={activeTaladro?.name || ''}
-        activeDiffSummary={showDiscardModal && activeTaladro ? computeTaladroDiff(dbSnapshotData, activeTaladro) : null}
-        allDiffSummary={showDiscardModal ? computeAllTaladrosDiff(activeTaladro, dbSnapshotData) : null}
+        activeDiffSummary={
+          discardModalState.show && activeTaladro
+            ? computeTaladroDiff(dbSnapshotData, activeTaladro, { scope: discardModalState.scope })
+            : null
+        }
+        allDiffSummary={
+          discardModalState.show
+            ? computeScopedDiffSummary(
+                discardModalState.scope,
+                activeTaladro?.name || '',
+                activeTaladro,
+                dbSnapshotData
+              )
+            : null
+        }
         onConfirm={handleConfirmDiscard}
-        onClose={() => setShowDiscardModal(false)}
+        onClose={() => setDiscardModalState((prev) => ({ ...prev, show: false }))}
       />
 
-      {/* Modal de pre-confirmación de guardado */}
+      {/* Modal de pre-confirmación de guardado (desacoplado por módulo) */}
       <SaveConfirmModal
-        show={showSaveConfirmModal}
+        show={saveModalState.show}
+        moduleScope={saveModalState.scope}
+        initialTarget={saveModalState.target}
+        isNewEntity={isActiveEntityNewForPlt}
         activeTaladroName={activeTaladro?.name || ''}
-        activeTaladro={showSaveConfirmModal ? activeTaladro : null}
-        activeDiffSummary={showSaveConfirmModal && activeTaladro ? computeTaladroDiff(dbSnapshotData, activeTaladro) : null}
-        allDiffSummary={showSaveConfirmModal ? computeAllTaladrosDiff(activeTaladro, dbSnapshotData) : null}
-        ssotValidation={ssotValidationGate}
+        activeTaladro={saveModalState.show ? activeTaladro : null}
+        activeSnapshot={saveModalState.show ? dbSnapshotData : null}
+        activeDiffSummary={
+          saveModalState.show && activeTaladro
+            ? computeTaladroDiff(dbSnapshotData, activeTaladro, { scope: saveModalState.scope })
+            : null
+        }
+        allDiffSummary={
+          saveModalState.show
+            ? computeScopedDiffSummary(
+                saveModalState.scope,
+                activeTaladro?.name || '',
+                activeTaladro,
+                dbSnapshotData
+              )
+            : null
+        }
+        ssotValidation={saveModalState.scope === 'plt' ? pltSsotValidationGate : coreSsotValidationGate}
         onConfirm={handleConfirmSave}
-        onClose={() => setShowSaveConfirmModal(false)}
+        onClose={() => setSaveModalState((prev) => ({ ...prev, show: false }))}
       />
 
       {/* Modal de Carga / Bloqueo a pantalla completa durante la sincronización */}

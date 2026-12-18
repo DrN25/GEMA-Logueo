@@ -5,8 +5,11 @@ import hashlib
 import json
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional
+from typing import AbstractSet, Any, Dict, FrozenSet, List, Mapping, Optional, Tuple
 
+from fastapi import HTTPException
+
+from app.validation.adapters.payload_adapter import snapshot_from_payload
 from app.validation.contracts import Operation, TaladroValidationResult, ValidationSnapshot
 from app.validation.engine import EvaluatorFn, RuleEvaluationEngine
 from app.validation.evaluators import build_default_evaluators, build_default_registry
@@ -46,6 +49,21 @@ def get_ruleset_version() -> str:
     return digest.hexdigest()[:16]
 
 
+PLT_MODULES: FrozenSet[str] = frozenset({"PLT"})
+
+
+def resolve_module_filters(
+    scope: Optional[str],
+) -> Tuple[Optional[FrozenSet[str]], Optional[FrozenSet[str]]]:
+    """Map logical persistence scope ('all' | 'core' | 'plt') to module filter sets."""
+    normalized = (scope or "all").strip().lower()
+    if normalized == "core":
+        return None, PLT_MODULES
+    if normalized == "plt":
+        return PLT_MODULES, None
+    return None, None
+
+
 class ValidationService:
     """Facade wrapping RuleEvaluationEngine, ValidationRegistry, and PolicyCatalogs."""
 
@@ -70,14 +88,49 @@ class ValidationService:
         *,
         request_id: str = "",
         draft_revision: int = 0,
+        scope: Optional[str] = None,
+        include_modules: Optional[AbstractSet[str]] = None,
+        exclude_modules: Optional[AbstractSet[str]] = None,
     ) -> TaladroValidationResult:
+        inc, exc = resolve_module_filters(scope)
+        if include_modules is not None:
+            inc = include_modules
+        if exclude_modules is not None:
+            exc = exclude_modules
         return self.engine.evaluate(
             snapshot,
             operation,
             request_id=request_id,
             draft_revision=draft_revision,
             ruleset_version=self.ruleset_version,
+            include_modules=inc,
+            exclude_modules=exc,
         )
+
+    def enforce_save_gate(
+        self,
+        raw_payload: Mapping[str, Any],
+        *,
+        scope: Optional[str] = None,
+        error_message: str = "El sondaje tiene errores críticos o campos obligatorios vacíos (SSOT).",
+    ) -> TaladroValidationResult:
+        """Evaluate Operation.SAVE for the requested scope and raise 422 if blocked."""
+        snapshot = snapshot_from_payload(raw_payload)
+        val_result = self.evaluate_taladro(snapshot, Operation.SAVE, scope=scope)
+        if not val_result.can_save:
+            blocking_issues = [f.to_front_dict() for f in val_result.findings if f.blocking]
+            warnings = [f.to_front_dict() for f in val_result.findings if not f.blocking]
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "message": error_message,
+                    "summary": val_result.summary,
+                    "issues": blocking_issues,
+                    "warnings": warnings,
+                    "ruleset_version": val_result.ruleset_version,
+                },
+            )
+        return val_result
 
     def list_rules_catalog(self) -> Dict[str, Any]:
         meta_bundle = _load_rules_metadata()

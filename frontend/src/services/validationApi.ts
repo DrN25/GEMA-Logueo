@@ -72,6 +72,7 @@ export interface PreviewRequestOptions {
   requestId: string;
   draftRevision: number;
   expectedRulesetVersion?: string | null;
+  scope?: 'all' | 'core' | 'plt';
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
 }
@@ -107,7 +108,8 @@ export async function fetchTaladroPreview(
   options: PreviewRequestOptions
 ): Promise<TaladroPreviewResponse> {
   const fn = options.fetchImpl ?? fetch;
-  const response = await fn(`${API_BASE}/api/validation/taladro/preview`, {
+  const scopeQs = options.scope && options.scope !== 'all' ? `?scope=${encodeURIComponent(options.scope)}` : '';
+  const response = await fn(`${API_BASE}/api/validation/taladro/preview${scopeQs}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     signal: options.signal,

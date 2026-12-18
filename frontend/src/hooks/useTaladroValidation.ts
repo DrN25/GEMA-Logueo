@@ -12,6 +12,7 @@ export interface UseTaladroValidationOptions {
   debounceMs?: number;
   enabled?: boolean;
   expectedRulesetVersion?: string | null;
+  scope?: 'all' | 'core' | 'plt';
 }
 
 export interface UseTaladroValidationState {
@@ -20,7 +21,7 @@ export interface UseTaladroValidationState {
   isFresh: boolean;
   draftRevision: number;
   error: string | null;
-  revalidateNow: () => Promise<TaladroPreviewResponse | null>;
+  revalidateNow: (overrideScope?: 'all' | 'core' | 'plt') => Promise<TaladroPreviewResponse | null>;
 }
 
 export function useTaladroValidation(
@@ -30,6 +31,7 @@ export function useTaladroValidation(
   const debounceMs = options?.debounceMs ?? 300;
   const enabled = options?.enabled ?? true;
   const expectedRulesetVersion = options?.expectedRulesetVersion ?? null;
+  const scope = options?.scope ?? 'all';
 
   const [result, setResult] = useState<TaladroPreviewResponse | null>(null);
   const [isValidating, setIsValidating] = useState<boolean>(false);
@@ -50,7 +52,11 @@ export function useTaladroValidation(
   const currentRevision = revisionRef.current;
 
   const runPreview = useCallback(
-    async (targetDraft: Record<string, unknown>, targetRevision: number) => {
+    async (
+      targetDraft: Record<string, unknown>,
+      targetRevision: number,
+      overrideScope?: 'all' | 'core' | 'plt'
+    ) => {
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
@@ -64,6 +70,7 @@ export function useTaladroValidation(
           requestId,
           draftRevision: targetRevision,
           expectedRulesetVersion,
+          scope: overrideScope ?? scope,
           signal: controller.signal,
         });
         if (revisionRef.current !== targetRevision || controller.signal.aborted) {
@@ -87,7 +94,7 @@ export function useTaladroValidation(
         return null;
       }
     },
-    [expectedRulesetVersion]
+    [expectedRulesetVersion, scope]
   );
 
   useEffect(() => {
@@ -112,10 +119,13 @@ export function useTaladroValidation(
     };
   }, [draft, currentRevision, debounceMs, enabled, runPreview]);
 
-  const revalidateNow = useCallback(async () => {
-    if (!draft) return null;
-    return runPreview(draft, revisionRef.current);
-  }, [draft, runPreview]);
+  const revalidateNow = useCallback(
+    async (overrideScope?: 'all' | 'core' | 'plt') => {
+      if (!draft) return null;
+      return runPreview(draft, revisionRef.current, overrideScope);
+    },
+    [draft, runPreview]
+  );
 
   return {
     result,

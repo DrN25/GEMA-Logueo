@@ -331,6 +331,51 @@ export async function downloadPltExcel(
   triggerXlsxDownload(blob, extractFilenameFromDisposition(res, fallback));
 }
 
+export async function fetchPltRegistro(
+  apiBase: string,
+  taladro: string
+): Promise<{ taladro: string; proyecto: string; campana: string; ensayos_plt: any[] }> {
+  const url = `${normalizeBase(apiBase)}/api/ensayos-plt/registro?taladro=${encodeURIComponent(taladro)}`;
+  const res = await apiFetch(url, { timeoutMs: 30_000 });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    const err = new Error(body?.detail?.message || body?.detail || `HTTP ${res.status} al cargar Ensayos PLT.`);
+    (err as any).status = res.status;
+    (err as any).detail = body?.detail;
+    throw err;
+  }
+  return res.json();
+}
+
+export async function savePltRegistro(
+  apiBase: string,
+  taladro: string,
+  payload: {
+    ensayos_plt: any[];
+    proyecto?: string;
+    campana?: string;
+    collar?: Record<string, any>;
+    corridas?: any[];
+  }
+): Promise<{ status: string; message: string; taladro: string; ensayos_plt: any[] }> {
+  const url = `${normalizeBase(apiBase)}/api/ensayos-plt/registro?taladro=${encodeURIComponent(taladro)}`;
+  const res = await apiFetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    timeoutMs: 60_000,
+    retries: 0,
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    const err = new Error(body?.detail?.message || body?.detail || `HTTP ${res.status} al guardar Ensayos PLT.`);
+    (err as any).status = res.status;
+    (err as any).detail = body?.detail;
+    throw err;
+  }
+  return res.json();
+}
+
 export async function exportPltRegularFromTemplate(
   apiBase: string,
   payload: {

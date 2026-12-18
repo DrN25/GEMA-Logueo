@@ -14,13 +14,29 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
+from pydantic import ValidationError
 from sqlalchemy import asc, case, desc, func, or_
 from sqlalchemy.orm import Session
 
 from app import models
-from app.core.projects import CANONICAL_PROJECTS, apply_project_filter, parse_project_scope
+from app.core.campana_service import current_calendar_year
+from app.core.migration_service import GemaMigrationEngine
+from app.core.projects import (
+    CANONICAL_PROJECTS,
+    apply_project_filter,
+    normalize_concrete_project,
+    parse_project_scope,
+    projects_match,
+    resolve_request_project_scope,
+)
 from app.database import get_db
+from app.schemas import EnsayoPltSchema
+from app.services.plt_regular_serializer import (
+    build_plt_validation_context_from_db,
+    serialize_regular_plt_rows,
+)
 from app.validation.policy import get_policy
+from app.validation.service import ValidationService, get_validation_service
 
 router = APIRouter(tags=["PLT Regulares"])
 
@@ -1031,3 +1047,116 @@ def export_plt_regulares_template_post(payload: Dict[str, Any] = Body(...)):
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+def _find_sondaje_by_name(db: Session, taladro: str) -> Optional[models.Sondaje]:
+    clean = str(taladro or "").strip()
+    if not clean:
+        return None
+    s = db.query(models.Sondaje).filter_by(CodigoSondaje=clean).first()
+    if s:
+        return s
+    return (
+        db.query(models.Sondaje)
+        .filter(func.upper(func.trim(models.Sondaje.CodigoSondaje)) == clean.upper())
+        .first()
+    )
+
+
+@router.get("/api/ensayos-plt/registro")
+def get_plt_registro_taladro(
+    taladro: str = Query(..., description="Código de sondaje a consultar"),
+    project_scope: Optional[str] = Depends(resolve_request_project_scope),
+    db: Session = Depends(get_db),
+):
+    """Obtiene únicamente los Ensayos PLT Regulares de un sondaje (módulo desacoplado)."""
+    s = _find_sondaje_by_name(db, taladro)
+    if not s:
+        raise HTTPException(status_code=404, detail=f"Sondaje '{taladro}' no encontrado en GEMA.")
+    if not projects_match(s.Proyecto, project_scope):
+        raise HTTPException(
+            status_code=403,
+            detail=f"El sondaje '{s.CodigoSondaje}' pertenece al proyecto '{s.Proyecto or 'Sin proyecto'}', distinto al proyecto activo '{project_scope}'.",
+        )
+    camp_obj = db.query(models.Campaña).filter_by(CampañaID=s.CampañaID).first() if s.CampañaID else None
+    rows = serialize_regular_plt_rows(db, s.SondajeID)
+    return {
+        "taladro": s.CodigoSondaje,
+        "proyecto": normalize_concrete_project(s.Proyecto) or (s.Proyecto or ""),
+        "campana": camp_obj.NombreCampaña if camp_obj else "",
+        "ensayos_plt": [r.model_dump() for r in rows],
+    }
+
+
+@router.post("/api/ensayos-plt/registro")
+def save_plt_registro_taladro(
+    raw_payload: Dict[str, Any] = Body(...),
+    taladro: Optional[str] = Query(None, description="Código de sondaje destino"),
+    project_scope: Optional[str] = Depends(resolve_request_project_scope),
+    db: Session = Depends(get_db),
+    service: ValidationService = Depends(get_validation_service),
+):
+    """Guarda únicamente los Ensayos PLT Regulares de un sondaje usando validación SSOT aislada (scope='plt')."""
+    target_name = str(taladro or raw_payload.get("taladro") or raw_payload.get("name") or "").strip()
+    if not target_name:
+        raise HTTPException(status_code=422, detail="Debe indicar el código de 'taladro' para guardar Ensayos PLT.")
+
+    s = _find_sondaje_by_name(db, target_name)
+    if not s:
+        raise HTTPException(
+            status_code=404,
+            detail=f"El sondaje '{target_name}' aún no existe en la base de datos. Guarda primero los datos principales del sondaje antes de guardar Ensayos PLT.",
+        )
+
+    canonical_proj = normalize_concrete_project(s.Proyecto) or normalize_concrete_project(raw_payload.get("proyecto"))
+    if project_scope and not projects_match(s.Proyecto or canonical_proj, project_scope):
+        raise HTTPException(
+            status_code=409,
+            detail=f"No se puede guardar PLT de '{s.CodigoSondaje}' (proyecto '{s.Proyecto or canonical_proj}') mientras el selector activo está en '{project_scope}'.",
+        )
+
+    raw_rows = raw_payload.get("ensayos_plt")
+    if raw_rows is None or not isinstance(raw_rows, list):
+        raise HTTPException(status_code=422, detail="'ensayos_plt' debe ser una lista de registros PLT.")
+
+    # Usar contexto de collar/corridas del payload si se proveyó, o leerlo desde BD para reglas cruzadas
+    db_ctx = build_plt_validation_context_from_db(db, s)
+    ctx_collar = raw_payload.get("collar") if isinstance(raw_payload.get("collar"), dict) and raw_payload.get("collar") else db_ctx["collar"]
+    ctx_corridas = (
+        raw_payload.get("corridas")
+        if isinstance(raw_payload.get("corridas"), list) and len(raw_payload.get("corridas")) > 0
+        else db_ctx["corridas"]
+    )
+    validation_payload: Dict[str, Any] = {
+        "name": s.CodigoSondaje,
+        "proyecto": canonical_proj or (s.Proyecto or ""),
+        "collar": ctx_collar,
+        "corridas": ctx_corridas,
+        "ensayos_plt": raw_rows,
+    }
+
+    service.enforce_save_gate(
+        validation_payload,
+        scope="plt",
+        error_message="Los Ensayos PLT tienen errores críticos o campos obligatorios vacíos (SSOT).",
+    )
+
+    try:
+        parsed_rows = [EnsayoPltSchema.model_validate(item) for item in raw_rows]
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=exc.errors()) from exc
+
+    engine = GemaMigrationEngine(db)
+    camp_obj = db.query(models.Campaña).filter_by(CampañaID=s.CampañaID).first() if s.CampañaID else None
+    campana_name = str(raw_payload.get("campana") or (camp_obj.NombreCampaña if camp_obj else "") or current_calendar_year())
+    campana_id = engine.resolve_campana(campana_name)
+    engine.migrate_ensayos_plt(s.SondajeID, campana_id, [p.model_dump() for p in parsed_rows])
+    db.commit()
+
+    saved_rows = serialize_regular_plt_rows(db, s.SondajeID)
+    return {
+        "status": "success",
+        "message": f"Ensayos PLT de {s.CodigoSondaje} guardados con éxito ({len(saved_rows)} registros)",
+        "taladro": s.CodigoSondaje,
+        "ensayos_plt": [r.model_dump() for r in saved_rows],
+    }

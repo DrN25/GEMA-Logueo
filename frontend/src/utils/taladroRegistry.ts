@@ -22,6 +22,7 @@ import {
   clearTaladroValidation as clearValidation,
   type TaladroValidationRecord,
 } from './storageManager.ts';
+import { logueoDraftStore } from '../persistence/logueoSpecs';
 import {
   normalizeConcreteProject,
   taladroMatchesProjectScope,
@@ -65,10 +66,15 @@ export const TALADRO_SOURCE_LABELS: Record<TaladroSource, string | null> = {
 // Consultas
 // ---------------------------------------------------------------------------
 
-/** ¿El taladro tiene cambios locales pendientes de guardar? */
+/** ¿El taladro tiene cambios locales pendientes de guardar (en Core o PLT)? */
 export function isTaladroPending(name: string): boolean {
   const up = name.trim().toUpperCase();
-  return getUnsavedTaladros().some(n => n.trim().toUpperCase() === up);
+  if (!up) return false;
+  return (
+    logueoDraftStore.getPendingIds('core').includes(up) ||
+    logueoDraftStore.getPendingIds('plt').includes(up) ||
+    getUnsavedTaladros().some((n) => n.trim().toUpperCase() === up)
+  );
 }
 
 /** Estado de un taladro ('bd' si existe en el listado, 'local' si es borrador). */
@@ -98,9 +104,14 @@ export function getAllKnownTaladroNames(knownFromDb: string[]): string[] {
   return getAllKnownTaladros(knownFromDb).map(c => c.name);
 }
 
-/** Nombres de TODOS los taladros pendientes para marcar sus filas en el Dashboard. */
+/** Nombres de TODOS los taladros pendientes (Core + PLT) para marcar sus filas en el Dashboard. */
 export function getPendingTaladroNames(): string[] {
-  return getUnsavedTaladros();
+  const merged = new Set<string>([
+    ...logueoDraftStore.getPendingIds('core'),
+    ...logueoDraftStore.getPendingIds('plt'),
+    ...getUnsavedTaladros().map((n) => n.trim().toUpperCase()),
+  ]);
+  return [...merged].filter(Boolean);
 }
 
 /**
@@ -124,16 +135,24 @@ export function getLocalOnlyPendingSummaries(
 /** Resúmenes de los borradores locales para el Dashboard. */
 export function getPendingTaladroSummaries(): PendingTaladroSummary[] {
   const summaries: PendingTaladroSummary[] = [];
-  for (const name of getUnsavedTaladros()) {
+  for (const name of getPendingTaladroNames()) {
     try {
-      const raw = getCachedTaladroRaw(name);
-      if (!raw) continue;
-      const data = JSON.parse(raw);
+      const coreEnv = logueoDraftStore.getDraft<any>('core', name);
+      const pltEnv = logueoDraftStore.getDraft<any[]>('plt', name);
+      let data: any = coreEnv?.draft ?? null;
+      if (!data) {
+        const raw = getCachedTaladroRaw(name);
+        if (raw) data = JSON.parse(raw);
+      }
       if (!data?.name) continue;
 
       const corridas = Array.isArray(data.corridas) ? data.corridas : [];
       const discontinuidades = Array.isArray(data.discontinuidades) ? data.discontinuidades : [];
-      const ensayosPlt = Array.isArray(data.ensayos_plt) ? data.ensayos_plt : [];
+      const ensayosPlt = Array.isArray(pltEnv?.draft)
+        ? pltEnv!.draft
+        : Array.isArray(data.ensayos_plt)
+          ? data.ensayos_plt
+          : [];
       const surveys = Array.isArray(data.surveys) ? data.surveys : [];
 
       let perf_total = 0;
@@ -175,6 +194,8 @@ export function getPendingTaladroSummaries(): PendingTaladroSummary[] {
  * No toca la BD.
  */
 export function discardLocalTaladro(name: string): void {
+  logueoDraftStore.discardDraft('core', name);
+  logueoDraftStore.discardDraft('plt', name);
   removeFromPendingList(name);
   evictTaladro(name);
   clearValidation(name);

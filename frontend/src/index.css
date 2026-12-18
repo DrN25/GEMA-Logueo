@@ -189,7 +189,7 @@ input[type=number] {
 /* ================================================================
  * LIGHT MODE - NORMALIZACIÓN DE FONDOS HEX OSCUROS Y CONTORNOS
  * ================================================================ */
-.light [class*="bg-[#02040a]"] { background-color: #eef2f6 !important; }
+.light [class*="bg-[#02040a]"]:not([class*="bg-[#02040a]/"]):not([class*="text-white"]) { background-color: #eef2f6 !important; }
 .light [class*="bg-[#050914]"] { background-color: #f8fafc !important; }
 .light [class*="bg-[#060a14]"] { background-color: #f1f5f9 !important; }
 .light [class*="bg-[#060c18]"] { background-color: #eef2f6 !important; }
@@ -198,7 +198,7 @@ input[type=number] {
 .light [class*="bg-[#0a0f1d]"] { background-color: #ffffff !important; }
 .light [class*="bg-[#0d1527]"] { background-color: #f1f5f9 !important; }
 .light [class*="bg-[#0e172a]"] { background-color: #f1f5f9 !important; }
-.light [class*="bg-[#0f172a]"] { background-color: #f1f5f9 !important; }
+.light [class*="bg-[#0f172a]"]:not([class*="bg-[#0f172a]/"]):not([class*="text-white"]) { background-color: #f1f5f9 !important; }
 .light [class*="bg-[#170d12]"] { background-color: #fef2f2 !important; }
 .light [class*="from-[#060a14]"] { --tw-gradient-from: #f1f5f9; }
 .light [class*="to-[#060a14]"] { --tw-gradient-to: #f1f5f9; }
@@ -206,6 +206,7 @@ input[type=number] {
 .light [class*="to-[#090f1d]"] { --tw-gradient-to: #ffffff; }
 
 /* Bordes definidos en claro para tarjetas, filtros, modales e inputs */
+.light [class*="border-navy-700"]:not([class*="th-grid-"]):not([class*="th-rmr-"]):not(th):not(td):not(.qaqc-float-btn),
 .light [class*="border-navy-800"]:not([class*="th-grid-"]):not([class*="th-rmr-"]):not(td) {
   border-color: #cbd5e1;
 }

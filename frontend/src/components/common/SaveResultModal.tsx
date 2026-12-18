@@ -1,5 +1,20 @@
-import { CheckCircle2, XCircle, AlertTriangle, X, Edit3, PlusCircle, Trash2, Database, Activity, Pin, ArrowRight, Layers, Share2, Compass } from 'lucide-react';
+import { useState } from 'react';
+import {
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
+  X,
+  Edit3,
+  PlusCircle,
+  Trash2,
+  Activity,
+  FileSearch,
+  Layers,
+  Clock,
+} from 'lucide-react';
 import type { TaladroDiffSummary } from '../../utils/diffUtils';
+import type { SaveAuditReport } from '../../persistence/saveReportTypes';
+import { SaveDiffDetailModal } from '../ui/SaveDiffDetailModal';
 
 interface SaveResultModalProps {
   show: boolean;
@@ -7,14 +22,15 @@ interface SaveResultModalProps {
   message: string;
   details?: string;
   diffSummary?: TaladroDiffSummary | null;
+  auditReport?: SaveAuditReport | null;
   activeTaladroName?: string;
   onClose: () => void;
 }
 
 /**
- * Modal de resultado de guardado con reporte de revisión (Geolog Pro 2.0 style)
- * Muestra feedback glassmorphic estructurado con el desglose exacto de lo que cambió.
- * Tamaño mínimo de letra: 12px (text-xs).
+ * Modal de resultado de guardado separado por módulo (Core vs PLT),
+ * con resumen desglosado, estado independiente del otro módulo y acceso
+ * al inspector detallado a profundidad (SaveDiffDetailModal).
  */
 export default function SaveResultModal({
   show,
@@ -22,292 +38,294 @@ export default function SaveResultModal({
   message,
   details,
   diffSummary,
+  auditReport = null,
   activeTaladroName,
   onClose,
 }: SaveResultModalProps) {
+  const [showDetailModal, setShowDetailModal] = useState(false);
+
   if (!show) return null;
 
-  const hasModifications = diffSummary && (
-    diffSummary.totalFieldsChanged > 0 ||
-    diffSummary.totalRowsAdded > 0 ||
-    diffSummary.totalRowsDeleted > 0
-  );
+  const entities = auditReport?.entities ?? [];
+  const totalSavedEntities = entities.filter((e) => e.status === 'saved').length;
+  const totalFields =
+    entities.length > 0
+      ? entities.reduce((acc, e) => acc + e.totalFieldsChanged, 0)
+      : diffSummary?.totalFieldsChanged ?? 0;
+  const totalAdded =
+    entities.length > 0
+      ? entities.reduce((acc, e) => acc + e.totalRowsAdded, 0)
+      : diffSummary?.totalRowsAdded ?? 0;
+  const totalDeleted =
+    entities.length > 0
+      ? entities.reduce((acc, e) => acc + e.totalRowsDeleted, 0)
+      : diffSummary?.totalRowsDeleted ?? 0;
+
+  const hasDeepDetails =
+    Boolean(auditReport && auditReport.entities.some((e) => e.sections.length > 0 || e.errorMessage));
+  const formattedTime = auditReport?.timestampIso
+    ? new Date(auditReport.timestampIso).toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      })
+    : null;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-navy-950/80 backdrop-blur-md animate-fade-in p-4">
-      <div
-        className={`relative w-full max-w-lg rounded-2xl border shadow-2xl overflow-hidden bg-navy-900/95 text-slate-200 transition-all ${
-          success
-            ? 'border-emerald-500/30 shadow-[0_0_40px_rgba(16,185,129,0.15)]'
-            : 'border-red-500/30 shadow-[0_0_40px_rgba(239,68,68,0.15)]'
-        }`}
-      >
-        {/* Banda de estado superior brillante */}
+    <>
+      <div className="fixed inset-0 view-modal z-[60] flex items-center justify-center bg-black/55 dark:bg-black/75 backdrop-blur-md animate-fade-in p-4 text-left">
         <div
-          className={`h-1.5 w-full bg-gradient-to-r ${
+          className={`relative w-full max-w-xl rounded-2xl border shadow-2xl overflow-hidden bg-white dark:bg-[#0b1528] text-[#0f172a] dark:text-[#f1f5f9] transition-all max-h-[90vh] flex flex-col ${
             success
-              ? 'from-emerald-500 via-cyan-400 to-blue-500'
-              : 'from-red-500 via-amber-500 to-orange-500'
+              ? 'border-[#cbd5e1] dark:border-emerald-500/35'
+              : 'border-rose-300 dark:border-rose-500/40'
           }`}
-        />
-
-        {/* Botón Cerrar */}
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-navy-800 transition-colors z-10"
-          title="Cerrar"
         >
-          <X size={18} />
-        </button>
+          {/* Banda superior */}
+          <div
+            className={`h-1.5 w-full shrink-0 bg-gradient-to-r ${
+              success
+                ? 'from-emerald-500 via-cyan-400 to-blue-500'
+                : 'from-rose-500 via-amber-500 to-orange-500'
+            }`}
+          />
 
-        <div className="p-6 space-y-5">
-          {/* Header del Modal */}
-          <div className="flex items-start gap-4">
-            <div
-              className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 border ${
-                success
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 ring-4 ring-emerald-500/5'
-                  : 'bg-red-500/10 border-red-500/30 text-red-400 ring-4 ring-red-500/5'
-              }`}
-            >
-              {success ? (
-                <CheckCircle2 size={26} />
-              ) : (
-                <XCircle size={26} />
-              )}
+          {/* Botón cerrar */}
+          <button
+            type="button"
+            onClick={onClose}
+            className="absolute top-4 right-4 p-1.5 rounded-lg text-[#475569] dark:text-[#94a3b8] hover:text-[#0f172a] dark:hover:text-white hover:bg-[#e2e8f0] dark:hover:bg-[#14233f] transition-colors z-10"
+            title="Cerrar"
+          >
+            <X size={18} />
+          </button>
+
+          <div className="p-6 space-y-5 overflow-y-auto flex-1 min-h-0">
+            {/* Header */}
+            <div className="flex items-start gap-4 pr-6">
+              <div
+                className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 border ${
+                  success
+                    ? 'bg-emerald-100 dark:bg-emerald-500/15 border-emerald-300 dark:border-emerald-500/35 text-emerald-700 dark:text-emerald-400'
+                    : 'bg-rose-100 dark:bg-rose-500/15 border-rose-300 dark:border-rose-500/35 text-rose-700 dark:text-rose-400'
+                }`}
+              >
+                {success ? <CheckCircle2 size={26} /> : <XCircle size={26} />}
+              </div>
+
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`text-xs font-black uppercase tracking-wider px-2.5 py-0.5 rounded-md border ${
+                      success
+                        ? 'bg-emerald-100 dark:bg-emerald-500/20 border-emerald-300 dark:border-emerald-500/35 text-emerald-800 dark:text-emerald-300'
+                        : 'bg-rose-100 dark:bg-rose-500/20 border-rose-300 dark:border-rose-500/35 text-rose-800 dark:text-rose-300'
+                    }`}
+                  >
+                    {success ? 'Guardado Exitoso' : 'Error en Guardado'}
+                  </span>
+                  {auditReport && (
+                    <span className="bg-cyan-100 dark:bg-cyan-500/20 border border-cyan-300 dark:border-cyan-500/35 text-cyan-800 dark:text-cyan-200 text-xs font-bold px-2.5 py-0.5 rounded-md">
+                      {auditReport.moduleLabel}
+                    </span>
+                  )}
+                  {!auditReport && activeTaladroName && (
+                    <span className="bg-[#f1f5f9] dark:bg-[#11203b] border border-[#cbd5e1] dark:border-[#243c63] text-cyan-800 dark:text-cyan-300 text-xs font-bold px-2.5 py-0.5 rounded-md font-mono">
+                      {activeTaladroName}
+                    </span>
+                  )}
+                  {formattedTime && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#475569] dark:text-[#94a3b8]">
+                      <Clock size={11} />
+                      {formattedTime}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs font-semibold text-[#1e293b] dark:text-[#e2e8f0] leading-snug">
+                  {message}
+                </p>
+              </div>
             </div>
 
-            <div className="space-y-1 pr-6">
-              <div className="flex items-center gap-2">
-                <span
-                  className={`text-xs font-black uppercase tracking-wider px-2.5 py-0.5 rounded-md border ${
-                    success
-                      ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
-                      : 'bg-red-500/10 border-red-500/20 text-red-400'
-                  }`}
-                >
-                  {success ? 'Guardado Exitoso' : 'Error en Guardado'}
-                </span>
-                {activeTaladroName && (
-                  <span className="bg-navy-950 border border-navy-800 text-cyan-400 text-xs font-bold px-2.5 py-0.5 rounded-md">
-                    {activeTaladroName}
+            {/* Desglose Post-Guardado */}
+            {success && (auditReport || diffSummary) && (
+              <div className="space-y-3 pt-3 border-t border-[#e2e8f0] dark:border-[#182947]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-black text-[#0f172a] dark:text-[#f1f5f9] uppercase tracking-wider flex items-center gap-1.5">
+                    <Activity size={15} className="text-cyan-700 dark:text-cyan-400" />
+                    <span>Resumen Sincronizado en SQL Server</span>
                   </span>
+                  {hasDeepDetails && (
+                    <button
+                      type="button"
+                      onClick={() => setShowDetailModal(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-cyan-700 hover:bg-cyan-600 dark:bg-cyan-600 dark:hover:bg-cyan-500 text-white border border-cyan-800 dark:border-cyan-400/35 text-[11px] font-bold transition-colors shadow-xs"
+                    >
+                      <FileSearch size={13} />
+                      <span>Ver reporte completo</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Tarjetas KPI */}
+                <div className="grid grid-cols-4 gap-2">
+                  <div className="bg-[#f8fafc] dark:bg-[#071022] border border-[#cbd5e1] dark:border-[#1e3354] rounded-xl p-2.5 text-center">
+                    <div className="text-[10px] font-bold text-[#475569] dark:text-[#94a3b8] uppercase">
+                      Registros
+                    </div>
+                    <div className="text-base font-black text-[#0f172a] dark:text-[#f1f5f9]">
+                      {entities.length > 0 ? totalSavedEntities : 1}
+                    </div>
+                  </div>
+                  <div className="bg-cyan-50 dark:bg-cyan-500/10 border border-cyan-300 dark:border-cyan-500/25 rounded-xl p-2.5 text-center">
+                    <div className="text-[10px] font-bold text-cyan-900 dark:text-cyan-200 uppercase">
+                      Editados
+                    </div>
+                    <div className="text-base font-black text-cyan-800 dark:text-cyan-300 flex items-center justify-center gap-1">
+                      <Edit3 size={13} />
+                      <span>{totalFields}</span>
+                    </div>
+                  </div>
+                  <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-300 dark:border-emerald-500/25 rounded-xl p-2.5 text-center">
+                    <div className="text-[10px] font-bold text-emerald-900 dark:text-emerald-200 uppercase">
+                      Agregadas
+                    </div>
+                    <div className="text-base font-black text-emerald-800 dark:text-emerald-300 flex items-center justify-center gap-1">
+                      <PlusCircle size={13} />
+                      <span>{totalAdded}</span>
+                    </div>
+                  </div>
+                  <div className="bg-rose-50 dark:bg-rose-500/10 border border-rose-300 dark:border-rose-500/25 rounded-xl p-2.5 text-center">
+                    <div className="text-[10px] font-bold text-rose-900 dark:text-rose-200 uppercase">
+                      Eliminadas
+                    </div>
+                    <div className="text-base font-black text-rose-800 dark:text-rose-300 flex items-center justify-center gap-1">
+                      <Trash2 size={13} />
+                      <span>{totalDeleted}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Lista por entidad y secciones */}
+                {entities.length > 0 && (
+                  <div className="bg-[#f8fafc] dark:bg-[#071022] border border-[#cbd5e1] dark:border-[#1e3354] rounded-xl p-3 space-y-2.5 max-h-52 overflow-y-auto">
+                    {entities.map((ent) => (
+                      <div
+                        key={ent.entityName}
+                        className="rounded-lg border border-[#e2e8f0] dark:border-[#1b2e4d] bg-white dark:bg-[#0b1528] p-2.5 space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-xs font-black text-[#0f172a] dark:text-[#f1f5f9]">
+                            {ent.entityName}
+                          </span>
+                          <span
+                            className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
+                              ent.status === 'error'
+                                ? 'bg-rose-600 text-white'
+                                : 'bg-emerald-600 text-white'
+                            }`}
+                          >
+                            {ent.status === 'error' ? 'Error' : ent.isNew ? 'Creado en BD' : 'Actualizado'}
+                          </span>
+                        </div>
+                        {ent.sections.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {ent.sections.map((sec) => (
+                              <span
+                                key={sec.sectionId}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#f1f5f9] dark:bg-[#11203b] border border-[#cbd5e1] dark:border-[#243c63] text-[11px] font-semibold text-[#1e293b] dark:text-[#e2e8f0]"
+                              >
+                                <span>{sec.sectionLabel}:</span>
+                                {sec.fieldsChanged > 0 && (
+                                  <strong className="text-cyan-800 dark:text-cyan-300">{sec.fieldsChanged}c</strong>
+                                )}
+                                {sec.added > 0 && (
+                                  <strong className="text-emerald-700 dark:text-emerald-300">+{sec.added}</strong>
+                                )}
+                                {sec.deleted > 0 && (
+                                  <strong className="text-rose-700 dark:text-rose-300">-{sec.deleted}</strong>
+                                )}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-[#475569] dark:text-[#94a3b8]">
+                            {ent.errorMessage || 'Sincronización confirmada.'}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {auditReport && (
+                  <div
+                    className={`p-3 rounded-xl border text-xs flex items-start gap-2.5 ${
+                      auditReport.otherModulePendingCount > 0
+                        ? 'bg-amber-50 dark:bg-amber-500/10 border-amber-300 dark:border-amber-500/35 text-amber-950 dark:text-amber-200'
+                        : 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-300 dark:border-emerald-500/30 text-emerald-950 dark:text-emerald-200'
+                    }`}
+                  >
+                    <Layers size={15} className="shrink-0 mt-0.5" />
+                    <span>
+                      {auditReport.otherModulePendingCount > 0 ? (
+                        <>
+                          <strong>{auditReport.otherModuleLabel}</strong> conserva{' '}
+                          <strong>{auditReport.otherModulePendingCount}</strong> borrador(es) pendientes en sesión (
+                          {auditReport.otherModulePendingNames.join(', ')}).
+                        </>
+                      ) : (
+                        <>
+                          <strong>{auditReport.otherModuleLabel}</strong> también se encuentra al día en sesión.
+                        </>
+                      )}
+                    </span>
+                  </div>
                 )}
               </div>
-              <p className="text-xs font-semibold text-slate-200 leading-snug">
-                {message}
-              </p>
-            </div>
+            )}
+
+            {/* Detalle de Error */}
+            {!success && details && (
+              <div className="bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-500/35 rounded-xl p-3.5 space-y-1.5">
+                <div className="flex items-center gap-1.5">
+                  <AlertTriangle size={14} className="text-amber-700 dark:text-amber-400 shrink-0" />
+                  <span className="text-xs font-black text-amber-900 dark:text-amber-300 uppercase tracking-wider">
+                    Detalle del Fallo de Transacción
+                  </span>
+                </div>
+                <p className="text-xs text-rose-900 dark:text-rose-200 font-mono leading-relaxed break-words">
+                  {details}
+                </p>
+                <p className="text-xs text-[#475569] dark:text-[#94a3b8] pt-1 border-t border-rose-200 dark:border-rose-500/20">
+                  La transacción fue abortada por SQL Server. Sus borradores locales se mantienen seguros.
+                </p>
+              </div>
+            )}
           </div>
 
-          {/* ───────────────────────────────────────────────────────────── */}
-          {/* REPORTE DE REVISIÓN Y ESTRUCTURA DE CAMBIOS (Solo en éxito) */}
-          {/* ───────────────────────────────────────────────────────────── */}
-          {success && diffSummary && (
-            <div className="space-y-3 pt-1 border-t border-navy-800/80">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                  <Activity size={15} className="text-cyan-400" />
-                  Revisión de Cambios Sincronizados
-                </span>
-                <span className="text-xs text-slate-400 font-medium">
-                  {diffSummary.isNewTaladro ? 'Creación de Registro' : 'Actualización de Celdas'}
-                </span>
-              </div>
+          {/* Pie */}
+          <div className="px-6 py-4 border-t border-[#e2e8f0] dark:border-[#182947] bg-[#f8fafc] dark:bg-[#060d1b] flex items-center justify-between gap-3 shrink-0">
+            {hasDeepDetails ? (
+              <button
+                type="button"
+                onClick={() => setShowDetailModal(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-cyan-500/50 bg-cyan-50 dark:bg-cyan-500/15 hover:bg-cyan-100 dark:hover:bg-cyan-500/25 text-cyan-900 dark:text-cyan-200 transition-colors"
+              >
+                <FileSearch size={14} />
+                <span>Ver reporte detallado</span>
+              </button>
+            ) : (
+              <span />
+            )}
 
-              {diffSummary.isNewTaladro ? (
-                /* Caso 1: Taladro Nuevo */
-                <div className="bg-navy-950/70 border border-navy-800 rounded-xl p-3.5 space-y-2">
-                  <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
-                    <Database size={14} className="text-emerald-400" />
-                    <span>Nuevo Taladro Registrado en la BD</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
-                    <div className="bg-navy-900 px-2.5 py-1.5 rounded-lg border border-navy-800 text-slate-300">
-                      • <span className="font-bold text-slate-100">{diffSummary.corridas.added}</span> corridas (LGG)
-                    </div>
-                    <div className="bg-navy-900 px-2.5 py-1.5 rounded-lg border border-navy-800 text-slate-300">
-                      • <span className="font-bold text-slate-100">{diffSummary.discontinuidades.added}</span> estructuras (EST)
-                    </div>
-                    <div className="bg-navy-900 px-2.5 py-1.5 rounded-lg border border-navy-800 text-slate-300">
-                      • <span className="font-bold text-slate-100">{diffSummary.ensayosPlt.added}</span> ensayos (PLT)
-                    </div>
-                    <div className="bg-navy-900 px-2.5 py-1.5 rounded-lg border border-navy-800 text-slate-300">
-                      • <span className="font-bold text-slate-100">{diffSummary.surveys.added}</span> lecturas (Survey)
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                /* Caso 2: Actualización de Taladro Existente */
-                <div className="space-y-3">
-                  {/* Tarjetas KPI de Resumen Rápido */}
-                  <div className="grid grid-cols-3 gap-2">
-                    <div className="bg-navy-950/80 border border-cyan-500/20 rounded-xl p-2.5 text-center">
-                      <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Celdas Editadas</div>
-                      <div className="text-base font-black text-cyan-400 flex items-center justify-center gap-1">
-                        <Edit3 size={14} />
-                        <span>{diffSummary.totalFieldsChanged}</span>
-                      </div>
-                    </div>
-
-                    <div className="bg-navy-950/80 border border-emerald-500/20 rounded-xl p-2.5 text-center">
-                      <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Filas Agregadas</div>
-                      <div className="text-base font-black text-emerald-400 flex items-center justify-center gap-1">
-                        <PlusCircle size={14} />
-                        <span>{diffSummary.totalRowsAdded}</span>
-                      </div>
-                    </div>
-
-                    <div className="bg-navy-950/80 border border-red-500/20 rounded-xl p-2.5 text-center">
-                      <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Filas Eliminadas</div>
-                      <div className="text-base font-black text-red-400 flex items-center justify-center gap-1">
-                        <Trash2 size={14} />
-                        <span>{diffSummary.totalRowsDeleted}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Desglose por Módulos donde hubo cambios */}
-                  <div className="bg-navy-950/70 border border-navy-800 rounded-xl p-3.5 space-y-2.5 max-h-48 overflow-y-auto custom-scrollbar">
-                    {/* 1. Collar */}
-                    {diffSummary.collar.changed && (
-                      <div className="text-xs border-b border-navy-800/60 pb-2 space-y-1">
-                        <span className="font-bold text-cyan-400 flex items-center gap-1.5">
-                          <Pin size={13} className="shrink-0" />
-                          <span>Metadata &amp; Collar:</span>
-                        </span>
-                        {diffSummary.collar.changes.map((ch, idx) => (
-                          <div key={idx} className="text-slate-300 pl-3 flex flex-wrap items-center gap-1">
-                            <span>• <span className="font-semibold text-slate-200">{ch.label}:</span></span>
-                            <span className="line-through text-slate-500">{ch.from}</span>
-                            <ArrowRight size={12} className="text-slate-400 shrink-0" />
-                            <span className="font-bold text-emerald-400">{ch.to}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* 2. LGG */}
-                    {(diffSummary.corridas.fieldsChanged > 0 || diffSummary.corridas.added > 0 || diffSummary.corridas.deleted > 0) && (
-                      <div className="text-xs border-b border-navy-800/60 pb-2 space-y-1">
-                        <span className="font-bold text-slate-200 flex items-center gap-1.5">
-                          <Layers size={13} className="text-cyan-400 shrink-0" />
-                          <span>Logueo Geotécnico General (LGG):</span>
-                        </span>
-                        <div className="text-slate-300 pl-3 space-y-0.5">
-                          {diffSummary.corridas.fieldsChanged > 0 && (
-                            <div>• <span className="font-bold text-cyan-400">{diffSummary.corridas.fieldsChanged}</span> celdas modificadas en <span className="font-bold text-slate-100">{diffSummary.corridas.modifiedRows}</span> corridas.</div>
-                          )}
-                          {diffSummary.corridas.added > 0 && (
-                            <div>• <span className="font-bold text-emerald-400">+{diffSummary.corridas.added}</span> corridas agregadas.</div>
-                          )}
-                          {diffSummary.corridas.deleted > 0 && (
-                            <div>• <span className="font-bold text-red-400">-{diffSummary.corridas.deleted}</span> corridas eliminadas.</div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* 3. Estructural */}
-                    {(diffSummary.discontinuidades.fieldsChanged > 0 || diffSummary.discontinuidades.added > 0 || diffSummary.discontinuidades.deleted > 0) && (
-                      <div className="text-xs border-b border-navy-800/60 pb-2 space-y-1">
-                        <span className="font-bold text-slate-200 flex items-center gap-1.5">
-                          <Share2 size={13} className="text-cyan-400 shrink-0" />
-                          <span>Logueo Estructural (EST):</span>
-                        </span>
-                        <div className="text-slate-300 pl-3 space-y-0.5">
-                          {diffSummary.discontinuidades.fieldsChanged > 0 && (
-                            <div>• <span className="font-bold text-cyan-400">{diffSummary.discontinuidades.fieldsChanged}</span> celdas modificadas en <span className="font-bold text-slate-100">{diffSummary.discontinuidades.modifiedRows}</span> estructuras.</div>
-                          )}
-                          {diffSummary.discontinuidades.added > 0 && (
-                            <div>• <span className="font-bold text-emerald-400">+{diffSummary.discontinuidades.added}</span> estructuras agregadas.</div>
-                          )}
-                          {diffSummary.discontinuidades.deleted > 0 && (
-                            <div>• <span className="font-bold text-red-400">-{diffSummary.discontinuidades.deleted}</span> estructuras eliminadas.</div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* 4. PLT */}
-                    {(diffSummary.ensayosPlt.fieldsChanged > 0 || diffSummary.ensayosPlt.added > 0 || diffSummary.ensayosPlt.deleted > 0) && (
-                      <div className="text-xs border-b border-navy-800/60 pb-2 space-y-1">
-                        <span className="font-bold text-slate-200 flex items-center gap-1.5">
-                          <Activity size={13} className="text-cyan-400 shrink-0" />
-                          <span>Ensayos PLT:</span>
-                        </span>
-                        <div className="text-slate-300 pl-3 space-y-0.5">
-                          {diffSummary.ensayosPlt.fieldsChanged > 0 && (
-                            <div>• <span className="font-bold text-cyan-400">{diffSummary.ensayosPlt.fieldsChanged}</span> celdas modificadas en <span className="font-bold text-slate-100">{diffSummary.ensayosPlt.modifiedRows}</span> muestras.</div>
-                          )}
-                          {diffSummary.ensayosPlt.added > 0 && (
-                            <div>• <span className="font-bold text-emerald-400">+{diffSummary.ensayosPlt.added}</span> muestras agregadas.</div>
-                          )}
-                          {diffSummary.ensayosPlt.deleted > 0 && (
-                            <div>• <span className="font-bold text-red-400">-{diffSummary.ensayosPlt.deleted}</span> muestras eliminadas.</div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* 5. Surveys */}
-                    {(diffSummary.surveys.fieldsChanged > 0 || diffSummary.surveys.added > 0 || diffSummary.surveys.deleted > 0) && (
-                      <div className="text-xs space-y-1">
-                        <span className="font-bold text-slate-200 flex items-center gap-1.5">
-                          <Compass size={13} className="text-cyan-400 shrink-0" />
-                          <span>Trayectorias (Survey):</span>
-                        </span>
-                        <div className="text-slate-300 pl-3 space-y-0.5">
-                          {diffSummary.surveys.fieldsChanged > 0 && (
-                            <div>• <span className="font-bold text-cyan-400">{diffSummary.surveys.fieldsChanged}</span> lecturas modificadas.</div>
-                          )}
-                          {diffSummary.surveys.added > 0 && (
-                            <div>• <span className="font-bold text-emerald-400">+{diffSummary.surveys.added}</span> lecturas agregadas.</div>
-                          )}
-                          {diffSummary.surveys.deleted > 0 && (
-                            <div>• <span className="font-bold text-red-400">-{diffSummary.surveys.deleted}</span> lecturas eliminadas.</div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {!hasModifications && !diffSummary.collar.changed && (
-                      <div className="text-center py-2 text-xs text-slate-400 font-semibold">
-                        Sincronización completa realizada sin modificaciones detectadas.
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Error Details Section (Only on failure) */}
-          {!success && details && (
-            <div className="bg-red-950/40 border border-red-500/20 rounded-xl p-3.5 space-y-1.5">
-              <div className="flex items-center gap-1.5">
-                <AlertTriangle size={14} className="text-amber-400 shrink-0" />
-                <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">
-                  Detalle del Fallo de Transacción
-                </span>
-              </div>
-              <p className="text-xs text-red-300/90 font-mono leading-relaxed break-words">
-                {details}
-              </p>
-              <p className="text-xs text-slate-400 pt-1 border-t border-red-500/10">
-                La transacción fue abortada por el motor SQL Server. Sus datos locales se mantienen seguros.
-              </p>
-            </div>
-          )}
-
-          {/* Botón Entendido */}
-          <div className="flex justify-end pt-2">
             <button
+              type="button"
               onClick={onClose}
-              className={`px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all active:scale-95 shadow-md ${
+              className={`px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all active:scale-95 shadow-sm ${
                 success
-                  ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-[0_0_15px_rgba(16,185,129,0.25)] border border-emerald-400/30'
-                  : 'bg-navy-900 hover:bg-navy-800 text-slate-200 border border-navy-700'
+                  ? 'bg-emerald-700 hover:bg-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white border border-emerald-800 dark:border-emerald-400/35'
+                  : 'bg-rose-600 hover:bg-rose-500 text-white border border-rose-700 dark:border-rose-400/35'
               }`}
             >
               Entendido
@@ -315,6 +333,12 @@ export default function SaveResultModal({
           </div>
         </div>
       </div>
-    </div>
+
+      <SaveDiffDetailModal
+        isOpen={showDetailModal}
+        report={auditReport}
+        onClose={() => setShowDetailModal(false)}
+      />
+    </>
   );
 }

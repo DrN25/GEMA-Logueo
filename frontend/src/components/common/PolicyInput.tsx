@@ -144,8 +144,11 @@ export default function PolicyInput({
     if (inputModeKind === 'number' && resolvedSpec) {
       const decision = resolveGridNumericCommit(draft, resolvedSpec, value);
       if (decision.accepted) {
-        setDraft(decision.nextValue === '' ? '' : String(decision.nextValue));
-        onValueChange(decision.nextValue);
+        const nextStr = decision.nextValue === '' ? '' : String(decision.nextValue);
+        setDraft(nextStr);
+        if (nextStr !== formatExternalValue(value)) {
+          onValueChange(decision.nextValue);
+        }
       } else {
         setDraft(formatExternalValue(value));
         showWarning(decision.rejectionMessage || 'Valor inválido.');

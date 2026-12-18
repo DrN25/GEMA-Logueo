@@ -1,22 +1,30 @@
-import { Menu, Save, ArrowLeft, BookOpen, RotateCcw, Layers } from 'lucide-react';
+import { Menu, ArrowLeft, BookOpen, Layers } from 'lucide-react';
 import {
   PROJECT_ALL_OPTION,
   getProjectBadgeClass,
   type ProjectScope,
 } from '../../utils/projectScope';
+import {
+  SplitSaveDiscardControls,
+  type ScopeActionSummary,
+} from '../ui/SplitSaveDiscardControls';
+import type { PersistenceScope } from '../../persistence/canonical';
 
 interface TopbarProps {
   sidebarCollapsed: boolean;
   setSidebarCollapsed: (val: boolean) => void;
   activeTaladro: unknown;
+  activeTaladroName: string | null;
+  activeScope: PersistenceScope;
   currentView: string;
   selectedProject?: ProjectScope;
   syncStatus: 'synced' | 'unsaved' | 'saving' | 'offline';
   syncMessage: string;
-  unsavedCount?: number;
   dbOnline?: boolean;
-  handleSaveActive: () => void;
-  onDiscardClick?: () => void;
+  coreSummary: ScopeActionSummary;
+  pltSummary: ScopeActionSummary;
+  onOpenSaveModal: (scope: PersistenceScope, target: 'active' | 'all') => void;
+  onOpenDiscardModal: (scope: PersistenceScope, target: 'active' | 'all') => void;
   setActiveTaladro: (val: null) => void;
   setCurrentView: (val: string) => void;
   onOpenCatalogs: () => void;
@@ -25,25 +33,23 @@ interface TopbarProps {
 export default function Topbar({
   sidebarCollapsed,
   setSidebarCollapsed,
+  activeTaladroName,
+  activeScope,
   currentView,
   selectedProject = PROJECT_ALL_OPTION,
   syncStatus,
   syncMessage,
-  unsavedCount = 0,
   dbOnline = true,
-  handleSaveActive,
-  onDiscardClick,
+  coreSummary,
+  pltSummary,
+  onOpenSaveModal,
+  onOpenDiscardModal,
   setActiveTaladro,
   setCurrentView,
   onOpenCatalogs,
 }: TopbarProps) {
-  const isCurrentUnsaved = syncStatus === 'unsaved';
-  const hasWorkspaceUnsaved = unsavedCount > 0;
-  const hasAnyUnsaved = isCurrentUnsaved || hasWorkspaceUnsaved;
-  const isSaveDisabled = syncStatus === 'saving' || !hasAnyUnsaved;
-
   return (
-    <header className="h-14 sm:h-16 glass-panel chrome-dark gema-topbar border-b border-navy-800 flex items-center justify-between px-3 sm:px-5 gap-2 z-20 shrink-0 select-none min-w-0">
+    <header className="h-14 sm:h-16 glass-panel chrome-dark gema-topbar border-b border-navy-800 flex items-center justify-between px-3 sm:px-5 gap-2 z-30 shrink-0 select-none min-w-0">
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <button
           type="button"
@@ -84,7 +90,7 @@ export default function Topbar({
       </div>
 
       <div className="flex items-center gap-2 md:gap-4 shrink-0">
-        {/* Indicador Simplificado de Estado de Servidor / BD (igual a Mapeo) */}
+        {/* Indicador de Estado de Servidor / BD */}
         <div
           className="hidden md:flex items-center gap-2 pr-3 border-r border-navy-800 whitespace-nowrap shrink-0"
           title={syncMessage}
@@ -107,7 +113,7 @@ export default function Topbar({
           </span>
         </div>
 
-        {/* Acciones Generales Topbar (consistentes con Mapeo) */}
+        {/* Acciones Generales Topbar */}
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -119,50 +125,15 @@ export default function Topbar({
             <span className="hidden md:inline">Catálogo de Logueo</span>
           </button>
 
-          {hasAnyUnsaved && onDiscardClick && (
-            <button
-              type="button"
-              onClick={onDiscardClick}
-              className="flex items-center gap-1.5 px-3 md:px-3.5 py-2 rounded-lg text-xs font-bold transition-all shadow-md active:scale-95 border bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-400 border-rose-500/40 shadow-[0_0_12px_rgba(244,63,94,0.15)] shrink-0 whitespace-nowrap"
-              title="Descartar cambios no guardados y revertir a la base de datos"
-            >
-              <RotateCcw size={14} />
-              <span className="hidden md:inline">
-                {!isCurrentUnsaved && hasWorkspaceUnsaved
-                  ? `Descartar Cambios (${unsavedCount})`
-                  : 'Descartar Cambios'}
-              </span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={handleSaveActive}
-            disabled={isSaveDisabled}
-            className={`flex items-center gap-1.5 px-3 md:px-4 py-2 rounded-lg text-xs font-bold transition-all shadow-md active:scale-95 border relative shrink-0 whitespace-nowrap ${
-              hasAnyUnsaved && !isSaveDisabled
-                ? 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-400 border-amber-500/40 shadow-[0_0_15px_rgba(245,158,11,0.15)] animate-pulse cursor-pointer'
-                : syncStatus === 'saving'
-                  ? 'bg-blue-600/15 border-blue-500/40 text-blue-700 dark:text-blue-300 cursor-wait opacity-90'
-                  : 'bg-navy-900 border-navy-800 text-slate-400 cursor-not-allowed opacity-75'
-            }`}
-            title={
-              !hasAnyUnsaved
-                ? 'Todos los datos están guardados correctamente en SQL Server'
-                : syncStatus === 'saving'
-                  ? 'Guardando datos...'
-                  : 'Guardar todos los cambios en SQL Server'
-            }
-          >
-            <Save size={14} className={syncStatus === 'saving' ? 'animate-spin shrink-0' : 'shrink-0'} />
-            <span className="sm:hidden">{syncStatus === 'saving' ? 'Guardando...' : 'Guardar'}</span>
-            <span className="hidden sm:inline">{syncStatus === 'saving' ? 'Guardando...' : 'GUARDAR CAMBIOS'}</span>
-            {hasAnyUnsaved && syncStatus !== 'saving' && (
-              <span className="ml-1 bg-amber-500 text-slate-950 font-black text-xs px-1.5 py-0.5 rounded-full leading-none">
-                {unsavedCount > 0 ? unsavedCount : '!'}
-              </span>
-            )}
-          </button>
+          <SplitSaveDiscardControls
+            activeScope={activeScope}
+            activeEntityName={activeTaladroName}
+            core={coreSummary}
+            plt={pltSummary}
+            isSaving={syncStatus === 'saving'}
+            onOpenSaveModal={onOpenSaveModal}
+            onOpenDiscardModal={onOpenDiscardModal}
+          />
         </div>
       </div>
     </header>
