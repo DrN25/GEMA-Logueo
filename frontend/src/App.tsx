@@ -2045,23 +2045,37 @@ export default function App() {
       return;
     }
 
-    const ssotFresh = await ssotValidation.revalidateNow('plt');
-    if (!ssotFresh) {
+    const blockingPltFromFresh =
+      ssotValidation.isFresh && ssotValidation.result
+        ? ssotValidation.result.issues.filter((i) => i.blocking && i.module === 'PLT')
+        : null;
+    if (blockingPltFromFresh === null) {
+      const ssotFresh = await ssotValidation.revalidateNow('plt');
+      if (!ssotFresh) {
+        setSaveResultModal({
+          show: true,
+          success: false,
+          message: `No se pueden guardar los Ensayos PLT de ${activeTaladro.name}: validación no disponible.`,
+          details: 'Verifique la conexión con el backend antes de sincronizar con SQL Server.',
+        });
+        return;
+      }
+      if (!ssotFresh.can_save) {
+        const blocking = ssotFresh.issues.filter((i) => i.blocking && i.module === 'PLT');
+        setSaveResultModal({
+          show: true,
+          success: false,
+          message: `No se pueden guardar los Ensayos PLT de ${activeTaladro.name}: ${blocking.length} error(es) bloqueante(s).`,
+          details: blocking.map((i) => `[${i.rule_id}] ${i.message}`).join('\n'),
+        });
+        return;
+      }
+    } else if (blockingPltFromFresh.length > 0) {
       setSaveResultModal({
         show: true,
         success: false,
-        message: `No se pueden guardar los Ensayos PLT de ${activeTaladro.name}: validación no disponible.`,
-        details: 'Verifique la conexión con el backend antes de sincronizar con SQL Server.',
-      });
-      return;
-    }
-    if (!ssotFresh.can_save) {
-      const blocking = ssotFresh.issues.filter((i) => i.blocking && i.module === 'PLT');
-      setSaveResultModal({
-        show: true,
-        success: false,
-        message: `No se pueden guardar los Ensayos PLT de ${activeTaladro.name}: ${blocking.length} error(es) bloqueante(s).`,
-        details: blocking.map((i) => `[${i.rule_id}] ${i.message}`).join('\n'),
+        message: `No se pueden guardar los Ensayos PLT de ${activeTaladro.name}: ${blockingPltFromFresh.length} error(es) bloqueante(s).`,
+        details: blockingPltFromFresh.map((i) => `[${i.rule_id}] ${i.message}`).join('\n'),
       });
       return;
     }
@@ -2163,24 +2177,38 @@ export default function App() {
       return;
     }
 
-    // 1. Revalidación síncrona estrictamente para módulo Core (errores PLT NO bloquean Core)
-    const ssotFresh = await ssotValidation.revalidateNow('core');
-    if (!ssotFresh) {
+    // 1. Revalidación síncrona estrictamente para módulo Core (reutiliza preview fresco si ya está vigente)
+    const blockingCoreFromFresh =
+      ssotValidation.isFresh && ssotValidation.result
+        ? ssotValidation.result.issues.filter((i) => i.blocking && i.module !== 'PLT')
+        : null;
+    if (blockingCoreFromFresh === null) {
+      const ssotFresh = await ssotValidation.revalidateNow('core');
+      if (!ssotFresh) {
+        setSaveResultModal({
+          show: true,
+          success: false,
+          message: `No se puede guardar ${activeTaladro.name}: la validación del servidor no está disponible.`,
+          details: 'Verifique la conexión con el backend antes de sincronizar con SQL Server.'
+        });
+        return;
+      }
+      if (!ssotFresh.can_save) {
+        const blocking = ssotFresh.issues.filter(i => i.blocking && i.module !== 'PLT');
+        setSaveResultModal({
+          show: true,
+          success: false,
+          message: `No se puede guardar ${activeTaladro.name}: ${blocking.length} error(es) bloqueante(s) SSOT.`,
+          details: blocking.map(i => `[${i.rule_id}] ${i.message}`).join('\n')
+        });
+        return;
+      }
+    } else if (blockingCoreFromFresh.length > 0) {
       setSaveResultModal({
         show: true,
         success: false,
-        message: `No se puede guardar ${activeTaladro.name}: la validación del servidor no está disponible.`,
-        details: 'Verifique la conexión con el backend antes de sincronizar con SQL Server.'
-      });
-      return;
-    }
-    if (!ssotFresh.can_save) {
-      const blocking = ssotFresh.issues.filter(i => i.blocking && i.module !== 'PLT');
-      setSaveResultModal({
-        show: true,
-        success: false,
-        message: `No se puede guardar ${activeTaladro.name}: ${blocking.length} error(es) bloqueante(s) SSOT.`,
-        details: blocking.map(i => `[${i.rule_id}] ${i.message}`).join('\n')
+        message: `No se puede guardar ${activeTaladro.name}: ${blockingCoreFromFresh.length} error(es) bloqueante(s) SSOT.`,
+        details: blockingCoreFromFresh.map(i => `[${i.rule_id}] ${i.message}`).join('\n')
       });
       return;
     }
@@ -2218,14 +2246,22 @@ export default function App() {
         originalName && originalName !== activeTaladro.name
           ? { ...activeTaladro, original_name: originalName }
           : activeTaladro;
-      const res = await fetch(`${API_BASE}/api/taladros?scope=core`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...buildProjectScopeHeaders(effectiveScope),
-        },
-        body: JSON.stringify(savePayload)
-      });
+      const saveController = new AbortController();
+      const saveTimer = window.setTimeout(() => saveController.abort(), 120_000);
+      let res: Response;
+      try {
+        res = await fetch(`${API_BASE}/api/taladros?scope=core`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...buildProjectScopeHeaders(effectiveScope),
+          },
+          body: JSON.stringify(savePayload),
+          signal: saveController.signal,
+        });
+      } finally {
+        window.clearTimeout(saveTimer);
+      }
 
       if (res.ok) {
         const saveData = await res.json().catch(() => ({}));

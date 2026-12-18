@@ -6,6 +6,7 @@ from sqlalchemy import text
 
 from app.database import get_db
 from app import models
+from app.core.catalog_cache import invalidate_catalog
 from app.core.campana_service import (
     build_default_campanas,
     ensure_campana_in_db,
@@ -226,6 +227,7 @@ def create_campana(payload: CampanaCreatePayload, db: Session = Depends(get_db))
         )
     created = ensure_campana_in_db(db, format_campana_name(year))
     db.commit()
+    invalidate_catalog(db, "campana_forward", "campana_reverse")
     return {
         "campana": created.NombreCampaña.strip(),
         "campanas": get_dynamic_campanas_list(db, ensure_current_year=True),
@@ -286,6 +288,7 @@ def create_geotecnico(payload: GeotecnicoCreatePayload, db: Session = Depends(ge
         )
         db.add(nuevo)
         db.commit()
+        invalidate_catalog(db, "geotecnico_forward", "geotecnico_reverse")
         resolved = clean_name
 
     return {

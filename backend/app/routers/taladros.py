@@ -12,6 +12,7 @@ from app.schemas import TaladroSchema, CorridaSchema, SurveySchema, Discontinuid
 from app.database import get_db
 from app import models
 from app.core.campana_service import current_calendar_year
+from app.core.catalog_cache import get_cached_catalog
 from app.core.migration_service import GemaMigrationEngine
 from app.core.projects import (
     CANONICAL_PROJECTS,
@@ -540,20 +541,34 @@ def get_taladro(
     collar = s.collar
     geologo = s.Geotecnico if s.Geotecnico is not None else ""
 
-    campana_obj = db.query(models.Campaña).filter_by(CampañaID=s.CampañaID).first()
-    campana_str = campana_obj.NombreCampaña if campana_obj else ""
-
-    turno_global = "D"
-    if s.TurnoID:
-        turno_obj = db.query(models.Turno).filter_by(TurnoID=s.TurnoID).first()
-        if turno_obj:
-            turno_global = turno_obj.Codigo.strip()
-
-    # Pre-cargar diccionarios de resolución reversa (ID -> Texto) para evitar N+1 queries
-    lito_map = {l.LitologiaID: l.CodigoLitologia.strip() for l in db.query(models.Litologia).all()}
-    est_map = {e.TipoEstructuraID: e.CodigoEstructura.strip() for e in db.query(models.TipoEstructura).all()}
-    geotecnico_map = {g.GeotecnicoID: g.NombreCompleto.strip() for g in db.query(models.Geotecnico).all()}
-    camp_map = {c.CampañaID: c.NombreCampaña.strip() for c in db.query(models.Campaña).all()}
+    # Pre-cargar diccionarios de resolución reversa (ID -> Texto) vía caché de catálogos
+    lito_map = get_cached_catalog(
+        db,
+        "litologia_reverse",
+        lambda: {l.LitologiaID: l.CodigoLitologia.strip() for l in db.query(models.Litologia).all()},
+    )
+    est_map = get_cached_catalog(
+        db,
+        "estructura_reverse",
+        lambda: {e.TipoEstructuraID: e.CodigoEstructura.strip() for e in db.query(models.TipoEstructura).all()},
+    )
+    geotecnico_map = get_cached_catalog(
+        db,
+        "geotecnico_reverse",
+        lambda: {g.GeotecnicoID: g.NombreCompleto.strip() for g in db.query(models.Geotecnico).all()},
+    )
+    camp_map = get_cached_catalog(
+        db,
+        "campana_reverse",
+        lambda: {c.CampañaID: c.NombreCampaña.strip() for c in db.query(models.Campaña).all()},
+    )
+    turno_map = get_cached_catalog(
+        db,
+        "turno_reverse",
+        lambda: {t.TurnoID: t.Codigo.strip() for t in db.query(models.Turno).all()},
+    )
+    campana_str = camp_map.get(s.CampañaID, "")
+    turno_global = turno_map.get(s.TurnoID, "D") if s.TurnoID else "D"
     plt_lookup_maps = load_plt_lookup_maps(db, lito_map=lito_map)
 
     # 1. Recuperar Trayectorias (Surveys)

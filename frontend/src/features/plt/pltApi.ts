@@ -363,7 +363,7 @@ export async function savePltRegistro(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-    timeoutMs: 60_000,
+    timeoutMs: 120_000,
     retries: 0,
   });
   if (!res.ok) {

@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Mapping, Optional
 from sqlalchemy.orm import Session
 
 from app import models
+from app.core.catalog_cache import get_cached_catalog
 from app.core.projects import normalize_concrete_project
 from app.schemas import EnsayoPltSchema
 
@@ -29,20 +30,48 @@ def load_plt_lookup_maps(
     *,
     lito_map: Optional[Dict[int, str]] = None,
 ) -> Dict[str, Dict[int, Any]]:
-    """Preload PLT catalog lookup dictionaries (ID -> code/factor)."""
+    """Preload PLT catalog lookup dictionaries (ID -> code/factor), cached per engine."""
     resolved_lito = (
         lito_map
         if lito_map is not None
-        else {l.LitologiaID: l.CodigoLitologia.strip() for l in db.query(models.Litologia).all()}
+        else get_cached_catalog(
+            db,
+            "litologia_reverse",
+            lambda: {l.LitologiaID: l.CodigoLitologia.strip() for l in db.query(models.Litologia).all()},
+        )
     )
     return {
         "lito_map": resolved_lito,
-        "rotura_map": {r.TipoFracturaPLT_ID: r.Codigo.strip() for r in db.query(models.TipoFracturaPLT).all()},
-        "dir_map": {d.DireccionID: d.Codigo.strip() for d in db.query(models.DireccionRuptura).all()},
-        "isrm_map": {r.ResistenciaISRM_ID: r.Codigo.strip() for r in db.query(models.ResistenciaISRM).all()},
-        "tipo_ensayo_map": {t.TipoEnsayoPLT_ID: t.Codigo.strip() for t in db.query(models.TipoEnsayoPLT).all()},
-        "diametro_map": {d.DiametroID: d.Codigo.strip() for d in db.query(models.DiametroPerfora).all()},
-        "factor_k_map": {fk.FactorK_ID: float(fk.FactorK) for fk in db.query(models.FactorK_PLT).all()},
+        "rotura_map": get_cached_catalog(
+            db,
+            "plt_rotura_reverse",
+            lambda: {r.TipoFracturaPLT_ID: r.Codigo.strip() for r in db.query(models.TipoFracturaPLT).all()},
+        ),
+        "dir_map": get_cached_catalog(
+            db,
+            "plt_dir_reverse",
+            lambda: {d.DireccionID: d.Codigo.strip() for d in db.query(models.DireccionRuptura).all()},
+        ),
+        "isrm_map": get_cached_catalog(
+            db,
+            "plt_isrm_reverse",
+            lambda: {r.ResistenciaISRM_ID: r.Codigo.strip() for r in db.query(models.ResistenciaISRM).all()},
+        ),
+        "tipo_ensayo_map": get_cached_catalog(
+            db,
+            "plt_tipo_ensayo_reverse",
+            lambda: {t.TipoEnsayoPLT_ID: t.Codigo.strip() for t in db.query(models.TipoEnsayoPLT).all()},
+        ),
+        "diametro_map": get_cached_catalog(
+            db,
+            "plt_diametro_reverse",
+            lambda: {d.DiametroID: d.Codigo.strip() for d in db.query(models.DiametroPerfora).all()},
+        ),
+        "factor_k_map": get_cached_catalog(
+            db,
+            "plt_factor_k_reverse",
+            lambda: {fk.FactorK_ID: float(fk.FactorK) for fk in db.query(models.FactorK_PLT).all()},
+        ),
     }
 
 
@@ -134,7 +163,11 @@ def build_plt_validation_context_from_db(
     """Load DB Collar + LGG intervals so standalone PLT save evaluates cross-module SSOT checks."""
     collar = sondaje.collar
     canonical_proj = normalize_concrete_project(sondaje.Proyecto) or (sondaje.Proyecto or "")
-    lito_map = {l.LitologiaID: l.CodigoLitologia.strip() for l in db.query(models.Litologia).all()}
+    lito_map = get_cached_catalog(
+        db,
+        "litologia_reverse",
+        lambda: {l.LitologiaID: l.CodigoLitologia.strip() for l in db.query(models.Litologia).all()},
+    )
     db_corridas = (
         db.query(models.LogueoGeotecnicoGeneral)
         .filter_by(SondajeID=sondaje.SondajeID)
