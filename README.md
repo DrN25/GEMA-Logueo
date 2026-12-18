@@ -6,12 +6,13 @@ Sistema web para el **logueo geotécnico de testigos diamantinos**, cálculo con
 
 ---
 
-## Acceso en línea
+## Acceso al sistema
 
-| Modalidad | URL | Notas |
+| Modalidad | URL | Descripción |
 |---|---|---|
-| **Autohosteado** | https://logueo.mapeogema.dpdns.org/ | Desplegado desde el equipo host; requiere tener el servidor encendido para acceder |
-| **Localhost (desarrollo)** | http://localhost:5173 | Acceso directo en el mismo equipo tras ejecutar `iniciar_proyecto.bat` |
+| **Autohosteado (activo)** | https://gema-logueo.netlify.app | Instancia autohosteada y mantenida por nuestro equipo, lista para acceso directo |
+| **Equipo host propio** | https://logueo.mapeogema.dpdns.org/ | Requiere instalación, configuración en un equipo host propio y mantenerlo encendido |
+| **Solo local (`.bat`)** | http://localhost:5173 | Uso únicamente en la misma PC ejecutando `iniciar_proyecto.bat` |
 
 ---
 
