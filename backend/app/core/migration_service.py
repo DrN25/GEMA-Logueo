@@ -369,44 +369,84 @@ class GemaMigrationEngine:
         return sondaje.SondajeID
 
     def migrate_surveys(self, sondaje_id: int, surveys: list):
-        """Guarda las trayectorias de Survey (UPSERT por id, como el resto de tablas).
+        """Guarda las trayectorias de Survey (UPSERT por id o Profundidad).
 
-        Ya NO delete+insert: los surveys existentes se actualizan por SurveyID y
-        solo se eliminan los que el usuario quitó de la lista. Así, columnas que
-        otros sistemas puedan agregar a futuro en dbo.Survey se preservan.
+        - Rechaza profundidades duplicadas con HTTP 422 (evita error 2627 / 500).
+        - Empareja por SurveyID y, si no llega id, por Profundidad redondeada a
+          2 decimales (evita choque UQ_Survey_SondajeProfundidad al re-guardar
+          estaciones recién agregadas antes de recargar).
+        - Elimina y hace flush() de filas quitadas antes de insertar nuevas.
         """
         now = datetime.datetime.now()
         existing = {
             s.SurveyID: s
             for s in self.db.query(models.Survey).filter_by(SondajeID=sondaje_id).all()
         }
-        used_ids = set()
-        has_mutations = False
+        existing_by_depth: dict[float, models.Survey] = {}
+        for s_obj in existing.values():
+            if s_obj.Profundidad is not None:
+                existing_by_depth[round(float(s_obj.Profundidad), 2)] = s_obj
 
-        for s in surveys:
+        cleaned_rows = []
+        seen_depths: set[float] = set()
+        for idx, s in enumerate(surveys):
             depth_v = self.sanitize_val(s.get("depth"))
             dip_v = self.sanitize_val(s.get("dip"))
             az_v = self.sanitize_val(s.get("azimuth"))
             # Omitir filas completamente vacantes para no materializar fantasmas (0.0, 0.0, 0.0)
             if depth_v is None and dip_v is None and az_v is None:
                 continue
-            target = None
-            sid = s.get("id")
-            if sid and sid in existing:
-                target = existing[sid]
-                used_ids.add(sid)
             new_depth = depth_v if depth_v is not None else 0.0
             new_dip = dip_v if dip_v is not None else 0.0
             new_az = az_v if az_v is not None else 0.0
-            if target is None:
-                target = models.Survey(
-                    SondajeID=sondaje_id,
-                    FechaRegistro=now,
-                    Profundidad=new_depth,
-                    Inclinacion=new_dip,
-                    Azimut=new_az,
+            depth_key = round(float(new_depth), 2)
+            if depth_key in seen_depths:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Profundidad duplicada en Survey ({depth_key:.2f} m, fila {idx + 1}).",
                 )
-                self.db.add(target)
+            seen_depths.add(depth_key)
+            cleaned_rows.append((s.get("id"), depth_key, new_depth, new_dip, new_az))
+
+        # Paso 1: resolver emparejamientos (primero por SurveyID explícito, luego fallback por Profundidad)
+        used_ids: set[int] = set()
+        matched: list[tuple[models.Survey | None, float, float, float]] = [None] * len(cleaned_rows)  # type: ignore[list-item]
+        for i, (sid, _dk, new_depth, new_dip, new_az) in enumerate(cleaned_rows):
+            if sid and sid in existing and sid not in used_ids:
+                used_ids.add(sid)
+                matched[i] = (existing[sid], new_depth, new_dip, new_az)
+        for i, (sid, depth_key, new_depth, new_dip, new_az) in enumerate(cleaned_rows):
+            if matched[i] is not None:
+                continue
+            by_d = existing_by_depth.get(depth_key)
+            if by_d is not None and by_d.SurveyID not in used_ids:
+                used_ids.add(by_d.SurveyID)
+                matched[i] = (by_d, new_depth, new_dip, new_az)
+            else:
+                matched[i] = (None, new_depth, new_dip, new_az)
+
+        # Paso 2: eliminar filas quitadas + flush() ANTES de insertar/actualizar para liberar UQ_Survey_SondajeProfundidad
+        deleted_any = False
+        for sid, s_obj in existing.items():
+            if sid not in used_ids:
+                self.db.delete(s_obj)
+                deleted_any = True
+        if deleted_any:
+            self.db.flush()
+
+        # Paso 3: actualizar existentes e insertar nuevas
+        has_mutations = False
+        for target, new_depth, new_dip, new_az in matched:
+            if target is None:
+                self.db.add(
+                    models.Survey(
+                        SondajeID=sondaje_id,
+                        FechaRegistro=now,
+                        Profundidad=new_depth,
+                        Inclinacion=new_dip,
+                        Azimut=new_az,
+                    )
+                )
                 has_mutations = True
             else:
                 if set_if_changed(target, "Profundidad", new_depth, numeric=True):
@@ -416,11 +456,6 @@ class GemaMigrationEngine:
                 if set_if_changed(target, "Azimut", new_az, numeric=True):
                     has_mutations = True
 
-        # DELETE selectivo: solo los que el usuario quitó de la lista
-        for sid, s in existing.items():
-            if sid not in used_ids:
-                self.db.delete(s)
-                has_mutations = True
         if has_mutations:
             self.db.flush()
 

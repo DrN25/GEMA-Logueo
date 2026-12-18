@@ -901,7 +901,18 @@ def delete_taladro(
         )
 
     try:
-        db.delete(s)
+        sid = s.SondajeID
+        # DELETE masivo en orden FK seguro (evita cascada ORM fila-a-fila de ~3.5 min en SQL Server remoto)
+        for child_model in (
+            models.EnsayoPLT,
+            models.ValidacionRMR,
+            models.LogueoEstructural,
+            models.LogueoGeotecnicoGeneral,
+            models.Survey,
+            models.Collar,
+        ):
+            db.query(child_model).filter_by(SondajeID=sid).delete(synchronize_session=False)
+        db.query(models.Sondaje).filter_by(SondajeID=sid).delete(synchronize_session=False)
         db.commit()
         try:
             delete_sondaje_photos(name)
