@@ -344,7 +344,7 @@ export default function DailyOperationReport({
               <td>DIAMANTINA</td>
               <td>PERFORACION</td>
               <td>BROCA</td>
-              <td>{activeTaladro.diametro || 'HQ3'}</td>
+              <td>{activeTaladro.diametro?.trim() || 'Sin registrar'}</td>
               <td>
                 <input
                   type="text"
@@ -632,7 +632,7 @@ export default function DailyOperationReport({
               <tr>
                 <td className="p-2 bg-white">
                   <div className="space-y-1 font-sans text-black leading-normal min-h-[85px]">
-                    <p>- Avance de perforacion en linea {activeTaladro.diametro || 'HQ3'} desde {startD} m hasta {endD} m.</p>
+                    <p>- Avance de perforacion en linea {activeTaladro.diametro?.trim() || 'Sin registrar'} desde {startD} m hasta {endD} m.</p>
                     {pltStats.count > 0 && (
                       <p>- Selección y ensayo de {pltStats.count.toString().padStart(2, '0')} muestras PLT{pltStats.label}.</p>
                     )}

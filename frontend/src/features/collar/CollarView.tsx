@@ -452,10 +452,14 @@ export default function CollarSurveyForm({
           <label className="text-xs font-bold text-slate-400 uppercase tracking-widest block">Diámetro</label>
           <select
             id="header-diametro"
-            value={safeCollar.diametro || 'HQ3'}
+            value={safeCollar.diametro?.trim() || ''}
             onChange={(e) => onCollarChange({ ...safeCollar, diametro: e.target.value })}
             className="w-full bg-navy-950 border border-navy-800 rounded-lg px-3 py-2 text-slate-100 text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/20 font-semibold cursor-pointer transition-all"
           >
+            <option value="">Sin registrar</option>
+            {safeCollar.diametro?.trim() && !['HQ3', 'NQ3', 'PQ3', 'HQ', 'NQ', 'PQ'].includes(safeCollar.diametro.trim()) && (
+              <option value={safeCollar.diametro.trim()}>{safeCollar.diametro.trim()}</option>
+            )}
             <option value="HQ3" className="py-1.5">HQ3</option>
             <option value="NQ3" className="py-1.5">NQ3</option>
             <option value="PQ3" className="py-1.5">PQ3</option>

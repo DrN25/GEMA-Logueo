@@ -168,7 +168,7 @@ export function getPendingTaladroSummaries(): PendingTaladroSummary[] {
         name: data.name,
         proyecto: normalizeConcreteProject(data.proyecto) || data.proyecto || '',
         geologo: data.geologo || 'RD/RB',
-        diametro: data.diametro || 'HQ3',
+        diametro: data.diametro?.trim() || '',
         inclinacion: typeof data.inclinacion === 'number' ? data.inclinacion : -60.0,
         fecha_registro: data.fecha_registro || '',
         corridas_count: corridas.length,

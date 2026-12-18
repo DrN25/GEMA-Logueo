@@ -56,7 +56,7 @@ export default function CreateTaladroModal({
     resolveDefaultCreationProject(selectedProject)
   );
   const [geologo, setGeologo] = useState('RD/RB');
-  const [diametro, setDiametro] = useState('HQ3');
+  const [diametro, setDiametro] = useState('');
   const [inclinacion, setInclinacion] = useState(-60.0);
   const [campana, setCampana] = useState(() =>
     resolveDefaultCreationCampana(availableCampanas)
@@ -297,6 +297,7 @@ export default function CreateTaladroModal({
                   onChange={(e) => setDiametro(e.target.value)}
                   className="w-full bg-navy-950 border border-navy-800 rounded-lg px-2 py-2 text-slate-100 text-xs focus:outline-none focus:ring-1 focus:ring-cyan-500 font-semibold"
                 >
+                  <option value="">Sin registrar</option>
                   <option value="HQ3">HQ3</option>
                   <option value="NQ3">NQ3</option>
                   <option value="PQ3">PQ3</option>
