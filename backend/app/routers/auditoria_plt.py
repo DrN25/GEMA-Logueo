@@ -240,37 +240,43 @@ def _select_plt_reg_sheet_and_header(rows_by_sheet: list) -> tuple:
     return best[0], best[2], best[3], best[4]
 
 
-def _read_plt_input(temp_path):
-    """Detecta automáticamente la hoja y fila de encabezado (filas 1..12) sin cargar hojas innecesarias en RAM."""
+def _read_plt_input(temp_path, column_config: Optional[dict] = None):
+    """Detecta automáticamente la hoja y fila de encabezado (o respeta column_config si viene del asistente)."""
     rows_preview_by_sheet = []
     wb_cal = None
+    req_sheet = (column_config or {}).get("sheet") if isinstance(column_config, dict) else None
+    req_hdr = (column_config or {}).get("header_row_idx") if isinstance(column_config, dict) else None
     try:
         from python_calamine import CalamineWorkbook
         wb_cal = CalamineWorkbook.from_path(temp_path)
-        for sname in wb_cal.sheet_names:
-            # iter_rows / to_python en calamine: leer solo las primeras 12 filas al puntuar
-            sheet = wb_cal.get_sheet_by_name(sname)
-            if hasattr(sheet, "iter_rows"):
-                preview = []
-                for idx, row in enumerate(sheet.iter_rows()):
-                    if idx >= 12:
-                        break
-                    preview.append(row)
-            else:
-                preview = sheet.to_python()[:12]
-            if preview:
-                rows_preview_by_sheet.append((sname, preview))
+        if req_sheet and req_sheet in wb_cal.sheet_names:
+            sheet_name = req_sheet
+            header_idx = req_hdr if (isinstance(req_hdr, int) and 0 <= req_hdr <= 20) else 0
+            rows = wb_cal.get_sheet_by_name(sheet_name).to_python()
+        else:
+            for sname in wb_cal.sheet_names:
+                sheet = wb_cal.get_sheet_by_name(sname)
+                if hasattr(sheet, "iter_rows"):
+                    preview = []
+                    for idx, row in enumerate(sheet.iter_rows()):
+                        if idx >= 12:
+                            break
+                        preview.append(row)
+                else:
+                    preview = sheet.to_python()[:12]
+                if preview:
+                    rows_preview_by_sheet.append((sname, preview))
 
-        if not rows_preview_by_sheet:
-            raise ValueError("El archivo Excel no contiene hojas con datos.")
+            if not rows_preview_by_sheet:
+                raise ValueError("El archivo Excel no contiene hojas con datos.")
 
-        score, sheet_name, _, header_idx = _select_plt_reg_sheet_and_header(rows_preview_by_sheet)
-        if score < 3 or not sheet_name:
-            raise ValueError(
-                "No se reconocieron las columnas mínimas de Ensayos PLT Regulares en el archivo "
-                "(se esperan columnas como Taladro, Nro Muestra, From, To, Espesor, Fuerza P, UCS/ISRM)."
-            )
-        rows = wb_cal.get_sheet_by_name(sheet_name).to_python()
+            score, sheet_name, _, header_idx = _select_plt_reg_sheet_and_header(rows_preview_by_sheet)
+            if score < 3 or not sheet_name:
+                raise ValueError(
+                    "No se reconocieron las columnas mínimas de Ensayos PLT Regulares en el archivo "
+                    "(se esperan columnas como Taladro, Nro Muestra, From, To, Espesor, Fuerza P, UCS/ISRM)."
+                )
+            rows = wb_cal.get_sheet_by_name(sheet_name).to_python()
     except ValueError:
         raise
     except Exception:
@@ -303,7 +309,16 @@ def _read_plt_input(temp_path):
     if not rows or header_idx >= len(rows):
         raise ValueError("No se reconocieron las columnas mínimas de Ensayos PLT Regulares en el archivo.")
 
-    raw_hdr = rows[header_idx]
+    raw_hdr = list(rows[header_idx])
+    col_map_cfg = (column_config or {}).get("column_map") if isinstance(column_config, dict) else None
+    if isinstance(col_map_cfg, dict):
+        for idx_str, canon_name in col_map_cfg.items():
+            try:
+                ci = int(idx_str)
+                if 0 <= ci < len(raw_hdr) and isinstance(canon_name, str) and canon_name.strip():
+                    raw_hdr[ci] = canon_name
+            except (ValueError, TypeError):
+                pass
     header = [str(c).replace("\n", " ").strip() if c is not None and str(c).strip() != "" else f"COL_{idx}" for idx, c in enumerate(raw_hdr)]
     data_rows = rows[header_idx + 1:]
     # Trim completely empty trailing rows
@@ -317,18 +332,27 @@ def _read_plt_input(temp_path):
 async def upload_plt_audit_file(
     file: UploadFile = File(...),
     lgg_file: Optional[UploadFile] = File(None),
-    proyecto: Optional[str] = Form(None)
+    proyecto: Optional[str] = Form(None),
+    config_json: Optional[str] = Form(None),
 ):
     """
     Recibe un archivo Excel de Ensayos PLT y opcionalmente la base de Logueo General (LGG),
     ejecuta la validación integral (autónoma o cruzada) y pre-genera el reporte Excel.
-    Soporta selección de proyecto ('ferrobamba', 'chalco' o autodetección).
+    Soporta selección de proyecto ('ferrobamba', 'chalco' o autodetección) y mapeo opcional de columnas.
     """
-    return await _process_plt_audit(file, lgg_file, proyecto)
+    column_config = None
+    if config_json:
+        try:
+            parsed_cfg = json.loads(config_json)
+            if isinstance(parsed_cfg, dict):
+                column_config = parsed_cfg
+        except Exception:
+            column_config = None
+    return await _process_plt_audit(file, lgg_file, proyecto, column_config)
 
 
 async def _process_plt_audit(
-    file: UploadFile, lgg_file: Optional[UploadFile], proyecto: Optional[str]
+    file: UploadFile, lgg_file: Optional[UploadFile], proyecto: Optional[str], column_config: Optional[dict] = None
 ):
     safe_filename = os.path.basename(file.filename or "")
     if not safe_filename.lower().endswith(('.xlsx', '.xlsm', '.xls')):
@@ -370,6 +394,7 @@ async def _process_plt_audit(
             LATEST_PLT_DIAG,
             LATEST_PLT_COMPACT,
             LATEST_PLT_EXCEL,
+            column_config,
         )
 
         st = res.get("status")

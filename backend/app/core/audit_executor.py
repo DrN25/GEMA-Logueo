@@ -308,6 +308,7 @@ def worker_run_plt_reg_audit(
     latest_diag: str,
     latest_compact: str,
     latest_excel: str,
+    column_config: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     from app.core.validator_plt_regulares import PltRegularesValidator, extract_lgg_dataframe
     from app.routers.auditoria_plt import _build_compact_metrics, _pregenerate_plt_excel, _read_plt_input
@@ -321,7 +322,7 @@ def worker_run_plt_reg_audit(
                 if df_lgg is not None:
                     print(f"[QAQC PLT] Archivo LGG cargado y procesado: {len(df_lgg)} corridas extraídas.")
 
-            df = _read_plt_input(temp_path)
+            df = _read_plt_input(temp_path, column_config=column_config)
             validator = PltRegularesValidator()
             diag = validator.audit_dataframe(df, df_lgg=df_lgg, project=proyecto)
             del df

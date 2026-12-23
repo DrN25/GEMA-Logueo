@@ -1,292 +1,315 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { FileSpreadsheet, Layers, X, AlertCircle, RefreshCw, UploadCloud, CheckCircle2 } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { Calendar, FileSpreadsheet, Layers, RefreshCw, AlertCircle } from 'lucide-react';
+import { getDynamicAuditYearCodes } from '../../../utils/campanaUtils';
+import { AuditWizardModal } from '../ui/AuditWizardModal';
+import { AuditDropzone } from '../ui/AuditDropzone';
+import { AuditCampaignChips } from '../ui/AuditCampaignChips';
+import { AuditColumnMapper } from '../ui/AuditColumnMapper';
+import { AuditConfirmSummary, type ConfirmSummaryItem } from '../ui/AuditConfirmSummary';
+import {
+    buildBackendColumnConfig,
+    buildMappingState,
+    readWorkbookHeaderPreview,
+    scoreSheetAndHeader,
+    type ColumnMappingState,
+    type SimpleMappingField,
+    type SimpleWorkbookPreview,
+} from '../ui/workbookPreview';
+
+const PLT_REG_FIELDS: SimpleMappingField[] = [
+    { key: 'campania', label: 'Campaña', canonicalHeader: 'Campaña', synonyms: ['CAMPANA', 'CAMPANIA'], required: true },
+    { key: 'fecha', label: 'Fecha', canonicalHeader: 'Fecha', synonyms: ['FECHA', 'FECHA DE ENSAYO'], required: true },
+    { key: 'taladro', label: 'Taladro', canonicalHeader: 'Taladro', synonyms: ['TALADRO', 'HOLEID', 'SONDAJE'], required: true },
+    { key: 'muestra', label: 'Nro Muestra', canonicalHeader: 'Nro Muestra', synonyms: ['NRO MUESTRA', 'MUESTRA', 'ID MUESTRA'], required: true },
+    { key: 'caja', label: 'Nro Caja', canonicalHeader: 'Nro Caja', synonyms: ['NRO CAJA', 'CAJA'] },
+    { key: 'corrida_desde', label: 'Corrida Desde (m)', canonicalHeader: 'Corrida Desde (m)', synonyms: ['CORRIDA DESDE M', 'CORRIDA DESDE'] },
+    { key: 'corrida_hasta', label: 'Corrida Hasta (m)', canonicalHeader: 'Corrida Hasta (m)', synonyms: ['CORRIDA HASTA M', 'CORRIDA HASTA'] },
+    { key: 'from', label: 'From (m)', canonicalHeader: 'From', synonyms: ['FROM', 'DESDE'], required: true },
+    { key: 'to', label: 'To (m)', canonicalHeader: 'To', synonyms: ['TO', 'HASTA'], required: true },
+    { key: 'verif_corrida', label: 'Verif. corrida', canonicalHeader: 'Verif. corrida', synonyms: ['VERIF CORRIDA'] },
+    { key: 'long_corrida', label: 'Long. de Corrida (m)', canonicalHeader: 'Long. de Corrida (m)', synonyms: ['LONG DE CORRIDA M', 'LONG CORRIDA'] },
+    { key: 'este', label: 'Este (m)', canonicalHeader: 'Este (m)', synonyms: ['ESTE M', 'ESTE', 'EAST'] },
+    { key: 'norte', label: 'Norte (m)', canonicalHeader: 'Norte (m)', synonyms: ['NORTE M', 'NORTE', 'NORTH'] },
+    { key: 'elevacion', label: 'Elevación (msnm)', canonicalHeader: 'Elevación (msnm)', synonyms: ['ELEVACION MSNM', 'ELEVACION', 'COTA'] },
+    { key: 'long_muestra', label: 'Long. de Muestra (mm)', canonicalHeader: 'Long. de Muestra (mm)', synonyms: ['LONG DE MUESTRA MM', 'LONG MUESTRA'] },
+    { key: 'tipo_ensayo', label: 'Tipo de Ensayo', canonicalHeader: 'Tipo de Ensayo', synonyms: ['TIPO DE ENSAYO', 'TIPO ENSAYO'] },
+    { key: 'diametro_taladro', label: 'Diámetro de Taladro', canonicalHeader: 'Diametro de Taladro', synonyms: ['DIAMETRO DE TALADRO', 'NOMINACION'] },
+    { key: 'lito1', label: 'Litología 1', canonicalHeader: 'Litologia 1', synonyms: ['LITOLOGIA 1', 'LITO 1'] },
+    { key: 'lito2', label: 'Litología 2', canonicalHeader: 'Litologia 2', synonyms: ['LITOLOGIA 2', 'LITO 2'] },
+    { key: 'lito3', label: 'Litología 3', canonicalHeader: 'Litologia 3', synonyms: ['LITOLOGIA 3', 'LITO 3'] },
+    { key: 'tipo_lito', label: 'Tipo litológico', canonicalHeader: 'Tipo litológico', synonyms: ['TIPO LITOLOGICO'] },
+    { key: 'd_mm', label: 'D (mm)', canonicalHeader: 'D (mm)', synonyms: ['D MM', 'DIAMETRO D', 'ESPESOR D'], required: true },
+    { key: 'verif_long', label: 'Verif. de longitud', canonicalHeader: 'Verif. de longitud', synonyms: ['VERIF DE LONGITUD', 'VERIF LONGITUD'] },
+    { key: 'p_kn', label: 'P instr (kN)', canonicalHeader: 'P instr (kN)', synonyms: ['P INSTR KN', 'FUERZA P', 'P KN'], required: true },
+    { key: 'tipo_rotura', label: 'Tipo de Rotura', canonicalHeader: 'Tipo de Rotura', synonyms: ['TIPO DE ROTURA', 'TIPO ROTURA'] },
+    { key: 'dir_rotura', label: 'Dirección de rotura', canonicalHeader: 'Dirección de rotura', synonyms: ['DIRECCION DE ROTURA'] },
+    { key: 'ejecutado_por', label: 'Ejecutado por', canonicalHeader: 'Ejecutado por', synonyms: ['EJECUTADO POR'] },
+    { key: 'is_mpa', label: 'Is (MPa)', canonicalHeader: 'Is (Mpa)', synonyms: ['IS MPA', 'IS'] },
+    { key: 'fact_corr', label: 'Fact. Corr', canonicalHeader: 'Fact. Corr', synonyms: ['FACT CORR', 'FACTOR F'] },
+    { key: 'is50', label: 'Is(50) (MPa)', canonicalHeader: 'Is(50) (Mpa)', synonyms: ['IS 50 MPA', 'IS50', 'IS 50'] },
+    { key: 'factor_k', label: 'Factor K', canonicalHeader: 'Factor K', synonyms: ['FACTOR K', 'FACTOR DE CONVERSION K'] },
+    { key: 'ucs', label: 'UCS (MPa)', canonicalHeader: 'UCS', synonyms: ['UCS', 'RCS UCS', 'UCS MPA'] },
+    { key: 'isrm', label: 'ISRM Índice R', canonicalHeader: 'ISRM Indice R', synonyms: ['ISRM INDICE R', 'RESISTENCIA ISRM', 'ISRM'] },
+    { key: 'obs', label: 'Observaciones', canonicalHeader: 'Observaciones', synonyms: ['OBSERVACIONES', 'COMENTARIOS'] },
+];
+
+export interface PltRegColumnConfig {
+    sheet: string;
+    header_row_idx: number;
+    column_map: Record<string, string>;
+}
 
 interface PltImportWizardProps {
     isOpen: boolean;
     onClose: () => void;
-    onUpload: (pltFile: File, lggFile?: File | null) => Promise<void>;
-    isUploading: boolean;
+    onConfirm: (payload: {
+        pltFile: File;
+        lggFile: File | null;
+        campaigns: string[];
+        config?: PltRegColumnConfig;
+    }) => void;
 }
 
-export default function PltImportWizard({
-    isOpen,
-    onClose,
-    onUpload,
-    isUploading
-}: PltImportWizardProps) {
+function isValidExcelFile(file: File): boolean {
+    const name = file.name.toLowerCase();
+    return name.endsWith('.xlsx') || name.endsWith('.xlsm') || name.endsWith('.xls');
+}
+
+function fmtSize(file: File | null): string | undefined {
+    if (!file) return undefined;
+    return file.size >= 1024 * 1024
+        ? `${(file.size / (1024 * 1024)).toFixed(2)} MB`
+        : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+}
+
+export default function PltImportWizard({ isOpen, onClose, onConfirm }: PltImportWizardProps) {
+    const [step, setStep] = useState<1 | 2 | 3>(1);
     const [filePlt, setFilePlt] = useState<File | null>(null);
     const [fileLgg, setFileLgg] = useState<File | null>(null);
-    const [errorMsg, setErrorMsg] = useState<string>('');
-
-    const inputPltRef = useRef<HTMLInputElement>(null);
-    const inputLggRef = useRef<HTMLInputElement>(null);
+    const [campaigns, setCampaigns] = useState<string[]>([]);
+    const [errorPlt, setErrorPlt] = useState<string | null>(null);
+    const [errorLgg, setErrorLgg] = useState<string | null>(null);
+    const [preview, setPreview] = useState<SimpleWorkbookPreview | null>(null);
+    const [loadingPreview, setLoadingPreview] = useState<boolean>(false);
+    const [mapState, setMapState] = useState<ColumnMappingState | null>(null);
+    const yearOptions = useMemo(() => getDynamicAuditYearCodes(), []);
 
     useEffect(() => {
         if (!isOpen) {
+            setStep(1);
             setFilePlt(null);
             setFileLgg(null);
-            setErrorMsg('');
+            setCampaigns([]);
+            setErrorPlt(null);
+            setErrorLgg(null);
+            setPreview(null);
+            setLoadingPreview(false);
+            setMapState(null);
         }
     }, [isOpen]);
 
-    useEffect(() => {
-        if (!isOpen) return;
-        const onKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape' && !isUploading) onClose();
-        };
-        window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
-    }, [isOpen, isUploading, onClose]);
-
-    if (!isOpen) return null;
-
-    const validateFile = (file: File): boolean => {
-        const name = file.name.toLowerCase();
-        return name.endsWith('.xlsx') || name.endsWith('.xlsm') || name.endsWith('.xls');
-    };
-
-    const applyFile = (file: File | undefined, kind: 'plt' | 'lgg') => {
-        if (!file) return;
-        if (validateFile(file)) {
-            setErrorMsg('');
-            if (kind === 'plt') setFilePlt(file);
-            else setFileLgg(file);
-        } else {
-            setErrorMsg(`Formato no soportado. El archivo ${kind === 'plt' ? 'PLT' : 'LGG'} debe ser un Excel (.xlsx, .xlsm, .xls).`);
+    const handleSelectPlt = async (picked: File | null) => {
+        if (!picked) {
+            setFilePlt(null);
+            setErrorPlt(null);
+            setPreview(null);
+            setMapState(null);
+            return;
         }
-    };
-
-    const handlePltUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        e.target.value = '';
-        applyFile(file, 'plt');
-    };
-
-    const handleLggUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        e.target.value = '';
-        applyFile(file, 'lgg');
-    };
-
-    const handleSubmit = async () => {
-        if (!filePlt) return;
+        if (!isValidExcelFile(picked)) {
+            setFilePlt(null);
+            setPreview(null);
+            setMapState(null);
+            setErrorPlt('Solo se admiten archivos .xlsx, .xlsm o .xls.');
+            return;
+        }
+        setErrorPlt(null);
+        setFilePlt(picked);
+        setLoadingPreview(true);
         try {
-            await onUpload(filePlt, fileLgg);
-            onClose();
-        } catch (err: any) {
-            setErrorMsg(err.message || 'Error al procesar los archivos.');
+            const p = await readWorkbookHeaderPreview(picked, 12);
+            setPreview(p);
+            const best = scoreSheetAndHeader(p, PLT_REG_FIELDS, /ensayo plt|plt[_\s]?r|regular|plt/i);
+            setMapState(buildMappingState(p, best.sheetName, PLT_REG_FIELDS, best.headerRowIdx));
+        } catch {
+            setPreview(null);
+            setMapState(null);
+            setErrorPlt('No se pudieron leer las hojas del archivo Excel.');
+        } finally {
+            setLoadingPreview(false);
         }
     };
+
+    const handleSelectLgg = (picked: File | null) => {
+        if (!picked) {
+            setFileLgg(null);
+            setErrorLgg(null);
+            return;
+        }
+        if (!isValidExcelFile(picked)) {
+            setFileLgg(null);
+            setErrorLgg('Solo se admiten archivos .xlsx, .xlsm o .xls.');
+            return;
+        }
+        setErrorLgg(null);
+        setFileLgg(picked);
+    };
+
+    const missingReq = mapState
+        ? PLT_REG_FIELDS.filter((f) => f.required && mapState.mappings[f.key] === undefined).length
+        : 0;
+    const mappedCount = mapState
+        ? PLT_REG_FIELDS.filter((f) => mapState.mappings[f.key] !== undefined).length
+        : 0;
+
+    const handleNext = () => {
+        if (step < 3) {
+            setStep((step + 1) as 2 | 3);
+        } else if (filePlt) {
+            onConfirm({
+                pltFile: filePlt,
+                lggFile: fileLgg,
+                campaigns,
+                config: mapState ? buildBackendColumnConfig(mapState, PLT_REG_FIELDS) : undefined,
+            });
+        }
+    };
+
+    const summaryItems: ConfirmSummaryItem[] = [
+        {
+            label: 'Planilla PLT Regulares',
+            value: filePlt?.name || '—',
+            badge: fmtSize(filePlt),
+            tone: 'emerald',
+            fullWidth: true,
+        },
+        {
+            label: 'Hoja y columnas',
+            value: mapState ? mapState.sheetName : 'Autodetección',
+            badge: mapState ? `${mappedCount}/${PLT_REG_FIELDS.length} col` : undefined,
+            tone: 'accent',
+        },
+        {
+            label: 'Cruce con LGG',
+            value: fileLgg ? fileLgg.name : 'Modo autónomo',
+            badge: fmtSize(fileLgg),
+            icon: <Layers size={16} aria-hidden="true" />,
+            tone: fileLgg ? 'emerald' : 'neutral',
+        },
+        {
+            label: 'Campañas a visualizar',
+            value: campaigns.length === 0 ? 'Todas las campañas' : campaigns.join(', '),
+            icon: <Calendar size={16} aria-hidden="true" />,
+            tone: 'accent',
+            fullWidth: true,
+        },
+    ];
 
     return (
-        <div
-            className="fixed inset-0 view-modal z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-sm animate-fade-in"
-            onClick={() => { if (!isUploading) onClose(); }}
+        <AuditWizardModal
+            isOpen={isOpen}
+            onClose={onClose}
+            title="Importar PLT Regulares"
+            subtitle="Carga la planilla PLT (y opcionalmente LGG), verifica el mapeo y confirma."
+            icon={<FileSpreadsheet size={18} aria-hidden="true" />}
+            step={step}
+            maxWidthClass="max-w-4xl"
+            isBusy={loadingPreview}
+            canNext={!loadingPreview && (step === 1 ? Boolean(filePlt) : step === 2 ? missingReq === 0 : Boolean(filePlt))}
+            nextHint={step === 2 && missingReq > 0 ? `Faltan ${missingReq} columna(s) obligatoria(s).` : null}
+            onBack={() => setStep((step - 1) as 1 | 2)}
+            onNext={handleNext}
         >
-            <div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="logueo-plt-import-title"
-                onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-3xl max-h-[90vh] bg-navy-950 border border-navy-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100"
-            >
-                {/* Header */}
-                <div className="shrink-0 border-b border-navy-800 bg-navy-900">
-                    <div className="flex justify-between items-center p-5 gap-3">
-                        <div>
-                            <h2 id="logueo-plt-import-title" className="text-base sm:text-lg font-black text-slate-100 uppercase tracking-wider">
-                                Asistente de Revisión PLT Regulares (DDH)
-                            </h2>
-                            <p className="text-xs text-slate-400 mt-1">
-                                Carga la planilla de ensayos de carga puntual y opcionalmente la base de logueo general para validaciones cruzadas.
+            {step === 1 && (
+                <div className="space-y-4">
+                    <AuditCampaignChips
+                        label="Campañas a visualizar"
+                        years={yearOptions}
+                        selectedYears={campaigns}
+                        onChange={setCampaigns}
+                    />
+
+                    <div className="space-y-1.5">
+                        <AuditDropzone
+                            label="Planilla de Ensayos PLT Regulares"
+                            size="lg"
+                            accept=".xlsx,.xlsm,.xls"
+                            file={filePlt}
+                            onFileSelect={handleSelectPlt}
+                            required
+                            error={errorPlt}
+                            disabled={loadingPreview}
+                        />
+                        {loadingPreview && (
+                            <p role="status" className="text-xs audit-accent-text font-semibold flex items-center justify-center gap-1.5">
+                                <RefreshCw size={12} className="animate-spin" aria-hidden="true" />
+                                Leyendo hojas y encabezados...
                             </p>
-                        </div>
-                        <button
-                            type="button"
-                            aria-label="Cerrar asistente PLT"
-                            onClick={onClose}
-                            disabled={isUploading}
-                            className="p-2 text-slate-400 hover:text-slate-100 hover:bg-navy-850 rounded-lg transition-all disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 shrink-0"
-                        >
-                            <X size={20} aria-hidden="true" />
-                        </button>
-                    </div>
-                </div>
-
-                {/* Content Body */}
-                <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
-                    {/* Banner Informativo */}
-                    <div className="bg-blue-500/10 border border-blue-500/30 p-4 rounded-xl text-xs text-slate-200 leading-relaxed">
-                        Sube el archivo principal de <strong>Ensayos PLT Regulares (34 columnas)</strong>. Opcionalmente, carga la base de <strong>Logueo General (LGG)</strong> para habilitar el cruce geomecánico de corridas, límites de profundidad, consistencia de litología y contraste de dureza ISRM.
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4">
-                        {/* 1. Archivo Base PLT (Obligatorio) */}
-                        <div
-                            role="button"
-                            tabIndex={isUploading ? -1 : 0}
-                            onKeyDown={(e) => {
-                                if (!isUploading && (e.key === 'Enter' || e.key === ' ')) {
-                                    e.preventDefault();
-                                    inputPltRef.current?.click();
-                                }
-                            }}
-                            onDragOver={(e) => e.preventDefault()}
-                            onDrop={(e) => {
-                                e.preventDefault();
-                                if (!isUploading) applyFile(e.dataTransfer.files?.[0], 'plt');
-                            }}
-                            className={`border-2 border-dashed rounded-xl p-6 flex flex-col items-center justify-center text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-                                isUploading
-                                    ? 'border-cyan-500/30 bg-cyan-500/5 pointer-events-none'
-                                    : filePlt
-                                    ? 'border-emerald-500/50 bg-emerald-500/10 cursor-pointer'
-                                    : 'border-cyan-500/40 hover:border-cyan-500 bg-navy-900 cursor-pointer'
-                            }`}
-                            onClick={() => !isUploading && inputPltRef.current?.click()}
-                        >
-                            <input
-                                type="file"
-                                aria-label="Seleccionar planilla Excel de Ensayos PLT Regulares"
-                                className="hidden"
-                                accept=".xlsx, .xlsm, .xls"
-                                ref={inputPltRef}
-                                onChange={handlePltUpload}
-                                disabled={isUploading}
-                            />
-                            {isUploading ? (
-                                <RefreshCw size={32} className="animate-spin text-cyan-600 dark:text-cyan-400 mb-3" aria-hidden="true" />
-                            ) : (
-                                <FileSpreadsheet size={32} className={filePlt ? 'text-emerald-700 dark:text-emerald-400 mb-3' : 'text-cyan-700 dark:text-cyan-400 mb-3'} aria-hidden="true" />
-                            )}
-                            <h3 className="text-sm font-bold text-slate-100">
-                                Archivo Base: Planilla de Ensayos PLT Regulares <span className="text-red-500 dark:text-red-400">*</span>
-                            </h3>
-                            <p className="text-xs text-slate-400 mt-1 break-all">
-                                {filePlt ? `${filePlt.name} (${(filePlt.size / (1024 * 1024)).toFixed(2)} MB)` : 'Haz clic para explorar o arrastra aquí (.xlsx, .xlsm, .xls)'}
-                            </p>
-                            {filePlt && !isUploading && (
-                                <button
-                                    type="button"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        setFilePlt(null);
-                                    }}
-                                    className="mt-3 text-xs font-bold text-red-700 dark:text-red-400 hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 rounded px-1"
-                                >
-                                    Eliminar archivo
-                                </button>
-                            )}
-                        </div>
-
-                        {/* 2. Archivo LGG Opcional */}
-                        <div
-                            role="button"
-                            tabIndex={isUploading ? -1 : 0}
-                            onKeyDown={(e) => {
-                                if (!isUploading && (e.key === 'Enter' || e.key === ' ')) {
-                                    e.preventDefault();
-                                    inputLggRef.current?.click();
-                                }
-                            }}
-                            onDragOver={(e) => e.preventDefault()}
-                            onDrop={(e) => {
-                                e.preventDefault();
-                                if (!isUploading) applyFile(e.dataTransfer.files?.[0], 'lgg');
-                            }}
-                            className={`border-2 border-dashed rounded-xl p-5 flex flex-col items-center justify-center text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
-                                isUploading
-                                    ? 'border-cyan-500/30 bg-cyan-500/5 pointer-events-none'
-                                    : fileLgg
-                                    ? 'border-emerald-500/50 bg-emerald-500/10 cursor-pointer'
-                                    : 'border-navy-800 hover:border-cyan-500/50 bg-navy-900 cursor-pointer'
-                            }`}
-                            onClick={() => !isUploading && inputLggRef.current?.click()}
-                        >
-                            <input
-                                type="file"
-                                aria-label="Seleccionar base de Logueo General LGG (opcional)"
-                                className="hidden"
-                                accept=".xlsx, .xlsm, .xls"
-                                ref={inputLggRef}
-                                onChange={handleLggUpload}
-                                disabled={isUploading}
-                            />
-                            <Layers size={26} className={fileLgg ? 'text-emerald-700 dark:text-emerald-400 mb-2' : 'text-slate-400 mb-2'} aria-hidden="true" />
-                            <h3 className="text-xs font-bold text-slate-200">
-                                Base de Logueo General (LGG) <span className="text-slate-400 font-normal lowercase">(opcional)</span>
-                            </h3>
-                            <p className="text-xs text-slate-400 mt-1 break-all">
-                                {fileLgg ? `${fileLgg.name} (${(fileLgg.size / (1024 * 1024)).toFixed(2)} MB) • Cruce Geomecánico Activo` : 'Haz clic para explorar o arrastra aquí'}
-                            </p>
-                            {fileLgg && !isUploading && (
-                                <button
-                                    type="button"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        setFileLgg(null);
-                                    }}
-                                    className="mt-2 text-xs font-bold text-red-700 dark:text-red-400 hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 rounded px-1"
-                                >
-                                    Eliminar archivo
-                                </button>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Mensaje de Error si ocurre */}
-                    {errorMsg && (
-                        <div role="alert" className="p-3 rounded-xl bg-red-500/15 border border-red-500/35 text-red-900 dark:text-red-300 text-xs flex items-center gap-2 animate-fade-in">
-                            <AlertCircle size={16} className="shrink-0" aria-hidden="true" />
-                            <span>{errorMsg}</span>
-                        </div>
-                    )}
-                </div>
-
-                {/* Footer */}
-                <div className="shrink-0 p-4 sm:p-5 border-t border-navy-800 bg-navy-900 flex flex-wrap gap-3 justify-between items-center">
-                    <div className="text-xs text-slate-400">
-                        {fileLgg ? (
-                            <span className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold">
-                                <CheckCircle2 size={14} aria-hidden="true" /> Cruce Geomecánico con LGG habilitado
-                            </span>
-                        ) : filePlt ? (
-                            <span>Modo autónomo (validación interna PLT)</span>
-                        ) : (
-                            <span>Selecciona el archivo PLT para continuar</span>
                         )}
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            disabled={isUploading}
-                            className="px-4 py-2 text-xs font-bold text-slate-100 bg-navy-850 hover:bg-navy-800 border border-navy-800 rounded-xl transition-all cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
-                        >
-                            Cancelar
-                        </button>
-                        <button
-                            type="button"
-                            onClick={handleSubmit}
-                            disabled={!filePlt || isUploading}
-                            className="audit-btn-primary px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider bg-cyan-700 hover:bg-cyan-800 text-white dark:bg-cyan-400 dark:hover:bg-cyan-300 dark:text-[#020617] disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-sm flex items-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
-                        >
-                            {isUploading ? (
-                                <>
-                                    <RefreshCw size={14} className="animate-spin" aria-hidden="true" />
-                                    <span>Revisando...</span>
-                                </>
-                            ) : (
-                                <>
-                                    <UploadCloud size={14} aria-hidden="true" />
-                                    <span>{fileLgg ? 'Ejecutar con Cruce LGG' : 'Ejecutar Revisión PLT'}</span>
-                                </>
-                            )}
-                        </button>
-                    </div>
+                    <AuditDropzone
+                        label="Base de Logueo General — LGG (opcional)"
+                        helperText="Añade LGG para habilitar el cruce de corridas y dureza ISRM"
+                        size="md"
+                        icon={<Layers size={24} aria-hidden="true" />}
+                        accept=".xlsx,.xlsm,.xls"
+                        file={fileLgg}
+                        onFileSelect={handleSelectLgg}
+                        error={errorLgg}
+                        statusHint={fileLgg ? 'Cruce LGG activo' : undefined}
+                    />
                 </div>
-            </div>
-        </div>
+            )}
+
+            {step === 2 && (
+                <div className="space-y-4">
+                    {!mapState || !preview ? (
+                        <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2 font-semibold">
+                            <AlertCircle size={16} className="shrink-0" aria-hidden="true" />
+                            <span>No se pudo previsualizar la hoja. El servidor detectará las columnas automáticamente al iniciar.</span>
+                        </div>
+                    ) : (
+                        <>
+                            <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200 font-semibold">
+                                Verifica que cada columna esperada apunte a la columna correcta del Excel antes de continuar.
+                            </div>
+                            <AuditColumnMapper
+                                title="Ensayos PLT Regulares (34 columnas)"
+                                fileName={filePlt?.name || ''}
+                                icon={<FileSpreadsheet size={18} aria-hidden="true" />}
+                                sheets={preview.sheets}
+                                fields={PLT_REG_FIELDS}
+                                state={mapState}
+                                defaultExpanded
+                                onSheetChange={(sname) =>
+                                    setMapState(buildMappingState(preview, sname, PLT_REG_FIELDS))
+                                }
+                                onHeaderRowChange={(rowIdx) =>
+                                    setMapState(buildMappingState(preview, mapState.sheetName, PLT_REG_FIELDS, rowIdx))
+                                }
+                                onMappingChange={(fieldKey, colIdx) => {
+                                    setMapState((prev) => {
+                                        if (!prev) return prev;
+                                        const next = { ...prev.mappings };
+                                        if (colIdx === null) delete next[fieldKey];
+                                        else next[fieldKey] = colIdx;
+                                        return { ...prev, mappings: next };
+                                    });
+                                }}
+                            />
+                        </>
+                    )}
+                </div>
+            )}
+
+            {step === 3 && (
+                <AuditConfirmSummary
+                    title="Listo para iniciar revisión PLT"
+                    subtitle="La planilla y las asignaciones de columnas se procesarán en el servidor."
+                    items={summaryItems}
+                />
+            )}
+        </AuditWizardModal>
     );
 }

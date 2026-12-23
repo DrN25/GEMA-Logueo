@@ -1,4 +1,6 @@
+import { BookOpen } from 'lucide-react';
 import { AuditHistoryStrip } from '../ui/AuditHistoryStrip';
+import { AuditButton } from '../ui/AuditPrimitives';
 
 export interface AuditHistoryItem {
     audit_id: string;
@@ -15,12 +17,14 @@ interface AuditHistoryProps {
     history: AuditHistoryItem[];
     selectedAuditId: string;
     onSelectAudit: (auditId: string) => void;
+    onOpenRules?: () => void;
 }
 
 export default function AuditHistory({
     history,
     selectedAuditId,
     onSelectAudit,
+    onOpenRules,
 }: AuditHistoryProps) {
     return (
         <AuditHistoryStrip
@@ -36,6 +40,14 @@ export default function AuditHistory({
                 totalRegistros: a.total_filas,
                 totalAlertas: a.total_alertas,
             }))}
+            actions={
+                onOpenRules ? (
+                    <AuditButton variant="outline" size="sm" onClick={onOpenRules}>
+                        <BookOpen size={13} aria-hidden="true" />
+                        <span>Catálogo de reglas</span>
+                    </AuditButton>
+                ) : undefined
+            }
         />
     );
 }
