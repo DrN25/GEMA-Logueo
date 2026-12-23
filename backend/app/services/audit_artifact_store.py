@@ -189,12 +189,20 @@ def append_grouped(records, group, value):
 def _publish_atomic(path, writer):
     from pathlib import Path
     import os
+    import time
     target = Path(path)
     fd, name = tempfile.mkstemp(dir=target.parent, prefix=".audit-", suffix=".tmp")
     try:
         with os.fdopen(fd, "wb") as output:
             writer(output)
-        os.replace(name, target)
+        for attempt in range(5):
+            try:
+                os.replace(name, target)
+                return
+            except (PermissionError, OSError):
+                if attempt == 4:
+                    raise
+                time.sleep(0.2)
     finally:
         Path(name).unlink(missing_ok=True)
 

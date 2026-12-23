@@ -284,40 +284,26 @@ def pregenerate_ddh_excel(diag: dict, compact: dict, incidencias: list, excel_ou
         print(f"[-] [ERROR PRE-GENERACIÓN DDH] Error al pre-generar Excel: {e}", flush=True)
 
 
-@bounded_audit
 def run_logueo_audit_pipeline(file_path: str, lgg_sheet: str, est_sheet: str, audit_id: str, formato: str = "auto"):
-    """Pipeline de background para la importación simple/mono-archivo de Logueo."""
-    raw_json_out = os.path.join(history_dir, f"{audit_id}_diagnostico.json")
-    compact_json_out = os.path.join(history_dir, f"{audit_id}_compact.json")
-    excel_pregenerated_out = os.path.join(history_dir, f"{audit_id}_reporte_completo.xlsx")
-    public_excel = os.path.join(uploads_dir, "reporte_completo_ultimo.xlsx")
-    public_compact = os.path.join(uploads_dir, "resumen_geomecanico_ligero.json")
-    
-    start_time = time.time()
-    t_str = lambda: datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    
-    print(f"[*] [{t_str()}] Inicio de validación física y cruzada DDH para el reporte {audit_id}", flush=True)
+    """Despacha el pipeline DDH mono-archivo al proceso hijo aislado (sin bloquear GIL ni event loop)."""
+    from app.core.audit_executor import submit_heavy_sync, worker_run_logueo_pipeline
+
     try:
-        diag = validate_logueo_bulk_sheets(file_path, lgg_sheet, est_sheet, raw_json_out, formato=formato)
-        print(f"[+] [{t_str()}] Validación y guardado de diagnóstico finalizados ({round(time.time() - start_time, 2)}s)", flush=True)
-
-        copy_file_atomic(raw_json_out, os.path.join(uploads_dir, "diagnostico_geomecanico.json"))
-
-        compact = build_ddh_compact_metrics(diag, audit_id=audit_id, file_name=file_path)
-
-        compact_tmp = compact_json_out + ".tmp"
-        with open(compact_tmp, "w", encoding="utf-8") as f:
-            json.dump(compact, f, ensure_ascii=False)
-        safe_replace(compact_tmp, compact_json_out)
-
-        pub_compact_tmp = public_compact + ".tmp"
-        shutil.copyfile(compact_json_out, pub_compact_tmp)
-        safe_replace(pub_compact_tmp, public_compact)
-
-        pregenerate_ddh_excel(diag, compact, diag.get("incidencias", []), excel_pregenerated_out, public_excel)
+        submit_heavy_sync(
+            worker_run_logueo_pipeline,
+            file_path,
+            lgg_sheet,
+            est_sheet,
+            audit_id,
+            formato,
+            uploads_dir,
+            history_dir,
+        )
     except Exception as e:
         import traceback
         traceback.print_exc()
+        raw_json_out = os.path.join(history_dir, f"{audit_id}_diagnostico.json")
+        compact_json_out = os.path.join(history_dir, f"{audit_id}_compact.json")
         err_payload = {
             "status": "error",
             "audit_id": audit_id,
@@ -333,62 +319,43 @@ def run_logueo_audit_pipeline(file_path: str, lgg_sheet: str, est_sheet: str, au
             pass
 
 
-@bounded_audit
 def run_revision_audit_pipeline(file_paths: dict, config: dict, audit_id: str, original_filename: str):
-    """Pipeline de background para la revisión multi-archivo V2 (LGG, Estructural, RMR, Collar, Survey)."""
-    raw_json_out = os.path.join(history_dir, f"{audit_id}_diagnostico.json")
-    compact_json_out = os.path.join(history_dir, f"{audit_id}_compact.json")
-    excel_pregenerated_out = os.path.join(history_dir, f"{audit_id}_reporte_completo.xlsx")
-    public_excel = os.path.join(uploads_dir, "reporte_completo_ultimo.xlsx")
-    public_compact = os.path.join(uploads_dir, "resumen_geomecanico_ligero.json")
-    
-    start_time = time.time()
-    t_str = lambda: datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    
+    """Despacha el pipeline DDH multi-archivo V2 al proceso hijo aislado (sin bloquear GIL ni event loop)."""
+    from app.core.audit_executor import submit_heavy_sync, worker_run_revision_pipeline
+
     try:
-        print(f"[*] [{t_str()}] Inicio de revisión geotécnica cruzada (V2) para el reporte {audit_id}", flush=True)
-        diag = validate_revision_bulk_v2(file_paths, config, raw_json_out)
-        print(f"[+] [{t_str()}] Validación y guardado de diagnóstico finalizados ({round(time.time() - start_time, 2)}s)", flush=True)
-        
-        copy_file_atomic(raw_json_out, os.path.join(uploads_dir, "diagnostico_geomecanico.json"))
-        
-            
-        compact = build_ddh_compact_metrics(diag, audit_id=audit_id, file_name=original_filename)
-        
-        compact_tmp = compact_json_out + ".tmp"
-        with open(compact_tmp, "w", encoding="utf-8") as f:
-            json.dump(compact, f, ensure_ascii=False)
-        safe_replace(compact_tmp, compact_json_out)
-        
-        pub_compact_tmp = public_compact + ".tmp"
-        shutil.copyfile(compact_json_out, pub_compact_tmp)
-        safe_replace(pub_compact_tmp, public_compact)
-
-        pregenerate_ddh_excel(diag, compact, diag.get("incidencias", []), excel_pregenerated_out, public_excel)
-
+        submit_heavy_sync(
+            worker_run_revision_pipeline,
+            file_paths,
+            config,
+            audit_id,
+            original_filename,
+            uploads_dir,
+            history_dir,
+        )
     except Exception as ex:
         import traceback
-        error_msg = f"Error crítico en pipeline de revisión DDH: {str(ex)}\n{traceback.format_exc()}"
-        print(error_msg, flush=True)
-        
+        traceback.print_exc()
+        raw_json_out = os.path.join(history_dir, f"{audit_id}_diagnostico.json")
+        compact_json_out = os.path.join(history_dir, f"{audit_id}_compact.json")
         error_diag = {
             "total_filas_procesadas": 0,
             "incidencias": [],
             "resumen_por_celda_padre": {},
             "status": "error",
             "message": "Fallo inesperado durante la lectura del Excel. Asegúrese de que el formato coincida con el estándar.",
-            "error_detail": str(ex)
+            "error_detail": str(ex),
         }
-        with open(raw_json_out, "w", encoding="utf-8") as f:
-            json.dump(error_diag, f, ensure_ascii=False)
-
         error_compact = {
             "audit_id": audit_id,
             "status": "error",
             "message": "Fallo inesperado durante la lectura del Excel. Asegúrese de que el formato coincida con el estándar.",
             "error_detail": str(ex),
             "nombre_archivo": original_filename,
-            "fecha_auditoria": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            "fecha_auditoria": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         }
-        with open(compact_json_out, "w", encoding="utf-8") as f:
-            json.dump(error_compact, f, ensure_ascii=False)
+        try:
+            write_json_atomic(raw_json_out, error_diag)
+            write_json_atomic(compact_json_out, error_compact)
+        except Exception:
+            pass

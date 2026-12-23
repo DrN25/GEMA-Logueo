@@ -109,15 +109,11 @@ async def upload_lgg_run_photo(
     caption: Optional[str] = Form(None),
 ) -> Dict[str, Any]:
     """Sube o reemplaza la foto única de caja de una corrida (máx. 5 MB)."""
+    import os
+    from fastapi.concurrency import run_in_threadpool
+
     safe_sondaje, dir_path = _sondaje_dir(sondaje)
     safe_key = _safe_segment(run_key, "Clave de corrida")
-
-    contents = await file.read()
-    if len(contents) > MAX_PHOTO_BYTES:
-        raise HTTPException(
-            status_code=400,
-            detail="La fotografía supera el límite de 5 MB.",
-        )
 
     filename = str(file.filename or "")
     ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
@@ -127,23 +123,45 @@ async def upload_lgg_run_photo(
             detail=f"Formato no soportado. Permitidos: {', '.join(ALLOWED_IMAGE_EXTS)}.",
         )
 
-    dir_path.mkdir(parents=True, exist_ok=True)
-    for old_ext in ALLOWED_IMAGE_EXTS:
-        old_file = dir_path / f"{safe_key}.{old_ext}"
-        if old_file.is_file():
-            old_file.unlink()
+    chunks = []
+    total_read = 0
+    while True:
+        chunk = await file.read(256 * 1024)
+        if not chunk:
+            break
+        total_read += len(chunk)
+        if total_read > MAX_PHOTO_BYTES:
+            raise HTTPException(
+                status_code=400,
+                detail="La fotografía supera el límite de 5 MB.",
+            )
+        chunks.append(chunk)
+    contents = b"".join(chunks)
 
     target_name = f"{safe_key}.{ext}"
-    (dir_path / target_name).write_bytes(contents)
 
-    metadata = _read_metadata(dir_path)
-    captions = metadata.setdefault("captions", {})
-    if caption is not None:
-        saved_caption = str(caption).strip()
-    else:
-        saved_caption = str(captions.get(safe_key, "") or "")
-    captions[safe_key] = saved_caption
-    _write_metadata(dir_path, metadata)
+    def _persist_photo() -> str:
+        dir_path.mkdir(parents=True, exist_ok=True)
+        for old_ext in ALLOWED_IMAGE_EXTS:
+            old_file = dir_path / f"{safe_key}.{old_ext}"
+            if old_file.is_file():
+                old_file.unlink()
+        target_path = dir_path / target_name
+        tmp_path = dir_path / f"{target_name}.tmp"
+        tmp_path.write_bytes(contents)
+        os.replace(tmp_path, target_path)
+
+        metadata = _read_metadata(dir_path)
+        captions = metadata.setdefault("captions", {})
+        if caption is not None:
+            saved_cap = str(caption).strip()
+        else:
+            saved_cap = str(captions.get(safe_key, "") or "")
+        captions[safe_key] = saved_cap
+        _write_metadata(dir_path, metadata)
+        return saved_cap
+
+    saved_caption = await run_in_threadpool(_persist_photo)
 
     return {
         "status": "success",

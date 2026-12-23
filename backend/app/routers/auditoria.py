@@ -57,18 +57,28 @@ def verificar_estado_reporte(audit_id: str):
 
 @router.post("/logueo/cancelar-auditoria")
 def cancelar_auditoria(audit_id: str):
-    """Cancela la auditoría eliminando archivos del historial."""
+    """Marca cancelación cooperativa y elimina archivos del historial no bloqueados."""
     t_str = lambda: datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     print(f"[*] [{t_str()}] Petición de cancelación recibida para {audit_id}", flush=True)
-    
+
+    cancel_flag = os.path.join(history_dir, f"{audit_id}.cancel")
+    try:
+        os.makedirs(history_dir, exist_ok=True)
+        with open(cancel_flag, "w", encoding="utf-8") as f:
+            f.write("1")
+    except OSError:
+        pass
+
     extensiones_a_limpiar = [
-        ".xlsx", 
-        "_diagnostico.json", 
-        "_compact.json", 
+        ".xlsx",
+        "_diagnostico.json",
+        "_diagnostico.json.idx.sqlite",
+        "_compact.json",
+        "_compact.json.clean_v1",
         "_reporte_completo.xlsx",
-        "_lgg_est.xlsx", 
-        "_collar.xlsx", 
-        "_survey.xlsx"
+        "_lgg_est.xlsx",
+        "_collar.xlsx",
+        "_survey.xlsx",
     ]
     for ext in extensiones_a_limpiar:
         path = os.path.join(history_dir, f"{audit_id}{ext}")
@@ -78,7 +88,7 @@ def cancelar_auditoria(audit_id: str):
                 print(f"[+] [{t_str()}] Archivo eliminado: {path}", flush=True)
             except Exception as e:
                 print(f"[-] [{t_str()}] No se pudo eliminar {path}: {e}", flush=True)
-                
+
     return {"status": "cancelado"}
 
 
@@ -138,7 +148,7 @@ async def importar_excel_bulk(
     audit_id = f"audit_logueo_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
     file_path = os.path.join(history_dir, f"{audit_id}.xlsx")
     
-    shutil.move(temp_path, file_path)
+    await run_in_threadpool(shutil.move, temp_path, file_path)
     
     formato = payload.get("formato", "auto")
     background_tasks.add_task(run_logueo_audit_pipeline, file_path, lgg_sheet, est_sheet, audit_id, formato)
@@ -253,12 +263,38 @@ def _obtener_resumen(audit_id, years, *, as_file=False):
             else:
                 return JSONResponse(status_code=202, content={"status": "procesando", "message": "Esperando inicialización de datos de revisión..."})
 
-    # Si no hay filtro de años y ya existe el compact, migrar una sola vez si tuviera prefijos '[code] ' y retornar FileResponse
+    # Si no hay filtro de años y ya existe el compact, evitar re-parsear 45+ MB en cada polling:
+    # usar un marcador sidecar (.clean_v1) indexado por (mtime_ns, size).
     if (not years or years.strip().upper() in ("TODOS", "TODAS", "ALL", "")) and os.path.exists(compact_file):
+        st = os.stat(compact_file)
+        sig = f"{st.st_mtime_ns}:{st.st_size}"
+        marker_path = compact_file + ".clean_v1"
+        already_clean = False
+        if os.path.exists(marker_path):
+            try:
+                with open(marker_path, "r", encoding="utf-8") as mf:
+                    already_clean = mf.read().strip() == sig
+            except OSError:
+                already_clean = False
+
+        if already_clean and as_file:
+            return FileResponse(compact_file, media_type="application/json")
+
+        if already_clean and not as_file:
+            with open(compact_file, "r", encoding="utf-8") as cf:
+                return json.load(cf)
+
         loaded = load_diagnostic(compact_file)
         cleaned = _clean_compact_rule_labels(loaded)
         if cleaned != loaded:
             write_json_atomic(compact_file, cleaned)
+            st = os.stat(compact_file)
+            sig = f"{st.st_mtime_ns}:{st.st_size}"
+        try:
+            with open(marker_path, "w", encoding="utf-8") as mf:
+                mf.write(sig)
+        except OSError:
+            pass
         if as_file:
             return FileResponse(compact_file, media_type="application/json")
         return cleaned

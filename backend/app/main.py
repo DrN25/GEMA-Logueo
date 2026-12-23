@@ -1,16 +1,30 @@
-from fastapi import FastAPI, HTTPException
+import threading
+import time
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
+from app.core.audit_executor import get_executor_status, shutdown_audit_executor
+from app.core.gzip_middleware import SelectiveGZipMiddleware
 from app.database import engine
 from app.routers import taladros, catalogs, calculations, auditoria, auditoria_plt, validation, reports, lgg_photos, plt_regulares
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    try:
+        yield
+    finally:
+        shutdown_audit_executor()
+
 
 app = FastAPI(
     title="Geolog Pro API",
     description="API Modularizada y Optimizada de Geolog Pro 2.0",
-    version="2.0"
+    version="2.0",
+    lifespan=lifespan,
 )
 
 # Habilitar CORS para desarrollo local con Vite
@@ -22,7 +36,7 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["Content-Disposition"],
 )
-app.add_middleware(GZipMiddleware, minimum_size=1024)
+app.add_middleware(SelectiveGZipMiddleware, minimum_size=1024, compresslevel=4)
 
 lgg_photos.UPLOADS_ROOT.mkdir(parents=True, exist_ok=True)
 app.mount("/api/uploads", StaticFiles(directory=str(lgg_photos.UPLOADS_ROOT)), name="uploads")
@@ -46,11 +60,26 @@ def read_root():
         "documentation": "/docs"
     }
 
+_HEALTH_CACHE_LOCK = threading.Lock()
+_HEALTH_LAST_OK_AT = 0.0
+_HEALTH_OK_TTL_S = 10.0
+
+
 @app.get("/api/health")
-def health_check():
+def health_check(fresh: bool = Query(False)):
+    global _HEALTH_LAST_OK_AT
+    now = time.monotonic()
+    if not fresh:
+        with _HEALTH_CACHE_LOCK:
+            if _HEALTH_LAST_OK_AT > 0 and (now - _HEALTH_LAST_OK_AT) < _HEALTH_OK_TTL_S:
+                return {"status": "ok", "db": "connected", "cached": True, "audit_executor": get_executor_status()}
     try:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
-        return {"status": "ok", "db": "connected"}
+        with _HEALTH_CACHE_LOCK:
+            _HEALTH_LAST_OK_AT = time.monotonic()
+        return {"status": "ok", "db": "connected", "audit_executor": get_executor_status()}
     except Exception as exc:
+        with _HEALTH_CACHE_LOCK:
+            _HEALTH_LAST_OK_AT = 0.0
         raise HTTPException(status_code=503, detail=f"Database unreachable: {exc}")

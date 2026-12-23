@@ -1007,6 +1007,7 @@ def export_plt_regulares(
     rows = ordered.all()
 
     items = [_format_plt_row(p, cod_s, proy_s, maps, lito_fallback) for p, cod_s, proy_s in rows]
+    db.close()
 
     from app.services.plt_regular_exporter import export_plt_regulares_to_excel
 

@@ -26,6 +26,15 @@ DATABASE_URL = os.environ.get("DATABASE_URL")
 engine = None
 connect_args = {}
 
+def _configure_mssql_timeout(mssql_engine, query_timeout_s: int = 60) -> None:
+    @event.listens_for(mssql_engine, "connect")
+    def _set_pyodbc_timeout(dbapi_conn, _connection_record):
+        try:
+            dbapi_conn.timeout = query_timeout_s
+        except Exception:
+            pass
+
+
 def _attach_sqlite_schemas(engine, sqlite_path):
     """SQLite no soporta los esquemas "dbo"/"cat"/"plt" de los modelos (SQL Server).
     Se emulan adjuntando UN ARCHIVO POR ESQUEMA (adjuntar el mismo archivo varias
@@ -39,8 +48,17 @@ def _attach_sqlite_schemas(engine, sqlite_path):
     @event.listens_for(engine, "connect")
     def _listener(dbapi_conn, _record):
         cur = dbapi_conn.cursor()
+        try:
+            cur.execute("PRAGMA journal_mode=WAL")
+            cur.execute("PRAGMA busy_timeout=30000")
+        except Exception:
+            pass
         for schema, path in files.items():
             cur.execute("ATTACH DATABASE ? AS ?", (path, schema))
+            try:
+                cur.execute(f"PRAGMA {schema}.journal_mode=WAL")
+            except Exception:
+                pass
         cur.close()
     return engine
 
@@ -52,7 +70,18 @@ if DATABASE_URL:
             engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
             _attach_sqlite_schemas(engine, DATABASE_URL.replace("sqlite:///", ""))
         else:
-            engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
+            if "mssql" in DATABASE_URL:
+                connect_args = {"timeout": 10}
+            engine = create_engine(
+                DATABASE_URL,
+                connect_args=connect_args,
+                pool_pre_ping=True,
+                pool_size=10,
+                max_overflow=15,
+                pool_timeout=10,
+            )
+            if "mssql" in DATABASE_URL:
+                _configure_mssql_timeout(engine, query_timeout_s=60)
         # Verificar conexión
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
@@ -86,11 +115,21 @@ if not engine:
             # En el Driver 18 es necesario confiar en el certificado de servidor auto-firmado
             if "Driver 18" in driver:
                 conn_str += "TrustServerCertificate=yes;"
+            if "Connection Timeout=" not in conn_str:
+                conn_str += "Connection Timeout=10;"
 
             params = urllib.parse.quote_plus(conn_str)
             url = f"mssql+pyodbc:///?odbc_connect={params}"
 
-            temp_engine = create_engine(url, pool_pre_ping=True)
+            temp_engine = create_engine(
+                url,
+                connect_args={"timeout": 10},
+                pool_pre_ping=True,
+                pool_size=10,
+                max_overflow=15,
+                pool_timeout=10,
+            )
+            _configure_mssql_timeout(temp_engine, query_timeout_s=60)
             # Validar con consulta simple, parámetros vinculados y reflexión de metadatos (para detectar error de driver en SQLBindParameter)
             with temp_engine.connect() as conn:
                 conn.execute(text("SELECT 1 WHERE :x = :y"), {"x": "test", "y": "test"})

@@ -327,7 +327,6 @@ async def upload_plt_audit_file(
     return await _process_plt_audit(file, lgg_file, proyecto)
 
 
-@bounded_audit
 async def _process_plt_audit(
     file: UploadFile, lgg_file: Optional[UploadFile], proyecto: Optional[str]
 ):
@@ -344,52 +343,44 @@ async def _process_plt_audit(
     temp_lgg_path = os.path.join(plt_history_dir, f"temp_lgg_{audit_id}_{safe_lgg_name}") if lgg_file else None
 
     try:
-        with open(temp_path, "wb") as f:
-            while chunk := await file.read(1024 * 1024):
-                f.write(chunk)
+        from app.core.audit_executor import run_heavy_async, worker_run_plt_reg_audit
+
+        async def _save_upload_stream(upload: UploadFile, dst_path: str):
+            fh = await run_in_threadpool(open, dst_path, "wb")
+            try:
+                while chunk := await upload.read(1024 * 1024):
+                    await run_in_threadpool(fh.write, chunk)
+            finally:
+                await run_in_threadpool(fh.close)
+
+        await _save_upload_stream(file, temp_path)
 
         if lgg_file and temp_lgg_path:
-            with open(temp_lgg_path, "wb") as f:
-                while chunk := await lgg_file.read(1024 * 1024):
-                    f.write(chunk)
+            await _save_upload_stream(lgg_file, temp_lgg_path)
 
-        def _execute_plt_sync():
-            df_lgg = None
-            if temp_lgg_path:
-                df_lgg = extract_lgg_dataframe(temp_lgg_path)
-                if df_lgg is not None:
-                    print(f"[QAQC PLT] Archivo LGG cargado y procesado: {len(df_lgg)} corridas extraídas.")
+        res = await run_heavy_async(
+            worker_run_plt_reg_audit,
+            temp_path,
+            temp_lgg_path,
+            safe_filename,
+            safe_lgg_name,
+            proyecto,
+            audit_id,
+            plt_history_dir,
+            LATEST_PLT_DIAG,
+            LATEST_PLT_COMPACT,
+            LATEST_PLT_EXCEL,
+        )
 
-            df = _read_plt_input(temp_path)
-            validator = PltRegularesValidator()
-            diag = validator.audit_dataframe(df, df_lgg=df_lgg, project=proyecto)
-            del df
+        st = res.get("status")
+        if st == "bad_request":
+            raise HTTPException(status_code=400, detail=res.get("detail", "Archivo PLT inválido."))
+        if st != "success":
+            raise HTTPException(status_code=500, detail=f"Error durante el procesamiento del archivo PLT: {res.get('detail', 'Error desconocido')}")
 
-            diag["nombre_archivo"] = safe_filename
-            diag["lgg_archivo"] = safe_lgg_name
-            diag["proyecto"] = proyecto or "auto"
-            diag["fecha_auditoria"] = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
-            diag["audit_id"] = audit_id
-
-            metricas = _build_compact_metrics(diag)
-            metricas["nombre_archivo"] = safe_filename
-            metricas["lgg_archivo"] = safe_lgg_name
-            metricas["has_lgg_crosscheck"] = diag.get("has_lgg_crosscheck", False)
-            metricas["fecha_auditoria"] = diag["fecha_auditoria"]
-            metricas["audit_id"] = audit_id
-
-            hist_diag = os.path.join(plt_history_dir, f"{audit_id}_diag.json")
-            hist_comp = os.path.join(plt_history_dir, f"{audit_id}_compact.json")
-            hist_excel = os.path.join(plt_history_dir, f"{audit_id}_reporte.xlsx")
-
-            write_json_atomic(hist_diag, diag)
-            write_json_atomic(hist_comp, metricas)
-            copy_file_atomic(hist_diag, LATEST_PLT_DIAG)
-            copy_file_atomic(hist_comp, LATEST_PLT_COMPACT)
-            _pregenerate_plt_excel(diag, hist_excel, LATEST_PLT_EXCEL)
-            return metricas, bool(df_lgg is not None), diag.get("has_lgg_crosscheck", False)
-
-        metricas, used_lgg, has_cross = await run_in_threadpool(_execute_plt_sync)
+        metricas = res["metricas"]
+        used_lgg = res.get("used_lgg", False)
+        has_cross = res.get("has_lgg_crosscheck", False)
 
         return JSONResponse(
             content={
@@ -403,6 +394,8 @@ async def _process_plt_audit(
                 "summary": metricas
             }
         )
+    except HTTPException:
+        raise
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
     except Exception as e:
@@ -605,13 +598,10 @@ def download_plt_excel_report(
             cache_hash = campaigns_cache_hash(camps)
             gen_path = os.path.join(plt_history_dir, f"{audit_id or 'latest'}_reporte_f_{cache_hash}.xlsx")
             if not (os.path.exists(gen_path) and os.path.getmtime(gen_path) >= os.path.getmtime(diag_path)):
-                diag = load_diagnostic(diag_path)
-                filtered_diag = dict(diag)
-                filtered_diag["anomalies"] = new_sequence(a for a in (diag.get("anomalies") or []) if _matches_campaign(a.get("campana"), camps))
-                filtered_diag["unique_samples_plt"] = new_sequence(s for s in (diag.get("unique_samples_plt") or []) if _matches_campaign(s.get("campana"), camps))
-                tmp_gen = gen_path + ".tmp"
-                export_plt_regulares_to_excel(filtered_diag, tmp_gen)
-                os.replace(tmp_gen, gen_path)
+                from app.core.audit_executor import submit_heavy_sync, worker_generate_plt_reg_excel
+                res = submit_heavy_sync(worker_generate_plt_reg_excel, diag_path, camps, gen_path)
+                if res.get("status") != "ok":
+                    raise RuntimeError(res.get("detail", "Error generando reporte filtrado"))
             return FileResponse(
                 gen_path,
                 media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -633,13 +623,15 @@ def download_plt_excel_report(
             target_file = LATEST_PLT_EXCEL
 
     if not target_file or not os.path.exists(target_file):
-        # Si no existe pregenerado, intentar generarlo en tiempo real a partir del json
+        # Si no existe pregenerado, generarlo en proceso aislado a partir del json
         diag_path = os.path.join(plt_history_dir, f"{audit_id}_diag.json") if audit_id else LATEST_PLT_DIAG
         if os.path.exists(diag_path):
             try:
-                diag = load_diagnostic(diag_path)
+                from app.core.audit_executor import submit_heavy_sync, worker_generate_plt_reg_excel
                 gen_path = os.path.join(plt_history_dir, f"{audit_id or 'latest'}_reporte.xlsx")
-                export_plt_regulares_to_excel(diag, gen_path)
+                res = submit_heavy_sync(worker_generate_plt_reg_excel, diag_path, [], gen_path)
+                if res.get("status") != "ok":
+                    raise RuntimeError(res.get("detail", "Error generando reporte Excel"))
                 target_file = gen_path
             except Exception as e:
                 raise HTTPException(status_code=500, detail=f"Error generando reporte Excel: {str(e)}")

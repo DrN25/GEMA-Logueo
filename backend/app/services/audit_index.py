@@ -7,9 +7,30 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import sqlite3
 import threading
+import time
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
+
+
+def _safe_replace(src: str, dst: str, retries: int = 5, delay: float = 0.2) -> None:
+    for i in range(retries):
+        try:
+            os.replace(src, dst)
+            return
+        except (PermissionError, OSError) as e:
+            if i == retries - 1:
+                try:
+                    shutil.copyfile(src, dst)
+                    try:
+                        os.remove(src)
+                    except OSError:
+                        pass
+                    return
+                except Exception:
+                    raise e
+            time.sleep(delay)
 
 _INDEX_LOCKS_GUARD = threading.Lock()
 _INDEX_LOCKS: Dict[str, threading.Lock] = {}
@@ -96,11 +117,11 @@ def list_history_indexed(
                 continue
 
         if dirty:
-            tmp_path = index_path + ".tmp"
+            tmp_path = f"{index_path}.{os.getpid()}.{threading.get_ident()}.tmp"
             try:
                 with open(tmp_path, "w", encoding="utf-8") as f:
                     json.dump(cached, f, ensure_ascii=False)
-                os.replace(tmp_path, index_path)
+                _safe_replace(tmp_path, index_path)
             except Exception:
                 try:
                     if os.path.exists(tmp_path):
@@ -162,7 +183,7 @@ def ensure_incident_index(
     with _get_lock(f"idx:{db_path}"):
         if os.path.exists(db_path):
             try:
-                conn = sqlite3.connect(db_path)
+                conn = sqlite3.connect(db_path, timeout=30)
                 try:
                     cur = conn.execute("SELECT value FROM meta WHERE key='sig'")
                     row = cur.fetchone()
@@ -181,7 +202,7 @@ def ensure_incident_index(
             except OSError:
                 pass
 
-        conn = sqlite3.connect(tmp_db)
+        conn = sqlite3.connect(tmp_db, timeout=30)
         try:
             conn.execute("PRAGMA journal_mode=OFF")
             conn.execute("PRAGMA synchronous=OFF")
@@ -231,7 +252,7 @@ def ensure_incident_index(
         finally:
             conn.close()
 
-        os.replace(tmp_db, db_path)
+        _safe_replace(tmp_db, db_path)
         return db_path
 
 
@@ -244,7 +265,7 @@ def query_incident_page(
 ) -> Tuple[List[Dict[str, Any]], int, int, int]:
     """Ejecuta COUNT + SELECT paginado sobre el índice SQLite en milisegundos."""
     where_sql = (" WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
-    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=30)
     try:
         total = conn.execute(f"SELECT COUNT(*) FROM incidents{where_sql}", params).fetchone()[0]
         total_pages = max(1, (total + limit - 1) // limit)
