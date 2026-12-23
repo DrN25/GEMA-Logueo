@@ -97,6 +97,8 @@ export default function BulkAuditor({
 
   const pollingRef = useRef<any>(null);
   const excelPollingRef = useRef<any>(null);
+  const excelPollTokenRef = useRef<number>(0);
+  const tableAbortRef = useRef<AbortController | null>(null);
   const statusRef = useRef(status);
   const selectedAuditIdRef = useRef(selectedAuditId);
 
@@ -150,19 +152,12 @@ export default function BulkAuditor({
     return () => {
       stopProcessingPolling();
       stopExcelPolling();
+      tableAbortRef.current?.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Polling for background processing status
-  useEffect(() => {
-    if (errorKind) {
-      localStorage.setItem('geolog_bulk_auditor_error_kind', errorKind);
-    } else {
-      localStorage.removeItem('geolog_bulk_auditor_error_kind');
-    }
-  }, [errorKind]);
-
   useEffect(() => {
     if (processingAuditId) {
       startProcessingPolling(processingAuditId);
@@ -187,11 +182,14 @@ export default function BulkAuditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedAuditId, selectedYears, status]);
 
-  // Tabla paginada depende de todos los filtros
+  // Tabla paginada depende de todos los filtros (debounce 300ms en búsqueda)
   useEffect(() => {
-    if (status === 'loaded' && selectedAuditId) {
+    if (status !== 'loaded' || !selectedAuditId) return;
+    const delay = filterSearch ? 300 : 0;
+    const timer = window.setTimeout(() => {
       fetchPaginatedIncidencias(1);
-    }
+    }, delay);
+    return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedAuditId, filterTipo, filterCelda, filterCampania, filterGeotecnico, filterSearch, selectedYears, status]);
 
@@ -215,10 +213,8 @@ export default function BulkAuditor({
 
   const pollResumen = async (auditId: string) => {
     try {
-      const yearParam = selectedYears.length === ALL_AUDIT_YEARS.length
-        ? "TODOS"
-        : (selectedYears.length > 0 ? selectedYears.join(",") : "NONE");
-      const res = await fetch(`${apiBase}/api/logueo/resumen-ligero?audit_id=${auditId}&years=${yearParam}`);
+      // Siempre consultar TODOS al esperar finalización para golpear _compact.json directamente
+      const res = await fetch(`${apiBase}/api/logueo/resumen-ligero?audit_id=${auditId}&years=TODOS`);
       if (res.status === 404) {
         setProcessingAuditId('');
         stopProcessingPolling();
@@ -289,11 +285,14 @@ export default function BulkAuditor({
 
   const checkExcelStatus = async (auditId: string) => {
     stopExcelPolling();
+    const myToken = ++excelPollTokenRef.current;
     setExcelReady(false);
 
     const check = async () => {
+      if (excelPollTokenRef.current !== myToken) return true;
       try {
         const res = await fetch(`${apiBase}/api/logueo/estado-reporte?audit_id=${auditId}`);
+        if (excelPollTokenRef.current !== myToken) return true;
         if (res.ok) {
           const data = await res.json();
           if (data.excel_ready) {
@@ -309,14 +308,19 @@ export default function BulkAuditor({
     };
 
     const isReady = await check();
-    if (isReady) return;
+    if (isReady || excelPollTokenRef.current !== myToken) return;
 
     excelPollingRef.current = setInterval(async () => {
+      if (excelPollTokenRef.current !== myToken) {
+        stopExcelPolling();
+        return;
+      }
       await check();
     }, 4000);
   };
 
   const stopExcelPolling = () => {
+    excelPollTokenRef.current += 1;
     if (excelPollingRef.current) {
       clearInterval(excelPollingRef.current);
       excelPollingRef.current = null;
@@ -388,6 +392,9 @@ export default function BulkAuditor({
   };
 
   const fetchPaginatedIncidencias = async (currentPage: number) => {
+    tableAbortRef.current?.abort();
+    const controller = new AbortController();
+    tableAbortRef.current = controller;
     setLoadingTable(true);
     try {
       const queryParams = new URLSearchParams();
@@ -408,7 +415,7 @@ export default function BulkAuditor({
       if (filterGeotecnico) queryParams.append('geotecnico', filterGeotecnico);
       if (filterSearch) queryParams.append('search', filterSearch);
 
-      const res = await fetch(`${apiBase}/api/logueo/incidencias-paginadas?${queryParams.toString()}`);
+      const res = await fetch(`${apiBase}/api/logueo/incidencias-paginadas?${queryParams.toString()}`, { signal: controller.signal });
       if (res.ok) {
         const data = await res.json();
         setIncidencias(data.data);
@@ -416,10 +423,14 @@ export default function BulkAuditor({
         setTotalPages(data.total_pages);
         setTotalRecords(data.total_records);
       }
-    } catch (e) {
-      console.error("Error cargando grilla paginada:", e);
+    } catch (e: any) {
+      if (e?.name !== 'AbortError') {
+        console.error("Error cargando grilla paginada:", e);
+      }
     } finally {
-      setLoadingTable(false);
+      if (tableAbortRef.current === controller) {
+        setLoadingTable(false);
+      }
     }
   };
 

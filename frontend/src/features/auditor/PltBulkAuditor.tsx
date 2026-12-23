@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
     FileSpreadsheet, Download,
     Loader2, PlusCircle
@@ -55,6 +55,8 @@ export default function PltBulkAuditor({
     });
 
     const [isWizardOpen, setIsWizardOpen] = useState<boolean>(false);
+    const tableAbortRef = useRef<AbortController | null>(null);
+    const skipNextAutoFetchRef = useRef<boolean>(false);
     const [uploadProgress, setUploadProgress] = useState<number>(0);
     const [errorKind, setErrorKind] = useState<AuditErrorKind | null>(() => {
         return (localStorage.getItem('gema_plt_bulk_auditor_error_kind') as AuditErrorKind) || null;
@@ -108,25 +110,41 @@ export default function PltBulkAuditor({
             return;
         }
         if (selectedAuditId) {
+            skipNextAutoFetchRef.current = true;
             fetchKpisAndIncidencias(selectedAuditId);
         }
+        return () => {
+            tableAbortRef.current?.abort();
+        };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // Actualizar datos al cambiar filtros o campañas seleccionadas
+    // Actualizar tabla al cambiar filtros (debounce 300ms en búsqueda)
     useEffect(() => {
-        if (status === 'loaded' || selectedAuditId) {
-            fetchPaginatedIncidencias(1, selectedAuditId);
+        if (status !== 'loaded' || !selectedAuditId) return;
+        if (skipNextAutoFetchRef.current) {
+            skipNextAutoFetchRef.current = false;
+            return;
         }
+        const delay = filterSearch ? 300 : 0;
+        const timer = window.setTimeout(() => {
+            fetchPaginatedIncidencias(1, selectedAuditId);
+        }, delay);
+        return () => window.clearTimeout(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [filterTipo, filterCampania, filterTaladro, selectedRuleCode, filterSearch, activeYears]);
 
+    // Actualizar KPIs solo cuando cambian las campañas seleccionadas
+    const activeYearsKey = activeYears.join(',');
+    const prevYearsKeyRef = useRef<string>(activeYearsKey);
     useEffect(() => {
+        if (prevYearsKeyRef.current === activeYearsKey) return;
+        prevYearsKeyRef.current = activeYearsKey;
         if (status === 'loaded' && selectedAuditId) {
             fetchKpisAndIncidencias(selectedAuditId);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [activeYears]);
+    }, [activeYearsKey]);
 
     const fetchHistory = async () => {
         try {
@@ -143,7 +161,6 @@ export default function PltBulkAuditor({
     const fetchKpisAndIncidencias = async (auditIdOverride?: string) => {
         const targetId = auditIdOverride !== undefined ? auditIdOverride : selectedAuditId;
         if (!targetId) return;
-        setLoadingTable(true);
         try {
             const isAll = activeYears.length === ALL_AUDIT_YEARS.length;
             const campParam = isAll
@@ -181,13 +198,14 @@ export default function PltBulkAuditor({
             setErrorKind('network');
             setStatus('error');
             setMessage('No se pudo contactar al servidor. Verifica tu conexión o el estado del servicio.');
-        } finally {
-            setLoadingTable(false);
         }
     };
 
     const fetchPaginatedIncidencias = async (targetPage: number, auditIdOverride?: string) => {
         const targetId = auditIdOverride !== undefined ? auditIdOverride : selectedAuditId;
+        tableAbortRef.current?.abort();
+        const controller = new AbortController();
+        tableAbortRef.current = controller;
         setLoadingTable(true);
         try {
             const params = new URLSearchParams();
@@ -206,7 +224,7 @@ export default function PltBulkAuditor({
             if (selectedRuleCode) params.append('rule_code', selectedRuleCode);
             if (filterSearch) params.append('search', filterSearch);
 
-            const res = await fetch(`${apiBase}/api/auditoria/plt/incidencias-paginadas?${params.toString()}`);
+            const res = await fetch(`${apiBase}/api/auditoria/plt/incidencias-paginadas?${params.toString()}`, { signal: controller.signal });
             if (res.ok) {
                 const data = await res.json();
                 setIncidencias(data.items || []);
@@ -214,10 +232,14 @@ export default function PltBulkAuditor({
                 setTotalPages(data.total_pages || 1);
                 setTotalRecords(data.total_items || 0);
             }
-        } catch (e) {
-            console.error("Error cargando anomalías paginadas:", e);
+        } catch (e: any) {
+            if (e?.name !== 'AbortError') {
+                console.error("Error cargando anomalías paginadas:", e);
+            }
         } finally {
-            setLoadingTable(false);
+            if (tableAbortRef.current === controller) {
+                setLoadingTable(false);
+            }
         }
     };
 

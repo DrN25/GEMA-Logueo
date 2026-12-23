@@ -8,11 +8,13 @@ import os
 import io
 import json
 import shutil
+import uuid
 from datetime import datetime
 from typing import Optional, Any, List
 
 import openpyxl
 from fastapi import APIRouter, HTTPException, UploadFile, File, BackgroundTasks, Form
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse, JSONResponse, FileResponse
 
 from starlette.background import BackgroundTask
@@ -20,6 +22,9 @@ from pathlib import Path
 from tempfile import mkstemp
 from app.services.audit_artifact_store import (
     audit_page, bounded_audit, diagnostic_items, load_diagnostic, write_json_atomic,
+)
+from app.services.audit_index import (
+    ensure_incident_index, list_history_indexed, query_incident_page,
 )
 
 from app.validator import safe_float, safe_int, safe_str
@@ -79,20 +84,30 @@ def cancelar_auditoria(audit_id: str):
 
 @router.post("/logueo/sheets")
 async def obtener_nombres_hojas(file: UploadFile = File(...)):
-    """Sube un excel y extrae sus nombres de hoja."""
-    if not file.filename.endswith((".xlsx", ".xls")):
+    """Sube un excel y extrae sus nombres de hoja sin bloquear el event loop."""
+    safe_name = os.path.basename(file.filename or "")
+    if not safe_name.lower().endswith((".xlsx", ".xls")):
         raise HTTPException(status_code=400, detail="Formato de archivo no soportado. Debe ser Excel.")
-        
-    temp_filename = f"temp_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{file.filename}"
+
+    temp_filename = f"temp_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}_{safe_name}"
     file_path = os.path.join(temp_dir, temp_filename)
-    
-    with open(file_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
-        
-    wb = None
+
+    def _save_and_read():
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+        wb = None
+        try:
+            wb = openpyxl.load_workbook(file_path, read_only=True)
+            return wb.sheetnames
+        finally:
+            if wb:
+                try:
+                    wb.close()
+                except Exception:
+                    pass
+
     try:
-        wb = openpyxl.load_workbook(file_path, read_only=True)
-        sheet_names = wb.sheetnames
+        sheet_names = await run_in_threadpool(_save_and_read)
         return {"filename": temp_filename, "sheets": sheet_names}
     except Exception as e:
         if os.path.exists(file_path):
@@ -101,12 +116,6 @@ async def obtener_nombres_hojas(file: UploadFile = File(...)):
             except Exception:
                 pass
         raise HTTPException(status_code=500, detail=f"Error leyendo el archivo Excel: {str(e)}")
-    finally:
-        if wb:
-            try:
-                wb.close()
-            except Exception:
-                pass
 
 
 @router.post("/logueo/importar-excel-bulk")
@@ -126,7 +135,7 @@ async def importar_excel_bulk(
     if not os.path.exists(temp_path):
         raise HTTPException(status_code=404, detail="El archivo subido ya no existe en el servidor temporal.")
         
-    audit_id = f"audit_logueo_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+    audit_id = f"audit_logueo_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
     file_path = os.path.join(history_dir, f"{audit_id}.xlsx")
     
     shutil.move(temp_path, file_path)
@@ -138,30 +147,20 @@ async def importar_excel_bulk(
 
 @router.get("/logueo/auditorias")
 def listar_auditorias():
-    """Lista las auditorías registradas en el historial."""
-    if not os.path.exists(history_dir):
-        return []
-    audits = []
-    for f in os.listdir(history_dir):
-        if f.endswith("_compact.json"):
-            audit_id = f.replace("_compact.json", "")
-            compact_file = os.path.join(history_dir, f)
-            try:
-                with open(compact_file, "r", encoding="utf-8") as file_content:
-                    meta = json.load(file_content)
-                    audits.append({
-                        "audit_id": audit_id,
-                        "fecha": meta.get("fecha_auditoria", "Desconocida"),
-                        "archivo": meta.get("nombre_archivo", "Desconocido.xlsx"),
-                        "formato": meta.get("formato_evaluado", "2026"),
-                        "total_filas": meta.get("familia1", {}).get("total_discontinuidades", 0),
-                        "total_vacios": meta.get("familia2", {}).get("total_vacios", 0),
-                        "total_advertencias": meta.get("familia2", {}).get("total_advertencias", 0),
-                        "total_alertas": meta.get("familia2", {}).get("total_alertas", 0)
-                    })
-            except Exception:
-                pass
-    return sorted(audits, key=lambda x: x["fecha"], reverse=True)
+    """Lista las auditorías registradas en el historial usando índice cacheado en disco."""
+    def _extract(fname: str, meta: dict) -> dict:
+        return {
+            "audit_id": fname.replace("_compact.json", ""),
+            "fecha": meta.get("fecha_auditoria", "Desconocida"),
+            "archivo": meta.get("nombre_archivo", "Desconocido.xlsx"),
+            "formato": meta.get("formato_evaluado", "2026"),
+            "total_filas": meta.get("familia1", {}).get("total_discontinuidades", 0),
+            "total_vacios": meta.get("familia2", {}).get("total_vacios", 0),
+            "total_advertencias": meta.get("familia2", {}).get("total_advertencias", 0),
+            "total_alertas": meta.get("familia2", {}).get("total_alertas", 0),
+        }
+
+    return list_history_indexed(history_dir, _extract, lambda x: x["fecha"], reverse=True)
 
 
 @router.get("/logueo/resumen-ligero")
@@ -272,13 +271,48 @@ def _obtener_resumen(audit_id, years, *, as_file=False):
     return build_ddh_compact_metrics(diag, audit_id=audit_id or "default", file_name=raw_file, years_filter=years)
 
 
+def _norm_ddh_camp(val: Any) -> str:
+    if val is None:
+        return ""
+    s = str(val).strip()
+    try:
+        return str(int(round(float(s))))
+    except (ValueError, TypeError):
+        return s.upper()
+
+
+def _ddh_incident_row(item: dict):
+    msg = str(item.get("mensaje", "") or "")
+    search_blob = " ".join((
+        msg,
+        str(item.get("rule_name", "") or ""),
+        str(item.get("columna", "") or ""),
+        str(item.get("celda_padre", "") or ""),
+        str(item.get("celda_hija", "") or ""),
+        incident_group_key(item),
+        simplify_message(msg),
+    )).lower()
+    return (
+        str(item.get("tipo_incidencia", "") or ""),
+        _norm_ddh_camp(item.get("campania")),
+        str(item.get("celda_padre", "") or ""),
+        str(item.get("celda_hija", "") or ""),
+        str(item.get("columna", "") or ""),
+        str(item.get("geotecnico", "") or ""),
+        str(item.get("sector_geotecnico", "") or ""),
+        str(item.get("celda_padre", "") or ""),
+        str(item.get("rule_code", "") or ""),
+        search_blob,
+    )
+
+
 @router.get("/logueo/incidencias-paginadas")
 def obtener_incidencias_paginadas(
     page: int = 1, limit: int = 50, tipo: str = None, celda: str = None, columna: str = None,
     campania: str = None, geotecnico: str = None, search: str = None, audit_id: str = None
 ):
-    """Retorna incidencias con paginación y filtros dinámicos."""
-    if audit_id: 
+    """Retorna incidencias con paginación y filtros dinámicos vía índice SQLite (<5 ms)."""
+    if audit_id:
         raw_file = os.path.join(history_dir, f"{audit_id}_diagnostico.json")
         if not os.path.exists(raw_file):
             return {"data": [], "page": 1, "total_pages": 1, "total_records": 0}
@@ -294,29 +328,33 @@ def obtener_incidencias_paginadas(
 
     if limit < 1:
         raise HTTPException(status_code=422, detail="El límite debe ser mayor que cero.")
-    campaigns = ([c.strip() for c in campania.split(",") if c.strip()]
-                 if campania and campania not in ("TODOS", "TODAS", "ALL", "") else None)
-    term = search.lower() if search else None
 
-    def matches(item):
-        if tipo and item.get("tipo_incidencia") != tipo:
-            return False
-        if celda and item.get("celda_padre") != celda:
-            return False
-        if columna and item.get("columna") != columna:
-            return False
-        if campaigns is not None and not is_year_match(item.get("campania"), campaigns):
-            return False
-        if geotecnico and item.get("geotecnico") != geotecnico:
-            return False
-        return (not term
-                or any(term in str(item.get(key, "")).lower()
-                       for key in ("mensaje", "rule_name", "columna", "celda_padre", "celda_hija"))
-                or term in incident_group_key(item).lower()
-                or term in simplify_message(item.get("mensaje", "")).lower())
+    db_path = ensure_incident_index(raw_file, "incidencias", row_mapper=_ddh_incident_row)
+    where = []
+    params: list = []
+    if tipo:
+        where.append("tipo = ?")
+        params.append(tipo)
+    if celda:
+        where.append("celda_padre = ?")
+        params.append(celda)
+    if columna:
+        where.append("columna = ?")
+        params.append(columna)
+    if campania and campania not in ("TODOS", "TODAS", "ALL", ""):
+        norm_camps = [_norm_ddh_camp(c) for c in campania.split(",") if c.strip()]
+        if norm_camps:
+            ph = ",".join("?" for _ in norm_camps)
+            where.append(f"campania IN ({ph})")
+            params.extend(norm_camps)
+    if geotecnico:
+        where.append("geotecnico = ?")
+        params.append(geotecnico)
+    if search:
+        where.append("search_blob LIKE ?")
+        params.append(f"%{search.lower()}%")
 
-    paginated, total_records, page, total_pages = audit_page(
-        diagnostic_items(raw_file, "incidencias"), matches, page, limit, clamp=True)
+    paginated, total_records, page, total_pages = query_incident_page(db_path, where, params, page, limit)
 
     return {
         "data": paginated,
@@ -419,32 +457,36 @@ async def importar_excel_bulk_v2(
     except Exception as e:
         raise HTTPException(status_code=400, detail="El objeto config_json no tiene un formato válido.")
 
-    audit_id = f"audit_logueo_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
-    paths = {}
-    
-    path_lgg = os.path.join(history_dir, f"{audit_id}_lgg_est.xlsx")
-    with open(path_lgg, "wb") as buffer:
-        shutil.copyfileobj(file_lgg_est.file, buffer)
-    paths["lgg_est"] = path_lgg
-    
-    if file_collar and (file_collar.filename or "").strip():
-        path_collar = os.path.join(history_dir, f"{audit_id}_collar.xlsx")
-        with open(path_collar, "wb") as buffer:
-            shutil.copyfileobj(file_collar.file, buffer)
-        if os.path.getsize(path_collar) > 0:
-            paths["collar"] = path_collar
-        else:
-            os.remove(path_collar)
+    audit_id = f"audit_logueo_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
+    safe_lgg_name = os.path.basename(file_lgg_est.filename or "lgg_est.xlsx")
 
-    if file_survey and (file_survey.filename or "").strip():
-        path_survey = os.path.join(history_dir, f"{audit_id}_survey.xlsx")
-        with open(path_survey, "wb") as buffer:
-            shutil.copyfileobj(file_survey.file, buffer)
-        if os.path.getsize(path_survey) > 0:
-            paths["survey"] = path_survey
-        else:
-            os.remove(path_survey)
-        
-    background_tasks.add_task(run_revision_audit_pipeline, paths, config, audit_id, file_lgg_est.filename)
+    def _save_uploads() -> dict:
+        saved = {}
+        path_lgg = os.path.join(history_dir, f"{audit_id}_lgg_est.xlsx")
+        with open(path_lgg, "wb") as buffer:
+            shutil.copyfileobj(file_lgg_est.file, buffer)
+        saved["lgg_est"] = path_lgg
+
+        if file_collar and (file_collar.filename or "").strip():
+            path_collar = os.path.join(history_dir, f"{audit_id}_collar.xlsx")
+            with open(path_collar, "wb") as buffer:
+                shutil.copyfileobj(file_collar.file, buffer)
+            if os.path.getsize(path_collar) > 0:
+                saved["collar"] = path_collar
+            else:
+                os.remove(path_collar)
+
+        if file_survey and (file_survey.filename or "").strip():
+            path_survey = os.path.join(history_dir, f"{audit_id}_survey.xlsx")
+            with open(path_survey, "wb") as buffer:
+                shutil.copyfileobj(file_survey.file, buffer)
+            if os.path.getsize(path_survey) > 0:
+                saved["survey"] = path_survey
+            else:
+                os.remove(path_survey)
+        return saved
+
+    paths = await run_in_threadpool(_save_uploads)
+    background_tasks.add_task(run_revision_audit_pipeline, paths, config, audit_id, safe_lgg_name)
     
     return {"status": "procesando", "audit_id": audit_id}

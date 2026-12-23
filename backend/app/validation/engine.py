@@ -130,7 +130,17 @@ class RuleEvaluationEngine:
         include_modules: Optional[AbstractSet[str]] = None,
         exclude_modules: Optional[AbstractSet[str]] = None,
     ) -> TaladroValidationResult:
-        ordered = self.registry.ordered_rules()
+        # Cachear ordered_rules y grafo de dependencias por (operación, filtros de módulo)
+        reg_size = len(self.registry.all())
+        cache_state = getattr(self, "_plan_cache_state", None)
+        if cache_state is None or cache_state[0] != reg_size:
+            ordered = self.registry.ordered_rules()
+            needed_cache: Dict[Tuple[Operation, Optional[frozenset], Optional[frozenset]], set[str]] = {}
+            cache_state = (reg_size, ordered, needed_cache)
+            self._plan_cache_state = cache_state
+        else:
+            _, ordered, needed_cache = cache_state
+
         outcomes: Dict[str, RuleOutcome] = {}
         collected_findings: List[RuleFinding] = []
 
@@ -141,17 +151,25 @@ class RuleEvaluationEngine:
                 return False
             return True
 
-        # Determine which rules must execute (selected rules applying to operation + transitive deps)
-        needed: set[str] = {r.code for r in ordered if r.applies_to(operation) and _module_selected(r)}
-        changed = True
-        while changed:
-            changed = False
-            for r in ordered:
-                if r.code in needed:
-                    for dep in r.dependencies:
-                        if dep not in needed:
-                            needed.add(dep)
-                            changed = True
+        cache_key = (
+            operation,
+            frozenset(include_modules) if include_modules is not None else None,
+            frozenset(exclude_modules) if exclude_modules is not None else None,
+        )
+        needed = needed_cache.get(cache_key)
+        if needed is None:
+            # Determine which rules must execute (selected rules applying to operation + transitive deps)
+            needed = {r.code for r in ordered if r.applies_to(operation) and _module_selected(r)}
+            changed = True
+            while changed:
+                changed = False
+                for r in ordered:
+                    if r.code in needed:
+                        for dep in r.dependencies:
+                            if dep not in needed:
+                                needed.add(dep)
+                                changed = True
+            needed_cache[cache_key] = needed
 
         for rule in ordered:
             if rule.code not in needed:

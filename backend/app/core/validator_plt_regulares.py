@@ -85,7 +85,7 @@ def is_valid_caja(val: Any) -> bool:
 
 def to_float(val: Any) -> Optional[float]:
     """Convierte un valor a float si es numérico válido, o None."""
-    if val is None or pd.isna(val):
+    if val is None or (isinstance(val, float) and math.isnan(val)):
         return None
     s = str(val).strip().replace(",", ".")
     if s in ("", "-", "N/A", "NA", "null", "None"):
@@ -318,11 +318,13 @@ class PltRegularesValidator:
 
             v_act = str(valor_actual) if (valor_actual is not None and str(valor_actual).strip() != "") else "—"
 
+            muestra_val = muestra or f"Fila_{excel_row}"
             anomalies.append({
                 "row_index": excel_row,
                 "campana": campana,
                 "taladro": taladro,
-                "muestra": muestra or f"Fila_{excel_row}",
+                "muestra": muestra_val,
+                "sample_code": muestra_val,
                 "from_m": to_float(from_val),
                 "to_m": to_float(to_val),
                 "columna": col_name,
@@ -360,8 +362,8 @@ class PltRegularesValidator:
         # Indexar intervalos por taladro para chequear solapamientos/cruces
         intervals_by_dh = defaultdict(list)
 
-        for idx in range(total_rows):
-            r = df.iloc[idx]
+        row_records = df.to_dict(orient="records")
+        for idx, r in enumerate(row_records):
             row_num = idx + 2
             t_clean = clean_str(r.get("Taladro")).upper()
             m_clean = clean_str(r.get("Nro Muestra")).upper()
@@ -413,7 +415,7 @@ class PltRegularesValidator:
                     add_anomaly(curr["row_num"], curr["campana"], curr["taladro"], curr["muestra"],
                                 curr["from"], curr["to"], "From", "CAT_PLT_TRAMOS_CRUZADOS",
                                 f"El tramo [{curr['from']:.2f} - {curr['to']:.2f} m] se cruza con la muestra anterior {prev['muestra']} [{prev['from']:.2f} - {prev['to']:.2f} m] de la fila {prev['row_num']}.",
-                                sev_override="ALERTA", valor_actual=m_clean)
+                                sev_override="ALERTA", valor_actual=curr["muestra"])
 
         # Indexar LGG por taladro si está activo el modo cruzado
         lgg_by_dh = {}
@@ -426,8 +428,7 @@ class PltRegularesValidator:
         # =====================================================================
         # FASE 2: REVISIÓN FILA A FILA (34 COLUMNAS, FACTOR K Y CRUCE CON LGG)
         # =====================================================================
-        for idx in range(total_rows):
-            row = df.iloc[idx]
+        for idx, row in enumerate(row_records):
             excel_row_num = idx + 2
 
             # Extraer campos
@@ -871,15 +872,6 @@ class PltRegularesValidator:
                 starts.sort()
         unique_runs_lgg = new_sequence()
         if has_lgg and df_lgg is not None and not df_lgg.empty:
-            # Mapear conteo de muestras por corrida
-            plt_counts = Counter()
-            for s in unique_samples_plt:
-                t = s["taladro"]
-                fm = s["from_m"]
-                tm = s["to_m"]
-                if t and fm is not None and tm is not None:
-                    plt_counts[(t, fm, tm)] += 1
-
             for _, l_row in df_lgg.iterrows():
                 t_lgg = str(l_row.get("taladro", "")).strip().upper()
                 d_lgg = to_float(l_row.get("desde_m"))

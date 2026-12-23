@@ -179,7 +179,7 @@ def evaluate_excel_lgg_runs(
         snap = snapshot_from_excel_lgg_runs(
             taladro, runs, l_map=l_map, default_proyecto=default_proyecto
         )
-        res = svc.evaluate_taladro(snap, Operation.EXCEL_REVIEW)
+        res = svc.evaluate_taladro(snap, Operation.EXCEL_REVIEW, include_modules={"LGG"})
         for finding in res.findings:
             if finding.module != "LGG":
                 continue
@@ -299,7 +299,7 @@ def evaluate_excel_est_structures(
             l_map=l_map,
             default_proyecto=default_proyecto,
         )
-        res = svc.evaluate_taladro(snap, Operation.EXCEL_REVIEW)
+        res = svc.evaluate_taladro(snap, Operation.EXCEL_REVIEW, include_modules={"ESTRUCTURAL"})
         for finding in res.findings:
             if finding.module != "ESTRUCTURAL":
                 continue
@@ -377,6 +377,7 @@ def evaluate_excel_rmr_rows(
     rmr_by_taladro: Mapping[str, Iterable[Mapping[str, Any]]],
     lgg_runs: Iterable[Mapping[str, Any]] = (),
     *,
+    lgg_runs_by_taladro: Optional[Mapping[str, Iterable[Mapping[str, Any]]]] = None,
     dry_threshold: Optional[float] = None,
     nf_threshold: Optional[float] = None,
     has_lgg_sheet: Optional[bool] = None,
@@ -390,19 +391,28 @@ def evaluate_excel_rmr_rows(
     findings_out: List[Dict[str, Any]] = []
     rows_with_alert: Set[int] = set()
 
-    lgg_list = list(lgg_runs or ())
-    effective_has_lgg = bool(lgg_list) if has_lgg_sheet is None else bool(has_lgg_sheet)
-
-    lgg_by_norm: Dict[str, List[Mapping[str, Any]]] = {}
-    for r in lgg_list:
-        if isinstance(r, Mapping):
-            tk = str(r.get("taladro") or r.get("_celda_padre") or "").strip().upper()
+    if lgg_runs_by_taladro is not None:
+        lgg_by_norm: Dict[str, Iterable[Mapping[str, Any]]] = {}
+        for k, v in lgg_runs_by_taladro.items():
+            tk = str(k or "").strip().upper()
             if tk:
-                lgg_by_norm.setdefault(tk, []).append(r)
+                lgg_by_norm.setdefault(tk, v)
+        effective_has_lgg = bool(lgg_by_norm) if has_lgg_sheet is None else bool(has_lgg_sheet)
+    else:
+        lgg_list = list(lgg_runs or ())
+        effective_has_lgg = bool(lgg_list) if has_lgg_sheet is None else bool(has_lgg_sheet)
+        lgg_by_norm = {}
+        for r in lgg_list:
+            if isinstance(r, Mapping):
+                tk = str(r.get("taladro") or r.get("_celda_padre") or "").strip().upper()
+                if tk:
+                    lgg_by_norm.setdefault(tk, []).append(r)
 
     for taladro, rmr_rows in rmr_by_taladro.items():
         norm_t = str(taladro or "").strip().upper()
-        matching_lgg = lgg_by_norm.get(norm_t, ())
+        matching_lgg = (lgg_runs_by_taladro.get(taladro) if lgg_runs_by_taladro is not None else None)
+        if matching_lgg is None:
+            matching_lgg = lgg_by_norm.get(norm_t, ())
         snap = snapshot_from_excel_rmr_rows(
             taladro,
             rmr_rows,
@@ -411,7 +421,7 @@ def evaluate_excel_rmr_rows(
             nf_threshold=nf_threshold,
             has_lgg_sheet=effective_has_lgg,
         )
-        res = svc.evaluate_taladro(snap, Operation.EXCEL_REVIEW)
+        res = svc.evaluate_taladro(snap, Operation.EXCEL_REVIEW, include_modules={"Validación RMR"})
         for finding in res.findings:
             if finding.module != "Validación RMR":
                 continue

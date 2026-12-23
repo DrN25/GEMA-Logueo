@@ -352,8 +352,11 @@ def _build_plt_report(wb, diag: Dict[str, Any], output_path: str):
 
     anomalies = diag.get("anomalies", [])
     incidencias_por_cat = defaultdict(new_sequence)
+    cat_camp_counts = defaultdict(Counter)
     for anom in anomalies:
-        incidencias_por_cat[anom["category_code"]].append(anom)
+        cc = anom["category_code"]
+        incidencias_por_cat[cc].append(anom)
+        cat_camp_counts[cc][str(anom.get("campana"))] += 1
 
     # Construir lista completa de categorías con conteo y ordenar DESCENDENTE por count
     catalog_frequencies = []
@@ -402,9 +405,10 @@ def _build_plt_report(wb, diag: Dict[str, Any], output_path: str):
         c_cnt.number_format = '#,##0'
         c_cnt.border = border_thin
 
-        # Columnas por campaña
+        # Columnas por campaña (O(1) lookup desde cat_camp_counts)
+        c_counter = cat_camp_counts.get(cat_code, {})
         for y_offset, camp_key in enumerate(all_campaigns):
-            camp_cnt = sum(1 for m in matches if str(m.get("campana")) == str(camp_key))
+            camp_cnt = c_counter.get(str(camp_key), 0)
             c_yr = ws_cat.cell(row=r_cat, column=6 + y_offset, value=camp_cnt)
             c_yr.font = font_regular
             c_yr.alignment = alignment_right
@@ -845,8 +849,9 @@ def _build_plt_report(wb, diag: Dict[str, Any], output_path: str):
             cell.border = border_thin
 
         r_err_c = 12
+        err_camp_counter = cat_camp_counts.get(cat_code, {})
         for camp_key in all_campaigns:
-            c_matches = sum(1 for m in err_records if str(m.get("campana")) == str(camp_key))
+            c_matches = err_camp_counter.get(str(camp_key), 0)
             if c_matches > 0:
                 ws_err.cell(row=r_err_c, column=2, value=str(camp_key)).font = font_bold
                 ws_err.cell(row=r_err_c, column=2).alignment = alignment_center

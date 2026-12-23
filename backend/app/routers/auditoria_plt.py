@@ -8,16 +8,21 @@ import os
 import io
 import json
 import shutil
+import uuid
 from itertools import chain
 from datetime import datetime
 from typing import Optional, List, Any
 from collections import defaultdict, Counter
 import pandas as pd
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form, Query, BackgroundTasks
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse, FileResponse, JSONResponse
 
 from app.core.validator_plt_regulares import PltRegularesValidator, extract_lgg_dataframe
 from app.services.plt_excel_exporter_regulares import export_plt_regulares_to_excel
+from app.services.audit_index import (
+    campaigns_cache_hash, ensure_incident_index, list_history_indexed, query_incident_page,
+)
 
 router = APIRouter(prefix="/api", tags=["Auditoría PLT Regulares"])
 
@@ -95,6 +100,7 @@ def _build_compact_metrics(diag: dict, campania_filter: Optional[str] = None) ->
 
     severity_counts = {"ALERTA": 0, "ADVERTENCIA": 0, "VACIO": 0}
     category_counts = {}
+    category_meta = {}
     drillholes_affected = set()
 
     for a in filtered_anomalies:
@@ -102,15 +108,16 @@ def _build_compact_metrics(diag: dict, campania_filter: Optional[str] = None) ->
         severity_counts[sev] = severity_counts.get(sev, 0) + 1
         cat_code = a.get("category_code", "")
         category_counts[cat_code] = category_counts.get(cat_code, 0) + 1
+        if cat_code not in category_meta:
+            category_meta[cat_code] = (a.get("category_name") or cat_code, sev)
         if a.get("taladro"):
             drillholes_affected.add(a["taladro"])
 
-    # Top desviaciones
+    # Top desviaciones (una sola pasada, sin next() repetido sobre DiskSequence)
     top_deviations = []
     total_anoms = len(filtered_anomalies)
     for cat_code, cnt in sorted(category_counts.items(), key=lambda x: x[1], reverse=True)[:10]:
-        cat_name = next((a["category_name"] for a in filtered_anomalies if a.get("category_code") == cat_code), cat_code)
-        sev = next((a["severity"] for a in filtered_anomalies if a.get("category_code") == cat_code), "ALERTA")
+        cat_name, sev = category_meta.get(cat_code, (cat_code, "ALERTA"))
         top_deviations.append({
             "code": cat_code,
             "name": cat_name,
@@ -234,35 +241,67 @@ def _select_plt_reg_sheet_and_header(rows_by_sheet: list) -> tuple:
 
 
 def _read_plt_input(temp_path):
-    """Detecta automáticamente la hoja y fila de encabezado (filas 1..12) del Excel PLT Regular."""
-    rows_by_sheet = []
+    """Detecta automáticamente la hoja y fila de encabezado (filas 1..12) sin cargar hojas innecesarias en RAM."""
+    rows_preview_by_sheet = []
+    wb_cal = None
     try:
         from python_calamine import CalamineWorkbook
         wb_cal = CalamineWorkbook.from_path(temp_path)
-        try:
-            for sname in wb_cal.sheet_names:
-                rows = wb_cal.get_sheet_by_name(sname).to_python()
-                if rows:
-                    rows_by_sheet.append((sname, rows))
-        finally:
-            del wb_cal
+        for sname in wb_cal.sheet_names:
+            # iter_rows / to_python en calamine: leer solo las primeras 12 filas al puntuar
+            sheet = wb_cal.get_sheet_by_name(sname)
+            if hasattr(sheet, "iter_rows"):
+                preview = []
+                for idx, row in enumerate(sheet.iter_rows()):
+                    if idx >= 12:
+                        break
+                    preview.append(row)
+            else:
+                preview = sheet.to_python()[:12]
+            if preview:
+                rows_preview_by_sheet.append((sname, preview))
+
+        if not rows_preview_by_sheet:
+            raise ValueError("El archivo Excel no contiene hojas con datos.")
+
+        score, sheet_name, _, header_idx = _select_plt_reg_sheet_and_header(rows_preview_by_sheet)
+        if score < 3 or not sheet_name:
+            raise ValueError(
+                "No se reconocieron las columnas mínimas de Ensayos PLT Regulares en el archivo "
+                "(se esperan columnas como Taladro, Nro Muestra, From, To, Espesor, Fuerza P, UCS/ISRM)."
+            )
+        rows = wb_cal.get_sheet_by_name(sheet_name).to_python()
+    except ValueError:
+        raise
     except Exception:
+        import openpyxl
+        wb_ox = openpyxl.load_workbook(temp_path, read_only=True, data_only=True)
+        try:
+            for sname in wb_ox.sheetnames:
+                ws = wb_ox[sname]
+                preview = [list(r) for r in ws.iter_rows(min_row=1, max_row=12, max_col=120, values_only=True)]
+                if preview:
+                    rows_preview_by_sheet.append((sname, preview))
+        finally:
+            wb_ox.close()
+
+        if not rows_preview_by_sheet:
+            raise ValueError("El archivo Excel no contiene hojas con datos.")
+
+        score, sheet_name, _, header_idx = _select_plt_reg_sheet_and_header(rows_preview_by_sheet)
+        if score < 3 or not sheet_name:
+            raise ValueError(
+                "No se reconocieron las columnas mínimas de Ensayos PLT Regulares en el archivo "
+                "(se esperan columnas como Taladro, Nro Muestra, From, To, Espesor, Fuerza P, UCS/ISRM)."
+            )
         with pd.ExcelFile(temp_path) as xls:
-            for sname in xls.sheet_names:
-                df_raw = pd.read_excel(xls, sheet_name=sname, header=None)
-                rows = df_raw.values.tolist()
-                if rows:
-                    rows_by_sheet.append((sname, rows))
+            rows = pd.read_excel(xls, sheet_name=sheet_name, header=None).values.tolist()
+    finally:
+        if wb_cal is not None:
+            del wb_cal
 
-    if not rows_by_sheet:
-        raise ValueError("El archivo Excel no contiene hojas con datos.")
-
-    score, sheet_name, rows, header_idx = _select_plt_reg_sheet_and_header(rows_by_sheet)
-    if score < 3 or not rows:
-        raise ValueError(
-            "No se reconocieron las columnas mínimas de Ensayos PLT Regulares en el archivo "
-            "(se esperan columnas como Taladro, Nro Muestra, From, To, Espesor, Fuerza P, UCS/ISRM)."
-        )
+    if not rows or header_idx >= len(rows):
+        raise ValueError("No se reconocieron las columnas mínimas de Ensayos PLT Regulares en el archivo.")
 
     raw_hdr = rows[header_idx]
     header = [str(c).replace("\n", " ").strip() if c is not None and str(c).strip() != "" else f"COL_{idx}" for idx, c in enumerate(raw_hdr)]
@@ -292,88 +331,74 @@ async def upload_plt_audit_file(
 async def _process_plt_audit(
     file: UploadFile, lgg_file: Optional[UploadFile], proyecto: Optional[str]
 ):
-    if not file.filename.lower().endswith(('.xlsx', '.xlsm', '.xls')):
+    safe_filename = os.path.basename(file.filename or "")
+    if not safe_filename.lower().endswith(('.xlsx', '.xlsm', '.xls')):
         raise HTTPException(status_code=400, detail="Formato no soportado. Debe ser un archivo Excel (.xlsx, .xlsm, .xls).")
 
-    if lgg_file and not lgg_file.filename.lower().endswith(('.xlsx', '.xlsm', '.xls')):
+    safe_lgg_name = os.path.basename(lgg_file.filename or "") if lgg_file else None
+    if lgg_file and not (safe_lgg_name or "").lower().endswith(('.xlsx', '.xlsm', '.xls')):
         raise HTTPException(status_code=400, detail="Formato de archivo LGG no soportado. Debe ser un archivo Excel (.xlsx, .xlsm, .xls).")
 
-    audit_id = f"plt_reg_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
-    temp_path = os.path.join(plt_history_dir, f"temp_{audit_id}_{file.filename}")
-    saved_excel_path = os.path.join(plt_history_dir, f"{audit_id}_{file.filename}")
-
-    temp_lgg_path = None
-    if lgg_file:
-        temp_lgg_path = os.path.join(plt_history_dir, f"temp_lgg_{audit_id}_{lgg_file.filename}")
+    audit_id = f"plt_reg_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
+    temp_path = os.path.join(plt_history_dir, f"temp_{audit_id}_{safe_filename}")
+    temp_lgg_path = os.path.join(plt_history_dir, f"temp_lgg_{audit_id}_{safe_lgg_name}") if lgg_file else None
 
     try:
         with open(temp_path, "wb") as f:
             while chunk := await file.read(1024 * 1024):
                 f.write(chunk)
-        shutil.copyfile(temp_path, saved_excel_path)
 
-        df_lgg = None
         if lgg_file and temp_lgg_path:
             with open(temp_lgg_path, "wb") as f:
                 while chunk := await lgg_file.read(1024 * 1024):
                     f.write(chunk)
-            df_lgg = extract_lgg_dataframe(temp_lgg_path)
-            if df_lgg is not None:
-                print(f"[QAQC PLT] Archivo LGG cargado y procesado: {len(df_lgg)} corridas extraídas.")
 
-        df = _read_plt_input(temp_path)
+        def _execute_plt_sync():
+            df_lgg = None
+            if temp_lgg_path:
+                df_lgg = extract_lgg_dataframe(temp_lgg_path)
+                if df_lgg is not None:
+                    print(f"[QAQC PLT] Archivo LGG cargado y procesado: {len(df_lgg)} corridas extraídas.")
 
-        # Validar
-        validator = PltRegularesValidator()
-        diag = validator.audit_dataframe(df, df_lgg=df_lgg, project=proyecto)
-        del df
+            df = _read_plt_input(temp_path)
+            validator = PltRegularesValidator()
+            diag = validator.audit_dataframe(df, df_lgg=df_lgg, project=proyecto)
+            del df
 
-        diag["nombre_archivo"] = file.filename
-        diag["lgg_archivo"] = lgg_file.filename if lgg_file else None
-        diag["proyecto"] = proyecto or "auto"
-        diag["fecha_auditoria"] = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
-        diag["audit_id"] = audit_id
+            diag["nombre_archivo"] = safe_filename
+            diag["lgg_archivo"] = safe_lgg_name
+            diag["proyecto"] = proyecto or "auto"
+            diag["fecha_auditoria"] = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
+            diag["audit_id"] = audit_id
 
-        # Asegurar equivalencia de claves para anomalies / incidencias
-        anomalies_list = diag.get("anomalies", [])
-        for idx, a in enumerate(anomalies_list):
-            if "muestra" not in a and "sample_code" in a:
-                a["muestra"] = a["sample_code"]
-            if "sample_code" not in a and "muestra" in a:
-                a["sample_code"] = a["muestra"]
-            if "sample_code" in a or "muestra" in a:
-                anomalies_list[idx] = a
-        diag["incidencias"] = anomalies_list
+            metricas = _build_compact_metrics(diag)
+            metricas["nombre_archivo"] = safe_filename
+            metricas["lgg_archivo"] = safe_lgg_name
+            metricas["has_lgg_crosscheck"] = diag.get("has_lgg_crosscheck", False)
+            metricas["fecha_auditoria"] = diag["fecha_auditoria"]
+            metricas["audit_id"] = audit_id
 
-        # Métricas compactas
-        metricas = _build_compact_metrics(diag)
-        metricas["nombre_archivo"] = file.filename
-        metricas["lgg_archivo"] = diag["lgg_archivo"]
-        metricas["has_lgg_crosscheck"] = diag.get("has_lgg_crosscheck", False)
-        metricas["fecha_auditoria"] = diag["fecha_auditoria"]
-        metricas["audit_id"] = audit_id
+            hist_diag = os.path.join(plt_history_dir, f"{audit_id}_diag.json")
+            hist_comp = os.path.join(plt_history_dir, f"{audit_id}_compact.json")
+            hist_excel = os.path.join(plt_history_dir, f"{audit_id}_reporte.xlsx")
 
-        # Guardar diagnósticos JSON
-        hist_diag = os.path.join(plt_history_dir, f"{audit_id}_diag.json")
-        hist_comp = os.path.join(plt_history_dir, f"{audit_id}_compact.json")
-        hist_excel = os.path.join(plt_history_dir, f"{audit_id}_reporte.xlsx")
+            write_json_atomic(hist_diag, diag)
+            write_json_atomic(hist_comp, metricas)
+            copy_file_atomic(hist_diag, LATEST_PLT_DIAG)
+            copy_file_atomic(hist_comp, LATEST_PLT_COMPACT)
+            _pregenerate_plt_excel(diag, hist_excel, LATEST_PLT_EXCEL)
+            return metricas, bool(df_lgg is not None), diag.get("has_lgg_crosscheck", False)
 
-        write_json_atomic(hist_diag, diag)
-        write_json_atomic(hist_comp, metricas)
-        copy_file_atomic(hist_diag, LATEST_PLT_DIAG)
-        copy_file_atomic(hist_comp, LATEST_PLT_COMPACT)
-
-        # Pre-generar Excel
-        _pregenerate_plt_excel(diag, hist_excel, LATEST_PLT_EXCEL)
+        metricas, used_lgg, has_cross = await run_in_threadpool(_execute_plt_sync)
 
         return JSONResponse(
             content={
                 "status": "success",
-                "message": "Revisión PLT ejecutada correctamente" + (" (con cruce LGG)" if df_lgg is not None else " (modo autónomo)"),
+                "message": "Revisión PLT ejecutada correctamente" + (" (con cruce LGG)" if used_lgg else " (modo autónomo)"),
                 "audit_id": audit_id,
-                "filename": file.filename,
-                "lgg_filename": lgg_file.filename if lgg_file else None,
-                "has_lgg_crosscheck": diag.get("has_lgg_crosscheck", False),
+                "filename": safe_filename,
+                "lgg_filename": safe_lgg_name,
+                "has_lgg_crosscheck": has_cross,
                 "metricas": metricas,
                 "summary": metricas
             }
@@ -465,6 +490,39 @@ def get_plt_resumen_ligero(
     return JSONResponse(content=metricas)
 
 
+def _norm_plt_camp(val: Any) -> str:
+    if val is None:
+        return ""
+    s = str(val).strip().upper()
+    try:
+        return str(int(round(float(s)))).upper()
+    except (ValueError, TypeError):
+        return s
+
+
+def _plt_reg_row(item: dict):
+    muestra = str(item.get("sample_code", item.get("muestra", "")) or "")
+    search_blob = " ".join((
+        muestra,
+        str(item.get("taladro", "") or ""),
+        str(item.get("columna", "") or ""),
+        str(item.get("message", "") or ""),
+        str(item.get("category_code", "") or ""),
+    )).upper()
+    return (
+        str(item.get("severity", "") or "").strip().upper(),
+        _norm_plt_camp(item.get("campana")),
+        str(item.get("taladro", "") or "").strip().upper(),
+        muestra,
+        str(item.get("columna", "") or ""),
+        "",
+        "",
+        str(item.get("taladro", "") or "").strip().upper(),
+        str(item.get("category_code", "") or "").strip().upper(),
+        search_blob,
+    )
+
+
 @router.get("/auditoria/plt/incidencias-paginadas")
 def get_plt_paginated_incidencias(
     page: int = Query(1, ge=1),
@@ -476,7 +534,7 @@ def get_plt_paginated_incidencias(
     rule_code: Optional[str] = Query(None),
     search: Optional[str] = Query(None)
 ):
-    """Retorna anomalías paginadas con filtrado dinámico."""
+    """Retorna anomalías paginadas con filtrado dinámico vía índice SQLite (<5 ms)."""
     if audit_id:
         diag_path = os.path.join(plt_history_dir, f"{audit_id}_diag.json")
     else:
@@ -485,33 +543,39 @@ def get_plt_paginated_incidencias(
     if not os.path.exists(diag_path):
         return JSONResponse(content={"items": [], "total_items": 0, "page": 1, "total_pages": 1})
 
+    db_path = ensure_incident_index(diag_path, "anomalies", fallback_key="incidencias", row_mapper=_plt_reg_row)
+    where = []
+    params: list = []
+
     severity = (tipo_incidencia or "").strip().upper()
-    campaigns = ([c.strip().upper() for c in campania.split(",") if c.strip()]
-                 if campania and campania.strip().upper() not in ("", "TODAS", "ALL", "TODOS") else None)
+    if severity not in ("", "TODOS", "ALL"):
+        where.append("tipo = ?")
+        params.append(severity)
+
+    if campania and campania.strip().upper() not in ("", "TODAS", "ALL", "TODOS"):
+        norm_camps = [_norm_plt_camp(c) for c in campania.split(",") if c.strip()]
+        if norm_camps:
+            ph = ",".join("?" for _ in norm_camps)
+            where.append(f"campania IN ({ph})")
+            params.extend(norm_camps)
+
     hole = (taladro or "").strip().upper()
+    if hole:
+        where.append("taladro LIKE ?")
+        params.append(f"%{hole}%")
+
     rule = (rule_code or "").strip().upper()
+    if rule:
+        where.append("rule_code = ?")
+        params.append(rule)
+
     term = (search or "").strip().upper()
+    if term:
+        where.append("search_blob LIKE ?")
+        params.append(f"%{term}%")
 
-    def matches(item):
-        if severity not in ("", "TODOS", "ALL") and str(item.get("severity", "")).strip().upper() != severity:
-            return False
-        if campaigns is not None and not _matches_campaign(item.get("campana"), campaigns):
-            return False
-        if hole and hole not in str(item.get("taladro", "")).strip().upper():
-            return False
-        if rule and str(item.get("category_code", "")).strip().upper() != rule:
-            return False
-        return (not term
-                or term in str(item.get("sample_code", item.get("muestra", ""))).upper()
-                or any(term in str(item.get(key, "")).upper()
-                       for key in ("taladro", "columna", "message", "category_code")))
+    page_items, total_items, page, total_pages = query_incident_page(db_path, where, params, page, limit)
 
-    primary = diagnostic_items(diag_path, "anomalies")
-    first = next(primary, None)
-    items = chain((first,), primary) if first is not None else diagnostic_items(diag_path, "incidencias")
-    page_items, total_items, page, total_pages = audit_page(items, matches, page, limit)
-
-    # Garantizar que los nombres de campos sean consistentes para el frontend
     for a in page_items:
         if "muestra" not in a and "sample_code" in a:
             a["muestra"] = a["sample_code"]
@@ -538,19 +602,20 @@ def download_plt_excel_report(
 
     if camps and os.path.exists(diag_path):
         try:
-            diag = load_diagnostic(diag_path)
-            filtered_diag = dict(diag)
-            filtered_diag["anomalies"] = new_sequence(a for a in (diag.get("anomalies") or []) if _matches_campaign(a.get("campana"), camps))
-            filtered_diag["incidencias"] = filtered_diag["anomalies"]
-            filtered_diag["unique_samples_plt"] = new_sequence(s for s in (diag.get("unique_samples_plt") or []) if _matches_campaign(s.get("campana"), camps))
-            
-            camps_tag = "_".join(camps[:3]) + (f"_y_{len(camps)-3}_mas" if len(camps) > 3 else "")
-            gen_path = os.path.join(plt_history_dir, f"{audit_id or 'latest'}_reporte_{camps_tag}.xlsx")
-            export_plt_regulares_to_excel(filtered_diag, gen_path)
+            cache_hash = campaigns_cache_hash(camps)
+            gen_path = os.path.join(plt_history_dir, f"{audit_id or 'latest'}_reporte_f_{cache_hash}.xlsx")
+            if not (os.path.exists(gen_path) and os.path.getmtime(gen_path) >= os.path.getmtime(diag_path)):
+                diag = load_diagnostic(diag_path)
+                filtered_diag = dict(diag)
+                filtered_diag["anomalies"] = new_sequence(a for a in (diag.get("anomalies") or []) if _matches_campaign(a.get("campana"), camps))
+                filtered_diag["unique_samples_plt"] = new_sequence(s for s in (diag.get("unique_samples_plt") or []) if _matches_campaign(s.get("campana"), camps))
+                tmp_gen = gen_path + ".tmp"
+                export_plt_regulares_to_excel(filtered_diag, tmp_gen)
+                os.replace(tmp_gen, gen_path)
             return FileResponse(
                 gen_path,
                 media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                filename=f"Reporte_Revision_PLT_{camps_tag}.xlsx"
+                filename=f"Reporte_Revision_PLT_{cache_hash}.xlsx"
             )
         except Exception as e:
             print(f"[QAQC PLT] Error al generar reporte filtrado: {e}")
@@ -592,33 +657,24 @@ def download_plt_excel_report(
 
 @router.get("/auditoria/plt/historial")
 def get_plt_history():
-    """Retorna la lista de auditorías PLT procesadas."""
-    history = []
-    if os.path.exists(plt_history_dir):
-        for f in os.listdir(plt_history_dir):
-            if f.endswith("_compact.json"):
-                fpath = os.path.join(plt_history_dir, f)
-                try:
-                    with open(fpath, "r", encoding="utf-8") as file:
-                        data = json.load(file)
-                        a_id = data.get("audit_id", f.replace("_compact.json", ""))
-                        history.append({
-                            "id": a_id,
-                            "audit_id": a_id,
-                            "archivo": data.get("nombre_archivo", "Planilla PLT"),
-                            "fecha": data.get("fecha_auditoria", "—"),
-                            "total_registros": data.get("total_registros_evaluados", 0),
-                            "integridad_global_pct": data.get("integridad_global_pct", 0.0),
-                            "total_alertas": data.get("total_alertas", 0),
-                            "total_advertencias": data.get("total_advertencias", 0),
-                            "total_vacios": data.get("total_vacios", 0),
-                            "has_lgg_crosscheck": data.get("has_lgg_crosscheck", False),
-                            "lgg_archivo": data.get("lgg_archivo"),
-                        })
-                except Exception:
-                    pass
+    """Retorna la lista de auditorías PLT procesadas usando índice cacheado en disco."""
+    def _extract(fname: str, data: dict) -> dict:
+        a_id = data.get("audit_id", fname.replace("_compact.json", ""))
+        return {
+            "id": a_id,
+            "audit_id": a_id,
+            "archivo": data.get("nombre_archivo", "Planilla PLT"),
+            "fecha": data.get("fecha_auditoria", "—"),
+            "total_registros": data.get("total_registros_evaluados", 0),
+            "integridad_global_pct": data.get("integridad_global_pct", 0.0),
+            "total_alertas": data.get("total_alertas", 0),
+            "total_advertencias": data.get("total_advertencias", 0),
+            "total_vacios": data.get("total_vacios", 0),
+            "has_lgg_crosscheck": data.get("has_lgg_crosscheck", False),
+            "lgg_archivo": data.get("lgg_archivo"),
+        }
 
-    history.sort(key=lambda x: str(x.get("audit_id", "")), reverse=True)
+    history = list_history_indexed(plt_history_dir, _extract, lambda x: str(x.get("audit_id", "")), reverse=True)
     return JSONResponse(content={"history": history})
 
 

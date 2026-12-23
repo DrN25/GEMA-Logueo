@@ -95,7 +95,7 @@ def test_plt_upload_crosscheck_and_pagination(tmp_path, monkeypatch):
     raw = json.loads(open(plt_api.LATEST_PLT_DIAG, encoding="utf-8").read())
     assert raw["has_lgg_crosscheck"]
     assert raw["total_rows"] == 2
-    assert raw["anomalies"] == raw["incidencias"]
+    assert "incidencias" not in raw
     assert all(a["sample_code"] == a["muestra"] for a in raw["anomalies"])
     assert sum(r["muestras_plt_cant"] for r in raw["unique_runs_lgg"]) == 2
     assert plt_api.get_latest_plt_diagnostic().path == plt_api.LATEST_PLT_DIAG

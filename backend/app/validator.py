@@ -190,6 +190,7 @@ def validate_rmr_sheet_data(
     custom_map: Optional[dict] = None,
     collector: Optional[FaltantesCollector] = None,
     rmr_by_taladro_out: Optional[dict] = None,
+    lgg_runs_by_taladro: Optional[dict] = None,
 ) -> int:
     """
     Escanea la hoja Validación_RMR mediante el adaptador Excel y evalúa las reglas SSOT (04_01).
@@ -207,6 +208,7 @@ def validate_rmr_sheet_data(
     ssot_incidencias, rows_with_alert = evaluate_excel_rmr_rows(
         rmr_by_taladro,
         lgg_runs,
+        lgg_runs_by_taladro=lgg_runs_by_taladro,
         dry_threshold=dry_thresh,
         nf_threshold=nf_thresh,
     )
@@ -351,6 +353,7 @@ def _validate_revision_workbooks(wb_main, wb_col, wb_sur, config, output_json_pa
             ws_rmr, lgg_runs, resumen_celdas, incidencias, r_counters,
             custom_map=custom_rmr_map, collector=collector,
             rmr_by_taladro_out=rmr_by_taladro,
+            lgg_runs_by_taladro=lgg_runs_by_taladro,
         )
         total_vacios += r_counters["total_vacios"]
         total_sin_informacion += r_counters["total_sin_informacion"]

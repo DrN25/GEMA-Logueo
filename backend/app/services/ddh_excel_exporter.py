@@ -651,11 +651,12 @@ def _build_ddh_report(wb, diag: dict, compact: dict, filtered: list):
         if Scope.BACK not in rule.scope or not rule.enabled:
             continue
         code = rule.code_for(Operation.EXCEL_REVIEW)
+        rule_key = strip_rule_code_prefix(rule.name)
         rule_msg = f"[{code}] {rule.name}"
-        if rule_msg in processed_msgs:
+        if rule_key in processed_msgs:
             continue
-        processed_msgs.add(rule_msg)
-        matches = incidencias_por_error.get(rule_msg, [])
+        processed_msgs.add(rule_key)
+        matches = incidencias_por_error.get(rule_key, [])
         catalog_frequencies.append({
             "msg": rule_msg,
             "severity": rule.severity_for(Operation.EXCEL_REVIEW).value,

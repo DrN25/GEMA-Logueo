@@ -74,11 +74,12 @@ def build_ddh_compact_metrics(
     incidencias = diag.get("incidencias", [])
     resumen_celdas_raw = diag.get("resumen_por_celda_padre") or diag.get("resumen_celdas") or {}
     
+    dist_filas = diag.get("distribucion_filas_campana") or diag.get("distribucion_campana") or {}
     if years_filter and years_filter.strip().upper() not in ("TODOS", "TODAS", "ALL", ""):
         years_list = [y.strip() for y in years_filter.split(",") if y.strip()]
         incidencias = new_sequence(i for i in incidencias if is_year_match(i.get("campania"), years_list))
         resumen_celdas = {k: v for k, v in resumen_celdas_raw.items() if is_year_match(v.get("campania"), years_list)}
-        total_filas = sum(safe_int(diag.get("distribucion_filas_campana", {}).get(y, 0)) for y in years_list)
+        total_filas = sum(safe_int(dist_filas.get(y, 0)) for y in years_list)
         if total_filas == 0 and incidencias:
             total_filas = len(set(f"{i.get('modulo', '')}_{i.get('fila_excel', '')}" for i in incidencias))
     else:
@@ -92,61 +93,80 @@ def build_ddh_compact_metrics(
     total_metros = sum(safe_float(x.get("dist_celda", 0.0)) for x in resumen_celdas.values())
     
     total_fields = total_filas * 20
-    total_vacios = sum(1 for i in incidencias if i.get("tipo_incidencia") == "VACIO")
-    total_sin_informacion = sum(1 for i in incidencias if i.get("tipo_incidencia") == "SIN_INFORMACION")
-    total_advertencias = sum(1 for i in incidencias if i.get("tipo_incidencia") == "ADVERTENCIA")
-    total_alertas = sum(1 for i in incidencias if i.get("tipo_incidencia") == "ALERTA")
-    total_correctos = max(0, total_fields - (total_vacios + total_sin_informacion + total_advertencias + total_alertas))
-    
+    total_vacios = 0
+    total_sin_informacion = 0
+    total_advertencias = 0
+    total_alertas = 0
     row_errors = defaultdict(set)
-    for i in incidencias:
-        row_errors[f"{i.get('modulo', '')}_{i.get('fila_excel', '')}"].add(i.get("tipo_incidencia"))
-        
-    discs_con_alerta = sum(1 for row, errs in row_errors.items() if "ALERTA" in errs)
-    discs_con_advertencia = sum(1 for row, errs in row_errors.items() if "ADVERTENCIA" in errs and "ALERTA" not in errs)
-    discs_con_vacio = sum(1 for row, errs in row_errors.items() if "VACIO" in errs or "SIN_INFORMACION" in errs)
-    discs_correctas = max(0, total_filas - len(row_errors))
-    
     camp_stats = defaultdict(lambda: {"vacios": 0, "sin_informacion": 0, "advertencias": 0, "alertas": 0, "filas": set()})
     geo_stats = defaultdict(lambda: {"vacios": 0, "sin_informacion": 0, "advertencias": 0, "alertas": 0, "filas": set()})
     sector_stats = defaultdict(lambda: {"vacios": 0, "sin_informacion": 0, "advertencias": 0, "alertas": 0, "filas": set()})
-    
     observaciones_por_año = defaultdict(lambda: defaultdict(lambda: {"incidents": 0, "stations": set()}))
     top_stations_por_año = defaultdict(lambda: defaultdict(lambda: Counter()))
-    
+    msg_alertas = Counter()
+    msg_advertencias = Counter()
+    col_counter = Counter()
+
+    # Una sola pasada sobre incidencias (en vez de 9-10 escaneos sobre DiskSequence)
     for i in incidencias:
+        tipo = i.get("tipo_incidencia")
+        row_key = f"{i.get('modulo', '')}_{i.get('fila_excel', '')}"
+        row_errors[row_key].add(tipo)
+        col_counter[i.get("columna", "Desconocido")] += 1
+
         c = i.get("campania", "N/A") or "N/A"
         obs_key = incident_group_key(i)
         celda = i.get("celda_padre", "N/A")
-        
+
         if c != "N/A":
             observaciones_por_año[c][obs_key]["incidents"] += 1
             observaciones_por_año[c][obs_key]["stations"].add(celda)
             top_stations_por_año[c][obs_key][celda] += 1
-            camp_stats[c]["filas"].add(f"{i.get('modulo', '')}_{i.get('fila_excel', '')}")
-            
+            camp_stats[c]["filas"].add(row_key)
+
         g = i.get("geotecnico", "N/A") or "N/A"
         s = i.get("sector_geotecnico", "N/A") or "N/A"
-        geo_stats[g]["filas"].add(f"{i.get('modulo', '')}_{i.get('fila_excel', '')}")
-        sector_stats[s]["filas"].add(f"{i.get('modulo', '')}_{i.get('fila_excel', '')}")
-        
-        tipo = i.get("tipo_incidencia")
+        geo_stats[g]["filas"].add(row_key)
+        sector_stats[s]["filas"].add(row_key)
+
         if tipo == "VACIO":
+            total_vacios += 1
+            msg_advertencias[obs_key] += 1
             if c != "N/A": camp_stats[c]["vacios"] += 1
             geo_stats[g]["vacios"] += 1
             sector_stats[s]["vacios"] += 1
         elif tipo == "SIN_INFORMACION":
+            total_sin_informacion += 1
+            msg_advertencias[obs_key] += 1
             if c != "N/A": camp_stats[c]["sin_informacion"] += 1
             geo_stats[g]["sin_informacion"] += 1
             sector_stats[s]["sin_informacion"] += 1
         elif tipo == "ADVERTENCIA":
+            total_advertencias += 1
+            msg_advertencias[obs_key] += 1
             if c != "N/A": camp_stats[c]["advertencias"] += 1
             geo_stats[g]["advertencias"] += 1
             sector_stats[s]["advertencias"] += 1
         elif tipo == "ALERTA":
+            total_alertas += 1
+            msg_alertas[obs_key] += 1
             if c != "N/A": camp_stats[c]["alertas"] += 1
             geo_stats[g]["alertas"] += 1
             sector_stats[s]["alertas"] += 1
+
+    total_correctos = max(0, total_fields - (total_vacios + total_sin_informacion + total_advertencias + total_alertas))
+
+    discs_con_alerta = 0
+    discs_con_advertencia = 0
+    discs_con_vacio = 0
+    for errs in row_errors.values():
+        if "ALERTA" in errs:
+            discs_con_alerta += 1
+        elif "ADVERTENCIA" in errs:
+            discs_con_advertencia += 1
+        if "VACIO" in errs or "SIN_INFORMACION" in errs:
+            discs_con_vacio += 1
+    discs_correctas = max(0, total_filas - len(row_errors))
             
     consolidado_tabla = {}
     for year, types in observaciones_por_año.items():
@@ -197,21 +217,18 @@ def build_ddh_compact_metrics(
             "alertas_cant": stats["alertas"], "alertas_pct": (stats["alertas"] / max(1, total_fields_group)) * 100
         })
         
-    msg_alertas = Counter(incident_group_key(i) for i in incidencias if i.get("tipo_incidencia") == "ALERTA")
-    msg_advertencias = Counter(incident_group_key(i) for i in incidencias if i.get("tipo_incidencia") in ["ADVERTENCIA", "VACIO", "SIN_INFORMACION"])
-    
     top_5_alertas = [{"mensaje": k, "cantidad": v, "pct": (v / max(1, total_alertas)) * 100} for k, v in msg_alertas.most_common(5)]
     lista_alertas = [{"mensaje": k, "cantidad": v, "pct": (v / max(1, total_alertas)) * 100} for k, v in msg_alertas.most_common()]
     lista_advertencias = [{"mensaje": k, "cantidad": v, "pct": (v / max(1, total_advertencias + total_vacios + total_sin_informacion)) * 100} for k, v in msg_advertencias.most_common()]
     
     compact = {
         k: v for k, v in diag.items()
-        if k not in ("incidencias", "tablas_unicas", "faltantes_extra")
+        if k not in ("incidencias", "tablas_unicas", "faltantes_extra", "resumen_celdas")
     }
     compact["audit_id"] = audit_id
     compact["fecha_auditoria"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     compact["nombre_archivo"] = os.path.basename(file_name)
-    compact["available_years"] = sorted([str(k) for k in diag.get("distribucion_filas_campana", {}).keys() if str(k) not in ("N/A", "")])
+    compact["available_years"] = sorted([str(k) for k in dist_filas.keys() if str(k) not in ("N/A", "")])
     compact["consolidado_observaciones"] = consolidado_tabla
     compact["resumen_por_celda_padre"] = resumen_celdas
     
@@ -244,7 +261,6 @@ def build_ddh_compact_metrics(
     
     sorted_worst = sorted(resumen_celdas.items(), key=lambda x: (x[1].get("alertas", 0), x[1].get("vacios", 0), x[1].get("advertencias", 0)), reverse=True)[:20]
     compact["worst_cells"] = [{"celda": k, **v} for k, v in sorted_worst]
-    col_counter = Counter(i.get("columna", "Desconocido") for i in incidencias)
     compact["top_column_errors"] = [{"columna": k, "cantidad": v} for k, v in col_counter.most_common(15)]
     
     return compact
@@ -281,24 +297,40 @@ def run_logueo_audit_pipeline(file_path: str, lgg_sheet: str, est_sheet: str, au
     t_str = lambda: datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     
     print(f"[*] [{t_str()}] Inicio de validación física y cruzada DDH para el reporte {audit_id}", flush=True)
-    diag = validate_logueo_bulk_sheets(file_path, lgg_sheet, est_sheet, raw_json_out, formato=formato)
-    print(f"[+] [{t_str()}] Validación y guardado de diagnóstico finalizados ({round(time.time() - start_time, 2)}s)", flush=True)
-    
-    copy_file_atomic(raw_json_out, os.path.join(uploads_dir, "diagnostico_geomecanico.json"))
-    
-        
-    compact = build_ddh_compact_metrics(diag, audit_id=audit_id, file_name=file_path)
-    
-    compact_tmp = compact_json_out + ".tmp"
-    with open(compact_tmp, "w", encoding="utf-8") as f:
-        json.dump(compact, f, ensure_ascii=False)
-    safe_replace(compact_tmp, compact_json_out)
-    
-    pub_compact_tmp = public_compact + ".tmp"
-    shutil.copyfile(compact_json_out, pub_compact_tmp)
-    safe_replace(pub_compact_tmp, public_compact)
+    try:
+        diag = validate_logueo_bulk_sheets(file_path, lgg_sheet, est_sheet, raw_json_out, formato=formato)
+        print(f"[+] [{t_str()}] Validación y guardado de diagnóstico finalizados ({round(time.time() - start_time, 2)}s)", flush=True)
 
-    pregenerate_ddh_excel(diag, compact, diag.get("incidencias", []), excel_pregenerated_out, public_excel)
+        copy_file_atomic(raw_json_out, os.path.join(uploads_dir, "diagnostico_geomecanico.json"))
+
+        compact = build_ddh_compact_metrics(diag, audit_id=audit_id, file_name=file_path)
+
+        compact_tmp = compact_json_out + ".tmp"
+        with open(compact_tmp, "w", encoding="utf-8") as f:
+            json.dump(compact, f, ensure_ascii=False)
+        safe_replace(compact_tmp, compact_json_out)
+
+        pub_compact_tmp = public_compact + ".tmp"
+        shutil.copyfile(compact_json_out, pub_compact_tmp)
+        safe_replace(pub_compact_tmp, public_compact)
+
+        pregenerate_ddh_excel(diag, compact, diag.get("incidencias", []), excel_pregenerated_out, public_excel)
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        err_payload = {
+            "status": "error",
+            "audit_id": audit_id,
+            "message": f"Error en la validación DDH: {str(e)}",
+            "error_detail": str(e),
+            "total_filas_procesadas": 0,
+            "incidencias": [],
+        }
+        try:
+            write_json_atomic(raw_json_out, err_payload)
+            write_json_atomic(compact_json_out, err_payload)
+        except Exception:
+            pass
 
 
 @bounded_audit
