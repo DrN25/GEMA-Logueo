@@ -193,19 +193,84 @@ def _build_compact_metrics(diag: dict, campania_filter: Optional[str] = None) ->
     }
 
 
+_PLT_HEADER_KEYWORDS = (
+    "TALADRO", "SONDAJE", "HOLEID", "CAMPANA", "FECHA", "MUESTRA",
+    "FROM", "TO", "CORRIDA", "FUERZA", "ESPESOR", "ANCHO", "LONGITUD",
+    "DIAMETRO", "IS(50)", "IS50", "UCS", "RCS", "LITOLOGIA", "LITO 1", "ISRM",
+)
+
+
+def _norm_header_token(val: Any) -> str:
+    if val is None:
+        return ""
+    import unicodedata
+    s = "".join(c for c in unicodedata.normalize("NFD", str(val)) if unicodedata.category(c) != "Mn")
+    return " ".join(s.replace("\r", " ").replace("\n", " ").split()).upper()
+
+
+def _score_plt_reg_header_row(row_vals) -> int:
+    norm_cells = [_norm_header_token(v) for v in row_vals if v is not None and str(v).strip() != ""]
+    if not norm_cells:
+        return 0
+    hits = 0
+    for kw in _PLT_HEADER_KEYWORDS:
+        if any(kw in c for c in norm_cells):
+            hits += 1
+    return hits
+
+
+def _select_plt_reg_sheet_and_header(rows_by_sheet: list) -> tuple:
+    """Elige la mejor (sheet_name, rows, header_idx) evaluando hasta las primeras 12 filas."""
+    best = (-1, -1, None, None, 0)  # (score, name_bonus, sheet_name, rows, header_idx)
+    for sheet_name, rows in rows_by_sheet:
+        name_up = _norm_header_token(sheet_name)
+        name_bonus = 3 if "ENSAYO PLT" in name_up else (2 if ("PLT_R" in name_up or "PLT R" in name_up or "REGULAR" in name_up) else (1 if "PLT" in name_up else 0))
+        for idx, row in enumerate(rows[:12]):
+            score = _score_plt_reg_header_row(row)
+            cand = (score, name_bonus, sheet_name, rows, idx)
+            if cand > best:
+                best = cand
+    return best[0], best[2], best[3], best[4]
+
+
 def _read_plt_input(temp_path):
-    """Retain the existing parser and dtype behavior without retaining its raw rows."""
+    """Detecta automáticamente la hoja y fila de encabezado (filas 1..12) del Excel PLT Regular."""
+    rows_by_sheet = []
     try:
         from python_calamine import CalamineWorkbook
         wb_cal = CalamineWorkbook.from_path(temp_path)
-        sheet_names = wb_cal.sheet_names
-        target_sheet = "ENSAYO PLT" if "ENSAYO PLT" in sheet_names else sheet_names[0]
-        s0 = wb_cal.get_sheet_by_name(target_sheet)
-        rows = s0.to_python()
-        header = [str(c).replace("\n", " ").strip() if c is not None else f"COL_{idx}" for idx, c in enumerate(rows[0])]
-        return pd.DataFrame(rows[1:], columns=header)
+        try:
+            for sname in wb_cal.sheet_names:
+                rows = wb_cal.get_sheet_by_name(sname).to_python()
+                if rows:
+                    rows_by_sheet.append((sname, rows))
+        finally:
+            del wb_cal
     except Exception:
-        return pd.read_excel(temp_path, sheet_name=0)
+        with pd.ExcelFile(temp_path) as xls:
+            for sname in xls.sheet_names:
+                df_raw = pd.read_excel(xls, sheet_name=sname, header=None)
+                rows = df_raw.values.tolist()
+                if rows:
+                    rows_by_sheet.append((sname, rows))
+
+    if not rows_by_sheet:
+        raise ValueError("El archivo Excel no contiene hojas con datos.")
+
+    score, sheet_name, rows, header_idx = _select_plt_reg_sheet_and_header(rows_by_sheet)
+    if score < 3 or not rows:
+        raise ValueError(
+            "No se reconocieron las columnas mínimas de Ensayos PLT Regulares en el archivo "
+            "(se esperan columnas como Taladro, Nro Muestra, From, To, Espesor, Fuerza P, UCS/ISRM)."
+        )
+
+    raw_hdr = rows[header_idx]
+    header = [str(c).replace("\n", " ").strip() if c is not None and str(c).strip() != "" else f"COL_{idx}" for idx, c in enumerate(raw_hdr)]
+    data_rows = rows[header_idx + 1:]
+    # Trim completely empty trailing rows
+    while data_rows and all(v is None or str(v).strip() == "" for v in data_rows[-1]):
+        data_rows.pop()
+    return pd.DataFrame(data_rows, columns=header)
 
 
 @router.post("/auditoria/plt/upload")
@@ -313,6 +378,8 @@ async def _process_plt_audit(
                 "summary": metricas
             }
         )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
     except Exception as e:
         import traceback
         traceback.print_exc()
@@ -334,6 +401,37 @@ def get_latest_plt_diagnostic():
     return FileResponse(LATEST_PLT_DIAG, media_type="application/json")
 
 
+@router.get("/auditoria/plt/status")
+def get_plt_audit_status(audit_id: Optional[str] = Query(None)):
+    """Estado liviano de la revisión PLT Regular (contrato unificado con Mapeo)."""
+    if audit_id:
+        compact_file = os.path.join(plt_history_dir, f"{audit_id}_compact.json")
+        reporte_p1 = os.path.join(plt_history_dir, f"{audit_id}_reporte.xlsx")
+        reporte_p2 = os.path.join(plt_history_dir, f"{audit_id}_reporte_completo.xlsx")
+        reporte_ready = os.path.exists(reporte_p1) or os.path.exists(reporte_p2)
+    else:
+        compact_file = LATEST_PLT_COMPACT
+        reporte_ready = os.path.exists(LATEST_PLT_EXCEL)
+
+    if os.path.exists(compact_file):
+        try:
+            with open(compact_file, "r", encoding="utf-8") as f:
+                meta = json.load(f)
+        except Exception:
+            meta = {}
+        if meta.get("status") == "error":
+            return {"status": "error", "detail": meta.get("detail") or meta.get("message") or "Error en el procesamiento."}
+        return {
+            "status": "listo",
+            "reporte_listo": reporte_ready,
+            "nombre_archivo": meta.get("nombre_archivo"),
+            "fecha_auditoria": meta.get("fecha_auditoria"),
+            "audit_id": meta.get("audit_id", audit_id),
+        }
+
+    raise HTTPException(status_code=404, detail="No se encontró la revisión PLT solicitada.")
+
+
 @router.get("/auditoria/plt/resumen-ligero")
 @bounded_audit
 def get_plt_resumen_ligero(
@@ -343,8 +441,17 @@ def get_plt_resumen_ligero(
     """Retorna las métricas ejecutivas para las tarjetas KPI y gráficos."""
     if audit_id:
         diag_path = os.path.join(plt_history_dir, f"{audit_id}_diag.json")
+        compact_path = os.path.join(plt_history_dir, f"{audit_id}_compact.json")
     else:
         diag_path = LATEST_PLT_DIAG
+        compact_path = LATEST_PLT_COMPACT
+
+    is_unfiltered = not campania or campania.strip().upper() in ("", "TODAS", "ALL", "TODOS", "NONE", "NULL")
+    if is_unfiltered and os.path.exists(compact_path):
+        try:
+            return FileResponse(compact_path, media_type="application/json")
+        except Exception:
+            pass
 
     if not os.path.exists(diag_path):
         raise HTTPException(status_code=404, detail="No se encontró la revisión solicitada.")

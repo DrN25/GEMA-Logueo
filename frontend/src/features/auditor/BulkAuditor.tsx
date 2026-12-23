@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import {
-  FileSpreadsheet, AlertTriangle, ShieldCheck, Download,
+  FileSpreadsheet, ShieldCheck, Download,
   Loader2, Info, RefreshCw, Trash2, X, PlusCircle
 } from 'lucide-react';
 import BulkImportWizard from './BulkImportWizard';
 import SectionHeader from '../../components/ui/SectionHeader';
+import AuditErrorCard, { type AuditErrorKind } from './components/AuditErrorCard';
+import { classifyHttpError, uploadFormDataWithProgress, validateExcelFile } from './auditUpload';
 
 // Subcomponent imports
 import AuditHistory from './components/AuditHistory';
@@ -47,6 +49,10 @@ export default function BulkAuditor({
   });
 
   const [excelReady, setExcelReady] = useState<boolean>(false);
+  const [uploadProgress, setUploadProgress] = useState<number>(0);
+  const [errorKind, setErrorKind] = useState<AuditErrorKind | null>(() => {
+    return (localStorage.getItem('geolog_bulk_auditor_error_kind') as AuditErrorKind) || null;
+  });
 
 
 
@@ -91,6 +97,16 @@ export default function BulkAuditor({
 
   const pollingRef = useRef<any>(null);
   const excelPollingRef = useRef<any>(null);
+  const statusRef = useRef(status);
+  const selectedAuditIdRef = useRef(selectedAuditId);
+
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
+
+  useEffect(() => {
+    selectedAuditIdRef.current = selectedAuditId;
+  }, [selectedAuditId]);
 
   // Sync state to localStorage
   useEffect(() => {
@@ -110,6 +126,14 @@ export default function BulkAuditor({
   }, [uploadedFilename]);
 
   useEffect(() => {
+    if (errorKind) {
+      localStorage.setItem('geolog_bulk_auditor_error_kind', errorKind);
+    } else {
+      localStorage.removeItem('geolog_bulk_auditor_error_kind');
+    }
+  }, [errorKind]);
+
+  useEffect(() => {
     if (processingAuditId) {
       localStorage.setItem('geolog_bulk_auditor_processing_id', processingAuditId);
     } else {
@@ -117,12 +141,28 @@ export default function BulkAuditor({
     }
   }, [processingAuditId]);
 
-  // Load history on mount
+  // Al montar: evitar quedar atrapado en 'uploading' o en 'processing' sin ID
   useEffect(() => {
     fetchHistory();
+    if (status === 'uploading' || (status === 'processing' && !processingAuditId)) {
+      setStatus('idle');
+    }
+    return () => {
+      stopProcessingPolling();
+      stopExcelPolling();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Polling for background processing status
+  useEffect(() => {
+    if (errorKind) {
+      localStorage.setItem('geolog_bulk_auditor_error_kind', errorKind);
+    } else {
+      localStorage.removeItem('geolog_bulk_auditor_error_kind');
+    }
+  }, [errorKind]);
+
   useEffect(() => {
     if (processingAuditId) {
       startProcessingPolling(processingAuditId);
@@ -139,11 +179,20 @@ export default function BulkAuditor({
     }
   }, [selectedAuditId, status]);
 
-  // Fetch metrics when active audit or filters change
+  // KPIs solo dependen de la revisión y años seleccionados (evita re-descargar el resumen en cada filtro)
   useEffect(() => {
     if (status === 'loaded' && selectedAuditId) {
-      fetchKpisAndIncidencias();
+      fetchKpisOnly(selectedAuditId);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedAuditId, selectedYears, status]);
+
+  // Tabla paginada depende de todos los filtros
+  useEffect(() => {
+    if (status === 'loaded' && selectedAuditId) {
+      fetchPaginatedIncidencias(1);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedAuditId, filterTipo, filterCelda, filterCampania, filterGeotecnico, filterSearch, selectedYears, status]);
 
   const startProcessingPolling = (auditId: string) => {
@@ -170,35 +219,53 @@ export default function BulkAuditor({
         ? "TODOS"
         : (selectedYears.length > 0 ? selectedYears.join(",") : "NONE");
       const res = await fetch(`${apiBase}/api/logueo/resumen-ligero?audit_id=${auditId}&years=${yearParam}`);
-      if (res.ok) {
-        if (res.status === 202) {
-          // Still processing
-          return;
-        }
-        const data = await res.json();
-
-        // Check if backend reported an error
-        if (data.status === 'error') {
-          setProcessingAuditId('');
-          stopProcessingPolling();
-          setStatus('error');
-          setMessage(data.message || data.error_detail || 'Error en la validación.');
-          return;
-        }
-
-        // Background process finished!
+      if (res.status === 404) {
         setProcessingAuditId('');
         stopProcessingPolling();
-        fetchHistory(); // refresh history list
-
-        // If user is currently looking at this active load screen, transition to dashboard
-        if (status === 'processing' && selectedAuditId === auditId) {
-          setKpis(data);
-          setStatus('loaded');
-        } else {
-          // Show a nice success toast that background import finished
-          setShowProgressToast(`¡Revisión completada con éxito! La planilla "${data.nombre_archivo || 'importada'}" ya está disponible.`);
+        if (selectedAuditIdRef.current === auditId) {
+          setSelectedAuditId('');
+          setStatus('error');
+          setMessage('La revisión ya no existe en el servidor. Vuelve a cargar tu archivo Excel.');
         }
+        return;
+      }
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => null);
+        setProcessingAuditId('');
+        stopProcessingPolling();
+        if (selectedAuditIdRef.current === auditId) {
+          setStatus('error');
+          setMessage(errBody?.detail || `Error del servidor (HTTP ${res.status}).`);
+        }
+        return;
+      }
+      if (res.status === 202) {
+        // Still processing
+        return;
+      }
+      const data = await res.json();
+
+      // Check if backend reported an error
+      if (data.status === 'error') {
+        setProcessingAuditId('');
+        stopProcessingPolling();
+        setStatus('error');
+        setMessage(data.message || data.error_detail || 'Error en la validación.');
+        return;
+      }
+
+      // Background process finished!
+      setProcessingAuditId('');
+      stopProcessingPolling();
+      fetchHistory(); // refresh history list
+
+      // If user is currently looking at this active load screen, transition to dashboard
+      if (statusRef.current === 'processing' && selectedAuditIdRef.current === auditId) {
+        setKpis(data);
+        setStatus('loaded');
+      } else {
+        // Show a nice success toast that background import finished
+        setShowProgressToast(`¡Revisión completada con éxito! La planilla "${data.nombre_archivo || 'importada'}" ya está disponible.`);
       }
     } catch (e) {
       console.warn("Error consultando resumen en polling:", e);
@@ -268,29 +335,55 @@ export default function BulkAuditor({
     }
   };
 
-  const fetchKpisAndIncidencias = async () => {
-    setLoadingTable(true);
+  const fetchKpisOnly = async (auditId: string) => {
     try {
       const yearParam = selectedYears.length === ALL_AUDIT_YEARS.length
         ? "TODOS"
         : (selectedYears.length > 0 ? selectedYears.join(",") : "NONE");
-      const kpiUrl = `${apiBase}/api/logueo/resumen-ligero?audit_id=${selectedAuditId}&years=${yearParam}`;
+      const kpiUrl = `${apiBase}/api/logueo/resumen-ligero?audit_id=${auditId}&years=${yearParam}`;
 
       const resKpi = await fetch(kpiUrl);
-      if (resKpi.ok) {
-        const data = await resKpi.json();
-        if (data.status === 'error') {
-          setStatus('error');
-          setMessage(data.message || data.error_detail || 'Error cargando revisión.');
-          setLoadingTable(false);
-          return;
-        }
-        setKpis(data);
+      if (resKpi.status === 404) {
+        setErrorKind('not_found');
+        setStatus('error');
+        setSelectedAuditId('');
+        setKpis(null);
+        setIncidencias([]);
+        setMessage('La revisión seleccionada ya no existe en el servidor (probablemente se reinició o se perdieron los archivos).');
+        return;
       }
-      await fetchPaginatedIncidencias(1);
+      if (!resKpi.ok) {
+        const errBody = await resKpi.json().catch(() => null);
+        setErrorKind(classifyHttpError(resKpi.status));
+        setStatus('error');
+        setKpis(null);
+        setIncidencias([]);
+        setMessage(errBody?.detail || `No se pudo cargar el resumen de la revisión (HTTP ${resKpi.status}).`);
+        return;
+      }
+      if (resKpi.status === 202) {
+        setStatus('processing');
+        setProcessingAuditId(auditId);
+        return;
+      }
+      const data = await resKpi.json();
+      if (data.status === 'error') {
+        setErrorKind('processing');
+        setStatus('error');
+        setKpis(null);
+        setIncidencias([]);
+        setMessage(data.message || data.error_detail || 'Error cargando revisión.');
+        return;
+      }
+      setErrorKind(null);
+      setKpis(data);
     } catch (e) {
       console.error("Error cargando estadísticas cruzadas:", e);
-      setLoadingTable(false);
+      setErrorKind('network');
+      setStatus('error');
+      setKpis(null);
+      setIncidencias([]);
+      setMessage('No se pudo contactar al servidor. Verifica tu conexión o el estado del servicio.');
     }
   };
 
@@ -335,36 +428,54 @@ export default function BulkAuditor({
 
   // Reemplaza handleFileChange y handleConfirmSheets por esta única función:
   const handleWizardConfirm = async (payload: any) => {
+    const filesToCheck: File[] = [payload.files.lgg_est, payload.files.collar, payload.files.survey].filter(Boolean);
+    for (const f of filesToCheck) {
+      const err = validateExcelFile(f, ['.xlsx', '.xlsm', '.xls']);
+      if (err) {
+        setIsWizardOpen(false);
+        setErrorKind('bad_file');
+        setStatus('error');
+        setMessage(err);
+        return;
+      }
+    }
     setIsWizardOpen(false);
-    setStatus('processing');
-    setMessage('Ejecutando revisión geotécnica cruzada en segundo plano...');
+    setStatus('uploading');
+    setUploadProgress(0);
+    setErrorKind(null);
+    setMessage('Subiendo archivos Excel al servidor...');
 
     const formData = new FormData();
     formData.append('file_lgg_est', payload.files.lgg_est);
     if (payload.files.collar) formData.append('file_collar', payload.files.collar);
     if (payload.files.survey) formData.append('file_survey', payload.files.survey);
-
-    // Convertir el diccionario de configuración de mapeos a JSON string
     formData.append('config_json', JSON.stringify(payload.config));
 
-    try {
-      // AQUÍ ESTAMOS APUNTANDO AL BACKEND, LO ACTUALIZAREMOS EN EL SIGUIENTE PASO
-      const res = await fetch(`${apiBase}/api/logueo/importar-excel-bulk-v2`, {
-        method: 'POST',
-        body: formData
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setSelectedAuditId(data.audit_id);
-        setProcessingAuditId(data.audit_id);
-      } else {
-        const err = await res.json();
-        setStatus('error');
-        setMessage(err.detail || 'Fallo al iniciar el pipeline de importación.');
-      }
-    } catch (e) {
+    const resp = await uploadFormDataWithProgress(
+      `${apiBase}/api/logueo/importar-excel-bulk-v2`,
+      formData,
+      {
+        onProgress: (pct) => {
+          setUploadProgress(pct);
+          if (pct >= 100) {
+            setStatus('processing');
+            setMessage('Ejecutando revisión geotécnica cruzada en segundo plano...');
+          }
+        },
+      },
+    );
+
+    if (resp.ok) {
+      const data = resp.data || {};
+      setSelectedAuditId(data.audit_id);
+      setProcessingAuditId(data.audit_id);
+      setUploadedFilename(payload.files.lgg_est?.name || '');
+      setStatus('processing');
+      setMessage('Ejecutando revisión geotécnica cruzada en segundo plano...');
+    } else {
+      setErrorKind(resp.errorKind || 'processing');
       setStatus('error');
-      setMessage('Error de comunicación con el servidor al iniciar revisión.');
+      setMessage(resp.errorMessage || `Fallo al iniciar el pipeline de importación (HTTP ${resp.status}).`);
     }
   };
 
@@ -595,17 +706,31 @@ export default function BulkAuditor({
           </button>
 
           {status === 'error' && (
-            <div className="p-3.5 bg-red-500/10 border border-red-500/30 text-red-400 rounded-xl text-xs font-bold flex items-center justify-center gap-2">
-              <AlertTriangle size={14} className="shrink-0" />
-              <span>{message}</span>
+            <div className="w-full pt-2">
+              <AuditErrorCard
+                kind={errorKind || 'processing'}
+                message={message}
+                onRetry={errorKind === 'network' && selectedAuditId ? () => { setErrorKind(null); setStatus('loaded'); fetchKpisOnly(selectedAuditId); } : undefined}
+                onClose={handleCancelProcess}
+              />
             </div>
           )}
         </div>
       )}
 
-      {/* LOADER Y ESTADO DE PROCESAMIENTO (Con Cancelación) */}
+      {/* TARJETA DE ERROR DEDICADA cuando falla una revisión cargada o en curso */}
+      {status === 'error' && (selectedAuditId || kpis) && (
+        <AuditErrorCard
+          kind={errorKind || 'processing'}
+          message={message}
+          onRetry={errorKind === 'network' && selectedAuditId ? () => { setErrorKind(null); setStatus('loaded'); fetchKpisOnly(selectedAuditId); } : undefined}
+          onClose={handleCancelProcess}
+        />
+      )}
+
+      {/* LOADER Y ESTADO DE PROCESAMIENTO (Con Progreso y Cancelación) */}
       {(status === 'uploading' || status === 'processing') && (
-        <div className="glass-panel rounded-xl border border-cyan-500/25 text-center space-y-5 max-w-lg mx-auto p-8 shadow-xl mt-6">
+        <div className="glass-panel rounded-2xl border border-cyan-500/20 text-center space-y-5 max-w-lg mx-auto p-10 shadow-xl mt-10">
           <div className="relative w-16 h-16 mx-auto">
             <div className="absolute inset-0 border-4 border-cyan-500/20 rounded-full"></div>
             <div className="absolute inset-0 border-4 border-t-cyan-400 border-r-cyan-400 rounded-full animate-spin"></div>
@@ -613,12 +738,20 @@ export default function BulkAuditor({
           <div className="space-y-2">
             <p className="text-xs font-black uppercase tracking-widest text-cyan-400 flex items-center justify-center gap-1.5">
               <RefreshCw size={14} className="animate-spin" />
-              <span>{status === 'uploading' ? 'Cargando Base de Datos...' : 'Revisión Geotécnica en Ejecución'}</span>
+              <span>{status === 'uploading' ? `Subiendo archivo... ${uploadProgress}%` : 'Revisión Geotécnica en Ejecución'}</span>
             </p>
-            <p className="text-xs text-slate-300 leading-relaxed font-semibold">
+            {status === 'uploading' && (
+              <div className="w-full h-2 bg-navy-850 rounded-full overflow-hidden border border-navy-700">
+                <div
+                  className="h-full bg-cyan-500 transition-all duration-200"
+                  style={{ width: `${uploadProgress}%` }}
+                />
+              </div>
+            )}
+            <p className="text-xs text-slate-400 leading-relaxed font-semibold">
               {status === 'uploading'
                 ? 'Estamos subiendo y pre-analizando el archivo Excel en el servidor...'
-                : 'Analizando las reglas de consistencia física y cruzada entre LGG y Estructural. Esto puede tomar de 5 a 15 minutos para planillas muy grandes.'
+                : 'Analizando las reglas de consistencia física y cruzada entre LGG y Estructural. Esto puede tomar de 1 a 5 minutos para planillas muy grandes.'
               }
             </p>
           </div>

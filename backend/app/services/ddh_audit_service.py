@@ -204,7 +204,10 @@ def build_ddh_compact_metrics(
     lista_alertas = [{"mensaje": k, "cantidad": v, "pct": (v / max(1, total_alertas)) * 100} for k, v in msg_alertas.most_common()]
     lista_advertencias = [{"mensaje": k, "cantidad": v, "pct": (v / max(1, total_advertencias + total_vacios + total_sin_informacion)) * 100} for k, v in msg_advertencias.most_common()]
     
-    compact = {k: v for k, v in diag.items() if k not in ("incidencias", "tablas_unicas")}
+    compact = {
+        k: v for k, v in diag.items()
+        if k not in ("incidencias", "tablas_unicas", "faltantes_extra")
+    }
     compact["audit_id"] = audit_id
     compact["fecha_auditoria"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     compact["nombre_archivo"] = os.path.basename(file_name)

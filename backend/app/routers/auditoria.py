@@ -197,7 +197,7 @@ def _clean_compact_rule_labels(data: dict) -> dict:
                 cleaned.append(entry)
         return cleaned
 
-    out = dict(data)
+    out = {k: v for k, v in data.items() if k != "faltantes_extra"}
     for k in ("top_5_alertas", "lista_alertas", "lista_advertencias"):
         if k in out:
             out[k] = _clean_list(out[k])
@@ -427,17 +427,23 @@ async def importar_excel_bulk_v2(
         shutil.copyfileobj(file_lgg_est.file, buffer)
     paths["lgg_est"] = path_lgg
     
-    if file_collar and file_collar.size > 0:
+    if file_collar and (file_collar.filename or "").strip():
         path_collar = os.path.join(history_dir, f"{audit_id}_collar.xlsx")
         with open(path_collar, "wb") as buffer:
             shutil.copyfileobj(file_collar.file, buffer)
-        paths["collar"] = path_collar
-        
-    if file_survey and file_survey.size > 0:
+        if os.path.getsize(path_collar) > 0:
+            paths["collar"] = path_collar
+        else:
+            os.remove(path_collar)
+
+    if file_survey and (file_survey.filename or "").strip():
         path_survey = os.path.join(history_dir, f"{audit_id}_survey.xlsx")
         with open(path_survey, "wb") as buffer:
             shutil.copyfileobj(file_survey.file, buffer)
-        paths["survey"] = path_survey
+        if os.path.getsize(path_survey) > 0:
+            paths["survey"] = path_survey
+        else:
+            os.remove(path_survey)
         
     background_tasks.add_task(run_revision_audit_pipeline, paths, config, audit_id, file_lgg_est.filename)
     

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import {
-    FileSpreadsheet, AlertTriangle, Download,
+    FileSpreadsheet, Download,
     Loader2, PlusCircle
 } from 'lucide-react';
 
@@ -12,6 +12,8 @@ import PltDistributionBreakdown from './components/PltDistributionBreakdown';
 import PltAnomaliesViewer from './components/PltAnomaliesViewer';
 import AuditYearSelector, { ALL_AUDIT_YEARS, loadInitialAuditYears } from './components/AuditYearSelector';
 import SectionHeader from '../../components/ui/SectionHeader';
+import AuditErrorCard, { type AuditErrorKind } from './components/AuditErrorCard';
+import { classifyHttpError, uploadFormDataWithProgress, validateExcelFile } from './auditUpload';
 import { PROJECT_ALL_OPTION, type ProjectScope } from '../../utils/projectScope';
 
 interface PltBulkAuditorProps {
@@ -53,6 +55,10 @@ export default function PltBulkAuditor({
     });
 
     const [isWizardOpen, setIsWizardOpen] = useState<boolean>(false);
+    const [uploadProgress, setUploadProgress] = useState<number>(0);
+    const [errorKind, setErrorKind] = useState<AuditErrorKind | null>(() => {
+        return (localStorage.getItem('gema_plt_bulk_auditor_error_kind') as AuditErrorKind) || null;
+    });
 
     // Historial e indicadores KPI
     const [history, setHistory] = useState<PltAuditHistoryItem[]>([]);
@@ -86,25 +92,40 @@ export default function PltBulkAuditor({
         localStorage.setItem('gema_plt_bulk_auditor_audit_id', selectedAuditId);
     }, [selectedAuditId]);
 
+    useEffect(() => {
+        if (errorKind) {
+            localStorage.setItem('gema_plt_bulk_auditor_error_kind', errorKind);
+        } else {
+            localStorage.removeItem('gema_plt_bulk_auditor_error_kind');
+        }
+    }, [errorKind]);
+
     // Cargar historial al montar
     useEffect(() => {
         fetchHistory();
-        if (selectedAuditId) {
-            fetchKpisAndIncidencias();
+        if (status === 'uploading' || status === 'processing') {
+            setStatus('idle');
+            return;
         }
+        if (selectedAuditId) {
+            fetchKpisAndIncidencias(selectedAuditId);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     // Actualizar datos al cambiar filtros o campañas seleccionadas
     useEffect(() => {
         if (status === 'loaded' || selectedAuditId) {
-            fetchPaginatedIncidencias(1);
+            fetchPaginatedIncidencias(1, selectedAuditId);
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [filterTipo, filterCampania, filterTaladro, selectedRuleCode, filterSearch, activeYears]);
 
     useEffect(() => {
         if (status === 'loaded' && selectedAuditId) {
-            fetchKpisAndIncidencias();
+            fetchKpisAndIncidencias(selectedAuditId);
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeYears]);
 
     const fetchHistory = async () => {
@@ -119,35 +140,60 @@ export default function PltBulkAuditor({
         }
     };
 
-    const fetchKpisAndIncidencias = async () => {
+    const fetchKpisAndIncidencias = async (auditIdOverride?: string) => {
+        const targetId = auditIdOverride !== undefined ? auditIdOverride : selectedAuditId;
+        if (!targetId) return;
         setLoadingTable(true);
         try {
             const isAll = activeYears.length === ALL_AUDIT_YEARS.length;
             const campParam = isAll
                 ? (filterCampania || "")
                 : (activeYears.length > 0 ? activeYears.join(",") : "NONE");
-            const kpiUrl = `${apiBase}/api/auditoria/plt/resumen-ligero?audit_id=${selectedAuditId}&campania=${campParam}`;
+            const kpiUrl = `${apiBase}/api/auditoria/plt/resumen-ligero?audit_id=${targetId}&campania=${campParam}`;
             const resKpi = await fetch(kpiUrl);
-            if (resKpi.ok) {
-                const data = await resKpi.json();
-                setKpis(data);
-                setStatus('loaded');
+            if (resKpi.status === 404) {
+                setSelectedAuditId('');
+                setKpis(null);
+                setIncidencias([]);
+                setErrorKind('not_found');
+                setStatus('error');
+                setMessage('La revisión PLT seleccionada ya no existe en el servidor (probablemente se reinició o se perdieron los archivos).');
+                return;
             }
-            await fetchPaginatedIncidencias(1);
+            if (!resKpi.ok) {
+                const errBody = await resKpi.json().catch(() => null);
+                setKpis(null);
+                setIncidencias([]);
+                setErrorKind(classifyHttpError(resKpi.status));
+                setStatus('error');
+                setMessage(errBody?.detail || `No se pudo cargar el resumen PLT (HTTP ${resKpi.status}).`);
+                return;
+            }
+            const data = await resKpi.json();
+            setErrorKind(null);
+            setKpis(data);
+            setStatus('loaded');
+            await fetchPaginatedIncidencias(1, targetId);
         } catch (e) {
             console.error("Error cargando KPIs PLT:", e);
+            setKpis(null);
+            setIncidencias([]);
+            setErrorKind('network');
+            setStatus('error');
+            setMessage('No se pudo contactar al servidor. Verifica tu conexión o el estado del servicio.');
         } finally {
             setLoadingTable(false);
         }
     };
 
-    const fetchPaginatedIncidencias = async (targetPage: number) => {
+    const fetchPaginatedIncidencias = async (targetPage: number, auditIdOverride?: string) => {
+        const targetId = auditIdOverride !== undefined ? auditIdOverride : selectedAuditId;
         setLoadingTable(true);
         try {
             const params = new URLSearchParams();
             params.append('page', String(targetPage));
             params.append('limit', '50');
-            if (selectedAuditId) params.append('audit_id', selectedAuditId);
+            if (targetId) params.append('audit_id', targetId);
             if (filterTipo) params.append('tipo_incidencia', filterTipo);
 
             const isAll = activeYears.length === ALL_AUDIT_YEARS.length;
@@ -175,8 +221,46 @@ export default function PltBulkAuditor({
         }
     };
 
+    const handleCloseView = () => {
+        setStatus('idle');
+        setSelectedAuditId('');
+        setKpis(null);
+        setIncidencias([]);
+        setMessage('');
+        setErrorKind(null);
+        setUploadProgress(0);
+        setFilterTipo('');
+        setFilterCampania('');
+        setFilterTaladro('');
+        setSelectedRuleCode(null);
+        setFilterSearch('');
+        localStorage.removeItem('gema_plt_bulk_auditor_status');
+        localStorage.removeItem('gema_plt_bulk_auditor_message');
+        localStorage.removeItem('gema_plt_bulk_auditor_audit_id');
+        localStorage.removeItem('gema_plt_bulk_auditor_error_kind');
+    };
+
     const handleUpload = async (file: File, lggFile?: File | null) => {
+        const pltErr = validateExcelFile(file, ['.xlsx', '.xlsm', '.xls']);
+        if (pltErr) {
+            setErrorKind('bad_file');
+            setStatus('error');
+            setMessage(pltErr);
+            throw new Error(pltErr);
+        }
+        if (lggFile) {
+            const lggErr = validateExcelFile(lggFile, ['.xlsx', '.xlsm', '.xls']);
+            if (lggErr) {
+                setErrorKind('bad_file');
+                setStatus('error');
+                setMessage(lggErr);
+                throw new Error(lggErr);
+            }
+        }
+
         setStatus('uploading');
+        setUploadProgress(0);
+        setErrorKind(null);
         setMessage(`Subiendo y auditando ${file.name}${lggFile ? ` (con cruce ${lggFile.name})` : ''}...`);
         const formData = new FormData();
         formData.append('file', file);
@@ -187,29 +271,28 @@ export default function PltBulkAuditor({
             formData.append('proyecto', selectedProject);
         }
 
-        try {
-            const res = await fetch(`${apiBase}/api/auditoria/plt/upload`, {
-                method: 'POST',
-                body: formData,
-            });
+        const resp = await uploadFormDataWithProgress(
+            `${apiBase}/api/auditoria/plt/upload`,
+            formData,
+            { onProgress: (pct) => setUploadProgress(pct) },
+        );
 
-            if (!res.ok) {
-                const errData = await res.json();
-                throw new Error(errData.detail || 'Error al procesar el archivo Excel.');
-            }
-
-            const data = await res.json();
-            setSelectedAuditId(data.audit_id);
-            setKpis(data.metricas || data.summary);
-            setStatus('loaded');
-            setMessage(data.message || 'Revisión completada exitosamente.');
-            await fetchHistory();
-            await fetchPaginatedIncidencias(1);
-        } catch (e: any) {
+        if (!resp.ok) {
+            const errorMsg = resp.errorMessage || `Error al procesar el archivo Excel (HTTP ${resp.status}).`;
+            setErrorKind(resp.errorKind || 'processing');
             setStatus('error');
-            setMessage(e.message || 'Error durante la revisión.');
-            throw e;
+            setMessage(errorMsg);
+            throw new Error(errorMsg);
         }
+
+        const data = resp.data || {};
+        setSelectedAuditId(data.audit_id);
+        setKpis(data.metricas || data.summary);
+        setErrorKind(null);
+        setStatus('loaded');
+        setMessage(data.message || 'Revisión completada exitosamente.');
+        await fetchHistory();
+        await fetchPaginatedIncidencias(1, data.audit_id);
     };
 
     const handleSelectAudit = (auditId: string) => {
@@ -219,7 +302,7 @@ export default function PltBulkAuditor({
         setFilterTaladro('');
         setSelectedRuleCode(null);
         setFilterSearch('');
-        fetchKpisAndIncidencias();
+        fetchKpisAndIncidencias(auditId);
     };
 
     const handleClearHistory = async () => {
@@ -322,15 +405,15 @@ export default function PltBulkAuditor({
                 />
             )}
 
-            {/* Estado Inicial / Sin Revisión (unificado con DDH) */}
-            {status === 'idle' && history.length === 0 && (
+            {/* Estado Inicial / Sin Revisión (unificado con Mapeo y DDH) */}
+            {status === 'idle' && !selectedAuditId && (
                 <div className="glass-panel rounded-xl border border-dashed border-cyan-500/35 p-10 flex flex-col items-center justify-center text-center space-y-4">
                     <div className="p-3.5 bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 rounded-xl">
                         <FileSpreadsheet size={32} />
                     </div>
                     <div className="max-w-md space-y-1">
                         <h3 className="text-sm font-bold text-slate-100 uppercase tracking-wide">
-                            No hay revisiones PLT activas
+                            Nueva Revisión PLT Regular (DDH)
                         </h3>
                         <p className="text-xs text-slate-400 leading-relaxed">
                             Carga una planilla Excel de Ensayos PLT Regulares (DDH) para ejecutar el motor de validación geomecánica de 34 columnas (.xlsx).
@@ -347,24 +430,40 @@ export default function PltBulkAuditor({
                 </div>
             )}
 
-            {/* Estado de Error */}
-            {status === 'error' && (
-                <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                        <AlertTriangle size={16} className="shrink-0" />
-                        <span>{message || 'Ocurrió un error al procesar la revisión.'}</span>
+            {/* Estado de Subida con Progreso */}
+            {status === 'uploading' && (
+                <div className="glass-panel rounded-2xl border border-cyan-500/20 text-center space-y-5 max-w-lg mx-auto p-10 shadow-xl mt-10">
+                    <div className="relative w-16 h-16 mx-auto">
+                        <div className="absolute inset-0 border-4 border-cyan-500/20 rounded-full"></div>
+                        <div className="absolute inset-0 border-4 border-t-cyan-400 border-r-cyan-400 rounded-full animate-spin"></div>
                     </div>
-                    <button
-                        onClick={() => setIsWizardOpen(true)}
-                        className="px-3 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-300 font-bold"
-                    >
-                        Reintentar
-                    </button>
+                    <div className="space-y-2">
+                        <p className="text-xs font-black uppercase tracking-widest text-cyan-400">
+                            {uploadProgress < 100 ? `Subiendo archivo... ${uploadProgress}%` : 'Analizando ensayos PLT...'}
+                        </p>
+                        <div className="w-full h-2 bg-navy-850 rounded-full overflow-hidden border border-navy-700">
+                            <div
+                                className="h-full bg-cyan-500 transition-all duration-200"
+                                style={{ width: `${uploadProgress}%` }}
+                            />
+                        </div>
+                        <p className="text-xs text-slate-400 leading-relaxed font-semibold">{message}</p>
+                    </div>
                 </div>
             )}
 
+            {/* Estado de Error Unificado (idéntico a Mapeo y DDH) */}
+            {status === 'error' && (
+                <AuditErrorCard
+                    kind={errorKind || 'processing'}
+                    message={message}
+                    onRetry={errorKind === 'network' && selectedAuditId ? () => fetchKpisAndIncidencias(selectedAuditId) : undefined}
+                    onClose={handleCloseView}
+                />
+            )}
+
             {/* Panel Principal cuando hay datos cargados */}
-            {kpis && (
+            {status === 'loaded' && kpis && (
                 <>
                     {/* Selector de Años / Campañas a Revisar */}
                     <AuditYearSelector
