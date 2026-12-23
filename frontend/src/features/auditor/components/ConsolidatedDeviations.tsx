@@ -25,25 +25,27 @@ export default function ConsolidatedDeviations({
   if (!kpis || !kpis.consolidado_observaciones) return null;
 
   return (
-    <div className="rounded-xl border border-cyan-500/10 bg-[#090f1d]/50 p-6 space-y-6 shadow-xl relative overflow-hidden">
+    <div className="rounded-xl border border-cyan-500/15 bg-navy-900/50 p-5 sm:p-6 space-y-6 shadow-xl relative overflow-hidden">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-center gap-2">
-          <BarChart3 size={16} className="text-cyan-400 shrink-0" />
+          <BarChart3 size={16} className="text-cyan-400 shrink-0" aria-hidden="true" />
           <div>
             <h3 className="text-xs font-black uppercase tracking-widest text-slate-100">
               Consolidado de Desviaciones Geotécnicas
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5 font-semibold">
+            <p className="text-xs text-slate-400 mt-0.5 font-semibold">
               Vista unificada del control de calidad por campaña de perforación.
             </p>
           </div>
         </div>
         <button
+          type="button"
+          aria-expanded={isConsolidatedExpanded}
           onClick={() => {
             setIsConsolidatedExpanded(!isConsolidatedExpanded);
             if (isConsolidatedExpanded) setSelectedObservation(null);
           }}
-          className="flex items-center gap-1.5 bg-cyan-500 hover:bg-cyan-600 border border-cyan-400/30 text-slate-950 px-4 py-2 rounded-lg text-xs font-black transition-all shadow-[0_0_12px_rgba(6,182,212,0.15)] active:scale-95"
+          className="audit-btn-primary flex items-center gap-1.5 bg-cyan-700 hover:bg-cyan-800 border border-cyan-800/40 text-white dark:bg-cyan-400 dark:hover:bg-cyan-300 dark:text-[#020617] px-4 py-2 rounded-lg text-xs font-black transition-all shadow-sm active:scale-95 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
         >
           {isConsolidatedExpanded ? (
             <>
@@ -91,11 +93,19 @@ export default function ConsolidatedDeviations({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-navy-850 text-slate-300 font-semibold text-xs bg-slate-900/20">
-                    {coreObservationTypes.map((obsType, oIdx) => (
+                    {coreObservationTypes.map((obsType) => (
                       <tr
-                        key={oIdx}
+                        key={obsType}
+                        role="button"
+                        tabIndex={0}
                         onClick={() => setSelectedObservation(obsType)}
-                        className="hover:bg-cyan-500/5 cursor-pointer transition-colors"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setSelectedObservation(obsType);
+                          }
+                        }}
+                        className="hover:bg-cyan-500/5 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-500"
                       >
                         <td className="py-3 px-4 text-slate-100 font-black text-xs">{obsType}</td>
                         {uniqueYears.map(yr => {
@@ -148,24 +158,26 @@ export default function ConsolidatedDeviations({
                     </h4>
                     <FullscreenButton onClick={() => setExpandedChart('incidents')} />
                   </div>
-                  <div className="flex justify-between items-end h-40 border-b border-navy-850 pb-2">
-                    {uniqueYears.map(yr => {
-                      const val = kpis.consolidado_observaciones[yr]?.[selectedObservation]?.incidents || 0;
-                      const maxVal = Math.max(...uniqueYears.map(y => kpis.consolidado_observaciones[y]?.[selectedObservation]?.incidents || 0), 1);
-                      const heightPct = val > 0 ? 8 + (val / maxVal) * 92 : 0;
-                      return (
-                        <div key={yr} className="flex flex-col items-center flex-1 group">
-                          <span className="text-xs font-bold text-cyan-400 opacity-0 group-hover:opacity-100 mb-1">{val}</span>
-                          <div
-                            style={{ height: `${heightPct}%` }}
-                            className={`w-8 rounded-t border-t-2 transition-all ${
-                              val > 25 ? 'bg-red-500/20 hover:bg-red-500 border-red-500' : 'bg-orange-500/20 hover:bg-orange-500 border-orange-500'
-                            }`}
-                          />
-                          <span className="text-xs font-bold text-slate-500 mt-2">{yr}</span>
-                        </div>
-                      );
-                    })}
+                  <div className="overflow-x-auto pb-1">
+                    <div className="flex justify-between items-end h-44 min-w-[320px] gap-2 border-b border-navy-850 pb-2">
+                      {uniqueYears.map(yr => {
+                        const val = kpis.consolidado_observaciones[yr]?.[selectedObservation]?.incidents || 0;
+                        const maxVal = Math.max(...uniqueYears.map(y => kpis.consolidado_observaciones[y]?.[selectedObservation]?.incidents || 0), 1);
+                        const heightPct = val > 0 ? 8 + (val / maxVal) * 84 : 0;
+                        return (
+                          <div key={yr} className="flex flex-col items-center justify-end flex-1 min-w-[44px] h-full group">
+                            <span className="text-[11px] font-mono font-bold text-cyan-700 dark:text-cyan-400 mb-1">{val}</span>
+                            <div
+                              style={{ height: `${heightPct}%` }}
+                              className={`w-8 rounded-t border-t-2 transition-all ${
+                                val > 25 ? 'bg-red-500/25 hover:bg-red-500/50 border-red-500' : 'bg-orange-500/25 hover:bg-orange-500/50 border-orange-500'
+                              }`}
+                            />
+                            <span className="text-xs font-bold text-slate-400 mt-2">{yr}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
 
@@ -176,24 +188,26 @@ export default function ConsolidatedDeviations({
                     </h4>
                     <FullscreenButton onClick={() => setExpandedChart('affected')} />
                   </div>
-                  <div className="flex justify-between items-end h-40 border-b border-navy-850 pb-2">
-                    {uniqueYears.map(yr => {
-                      const val = kpis.consolidado_observaciones[yr]?.[selectedObservation]?.affected_stations || 0;
-                      const maxVal = Math.max(...uniqueYears.map(y => kpis.consolidado_observaciones[y]?.[selectedObservation]?.affected_stations || 0), 1);
-                      const heightPct = val > 0 ? 8 + (val / maxVal) * 92 : 0;
-                      return (
-                        <div key={yr} className="flex flex-col items-center flex-1 group">
-                          <span className="text-xs font-bold text-cyan-400 opacity-0 group-hover:opacity-100 mb-1">{val}</span>
-                          <div
-                            style={{ height: `${heightPct}%` }}
-                            className={`w-8 rounded-t border-t-2 transition-all ${
-                              val > 5 ? 'bg-red-500/20 hover:bg-red-500 border-red-500' : 'bg-yellow-500/20 hover:bg-yellow-500 border-yellow-500'
-                            }`}
-                          />
-                          <span className="text-xs font-bold text-slate-500 mt-2">{yr}</span>
-                        </div>
-                      );
-                    })}
+                  <div className="overflow-x-auto pb-1">
+                    <div className="flex justify-between items-end h-44 min-w-[320px] gap-2 border-b border-navy-850 pb-2">
+                      {uniqueYears.map(yr => {
+                        const val = kpis.consolidado_observaciones[yr]?.[selectedObservation]?.affected_stations || 0;
+                        const maxVal = Math.max(...uniqueYears.map(y => kpis.consolidado_observaciones[y]?.[selectedObservation]?.affected_stations || 0), 1);
+                        const heightPct = val > 0 ? 8 + (val / maxVal) * 84 : 0;
+                        return (
+                          <div key={yr} className="flex flex-col items-center justify-end flex-1 min-w-[44px] h-full group">
+                            <span className="text-[11px] font-mono font-bold text-cyan-700 dark:text-cyan-400 mb-1">{val}</span>
+                            <div
+                              style={{ height: `${heightPct}%` }}
+                              className={`w-8 rounded-t border-t-2 transition-all ${
+                                val > 5 ? 'bg-red-500/25 hover:bg-red-500/50 border-red-500' : 'bg-yellow-500/25 hover:bg-yellow-500/50 border-yellow-500'
+                              }`}
+                            />
+                            <span className="text-xs font-bold text-slate-400 mt-2">{yr}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -203,7 +217,7 @@ export default function ConsolidatedDeviations({
                 <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest">
                   TOP 3 TALADROS MÁS AFECTADOS POR AÑO
                 </h4>
-                <div className="overflow-x-auto rounded-lg border border-navy-800 bg-[#090f1d]/20">
+                <div className="overflow-x-auto rounded-lg border border-navy-800 bg-navy-950/30">
                   <table className="w-full text-xs text-left border-collapse">
                     <thead>
                       <tr className="bg-slate-950 text-slate-400 font-bold uppercase tracking-wider border-b border-navy-800">

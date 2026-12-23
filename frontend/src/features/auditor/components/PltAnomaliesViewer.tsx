@@ -22,11 +22,11 @@ export default function PltAnomaliesViewer({
     isLoading = false
 }: PltAnomaliesViewerProps) {
     return (
-        <div className="rounded-xl border border-navy-800 bg-navy-900/50 p-5 space-y-4 shadow-xl select-none">
+        <div className="rounded-xl border border-navy-800 bg-navy-900/50 p-5 space-y-4 shadow-xl">
             {/* Encabezado y Barra de Búsqueda */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-navy-800 pb-3">
                 <div className="flex items-center gap-2">
-                    <AlertOctagon size={16} className="text-cyan-400" />
+                    <AlertOctagon size={16} className="text-cyan-400 shrink-0" aria-hidden="true" />
                     <div>
                         <h3 className="text-xs font-black uppercase tracking-wider text-slate-200">
                             Registro Detallado de Anomalías Fila a Fila
@@ -39,13 +39,14 @@ export default function PltAnomaliesViewer({
 
                 {/* Buscador */}
                 <div className="relative w-full sm:w-72">
-                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" aria-hidden="true" />
                     <input
                         type="text"
+                        aria-label="Buscar anomalías PLT por taladro, columna o regla"
                         value={filterSearch}
                         onChange={(e) => onFilterSearch(e.target.value)}
                         placeholder="Buscar por taladro, columna, regla..."
-                        className="w-full pl-9 pr-3 py-1.5 bg-navy-950 border border-navy-750 rounded-xl text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                        className="w-full pl-9 pr-3 py-1.5 bg-navy-950 border border-navy-800 rounded-xl text-xs text-slate-100 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
                     />
                 </div>
             </div>
@@ -128,20 +129,22 @@ export default function PltAnomaliesViewer({
                 <span>Página {page} de {Math.max(1, totalPages)}</span>
                 <div className="flex gap-2">
                     <button
+                        type="button"
                         onClick={() => onPageChange(page - 1)}
                         disabled={page <= 1 || isLoading}
-                        className="px-3 py-1.5 rounded-lg border border-navy-800 bg-navy-900 text-slate-300 hover:bg-navy-800 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
+                        className="px-3 py-1.5 rounded-lg border border-navy-800 bg-navy-900 text-slate-300 hover:bg-navy-800 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
                     >
-                        <ChevronLeft size={14} />
+                        <ChevronLeft size={14} aria-hidden="true" />
                         <span>Anterior</span>
                     </button>
                     <button
+                        type="button"
                         onClick={() => onPageChange(page + 1)}
                         disabled={page >= totalPages || isLoading}
-                        className="px-3 py-1.5 rounded-lg border border-navy-800 bg-navy-900 text-slate-300 hover:bg-navy-800 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
+                        className="px-3 py-1.5 rounded-lg border border-navy-800 bg-navy-900 text-slate-300 hover:bg-navy-800 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
                     >
                         <span>Siguiente</span>
-                        <ChevronRight size={14} />
+                        <ChevronRight size={14} aria-hidden="true" />
                     </button>
                 </div>
             </div>

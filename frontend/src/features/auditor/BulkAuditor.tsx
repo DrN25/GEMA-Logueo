@@ -504,6 +504,7 @@ export default function BulkAuditor({
     setKpis(null);
     setIncidencias([]);
     setMessage('');
+    setErrorKind(null);
     setExcelReady(false);
 
     // Clean up local storage
@@ -512,6 +513,7 @@ export default function BulkAuditor({
     localStorage.removeItem('geolog_bulk_auditor_audit_id');
     localStorage.removeItem('geolog_bulk_auditor_filename');
     localStorage.removeItem('geolog_bulk_auditor_processing_id');
+    localStorage.removeItem('geolog_bulk_auditor_error_kind');
 
     if (auditIdToCancel) {
       try {
@@ -542,7 +544,7 @@ export default function BulkAuditor({
 
   const handleExportExcel = () => {
     if (!excelReady || !selectedAuditId) return;
-    window.open(`${apiBase}/api/logueo/reporte-excel?audit_id=${selectedAuditId}`, '_blank');
+    window.open(`${apiBase}/api/logueo/reporte-excel?audit_id=${selectedAuditId}`, '_blank', 'noopener,noreferrer');
   };
 
   const handleExportMarkdown = () => {
@@ -550,7 +552,7 @@ export default function BulkAuditor({
     const yearParam = selectedYears.length === ALL_AUDIT_YEARS.length
       ? "TODOS"
       : (selectedYears.length > 0 ? selectedYears.join(",") : "NONE");
-    window.open(`${apiBase}/api/logueo/reporte-markdown?audit_id=${selectedAuditId}&years=${yearParam}`, '_blank');
+    window.open(`${apiBase}/api/logueo/reporte-markdown?audit_id=${selectedAuditId}&years=${yearParam}`, '_blank', 'noopener,noreferrer');
   };
 
   // KPIs helpers
@@ -572,9 +574,9 @@ export default function BulkAuditor({
     ? Object.keys(kpis.consolidado_observaciones).sort()
     : [];
 
-  const periodLabel = selectedYears.length > 0
-    ? `Campañas: ${selectedYears.join(', ')}`
-    : 'Todos los periodos evaluados';
+  const periodLabel = selectedYears.length === ALL_AUDIT_YEARS.length
+    ? 'Todos los periodos evaluados'
+    : (selectedYears.length > 0 ? `Campañas: ${selectedYears.join(', ')}` : 'Ninguna campaña seleccionada');
 
   return (
     <div className="space-y-5 text-left animate-fade-in text-slate-200 p-4 sm:p-6">
@@ -604,7 +606,7 @@ export default function BulkAuditor({
                 <button
                   type="button"
                   onClick={handleExportMarkdown}
-                  className="flex items-center gap-1.5 bg-navy-900 hover:bg-navy-850 border border-navy-700 text-slate-200 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
+                  className="flex items-center gap-1.5 bg-navy-900 hover:bg-navy-850 border border-navy-800 text-slate-200 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
                 >
                   <Download size={14} />
                   <span>Exportar MD</span>
@@ -656,30 +658,36 @@ export default function BulkAuditor({
 
       {/* TOASTS Y BANNER DE PROCESAMIENTO EN SEGUNDO PLANO */}
       {showProgressToast && (
-        <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-3.5 flex items-center justify-between text-xs text-emerald-450 font-semibold animate-fade-in">
-          <div className="flex items-center gap-2">
-            <ShieldCheck size={16} className="text-emerald-400" />
+        <div role="status" className="bg-emerald-500/15 border border-emerald-600/35 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-900 dark:text-emerald-200 font-semibold animate-fade-in">
+          <div className="flex items-center gap-2 min-w-0">
+            <ShieldCheck size={16} className="text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
             <span>{showProgressToast}</span>
           </div>
-          <button onClick={() => setShowProgressToast('')} className="text-slate-400 hover:text-slate-200">
-            <X size={14} />
+          <button
+            type="button"
+            onClick={() => setShowProgressToast('')}
+            aria-label="Cerrar notificación"
+            className="inline-flex items-center justify-center w-7 h-7 rounded-md hover:bg-black/10 dark:hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          >
+            <X size={14} aria-hidden="true" />
           </button>
         </div>
       )}
 
       {processingAuditId && status === 'loaded' && (
-        <div className="bg-cyan-950/40 border border-cyan-500/20 rounded-xl p-3.5 flex items-center justify-between text-xs text-cyan-400 font-semibold shadow-[0_0_15px_rgba(6,182,212,0.05)] animate-fade-in">
+        <div role="status" className="bg-cyan-500/15 border border-cyan-600/35 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-cyan-900 dark:text-cyan-200 font-semibold animate-fade-in">
           <div className="flex items-center gap-2">
-            <Loader2 size={14} className="animate-spin text-cyan-400" />
+            <Loader2 size={14} className="animate-spin text-cyan-700 dark:text-cyan-400" aria-hidden="true" />
             <span>Procesando nueva planilla en segundo plano...</span>
           </div>
           <div className="flex gap-2">
             <button
+              type="button"
               onClick={() => {
                 setSelectedAuditId(processingAuditId);
                 setStatus('processing');
               }}
-              className="bg-cyan-500 hover:bg-cyan-600 text-slate-950 px-2.5 py-1 rounded text-xs font-black transition-all"
+              className="audit-btn-primary bg-cyan-700 hover:bg-cyan-800 text-white dark:bg-cyan-400 dark:hover:bg-cyan-300 dark:text-[#020617] px-2.5 py-1 rounded text-xs font-bold transition-colors cursor-pointer"
             >
               Ver Progreso
             </button>
@@ -695,7 +703,7 @@ export default function BulkAuditor({
 
       {/* ÁREA DE CARGA INICIAL (unificada con PLT) */}
       {status !== 'loaded' && !selectedAuditId && status !== 'uploading' && status !== 'processing' && (
-        <div className="glass-panel rounded-xl border border-dashed border-cyan-500/35 p-10 flex flex-col items-center justify-center text-center space-y-4">
+        <div className="glass-panel rounded-xl border border-dashed border-cyan-600/40 dark:border-cyan-500/35 p-6 sm:p-10 flex flex-col items-center justify-center text-center space-y-4">
           <div className="p-3.5 bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 rounded-xl">
             <FileSpreadsheet size={32} />
           </div>
@@ -741,7 +749,7 @@ export default function BulkAuditor({
 
       {/* LOADER Y ESTADO DE PROCESAMIENTO (Con Progreso y Cancelación) */}
       {(status === 'uploading' || status === 'processing') && (
-        <div className="glass-panel rounded-2xl border border-cyan-500/20 text-center space-y-5 max-w-lg mx-auto p-10 shadow-xl mt-10">
+        <div className="glass-panel rounded-2xl border border-cyan-600/25 dark:border-cyan-500/20 text-center space-y-5 max-w-lg mx-auto p-6 sm:p-10 shadow-xl mt-6 sm:mt-10">
           <div className="relative w-16 h-16 mx-auto">
             <div className="absolute inset-0 border-4 border-cyan-500/20 rounded-full"></div>
             <div className="absolute inset-0 border-4 border-t-cyan-400 border-r-cyan-400 rounded-full animate-spin"></div>
@@ -752,9 +760,9 @@ export default function BulkAuditor({
               <span>{status === 'uploading' ? `Subiendo archivo... ${uploadProgress}%` : 'Revisión Geotécnica en Ejecución'}</span>
             </p>
             {status === 'uploading' && (
-              <div className="w-full h-2 bg-navy-850 rounded-full overflow-hidden border border-navy-700">
+              <div className="w-full h-2 bg-navy-850 rounded-full overflow-hidden border border-navy-800">
                 <div
-                  className="h-full bg-cyan-500 transition-all duration-200"
+                  className="audit-progress-bar h-full bg-cyan-600 dark:bg-cyan-400 transition-all duration-200"
                   style={{ width: `${uploadProgress}%` }}
                 />
               </div>
@@ -767,7 +775,7 @@ export default function BulkAuditor({
             </p>
           </div>
           {status === 'processing' && (
-            <div className="p-3 bg-cyan-950/20 border border-cyan-500/10 text-cyan-400 rounded-lg text-xs font-semibold leading-relaxed text-left flex items-start gap-2">
+            <div className="p-3 bg-cyan-500/10 border border-cyan-600/25 text-cyan-800 dark:text-cyan-300 rounded-lg text-xs font-semibold leading-relaxed text-left flex items-start gap-2">
               <Info size={14} className="shrink-0 mt-0.5" />
               <span>
                 <strong>Nota:</strong> Este proceso corre de forma asíncrona en segundo plano. Si lo deseas, puedes navegar a otros módulos o realizar logueos normales; el análisis continuará compilándose.

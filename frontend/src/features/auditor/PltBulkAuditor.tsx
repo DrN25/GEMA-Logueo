@@ -80,6 +80,7 @@ export default function PltBulkAuditor({
 
     const [loadingTable, setLoadingTable] = useState<boolean>(false);
     const [isDownloading, setIsDownloading] = useState<boolean>(false);
+    const [downloadError, setDownloadError] = useState<string>('');
 
     // Sincronización con localStorage
     useEffect(() => {
@@ -364,14 +365,14 @@ export default function PltBulkAuditor({
             document.body.removeChild(a);
             window.URL.revokeObjectURL(downloadUrl);
         } catch (e: any) {
-            alert(e.message || 'Error al descargar el reporte Excel.');
+            setDownloadError(e.message || 'Error al descargar el reporte Excel.');
         } finally {
             setIsDownloading(false);
         }
     };
 
     return (
-        <div className="flex-1 flex flex-col min-w-0 overflow-y-auto p-4 sm:p-6 space-y-5 scrollbar-thin">
+        <div className="flex-1 flex flex-col min-w-0 p-4 sm:p-6 space-y-5">
             <SectionHeader
                 icon={<FileSpreadsheet size={18} />}
                 title="Revisión QA/QC — Ensayos PLT Regulares (DDH)"
@@ -382,7 +383,7 @@ export default function PltBulkAuditor({
                             Cruce LGG Activo
                         </span>
                     ) : kpis ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-navy-900 text-slate-400 border border-navy-700">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-navy-900 text-slate-400 border border-navy-800">
                             Modo Autónomo (Sin LGG)
                         </span>
                     ) : null
@@ -429,7 +430,7 @@ export default function PltBulkAuditor({
 
             {/* Estado Inicial / Sin Revisión (unificado con Mapeo y DDH) */}
             {status === 'idle' && !selectedAuditId && (
-                <div className="glass-panel rounded-xl border border-dashed border-cyan-500/35 p-10 flex flex-col items-center justify-center text-center space-y-4">
+                <div className="glass-panel rounded-xl border border-dashed border-cyan-600/40 dark:border-cyan-500/35 p-6 sm:p-10 flex flex-col items-center justify-center text-center space-y-4">
                     <div className="p-3.5 bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 rounded-xl">
                         <FileSpreadsheet size={32} />
                     </div>
@@ -454,7 +455,7 @@ export default function PltBulkAuditor({
 
             {/* Estado de Subida con Progreso */}
             {status === 'uploading' && (
-                <div className="glass-panel rounded-2xl border border-cyan-500/20 text-center space-y-5 max-w-lg mx-auto p-10 shadow-xl mt-10">
+                <div className="glass-panel rounded-2xl border border-cyan-600/25 dark:border-cyan-500/20 text-center space-y-5 max-w-lg mx-auto p-6 sm:p-10 shadow-xl mt-6 sm:mt-10">
                     <div className="relative w-16 h-16 mx-auto">
                         <div className="absolute inset-0 border-4 border-cyan-500/20 rounded-full"></div>
                         <div className="absolute inset-0 border-4 border-t-cyan-400 border-r-cyan-400 rounded-full animate-spin"></div>
@@ -463,9 +464,9 @@ export default function PltBulkAuditor({
                         <p className="text-xs font-black uppercase tracking-widest text-cyan-400">
                             {uploadProgress < 100 ? `Subiendo archivo... ${uploadProgress}%` : 'Analizando ensayos PLT...'}
                         </p>
-                        <div className="w-full h-2 bg-navy-850 rounded-full overflow-hidden border border-navy-700">
+                        <div className="w-full h-2 bg-navy-850 rounded-full overflow-hidden border border-navy-800">
                             <div
-                                className="h-full bg-cyan-500 transition-all duration-200"
+                                className="audit-progress-bar h-full bg-cyan-600 dark:bg-cyan-400 transition-all duration-200"
                                 style={{ width: `${uploadProgress}%` }}
                             />
                         </div>
@@ -487,6 +488,33 @@ export default function PltBulkAuditor({
             {/* Panel Principal cuando hay datos cargados */}
             {status === 'loaded' && kpis && (
                 <>
+                    {/* Cabecera secundaria de Planilla Activa (consistente con DDH y Mapeo) */}
+                    <div className="glass-panel flex flex-wrap justify-between items-center p-3.5 border border-navy-800/80 rounded-xl gap-3">
+                        <span className="text-xs text-slate-400 break-all">
+                            Planilla Activa:{' '}
+                            <strong className="text-slate-100">{kpis?.nombre_archivo || selectedAuditId || 'Planilla PLT'}</strong>
+                        </span>
+                        <button
+                            type="button"
+                            onClick={handleCloseView}
+                            className="flex items-center gap-1.5 bg-navy-850 hover:bg-navy-800 border border-navy-800 text-slate-100 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+                        >
+                            <span>Cerrar Planilla</span>
+                        </button>
+                    </div>
+                    {downloadError && (
+                        <div role="alert" className="rounded-xl border border-rose-500/35 bg-rose-500/15 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-semibold text-rose-800 dark:text-rose-200">
+                            <span>{downloadError}</span>
+                            <button
+                                type="button"
+                                onClick={() => setDownloadError('')}
+                                className="underline font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 rounded px-1"
+                            >
+                                Cerrar
+                            </button>
+                        </div>
+                    )}
+
                     {/* Selector de Años / Campañas a Revisar */}
                     <AuditYearSelector
                         selectedYears={activeYears}

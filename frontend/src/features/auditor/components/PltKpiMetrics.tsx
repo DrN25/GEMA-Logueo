@@ -25,7 +25,7 @@ export default function PltKpiMetrics({
     return (
         <div className="space-y-4">
             {/* Fila Principal de Tarjetas KPI */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
                 <KpiCard
                     tone="cyan"
                     layout="stack"

@@ -51,6 +51,7 @@ export default function BulkImportWizard({ isOpen, onClose, onConfirm }: BulkImp
 
     // Estados de Carga para no congelar la UI
     const [loadingFiles, setLoadingFiles] = useState({ LGG_EST: false, COLLAR: false, SURVEY: false });
+    const [wizardError, setWizardError] = useState<string>('');
 
     // Estados de Archivos
     const [fileLggEst, setFileLggEst] = useState<FileState>({ file: null, sheets: [], preview: null });
@@ -74,6 +75,7 @@ export default function BulkImportWizard({ isOpen, onClose, onConfirm }: BulkImp
         if (!isOpen) {
             setStep(1);
             setFormato('2026');
+            setWizardError('');
             setFileLggEst({ file: null, sheets: [], preview: null });
             setFileCollar({ file: null, sheets: [], preview: null });
             setFileSurvey({ file: null, sheets: [], preview: null });
@@ -81,6 +83,15 @@ export default function BulkImportWizard({ isOpen, onClose, onConfirm }: BulkImp
             setMapRmr({ sheetName: '', headerRowIdx: 0, headers: [], mappings: {}, isExpanded: false });
         }
     }, [isOpen]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [isOpen, onClose]);
 
     useEffect(() => {
         const readers = activeReaders.current;
@@ -107,9 +118,10 @@ export default function BulkImportWizard({ isOpen, onClose, onConfirm }: BulkImp
             worker = new Worker(new URL('./ddhWorkbookPreview.worker.ts', import.meta.url), { type: 'module' });
         } catch {
             setLoadingFiles(prev => ({ ...prev, [type]: false }));
-            alert('No se pudo iniciar la lectura del archivo Excel.');
+            setWizardError('No se pudo iniciar la lectura del archivo Excel.');
             return;
         }
+        setWizardError('');
         readers.set(type, worker);
 
         const finish = () => {
@@ -120,7 +132,7 @@ export default function BulkImportWizard({ isOpen, onClose, onConfirm }: BulkImp
             return true;
         };
         const showError = () => {
-            if (finish()) alert('Error al leer el archivo Excel. Asegúrate de que sea un formato válido.');
+            if (finish()) setWizardError('Error al leer el archivo Excel. Asegúrate de que sea un formato válido (.xlsx, .xlsm, .xls).');
         };
         worker.onerror = showError;
         worker.onmessageerror = showError;
@@ -186,7 +198,7 @@ export default function BulkImportWizard({ isOpen, onClose, onConfirm }: BulkImp
 
         return (
             <div className={`border rounded-xl transition-all duration-300 ${missingReq > 0 ? 'border-red-500/50 bg-red-950/10' : 'border-navy-800 bg-navy-900/30'}`}>
-                <div className="flex items-center justify-between p-4 cursor-pointer select-none" onClick={toggleExpand}>
+                <div className="flex items-center justify-between p-4 cursor-pointer" onClick={toggleExpand}>
                     <div className="flex items-center gap-3">
                         <div className={`p-2 rounded-lg ${missingReq > 0 ? 'bg-red-500/20 text-red-400' : 'bg-cyan-500/20 text-cyan-400'}`}>
                             {icon}
@@ -220,7 +232,7 @@ export default function BulkImportWizard({ isOpen, onClose, onConfirm }: BulkImp
                                 <select
                                     value={mapState.sheetName}
                                     onChange={(e) => analyzeSheet(fileState.preview!, e.target.value, expectedFields, setMapState)}
-                                    className="bg-navy-950 border border-navy-700 text-slate-200 text-xs px-3 py-1.5 rounded-lg focus:outline-none focus:border-cyan-500"
+                                    className="bg-navy-950 border border-navy-800 text-slate-200 text-xs px-3 py-1.5 rounded-lg focus:outline-none focus:border-cyan-500"
                                 >
                                     {fileState.sheets.map(s => <option key={s} value={s}>{s}</option>)}
                                 </select>
@@ -234,7 +246,7 @@ export default function BulkImportWizard({ isOpen, onClose, onConfirm }: BulkImp
 
                                 return (
                                     <div key={field.key} className={`p-2.5 rounded-lg border text-xs flex flex-col gap-1.5 ${isMissingReq ? 'bg-red-500/5 border-red-500/40' :
-                                        isMapped ? 'bg-navy-900/40 border-navy-700' : 'bg-navy-900/10 border-navy-800/50 opacity-70'
+                                        isMapped ? 'bg-navy-900/40 border-navy-800' : 'bg-navy-900/10 border-navy-800/50 opacity-70'
                                         }`}>
                                         <div className="flex justify-between items-center">
                                             <span className="font-bold text-slate-200 truncate">{field.label}</span>
@@ -251,7 +263,7 @@ export default function BulkImportWizard({ isOpen, onClose, onConfirm }: BulkImp
                                                     return { ...prev, mappings: newMap };
                                                 });
                                             }}
-                                            className={`w-full bg-navy-950 border rounded p-1 text-xs focus:outline-none ${isMissingReq ? 'border-red-500/50 text-red-300' : 'border-navy-700 text-slate-300'
+                                            className={`w-full bg-navy-950 border rounded p-1 text-xs focus:outline-none ${isMissingReq ? 'border-red-500/50 text-red-400' : 'border-navy-800 text-slate-300'
                                                 }`}
                                         >
                                             <option value="-1">-- Sin Asignar --</option>
@@ -268,32 +280,62 @@ export default function BulkImportWizard({ isOpen, onClose, onConfirm }: BulkImp
     };
 
     const isAnyLoading = loadingFiles.LGG_EST || loadingFiles.COLLAR || loadingFiles.SURVEY;
+    const countMissingReq = (fileState: FileState, mapState: MappingState, expectedFields: MappingField[]) =>
+        fileState.file && mapState.sheetName
+            ? expectedFields.filter(f => f.required && mapState.mappings[f.key] === undefined).length
+            : 0;
+    const totalMissingReq =
+        countMissingReq(fileLggEst, mapLgg, EXPECTED_FIELDS) +
+        countMissingReq(fileLggEst, mapEst, EXPECTED_STRUCT_FIELDS) +
+        (mapRmr.sheetName ? countMissingReq(fileLggEst, mapRmr, EXPECTED_RMR_FIELDS) : 0) +
+        countMissingReq(fileCollar, mapCollar, EXPECTED_COLLAR_FIELDS) +
+        countMissingReq(fileSurvey, mapSurvey, EXPECTED_SURVEY_FIELDS);
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-navy-950/90 backdrop-blur-sm animate-fade-in">
-            <div className="w-full max-w-5xl bg-[#090f1d] border border-navy-800 rounded-2xl shadow-2xl flex flex-col max-h-[95vh] h-auto overflow-hidden">
+        <div
+            className="fixed inset-0 view-modal z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-sm animate-fade-in"
+            onClick={onClose}
+        >
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="logueo-bulk-import-title"
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-5xl bg-navy-950 border border-navy-800 rounded-2xl shadow-2xl flex flex-col max-h-[90vh] h-auto overflow-hidden text-slate-100"
+            >
 
                 {/* Header & Steps */}
-                <div className="shrink-0 border-b border-navy-800 bg-navy-900/30">
-                    <div className="flex justify-between items-center p-5">
+                <div className="shrink-0 border-b border-navy-800 bg-navy-900">
+                    <div className="flex justify-between items-center p-5 gap-3">
                         <div>
-                            <h2 className="text-lg font-black text-slate-100 uppercase tracking-wider">Asistente de Revisión Geotécnica</h2>
+                            <h2 id="logueo-bulk-import-title" className="text-base sm:text-lg font-black text-slate-100 uppercase tracking-wider">Asistente de Revisión Geotécnica</h2>
                             <p className="text-xs text-slate-400 mt-1">Carga los archivos, asigna las columnas y ejecuta la revisión en segundo plano (LGG, Estructural y Validación RMR).</p>
                         </div>
-                        <button onClick={onClose} className="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-navy-800 transition-all">
-                            <X size={20} />
+                        <button
+                            type="button"
+                            aria-label="Cerrar asistente de revisión geotécnica"
+                            onClick={onClose}
+                            className="p-2 text-slate-400 hover:text-slate-100 hover:bg-navy-850 rounded-lg transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 shrink-0"
+                        >
+                            <X size={20} aria-hidden="true" />
                         </button>
                     </div>
 
                     <div className="flex text-xs font-bold uppercase tracking-wider">
-                        <div className={`flex-1 py-3 text-center border-b-2 transition-all ${step >= 1 ? 'border-cyan-500 text-cyan-400 bg-cyan-500/5' : 'border-navy-800 text-slate-500'}`}>1. Archivos</div>
-                        <div className={`flex-1 py-3 text-center border-b-2 transition-all ${step >= 2 ? 'border-cyan-500 text-cyan-400 bg-cyan-500/5' : 'border-navy-800 text-slate-500'}`}>2. Asignación</div>
-                        <div className={`flex-1 py-3 text-center border-b-2 transition-all ${step >= 3 ? 'border-cyan-500 text-cyan-400 bg-cyan-500/5' : 'border-navy-800 text-slate-500'}`}>3. Confirmar</div>
+                        <div className={`flex-1 py-3 px-2 text-center border-b-2 transition-all ${step >= 1 ? 'border-cyan-600 dark:border-cyan-400 text-cyan-800 dark:text-cyan-400 bg-cyan-500/10' : 'border-navy-800 text-slate-400'}`}>1. Archivos</div>
+                        <div className={`flex-1 py-3 px-2 text-center border-b-2 transition-all ${step >= 2 ? 'border-cyan-600 dark:border-cyan-400 text-cyan-800 dark:text-cyan-400 bg-cyan-500/10' : 'border-navy-800 text-slate-400'}`}>2. Asignación</div>
+                        <div className={`flex-1 py-3 px-2 text-center border-b-2 transition-all ${step >= 3 ? 'border-cyan-600 dark:border-cyan-400 text-cyan-800 dark:text-cyan-400 bg-cyan-500/10' : 'border-navy-800 text-slate-400'}`}>3. Confirmar</div>
                     </div>
                 </div>
 
                 {/* Content Body */}
-                <div className="flex-1 overflow-y-auto p-6">
+                <div className="flex-1 overflow-y-auto p-5 sm:p-6">
+                    {wizardError && (
+                        <div role="alert" className="mb-4 p-3 rounded-xl bg-red-500/15 border border-red-500/35 text-red-900 dark:text-red-300 text-xs font-semibold flex items-center gap-2">
+                            <AlertCircle size={15} className="shrink-0" aria-hidden="true" />
+                            <span>{wizardError}</span>
+                        </div>
+                    )}
 
                     {step === 1 && (
                         <div className="space-y-6 max-w-3xl mx-auto animate-fade-in">
@@ -387,7 +429,7 @@ export default function BulkImportWizard({ isOpen, onClose, onConfirm }: BulkImp
                                     className={`border-2 border-dashed rounded-xl p-6 flex flex-col items-center justify-center text-center transition-all ${loadingFiles.LGG_EST ? 'border-cyan-500/20 bg-cyan-900/10 pointer-events-none' : fileLggEst.file ? 'border-emerald-500/50 bg-emerald-500/5' : 'border-cyan-500/30 hover:border-cyan-500/60 bg-navy-900/20 cursor-pointer'}`}
                                     onClick={() => !loadingFiles.LGG_EST && inputLggRef.current?.click()}
                                 >
-                                    <input type="file" className="hidden" accept=".xlsx, .xls" ref={inputLggRef} onChange={(e) => handleFileUpload(e, 'LGG_EST')} />
+                                    <input type="file" className="hidden" accept=".xlsx, .xlsm, .xls" ref={inputLggRef} onChange={(e) => handleFileUpload(e, 'LGG_EST')} />
                                     {loadingFiles.LGG_EST ? <RefreshCw size={32} className="animate-spin text-cyan-500 mb-3" /> : <FileSpreadsheet size={32} className={fileLggEst.file ? 'text-emerald-400 mb-3' : 'text-cyan-500 mb-3'} />}
                                     <h3 className="text-sm font-bold text-slate-200">Archivo Base: LGG, Estructural y Validación RMR <span className="text-red-400">*</span></h3>
                                     <p className="text-xs text-slate-400 mt-1">{loadingFiles.LGG_EST ? 'Procesando...' : fileLggEst.file ? fileLggEst.file.name : 'Haz clic para explorar o arrastra aquí'}</p>
@@ -398,10 +440,10 @@ export default function BulkImportWizard({ isOpen, onClose, onConfirm }: BulkImp
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div
-                                        className={`border-2 border-dashed rounded-xl p-5 flex flex-col items-center justify-center text-center transition-all ${loadingFiles.COLLAR ? 'border-cyan-500/20 bg-cyan-900/10 pointer-events-none' : fileCollar.file ? 'border-emerald-500/50 bg-emerald-500/5' : 'border-navy-700 hover:border-navy-500 bg-navy-900/20 cursor-pointer'}`}
+                                        className={`border-2 border-dashed rounded-xl p-5 flex flex-col items-center justify-center text-center transition-all ${loadingFiles.COLLAR ? 'border-cyan-500/20 bg-cyan-900/10 pointer-events-none' : fileCollar.file ? 'border-emerald-500/50 bg-emerald-500/5' : 'border-navy-800 hover:border-cyan-500/50 bg-navy-900/20 cursor-pointer'}`}
                                         onClick={() => !loadingFiles.COLLAR && inputCollarRef.current?.click()}
                                     >
-                                        <input type="file" className="hidden" accept=".xlsx, .xls" ref={inputCollarRef} onChange={(e) => handleFileUpload(e, 'COLLAR')} />
+                                        <input type="file" className="hidden" accept=".xlsx, .xlsm, .xls" ref={inputCollarRef} onChange={(e) => handleFileUpload(e, 'COLLAR')} />
                                         {loadingFiles.COLLAR ? <RefreshCw size={24} className="animate-spin text-cyan-500 mb-2" /> : <MapIcon size={24} className={fileCollar.file ? 'text-emerald-400 mb-2' : 'text-slate-500 mb-2'} />}
                                         <h3 className="text-xs font-bold text-slate-300">Archivo de Collar</h3>
                                         <p className="text-xs text-slate-500 mt-1">{loadingFiles.COLLAR ? 'Leyendo...' : fileCollar.file ? fileCollar.file.name : 'Haz clic para explorar'}</p>
@@ -411,10 +453,10 @@ export default function BulkImportWizard({ isOpen, onClose, onConfirm }: BulkImp
                                     </div>
 
                                     <div
-                                        className={`border-2 border-dashed rounded-xl p-5 flex flex-col items-center justify-center text-center transition-all ${loadingFiles.SURVEY ? 'border-cyan-500/20 bg-cyan-900/10 pointer-events-none' : fileSurvey.file ? 'border-emerald-500/50 bg-emerald-500/5' : 'border-navy-700 hover:border-navy-500 bg-navy-900/20 cursor-pointer'}`}
+                                        className={`border-2 border-dashed rounded-xl p-5 flex flex-col items-center justify-center text-center transition-all ${loadingFiles.SURVEY ? 'border-cyan-500/20 bg-cyan-900/10 pointer-events-none' : fileSurvey.file ? 'border-emerald-500/50 bg-emerald-500/5' : 'border-navy-800 hover:border-cyan-500/50 bg-navy-900/20 cursor-pointer'}`}
                                         onClick={() => !loadingFiles.SURVEY && inputSurveyRef.current?.click()}
                                     >
-                                        <input type="file" className="hidden" accept=".xlsx, .xls" ref={inputSurveyRef} onChange={(e) => handleFileUpload(e, 'SURVEY')} />
+                                        <input type="file" className="hidden" accept=".xlsx, .xlsm, .xls" ref={inputSurveyRef} onChange={(e) => handleFileUpload(e, 'SURVEY')} />
                                         {loadingFiles.SURVEY ? <RefreshCw size={24} className="animate-spin text-cyan-500 mb-2" /> : <Compass size={24} className={fileSurvey.file ? 'text-emerald-400 mb-2' : 'text-slate-500 mb-2'} />}
                                         <h3 className="text-xs font-bold text-slate-300">Archivo de Survey</h3>
                                         <p className="text-xs text-slate-500 mt-1">{loadingFiles.SURVEY ? 'Leyendo...' : fileSurvey.file ? fileSurvey.file.name : 'Haz clic para explorar'}</p>
@@ -453,7 +495,7 @@ export default function BulkImportWizard({ isOpen, onClose, onConfirm }: BulkImp
                                 </p>
                             </div>
 
-                            <div className="bg-navy-900/50 border border-navy-800 rounded-xl p-4 text-left space-y-3 inline-block mx-auto min-w-[320px]">
+                            <div className="bg-navy-900 border border-navy-800 rounded-xl p-4 text-left space-y-3 w-full max-w-md mx-auto">
                                 <div className="flex items-center gap-2 text-sm text-slate-300">
                                     <CheckCircle2 size={16} className="text-cyan-400" />
                                     <span>Formato: <span className="font-bold text-slate-100">{formato === '2026' ? 'Formato 2026 (Nuevo)' : formato === 'tradicional' ? 'Formato Tradicional (2020-2025)' : 'Detección Automática'}</span></span>
@@ -486,37 +528,46 @@ export default function BulkImportWizard({ isOpen, onClose, onConfirm }: BulkImp
                 </div>
 
                 {/* Footer Actions */}
-                <div className="p-5 border-t border-navy-800 bg-navy-950/80 flex justify-between shrink-0">
+                <div className="p-4 sm:p-5 border-t border-navy-800 bg-navy-900 flex flex-wrap gap-3 justify-between items-center shrink-0">
                     <button
+                        type="button"
                         onClick={() => step > 1 ? setStep((step - 1) as any) : onClose()}
-                        className="px-5 py-2.5 rounded-lg font-bold text-xs bg-navy-800 hover:bg-navy-700 text-slate-300 transition-all"
+                        className="px-5 py-2.5 rounded-lg font-bold text-xs bg-navy-850 hover:bg-navy-800 border border-navy-800 text-slate-100 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
                     >
                         {step === 1 ? 'Cancelar' : 'Atrás'}
                     </button>
 
-                    <button
-                        disabled={isAnyLoading || (step === 1 && !fileLggEst.file)}
-                        onClick={() => {
-                            if (step < 3) setStep((step + 1) as any);
-                            else {
-                                onConfirm({
-                                    files: { lgg_est: fileLggEst.file!, collar: fileCollar.file, survey: fileSurvey.file },
-                                    config: {
-                                        formato,
-                                        lgg: { sheet: mapLgg.sheetName, mappings: mapLgg.mappings, headerRowIdx: mapLgg.headerRowIdx },
-                                        est: { sheet: mapEst.sheetName, mappings: mapEst.mappings, headerRowIdx: mapEst.headerRowIdx },
-                                        ...(mapRmr.sheetName ? { rmr: { sheet: mapRmr.sheetName, mappings: mapRmr.mappings, headerRowIdx: mapRmr.headerRowIdx } } : {}),
-                                        ...(fileCollar.file ? { collar: { sheet: mapCollar.sheetName, mappings: mapCollar.mappings, headerRowIdx: mapCollar.headerRowIdx } } : {}),
-                                        ...(fileSurvey.file ? { survey: { sheet: mapSurvey.sheetName, mappings: mapSurvey.mappings, headerRowIdx: mapSurvey.headerRowIdx } } : {})
-                                    }
-                                });
-                            }
-                        }}
-                        className="flex items-center gap-2 px-6 py-2.5 rounded-lg font-black text-xs bg-cyan-500 hover:bg-cyan-400 text-navy-950 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_0_15px_rgba(6,182,212,0.2)]"
-                    >
-                        {step === 3 ? 'Iniciar Revisión' : 'Siguiente Paso'}
-                        {step < 3 && <ChevronRight size={16} />}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-3">
+                        {step === 2 && totalMissingReq > 0 && (
+                            <span role="alert" className="text-xs font-bold text-red-700 dark:text-red-400">
+                                Faltan {totalMissingReq} campo(s) obligatorio(s) por asignar
+                            </span>
+                        )}
+                        <button
+                            type="button"
+                            disabled={isAnyLoading || (step === 1 && !fileLggEst.file) || (step === 2 && totalMissingReq > 0)}
+                            onClick={() => {
+                                if (step < 3) setStep((step + 1) as any);
+                                else {
+                                    onConfirm({
+                                        files: { lgg_est: fileLggEst.file!, collar: fileCollar.file, survey: fileSurvey.file },
+                                        config: {
+                                            formato,
+                                            lgg: { sheet: mapLgg.sheetName, mappings: mapLgg.mappings, headerRowIdx: mapLgg.headerRowIdx },
+                                            est: { sheet: mapEst.sheetName, mappings: mapEst.mappings, headerRowIdx: mapEst.headerRowIdx },
+                                            ...(mapRmr.sheetName ? { rmr: { sheet: mapRmr.sheetName, mappings: mapRmr.mappings, headerRowIdx: mapRmr.headerRowIdx } } : {}),
+                                            ...(fileCollar.file ? { collar: { sheet: mapCollar.sheetName, mappings: mapCollar.mappings, headerRowIdx: mapCollar.headerRowIdx } } : {}),
+                                            ...(fileSurvey.file ? { survey: { sheet: mapSurvey.sheetName, mappings: mapSurvey.mappings, headerRowIdx: mapSurvey.headerRowIdx } } : {})
+                                        }
+                                    });
+                                }
+                            }}
+                            className="audit-btn-primary flex items-center gap-2 px-6 py-2.5 rounded-lg font-black text-xs bg-cyan-700 hover:bg-cyan-800 text-white dark:bg-cyan-400 dark:hover:bg-cyan-300 dark:text-[#020617] transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+                        >
+                            {step === 3 ? 'Iniciar Revisión' : 'Siguiente Paso'}
+                            {step < 3 && <ChevronRight size={16} aria-hidden="true" />}
+                        </button>
+                    </div>
                 </div>
 
             </div>

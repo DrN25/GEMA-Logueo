@@ -134,15 +134,16 @@ export default function AuditYearSelector({
                                 <button
                                     key={yr}
                                     type="button"
+                                    aria-pressed={isChecked}
                                     onClick={() => handleToggleYear(yr)}
                                     title={`Clic para ${isChecked ? 'deseleccionar' : 'seleccionar'} campaña ${yr}`}
-                                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-mono font-black transition-all cursor-pointer select-none active:scale-95 ${
+                                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-mono font-black transition-all cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
                                         isChecked
-                                            ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/20 border border-cyan-400'
+                                            ? 'audit-btn-primary bg-cyan-700 text-white dark:bg-cyan-400 dark:text-[#020617] shadow-sm border border-cyan-800/40 dark:border-cyan-300'
                                             : 'bg-navy-900/40 text-slate-500 hover:text-slate-300 hover:bg-navy-800/60 border border-navy-850'
                                     }`}
                                 >
-                                    {isChecked && <Check size={12} strokeWidth={3} className="text-white dark:text-slate-950 shrink-0" />}
+                                    {isChecked && <Check size={12} strokeWidth={3} className="shrink-0" aria-hidden="true" />}
                                     <span>{yr}</span>
                                 </button>
                             );
@@ -151,7 +152,7 @@ export default function AuditYearSelector({
 
                     {/* Presets Rápidos */}
                     {!compact && (
-                        <div className="flex items-center gap-1 pl-1 border-l border-navy-800/80">
+                        <div className="flex flex-wrap items-center gap-1 pl-1 border-l border-navy-800/80">
                             <button
                                 type="button"
                                 onClick={handleSelectAll}
@@ -187,11 +188,12 @@ export default function AuditYearSelector({
                             {!isNoneSelected && (
                                 <button
                                     type="button"
+                                    aria-label="Desmarcar todos los años"
                                     onClick={handleSelectNone}
                                     title="Desmarcar todos"
-                                    className="p-1 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition-all cursor-pointer"
+                                    className="inline-flex items-center justify-center w-6 h-6 rounded-lg text-slate-500 hover:text-red-500 hover:bg-red-500/10 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
                                 >
-                                    <RotateCcw size={12} />
+                                    <RotateCcw size={12} aria-hidden="true" />
                                 </button>
                             )}
                         </div>

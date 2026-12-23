@@ -42,7 +42,7 @@ export default function AnomaliesViewer({
       {/* TOP ERRORES DETALLADOS */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* ALERTAS CRÍTICAS */}
-        <div className="rounded-xl border border-navy-800 bg-[#090f1d]/30 p-5 space-y-4 shadow-lg">
+        <div className="rounded-xl border border-navy-800 bg-navy-900/50 p-5 space-y-4 shadow-lg">
           <h3 className="text-xs font-black uppercase tracking-wider text-slate-300 border-b border-navy-850 pb-2 flex items-center gap-2">
             <AlertTriangle size={14} className="text-red-400" />
             <span>Alertas Críticas con Mayor Ocurrencia</span>
@@ -53,10 +53,11 @@ export default function AnomaliesViewer({
               return (
                 <button
                   key={idx}
+                  type="button"
                   onClick={() => onFilterSearch(isFiltered ? '' : item.mensaje)}
-                  className={`w-full flex flex-col md:flex-row md:items-center justify-between p-3 rounded-xl border text-left transition-all ${isFiltered
-                      ? 'bg-red-500/10 border-red-500 shadow-md ring-1 ring-red-500/30'
-                      : 'bg-[#0f172a]/30 border-navy-800 hover:bg-slate-900/30 hover:border-slate-700'
+                  className={`w-full flex flex-col md:flex-row md:items-center justify-between p-3 rounded-xl border text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${isFiltered
+                      ? 'bg-red-500/15 border-red-500 shadow-md ring-1 ring-red-500/30'
+                      : 'bg-navy-900/60 border-navy-800 hover:bg-navy-850 hover:border-red-500/40'
                     }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -80,7 +81,7 @@ export default function AnomaliesViewer({
         </div>
 
         {/* ADVERTENCIAS */}
-        <div className="rounded-xl border border-navy-800 bg-[#090f1d]/30 p-5 space-y-4 shadow-lg">
+        <div className="rounded-xl border border-navy-800 bg-navy-900/50 p-5 space-y-4 shadow-lg">
           <h3 className="text-xs font-black uppercase tracking-wider text-slate-300 border-b border-navy-850 pb-2 flex items-center gap-2">
             <Settings size={14} className="text-amber-500" />
             <span>Advertencias de Consistencia</span>
@@ -91,10 +92,11 @@ export default function AnomaliesViewer({
               return (
                 <button
                   key={idx}
+                  type="button"
                   onClick={() => onFilterSearch(isFiltered ? '' : item.mensaje)}
-                  className={`w-full flex flex-col md:flex-row md:items-center justify-between p-3 rounded-xl border text-left transition-all ${isFiltered
-                      ? 'bg-orange-500/10 border-orange-500 shadow-md ring-1 ring-orange-500/30'
-                      : 'bg-[#0f172a]/30 border-navy-800 hover:bg-slate-900/30 hover:border-slate-700'
+                  className={`w-full flex flex-col md:flex-row md:items-center justify-between p-3 rounded-xl border text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${isFiltered
+                      ? 'bg-orange-500/15 border-orange-500 shadow-md ring-1 ring-orange-500/30'
+                      : 'bg-navy-900/60 border-navy-800 hover:bg-navy-850 hover:border-orange-500/40'
                     }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -119,7 +121,7 @@ export default function AnomaliesViewer({
       </div>
 
       {/* VISOR DETALLADO GRID PAGINADO */}
-      <div className="rounded-xl border border-cyan-500/10 bg-[#090f1d]/30 p-6 space-y-4 shadow-lg">
+      <div className="rounded-xl border border-cyan-500/15 bg-navy-900/50 p-5 sm:p-6 space-y-4 shadow-lg">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
             <h3 className="text-xs font-black uppercase tracking-wider text-slate-200 flex items-center gap-2">
@@ -133,7 +135,7 @@ export default function AnomaliesViewer({
               {isLoading ? (
                 <span className="text-cyan-400 animate-pulse">Cargando registros filtrados...</span>
               ) : (
-                <>Mostrando **{totalRecords.toLocaleString()}** registros que coinciden con las consultas.</>
+                <>Mostrando <strong>{totalRecords.toLocaleString()}</strong> registros que coinciden con las consultas.</>
               )}
             </p>
           </div>
@@ -143,21 +145,27 @@ export default function AnomaliesViewer({
             <Search size={14} className="text-slate-500 shrink-0" />
             <input
               type="text"
+              aria-label="Buscar en anomalías"
               placeholder="Buscar columna, taladro, error..."
               value={filterSearch}
               onChange={(e) => onFilterSearch(e.target.value)}
-              className="bg-transparent text-xs text-slate-200 focus:outline-none w-full font-bold"
+              className="bg-transparent text-xs text-slate-100 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 rounded w-full font-bold"
             />
             {filterSearch && (
-              <button onClick={() => onFilterSearch('')} className="text-slate-500 hover:text-slate-300">
-                <X size={12} />
+              <button
+                type="button"
+                aria-label="Limpiar búsqueda"
+                onClick={() => onFilterSearch('')}
+                className="inline-flex items-center justify-center w-6 h-6 rounded text-slate-400 hover:text-slate-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+              >
+                <X size={13} aria-hidden="true" />
               </button>
             )}
           </div>
         </div>
 
         {/* GRILLA TABULAR */}
-        <div className={`overflow-x-auto rounded-xl border border-navy-850 bg-[#090f1d]/20 transition-all duration-300 ${isLoading ? 'opacity-40 pointer-events-none' : ''
+        <div className={`overflow-x-auto rounded-xl border border-navy-850 bg-navy-950/30 transition-all duration-300 ${isLoading ? 'opacity-40 pointer-events-none' : ''
           }`}>
           <table className="w-full text-xs text-left border-collapse">
             <thead>
@@ -235,18 +243,22 @@ export default function AnomaliesViewer({
 
           <div className="flex gap-2">
             <button
+              type="button"
+              aria-label="Página anterior"
               disabled={page <= 1 || isLoading}
               onClick={() => onPageChange(page - 1)}
-              className="p-1.5 rounded-lg bg-[#090f1d] hover:bg-slate-900 border border-navy-800 disabled:opacity-30 disabled:cursor-not-allowed text-slate-200"
+              className="p-2 rounded-lg bg-navy-900 hover:bg-navy-800 border border-navy-800 disabled:opacity-30 disabled:cursor-not-allowed text-slate-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
             >
-              <ChevronLeft size={16} />
+              <ChevronLeft size={16} aria-hidden="true" />
             </button>
             <button
+              type="button"
+              aria-label="Página siguiente"
               disabled={page >= totalPages || isLoading}
               onClick={() => onPageChange(page + 1)}
-              className="p-1.5 rounded-lg bg-[#090f1d] hover:bg-slate-900 border border-navy-800 disabled:opacity-30 disabled:cursor-not-allowed text-slate-200"
+              className="p-2 rounded-lg bg-navy-900 hover:bg-navy-800 border border-navy-800 disabled:opacity-30 disabled:cursor-not-allowed text-slate-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
             >
-              <ChevronRight size={16} />
+              <ChevronRight size={16} aria-hidden="true" />
             </button>
           </div>
         </div>

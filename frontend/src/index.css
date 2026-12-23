@@ -241,9 +241,11 @@ input[type=number] {
 .light [class~="bg-cyan-500/10"] { background-color: #cffafe; }
 .light [class~="bg-cyan-500/15"] { background-color: #cffafe; }
 .light [class~="bg-cyan-500/20"] { background-color: #a5f3fc; }
+.light [class~="hover:bg-cyan-500/25"]:hover { background-color: #67e8f9; }
 .light [class~="hover:bg-cyan-500/20"]:hover,
 .light [class~="hover:bg-cyan-500/15"]:hover { background-color: #a5f3fc; }
 .light [class~="hover:bg-cyan-500/10"]:hover { background-color: #cffafe; }
+.light [class~="hover:bg-emerald-500/25"]:hover { background-color: #6ee7b7; }
 .light [class*="bg-cyan-950/"],
 .light [class*="bg-cyan-900/"] { background-color: #ecfeff; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-cyan-100"],
@@ -254,14 +256,20 @@ input[type=number] {
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="text-cyan-600"] { color: #155e75; }
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="border-cyan-500/"],
 .light :not([class*="th-grid-"]):not([class*="th-rmr-"])[class*="border-cyan-400"] { border-color: #0891b2; }
-.light .bg-cyan-500:not(span.rounded-full):not([class*="bg-cyan-500/"]):not(.gema-chart-bar):not(.isrm-bar) {
+.light .bg-cyan-500:not(span.rounded-full):not([class*="bg-cyan-500/"]):not(.gema-chart-bar):not(.isrm-bar):not(.audit-progress-bar):not(.audit-btn-primary) {
   background-color: #0e7490 !important;
   color: #ffffff !important;
   border-color: #155e75 !important;
 }
-.light .bg-cyan-500:not(span.rounded-full):not([class*="bg-cyan-500/"]):not(.gema-chart-bar):not(.isrm-bar) * {
+.light .bg-cyan-500:not(span.rounded-full):not([class*="bg-cyan-500/"]):not(.gema-chart-bar):not(.isrm-bar):not(.audit-progress-bar):not(.audit-btn-primary):hover {
+  background-color: #155e75 !important;
+}
+.light .bg-cyan-500:not(span.rounded-full):not([class*="bg-cyan-500/"]):not(.gema-chart-bar):not(.isrm-bar):not(.audit-progress-bar):not(.audit-btn-primary) * {
   color: #ffffff !important;
 }
+.scrollbar-none { scrollbar-width: none; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
+.scrollbar-thin { scrollbar-width: thin; }
 
 .light [class~="bg-sky-500/5"] { background-color: #f0f9ff; }
 .light [class~="bg-sky-500/10"],
