@@ -147,13 +147,20 @@ def read_rmr_sheet(
     ws_rmr,
     resumen_celdas: Optional[Dict[str, Any]] = None,
     collector: Optional[FaltantesCollector] = None,
-    custom_map: Optional[Dict[str, int]] = None
+    custom_map: Optional[Dict[str, int]] = None,
+    header_row_idx: Optional[int] = None,
 ) -> Tuple[int, List[Dict[str, Any]], Dict[str, List[Dict[str, Any]]], Dict[str, int], Optional[float], Optional[float]]:
     """
     Escanea la hoja Validación_RMR desde Openpyxl, limpia celdas y genera la lista de registros RMR estructurados.
     Retorna: (total_rmr_filas, all_rmr_runs, rmr_by_taladro, rmr_map, dry_thresh, nf_thresh)
     """
     h_idx, rmr_map = find_header_row_and_mapping(ws_rmr, RMR_PATTERNS)
+    if isinstance(header_row_idx, int) and header_row_idx >= 0:
+        h_idx = header_row_idx + 1
+    if isinstance(custom_map, dict):
+        for k, v in custom_map.items():
+            if v is not None and isinstance(v, int) and v >= 0:
+                rmr_map[k] = v + 1
     if not (("sondaje" in rmr_map or "taladro" in rmr_map) and ("de" in rmr_map or "a" in rmr_map)):
         return 0, [], {}, {}, None, None
 

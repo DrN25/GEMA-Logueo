@@ -34,13 +34,16 @@ def validate_lgg_sheet_data(
     filas_por_geotecnico: Optional[dict] = None,
     max_lgg: Optional[dict] = None,
     default_proyecto: str = "",
+    custom_map: Optional[dict] = None,
+    header_row_idx: Optional[int] = None,
 ):
     """Escanea la hoja LGG mediante el adaptador Excel y evalúa las reglas SSOT (02_01)."""
     from app.validation.adapters.excel_adapter import evaluate_excel_lgg_runs
 
     total_lgg_filas, lgg_runs, lgg_runs_by_taladro, max_lgg, l_map = read_lgg_sheet(
         ws_lgg, is_2026, resumen_celdas, collector=collector,
-        filas_por_campana=filas_por_campana, filas_por_geotecnico=filas_por_geotecnico, max_lgg=max_lgg
+        filas_por_campana=filas_por_campana, filas_por_geotecnico=filas_por_geotecnico, max_lgg=max_lgg,
+        custom_map=custom_map, header_row_idx=header_row_idx,
     )
 
     ssot_incidencias, rows_with_alert = evaluate_excel_lgg_runs(
@@ -110,6 +113,8 @@ def validate_est_sheet_data(
     max_est: Optional[dict] = None,
     default_proyecto: str = "",
     est_by_taladro_out: Optional[dict] = None,
+    custom_map: Optional[dict] = None,
+    header_row_idx: Optional[int] = None,
 ):
     """
     Escanea la hoja Estructural mediante el adaptador Excel y evalúa las reglas SSOT (03_01).
@@ -117,7 +122,8 @@ def validate_est_sheet_data(
     from app.validation.adapters.excel_adapter import evaluate_excel_est_structures
 
     total_est_filas, est_structures, est_by_taladro, max_est, e_map = read_est_sheet(
-        ws_est, is_2026, resumen_celdas, collector=collector, max_est=max_est
+        ws_est, is_2026, resumen_celdas, collector=collector, max_est=max_est,
+        custom_map=custom_map, header_row_idx=header_row_idx,
     )
     if est_by_taladro_out is not None:
         est_by_taladro_out.update(est_by_taladro)
@@ -188,6 +194,7 @@ def validate_rmr_sheet_data(
     incidencias: list,
     r_counters: dict,
     custom_map: Optional[dict] = None,
+    header_row_idx: Optional[int] = None,
     collector: Optional[FaltantesCollector] = None,
     rmr_by_taladro_out: Optional[dict] = None,
     lgg_runs_by_taladro: Optional[dict] = None,
@@ -198,7 +205,7 @@ def validate_rmr_sheet_data(
     from app.validation.adapters.excel_adapter import evaluate_excel_rmr_rows
 
     total_rmr_filas, all_rmr_runs, rmr_by_taladro, rmr_map, dry_thresh, nf_thresh = read_rmr_sheet(
-        ws_rmr, resumen_celdas=resumen_celdas, collector=collector, custom_map=custom_map
+        ws_rmr, resumen_celdas=resumen_celdas, collector=collector, custom_map=custom_map, header_row_idx=header_row_idx
     )
     if rmr_by_taladro_out is not None:
         rmr_by_taladro_out.update(rmr_by_taladro)
@@ -317,6 +324,8 @@ def _validate_revision_workbooks(wb_main, wb_col, wb_sur, config, output_json_pa
             ws_lgg, is_2026, resumen_celdas, incidencias, l_counters, collector=collector,
             filas_por_campana=filas_por_campana, filas_por_geotecnico=filas_por_geotecnico, max_lgg=max_lgg,
             default_proyecto=default_proyecto,
+            custom_map=conf_lgg.get("mappings") if conf_lgg else None,
+            header_row_idx=conf_lgg.get("headerRowIdx") if conf_lgg else None,
         )
         total_vacios += l_counters["total_vacios"]
         total_sin_informacion += l_counters["total_sin_informacion"]
@@ -334,6 +343,8 @@ def _validate_revision_workbooks(wb_main, wb_col, wb_sur, config, output_json_pa
             ws_est, is_2026, lgg_runs, lgg_runs_by_taladro, max_lgg, resumen_celdas, incidencias, e_counters,
             collector=collector, max_est=max_est, default_proyecto=default_proyecto_est,
             est_by_taladro_out=est_by_taladro,
+            custom_map=conf_est.get("mappings") if conf_est else None,
+            header_row_idx=conf_est.get("headerRowIdx") if conf_est else None,
         )
         total_vacios += e_counters["total_vacios"]
         total_sin_informacion += e_counters["total_sin_informacion"]
@@ -348,10 +359,11 @@ def _validate_revision_workbooks(wb_main, wb_col, wb_sur, config, output_json_pa
     ws_rmr = get_sheet_safe(wb_main, rmr_hint, ["rmr", "validacion"]) if (rmr_hint or find_rmr_sheet_name(wb_main.sheetnames)) else None
     if ws_rmr:
         custom_rmr_map = conf_rmr.get("mappings") if conf_rmr else None
+        rmr_hdr_idx = conf_rmr.get("headerRowIdx") if conf_rmr else None
         r_counters = {"total_ok": 0, "total_vacios": 0, "total_sin_informacion": 0, "total_advertencias": 0, "total_alertas": 0}
         total_rmr_filas = validate_rmr_sheet_data(
             ws_rmr, lgg_runs, resumen_celdas, incidencias, r_counters,
-            custom_map=custom_rmr_map, collector=collector,
+            custom_map=custom_rmr_map, header_row_idx=rmr_hdr_idx, collector=collector,
             rmr_by_taladro_out=rmr_by_taladro,
             lgg_runs_by_taladro=lgg_runs_by_taladro,
         )

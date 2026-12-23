@@ -27,13 +27,22 @@ def read_lgg_sheet(
     collector: Optional[FaltantesCollector] = None,
     filas_por_campana: Optional[Dict[str, int]] = None,
     filas_por_geotecnico: Optional[Dict[str, int]] = None,
-    max_lgg: Optional[Dict[str, float]] = None
+    max_lgg: Optional[Dict[str, float]] = None,
+    custom_map: Optional[Dict[str, int]] = None,
+    header_row_idx: Optional[int] = None,
 ) -> Tuple[int, List[Dict[str, Any]], Dict[str, List[Dict[str, Any]]], Dict[str, float], Dict[str, int]]:
     """
     Escanea la hoja LGG desde Openpyxl, limpia celdas y genera la lista de corridas estructuradas.
+    Respeta header_row_idx y custom_map (base 0) enviados desde el asistente cuando están presentes.
     Retorna: (total_filas, lgg_runs, lgg_runs_by_taladro, max_lgg, l_map)
     """
     h_idx, l_map = find_header_row_and_mapping(ws_lgg, LGG_PATTERNS)
+    if isinstance(header_row_idx, int) and header_row_idx >= 0:
+        h_idx = header_row_idx + 1
+    if isinstance(custom_map, dict):
+        for k, v in custom_map.items():
+            if v is not None and isinstance(v, int) and v >= 0:
+                l_map[k] = v + 1
     lgg_claves_detectadas = set(l_map.keys())
     if len(lgg_claves_detectadas) < 5:
         fallback_lgg = FALLBACK_LGG_MAP_2026 if is_2026 else FALLBACK_LGG_MAP

@@ -203,7 +203,7 @@ def _build_compact_metrics(diag: dict, campania_filter: Optional[str] = None) ->
 _PLT_HEADER_KEYWORDS = (
     "TALADRO", "SONDAJE", "HOLEID", "CAMPANA", "FECHA", "MUESTRA",
     "FROM", "TO", "CORRIDA", "FUERZA", "ESPESOR", "ANCHO", "LONGITUD",
-    "DIAMETRO", "IS(50)", "IS50", "UCS", "RCS", "LITOLOGIA", "LITO 1", "ISRM",
+    "DIAMETRO", "IS50", "IS(50)", "UCS", "RCS", "LITOLOGIA", "LITO1", "ISRM",
 )
 
 
@@ -215,13 +215,20 @@ def _norm_header_token(val: Any) -> str:
     return " ".join(s.replace("\r", " ").replace("\n", " ").split()).upper()
 
 
+def _compact_header_token(val: Any) -> str:
+    import re
+    return re.sub(r"[^A-Z0-9]+", "", _norm_header_token(val))
+
+
 def _score_plt_reg_header_row(row_vals) -> int:
     norm_cells = [_norm_header_token(v) for v in row_vals if v is not None and str(v).strip() != ""]
+    comp_cells = [_compact_header_token(v) for v in row_vals if v is not None and str(v).strip() != ""]
     if not norm_cells:
         return 0
     hits = 0
     for kw in _PLT_HEADER_KEYWORDS:
-        if any(kw in c for c in norm_cells):
+        kw_comp = kw.replace(" ", "").replace("(", "").replace(")", "")
+        if any(kw in c for c in norm_cells) or any(kw_comp in cc for cc in comp_cells):
             hits += 1
     return hits
 

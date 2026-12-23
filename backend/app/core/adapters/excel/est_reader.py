@@ -25,13 +25,22 @@ def read_est_sheet(
     is_2026: bool,
     resumen_celdas: Dict[str, Any],
     collector: Optional[FaltantesCollector] = None,
-    max_est: Optional[Dict[str, float]] = None
+    max_est: Optional[Dict[str, float]] = None,
+    custom_map: Optional[Dict[str, int]] = None,
+    header_row_idx: Optional[int] = None,
 ) -> Tuple[int, List[Dict[str, Any]], Dict[str, List[Dict[str, Any]]], Dict[str, float], Dict[str, int]]:
     """
     Escanea la hoja Estructural desde Openpyxl, limpia celdas y genera la lista de discontinuidades estructuradas.
+    Respeta header_row_idx y custom_map (base 0) enviados desde el asistente cuando están presentes.
     Retorna: (total_filas, est_structures, est_by_taladro, max_est, e_map)
     """
     h_idx, e_map = find_header_row_and_mapping(ws_est, EST_PATTERNS)
+    if isinstance(header_row_idx, int) and header_row_idx >= 0:
+        h_idx = header_row_idx + 1
+    if isinstance(custom_map, dict):
+        for k, v in custom_map.items():
+            if v is not None and isinstance(v, int) and v >= 0:
+                e_map[k] = v + 1
     est_claves_detectadas = set(e_map.keys())
     if len(est_claves_detectadas) < 5:
         fallback_est = FALLBACK_EST_MAP_2026 if is_2026 else FALLBACK_EST_MAP

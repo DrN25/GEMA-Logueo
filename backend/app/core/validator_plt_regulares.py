@@ -53,9 +53,29 @@ def clean_str(val: Any) -> str:
     if val is None or pd.isna(val):
         return ""
     s = str(val).strip()
-    if s.lower() in ("nan", "none", "null", "#value!", "#ref!", "#div/0!"):
+    if s.lower() in ("nan", "none", "null", "#value!", "#ref!", "#div/0!", "#name?", "#n/a"):
         return ""
     return s
+
+
+def is_blank_or_no_info(val: Any) -> bool:
+    """
+    Detecta si una celda está vacía o contiene un marcador de 'sin dato'
+    (vacío, '-', 'N/A', 'NA', '#N/A', null/none/nan o centinela exacto -1 / -1.0).
+    """
+    if val is None or pd.isna(val):
+        return True
+    if isinstance(val, (int, float)) and not isinstance(val, bool):
+        if isinstance(val, float) and math.isnan(val):
+            return True
+        return abs(float(val) + 1.0) < 1e-9
+    s = str(val).strip()
+    if s == "" or s.upper() in ("NAN", "NONE", "NULL", "N/A", "#N/A", "-", "-1", "-1.0"):
+        return True
+    try:
+        return abs(float(s.replace(",", ".")) + 1.0) < 1e-9
+    except (ValueError, TypeError):
+        return False
 
 
 def is_valid_caja(val: Any) -> bool:
@@ -195,15 +215,142 @@ def extract_lgg_dataframe(lgg_source: Any) -> Optional[pd.DataFrame]:
         print(f"[!] Error al extraer DataFrame de LGG: {e}")
         return None
 
+import re
+
+PLT_REG_CANONICAL_COLUMNS: Dict[str, List[str]] = {
+    "Campaña": ["CAMPANA", "CAMPANIA", "CAMPAIGN", "ANO", "YEAR", "CAMPANA ANO"],
+    "Fecha": ["FECHA", "FECHA DE ENSAYO", "FECHA ENSAYO", "DATE"],
+    "Taladro": ["TALADRO", "HOLEID", "HOLE ID", "SONDAJE", "DRILLHOLE", "BHID", "DHID"],
+    "Nro Muestra": ["NRO MUESTRA", "NO MUESTRA", "NUM MUESTRA", "MUESTRA", "ID MUESTRA", "SAMPLE", "SAMPLE NO"],
+    "Nro Caja": ["NRO CAJA", "NO CAJA", "NUM CAJA", "CAJA", "BOX", "BOX NO"],
+    "Corrida Desde (m)": ["CORRIDA DESDE M", "CORRIDA DESDE", "RUN FROM", "C DESDE"],
+    "Corrida Hasta (m)": ["CORRIDA HASTA M", "CORRIDA HASTA", "RUN TO", "C HASTA"],
+    "From": ["FROM", "FROM M", "DESDE", "DESDE M", "DE", "DE M"],
+    "To": ["TO", "TO M", "HASTA", "HASTA M", "A", "A M"],
+    "Verif. corrida": ["VERIF CORRIDA", "VERIFICACION CORRIDA", "VALIDA CORRIDA"],
+    "Long. de Corrida (m)": ["LONG DE CORRIDA M", "LONG CORRIDA M", "LONG CORRIDA", "LONGITUD CORRIDA M", "LONGITUD DE CORRIDA"],
+    "Este (m)": ["ESTE M", "ESTE", "EAST", "EASTING"],
+    "Norte (m)": ["NORTE M", "NORTE", "NORTH", "NORTHING"],
+    "Elevación (msnm)": ["ELEVACION MSNM", "ELEVACION", "ELEVATION", "COTA", "RL", "MSNM"],
+    "Long. de Muestra (mm)": ["LONG DE MUESTRA MM", "LONG MUESTRA MM", "LONG MUESTRA", "LONGITUD MUESTRA MM", "LONGITUD DE MUESTRA"],
+    "Tipo de Ensayo": ["TIPO DE ENSAYO", "TIPO ENSAYO", "TEST TYPE"],
+    "Diametro de Taladro": ["DIAMETRO DE TALADRO", "DIAMETRO TALADRO", "DIAMETRO NOMINAL", "NOMINACION", "SIZE", "BROCA"],
+    "Litologia 1": ["LITOLOGIA 1", "LITO 1", "LITHO 1"],
+    "Litologia 2": ["LITOLOGIA 2", "LITO 2", "LITHO 2"],
+    "Litologia 3": ["LITOLOGIA 3", "LITO 3", "LITHO 3"],
+    "Tipo litológico": ["TIPO LITOLOGICO", "TIPO LITOLICO", "GRUPO LITOLOGICO", "UNIDAD LITOLOGICA"],
+    "D (mm)": ["D MM", "DIAMETRO D", "DIAMETRO MM", "ESPESOR D", "D"],
+    "Verif. de longitud": ["VERIF DE LONGITUD", "VERIF LONGITUD", "VERIFICACION LONGITUD", "VALIDA LONGITUD"],
+    "P instr (kN)": ["P INSTR KN", "P INSTR", "FUERZA P KN", "FUERZA P", "P KN", "CARGA KN", "CARGA"],
+    "Tipo de Rotura": ["TIPO DE ROTURA", "TIPO ROTURA", "TIPO DE FRACTURA", "TIPO FRACTURA"],
+    "Dirección de rotura": ["DIRECCION DE ROTURA", "DIRECCION ROTURA", "DIRECCION DE RUPTURA", "DIR ROTURA"],
+    "Ejecutado por": ["EJECUTADO POR", "EJECUCION DE ENSAYO", "TESTED BY"],
+    "Is (Mpa)": ["IS MPA", "IS"],
+    "Fact. Corr": ["FACT CORR", "FACTOR DE CORRECCION", "FACTOR F", "F"],
+    "Is(50) (Mpa)": ["IS 50 MPA", "IS50 MPA", "IS50", "IS 50"],
+    "Factor K": ["FACTOR K", "FACTOR DE CONVERSION K", "FACTOR CONVERSION K", "FACTOR DE CONVERSION", "FACTOR CONVERSION", "K"],
+    "UCS": ["UCS", "UCS MPA", "RCS UCS MPA", "RCS UCS", "RCS MPA", "RCS", "RCU"],
+    "ISRM Indice R": ["ISRM INDICE R", "RESISTENCIA ISRM", "INDICE ISRM", "ISRM"],
+    "Observaciones": ["OBSERVACIONES", "OBSERVACION", "COMENTARIOS", "COMENTARIO", "OBS"],
+}
+
+
+def _norm_header_spaced(val: Any) -> str:
+    s = strip_accents(str(val or "")).replace("\r", " ").replace("\n", " ").upper()
+    return re.sub(r"[^A-Z0-9]+", " ", s).strip()
+
+
+def _compact_header(val: Any) -> str:
+    return _norm_header_spaced(val).replace(" ", "")
+
+
+def _digit_sig(val: str) -> str:
+    return re.sub(r"[^0-9]+", "", val)
+
+
+def _has_safe_header_inclusion(norm_header: str, norm_syn: str) -> bool:
+    comp_h = norm_header.replace(" ", "")
+    comp_s = norm_syn.replace(" ", "")
+    if len(comp_s) < 4 or len(comp_h) < 4:
+        return False
+    if _digit_sig(norm_header) != _digit_sig(norm_syn):
+        return False
+    if f" {norm_syn} " in f" {norm_header} ":
+        return True
+    return len(comp_s) >= 5 and comp_s in comp_h
+
+
+def resolve_plt_reg_columns_positional(columns: List[Any]) -> List[Any]:
+    """
+    Mapea columnas reales por posición a los 34 nombres canónicos en 3 pasadas:
+    1) coincidencia exacta normalizada con espacios,
+    2) coincidencia exacta compacta ('Lito 1' == 'Lito1' == 'LITO_1'),
+    3) inclusión segura por tokens y firma numérica (evita colisiones Is vs Is50 vs ISRM, Lito1 vs Lito2).
+    """
+    raw_cols = [str(c).replace("\n", " ").strip() for c in columns]
+    col_spaced = [_norm_header_spaced(c) for c in raw_cols]
+    col_compact = [c.replace(" ", "") for c in col_spaced]
+    new_cols = list(raw_cols)
+    used_indices = set()
+    assigned_canon = set()
+
+    # Pasada 1: exacta normalizada con espacios
+    for canon_name, synonyms in PLT_REG_CANONICAL_COLUMNS.items():
+        syn_spaced = {_norm_header_spaced(s) for s in synonyms if s}
+        syn_spaced.add(_norm_header_spaced(canon_name))
+        for idx in range(len(columns)):
+            if idx in used_indices:
+                continue
+            if col_spaced[idx] and col_spaced[idx] in syn_spaced:
+                new_cols[idx] = canon_name
+                used_indices.add(idx)
+                assigned_canon.add(canon_name)
+                break
+
+    # Pasada 2: exacta compacta (Lito 1 == Lito1 == LITO_1)
+    for canon_name, synonyms in PLT_REG_CANONICAL_COLUMNS.items():
+        if canon_name in assigned_canon:
+            continue
+        syn_compact = {_compact_header(s) for s in synonyms if s}
+        syn_compact.add(_compact_header(canon_name))
+        for idx in range(len(columns)):
+            if idx in used_indices:
+                continue
+            if col_compact[idx] and col_compact[idx] in syn_compact:
+                new_cols[idx] = canon_name
+                used_indices.add(idx)
+                assigned_canon.add(canon_name)
+                break
+
+    # Pasada 3: inclusión segura por tokens y misma firma numérica
+    for canon_name, synonyms in PLT_REG_CANONICAL_COLUMNS.items():
+        if canon_name in assigned_canon:
+            continue
+        syn_spaced = [_norm_header_spaced(s) for s in synonyms if s]
+        for idx in range(len(columns)):
+            if idx in used_indices or not col_spaced[idx]:
+                continue
+            if any(_has_safe_header_inclusion(col_spaced[idx], s) for s in syn_spaced):
+                new_cols[idx] = canon_name
+                used_indices.add(idx)
+                assigned_canon.add(canon_name)
+                break
+
+    return new_cols
+
+
 def _project_lgg_rows(rows):
     raw_rows = list(islice(rows, 15))
     if not raw_rows:
         return None
-    # Detectar fila de cabecera buscando celdas exactas 'taladro', 'de'/'desde' y 'a'/'hasta'
+    # Detectar fila de cabecera buscando columnas de taladro/sondaje, desde/from y hasta/to
     header_idx = -1
     for i in range(min(15, len(raw_rows))):
-        cells = [str(c or "").lower().strip().replace(":", "").replace(" ", "") for c in raw_rows[i]]
-        if "taladro" in cells and ("de" in cells or "desde" in cells) and ("a" in cells or "hasta" in cells):
+        cells = {_compact_header(c) for c in raw_rows[i] if c is not None and str(c).strip() != ""}
+        has_hole = any(k in cells for k in ("TALADRO", "SONDAJE", "HOLEID", "DRILLHOLE", "BHID", "DHID"))
+        has_from = any(k in cells for k in ("DE", "DESDE", "DEM", "DESDEM", "FROM", "FROMM"))
+        has_to = any(k in cells for k in ("A", "HASTA", "AM", "HASTAM", "TO", "TOM"))
+        if has_hole and has_from and has_to:
             header_idx = i
             break
 
@@ -286,12 +433,12 @@ class PltRegularesValidator:
         Si se suministra `df_lgg`, ejecuta adicionalmente las validaciones cruzadas con Logueo General.
         Soporta auto-detección o asignación de proyecto ('ferrobamba' o 'chalco').
         """
-        # Normalizar nombres de columnas
-        col_map = {}
-        for c in df.columns:
-            clean_c = str(c).replace("\n", " ").strip()
-            col_map[c] = clean_c
-        df = df.rename(columns=col_map)
+        # Normalizar y mapear columnas por posición con alias y forma compacta
+        # ('Lito 1' == 'Lito1', 'Is (MPa)' == 'Is (Mpa)', etc.)
+        df = df.copy()
+        df.columns = resolve_plt_reg_columns_positional(list(df.columns))
+        if df.columns.duplicated().any():
+            df = df.loc[:, ~df.columns.duplicated(keep="first")]
 
         total_rows = len(df)
         anomalies: List[Dict[str, Any]] = new_sequence()
@@ -490,21 +637,21 @@ class PltRegularesValidator:
                             from_raw, to_raw, col, cat, msg, sev_override=sev, valor_actual=val_act)
 
             # --- 1. Identificación y Fecha ---
-            if not taladro_str:
+            if is_blank_or_no_info(taladro_raw):
                 reg_err("Taladro", "CAT_CAMPO_OBLIGATORIO_VACIO", "El campo Taladro es obligatorio y se encuentra vacío.")
-            if not muestra_str:
+            if is_blank_or_no_info(muestra_raw):
                 reg_err("Nro Muestra", "CAT_CAMPO_OBLIGATORIO_VACIO", "El campo Nro Muestra es obligatorio y se encuentra vacío.")
 
-            if caja_raw is not None and clean_str(caja_raw) != "" and not is_valid_caja(caja_raw):
+            if not is_blank_or_no_info(caja_raw) and not is_valid_caja(caja_raw):
                 reg_err("Nro Caja", "CAT_PLT_CAJA_INVALIDA", f"Nro de Caja '{caja_raw}' no es válido (debe ser un entero positivo >= 1 o rango ej. '34-35').")
 
-            if campana_raw is None or clean_str(campana_raw) == "":
+            if is_blank_or_no_info(campana_raw):
                 reg_err("Campaña", "CAT_CAMPO_OBLIGATORIO_VACIO", "El campo Campaña es obligatorio y se encuentra vacío.")
             elif campana_int is None or not (2000 <= campana_int <= 2035):
                 reg_err("Campaña", "CAT_PLT_CAMPANA_INVALIDA", f"Año de Campaña '{campana_raw}' no es válido (debe ser un año entre 2000 y 2035).")
 
             fecha_dt = parse_date(fecha_raw)
-            if fecha_raw is None or clean_str(fecha_raw) == "":
+            if is_blank_or_no_info(fecha_raw):
                 reg_err("Fecha", "CAT_CAMPO_OBLIGATORIO_VACIO", "El campo Fecha es obligatorio y se encuentra vacío.")
             elif fecha_dt is None:
                 reg_err("Fecha", "CAT_PLT_FECHA_INVALIDA", f"Fecha de ensayo '{fecha_raw}' posee un formato inválido o no reconocido.")
@@ -523,27 +670,27 @@ class PltRegularesValidator:
                                 val=clean_str(fecha_raw), sev="ADVERTENCIA")
 
             # --- 2. Corridas y Tramos ---
-            c_desde_f = to_float(c_desde_raw)
-            c_hasta_f = to_float(c_hasta_raw)
-            from_f = to_float(from_raw)
-            to_f = to_float(to_raw)
+            c_desde_f = None if is_blank_or_no_info(c_desde_raw) else to_float(c_desde_raw)
+            c_hasta_f = None if is_blank_or_no_info(c_hasta_raw) else to_float(c_hasta_raw)
+            from_f = None if is_blank_or_no_info(from_raw) else to_float(from_raw)
+            to_f = None if is_blank_or_no_info(to_raw) else to_float(to_raw)
 
-            if c_desde_raw is None or clean_str(c_desde_raw) == "":
+            if is_blank_or_no_info(c_desde_raw):
                 reg_err("Corrida Desde (m)", "CAT_CAMPO_OBLIGATORIO_VACIO", "El campo Corrida Desde es obligatorio y se encuentra vacío.")
             elif c_desde_f is None or c_desde_f < 0:
                 reg_err("Corrida Desde (m)", "CAT_PLT_CORRIDA_INCONGRUENTE", f"Corrida Desde ({c_desde_raw}) no puede ser un valor negativo.")
 
-            if c_hasta_raw is None or clean_str(c_hasta_raw) == "":
+            if is_blank_or_no_info(c_hasta_raw):
                 reg_err("Corrida Hasta (m)", "CAT_CAMPO_OBLIGATORIO_VACIO", "El campo Corrida Hasta es obligatorio y se encuentra vacío.")
             elif c_hasta_f is None or (c_desde_f is not None and c_hasta_f <= c_desde_f):
                 reg_err("Corrida Hasta (m)", "CAT_PLT_CORRIDA_INCONGRUENTE", f"Corrida Hasta ({c_hasta_raw}) debe ser estrictamente mayor a Corrida Desde ({c_desde_raw}).")
 
-            if from_raw is None or clean_str(from_raw) == "":
+            if is_blank_or_no_info(from_raw):
                 reg_err("From", "CAT_CAMPO_OBLIGATORIO_VACIO", "El campo From es obligatorio y se encuentra vacío.")
             elif from_f is None or from_f < 0:
                 reg_err("From", "CAT_PLT_TRAMO_MUESTRA_INCONGRUENTE", f"From ({from_raw}) no puede ser un valor negativo.")
 
-            if to_raw is None or clean_str(to_raw) == "":
+            if is_blank_or_no_info(to_raw):
                 reg_err("To", "CAT_CAMPO_OBLIGATORIO_VACIO", "El campo To es obligatorio y se encuentra vacío.")
             elif to_f is None or (from_f is not None and to_f <= from_f):
                 reg_err("To", "CAT_PLT_TRAMO_MUESTRA_INCONGRUENTE", f"To ({to_raw}) debe ser estrictamente mayor a From ({from_raw}).")
@@ -557,60 +704,60 @@ class PltRegularesValidator:
 
                 expected_verif = "OK" if is_contained else "ERROR"
                 verif_c_str = clean_str(verif_corrida_raw).upper()
-                if verif_corrida_raw is None or verif_c_str == "":
+                if is_blank_or_no_info(verif_corrida_raw):
                     reg_err("Verif. corrida", "CAT_CAMPO_OBLIGATORIO_VACIO", "El campo Verif. corrida se encuentra vacío.")
                 elif verif_c_str not in ("OK", "SI", "SÍ", "ERROR", "NO", "FALSE"):
                     reg_err("Verif. corrida", "CAT_PLT_VERIF_CORRIDA_INCONGRUENTE",
                             f"Valor '{verif_corrida_raw}' no coincide con el estado esperado '{expected_verif}'.")
 
                 expected_long_c = c_hasta_f - c_desde_f
-                long_c_f = to_float(long_corrida_raw)
-                if long_corrida_raw is None or clean_str(long_corrida_raw) == "":
+                long_c_f = None if is_blank_or_no_info(long_corrida_raw) else to_float(long_corrida_raw)
+                if is_blank_or_no_info(long_corrida_raw):
                     reg_err("Long. de Corrida (m)", "CAT_CAMPO_OBLIGATORIO_VACIO", "El campo Long. de Corrida se encuentra vacío.")
                 elif long_c_f is None or abs(long_c_f - expected_long_c) > 0.02:
                     reg_err("Long. de Corrida (m)", "CAT_PLT_LONGITUD_CORRIDA_INCONGRUENTE",
                             f"Longitud reportada ({long_corrida_raw}) difiere de ({c_hasta_f:.2f} - {c_desde_f:.2f} = {expected_long_c:.2f} m).")
 
             # --- 3. Coordenadas ---
-            este_f = to_float(este_raw)
-            if este_raw is None or clean_str(este_raw) == "":
-                reg_err("Este (m)", "CAT_CAMPO_OBLIGATORIO_VACIO", "Coordenada Este es obligatoria y se encuentra vacía.")
+            este_f = None if is_blank_or_no_info(este_raw) else to_float(este_raw)
+            if is_blank_or_no_info(este_raw):
+                reg_err("Este (m)", "CAT_CAMPO_OBLIGATORIO_VACIO", "Coordenada Este es obligatoria y se encuentra vacía o sin dato (-1).")
             elif este_f is None or este_f <= 0:
                 reg_err("Este (m)", "CAT_PLT_COORD_ESTE_RANGO", f"Coordenada Este ({este_raw}) debe ser un valor positivo mayor a cero.")
 
-            norte_f = to_float(norte_raw)
-            if norte_raw is None or clean_str(norte_raw) == "":
-                reg_err("Norte (m)", "CAT_CAMPO_OBLIGATORIO_VACIO", "Coordenada Norte es obligatoria y se encuentra vacía.")
+            norte_f = None if is_blank_or_no_info(norte_raw) else to_float(norte_raw)
+            if is_blank_or_no_info(norte_raw):
+                reg_err("Norte (m)", "CAT_CAMPO_OBLIGATORIO_VACIO", "Coordenada Norte es obligatoria y se encuentra vacía o sin dato (-1).")
             elif norte_f is None or norte_f <= 0:
                 reg_err("Norte (m)", "CAT_PLT_COORD_NORTE_RANGO", f"Coordenada Norte ({norte_raw}) debe ser un valor positivo mayor a cero.")
 
-            cota_f = to_float(cota_raw)
-            if cota_raw is None or clean_str(cota_raw) == "":
-                reg_err("Elevación (msnm)", "CAT_CAMPO_OBLIGATORIO_VACIO", "Cota topográfica Elevación es obligatoria y se encuentra vacía.")
+            cota_f = None if is_blank_or_no_info(cota_raw) else to_float(cota_raw)
+            if is_blank_or_no_info(cota_raw):
+                reg_err("Elevación (msnm)", "CAT_CAMPO_OBLIGATORIO_VACIO", "Cota topográfica Elevación es obligatoria y se encuentra vacía o sin dato (-1).")
             elif cota_f is None or cota_f <= 0:
                 reg_err("Elevación (msnm)", "CAT_PLT_ELEVACION_RANGO", f"Elevación ({cota_raw}) debe ser un valor positivo mayor a cero.")
 
             # --- 4. Geometría del Testigo ---
-            long_m_f = to_float(long_muestra_raw)
-            if long_muestra_raw is None or clean_str(long_muestra_raw) == "":
+            long_m_f = None if is_blank_or_no_info(long_muestra_raw) else to_float(long_muestra_raw)
+            if is_blank_or_no_info(long_muestra_raw):
                 reg_err("Long. de Muestra (mm)", "CAT_CAMPO_OBLIGATORIO_VACIO", "Longitud de muestra es obligatoria y se encuentra vacía.")
             elif long_m_f is None or long_m_f <= 0:
                 reg_err("Long. de Muestra (mm)", "CAT_PLT_LONGITUD_MUESTRA_RANGO", f"Longitud de muestra ({long_muestra_raw} mm) debe ser mayor a cero.")
 
             tipo_ensayo_str = clean_str(tipo_ensayo_raw).upper()
-            if not tipo_ensayo_str:
+            if is_blank_or_no_info(tipo_ensayo_raw):
                 reg_err("Tipo de Ensayo", "CAT_CAMPO_OBLIGATORIO_VACIO", "Tipo de Ensayo es obligatorio y se encuentra vacío.")
             elif tipo_ensayo_str not in VALID_ENSAYO_TYPES:
                 reg_err("Tipo de Ensayo", "CAT_PLT_TIPO_ENSAYO_INVALIDO", f"Tipo de ensayo '{tipo_ensayo_raw}' no es válido (debe ser D, A o B).")
 
             nom_str = clean_str(nominacion_raw).upper().replace(" ", "")
-            if not nom_str:
+            if is_blank_or_no_info(nominacion_raw):
                 reg_err("Diametro de Taladro", "CAT_CAMPO_OBLIGATORIO_VACIO", "Diámetro de taladro es obligatorio y se encuentra vacío.")
             elif nom_str not in VALID_NOMINATIONS:
                 reg_err("Diametro de Taladro", "CAT_PLT_NOMINACION_INVALIDA", f"Nominación de broca '{nominacion_raw}' no pertenece al catálogo (HQ, HQ3, NQ, PQ, BQ).")
 
-            d_f = to_float(d_raw)
-            if d_raw is None or clean_str(d_raw) == "":
+            d_f = None if is_blank_or_no_info(d_raw) else to_float(d_raw)
+            if is_blank_or_no_info(d_raw):
                 reg_err("D (mm)", "CAT_CAMPO_OBLIGATORIO_VACIO", "Diámetro D (mm) es obligatorio y se encuentra vacío.")
             elif d_f is None or d_f <= 0:
                 reg_err("D (mm)", "CAT_PLT_DIAMETRO_RANGO", f"Diámetro D ({d_raw} mm) debe ser un valor positivo mayor a cero.")
@@ -619,21 +766,21 @@ class PltRegularesValidator:
                 is_esbelto = long_m_f >= (0.5 * d_f)
                 expected_verif_l = "OK" if is_esbelto else "CORTO"
                 verif_l_str = clean_str(verif_long_raw).upper()
-                if verif_long_raw is None or verif_l_str == "":
+                if is_blank_or_no_info(verif_long_raw):
                     reg_err("Verif. de longitud", "CAT_CAMPO_OBLIGATORIO_VACIO", "El campo Verif. de longitud se encuentra vacío.")
                 elif verif_l_str not in ("OK", "SI", "SÍ", "CORTO", "NO", "ERROR"):
                     reg_err("Verif. de longitud", "CAT_PLT_VERIF_LONGITUD_INCONGRUENTE",
                             f"Verificación de longitud '{verif_long_raw}' no coincide con el criterio ISRM '{expected_verif_l}'.")
 
             # --- 5. Litología y Factor K Canónico SSOT ---
-            lito1_str = clean_str(lito1_raw)
-            lito2_str = clean_str(lito2_raw)
-            lito3_str = clean_str(lito3_raw)
+            lito1_str = "" if is_blank_or_no_info(lito1_raw) else clean_str(lito1_raw)
+            lito2_str = "" if is_blank_or_no_info(lito2_raw) else clean_str(lito2_raw)
+            lito3_str = "" if is_blank_or_no_info(lito3_raw) else clean_str(lito3_raw)
 
             if not lito1_str:
                 reg_err("Litologia 1", "CAT_CAMPO_OBLIGATORIO_VACIO", "Litología 1 es obligatoria y se encuentra vacía.")
 
-            tipo_lito_str = strip_accents(clean_str(tipo_lito_raw).upper())
+            tipo_lito_str = "" if is_blank_or_no_info(tipo_lito_raw) else strip_accents(clean_str(tipo_lito_raw).upper())
             if not tipo_lito_str:
                 reg_err("Tipo litológico", "CAT_CAMPO_OBLIGATORIO_VACIO", "Tipo litológico es obligatorio y se encuentra vacío.")
             else:
@@ -655,39 +802,39 @@ class PltRegularesValidator:
                                 sev="ADVERTENCIA")
 
             # --- 6. Ensayo Físico ---
-            p_f = to_float(p_raw)
-            if p_raw is None or clean_str(p_raw) == "":
+            p_f = None if is_blank_or_no_info(p_raw) else to_float(p_raw)
+            if is_blank_or_no_info(p_raw):
                 reg_err("P instr (kN)", "CAT_CAMPO_OBLIGATORIO_VACIO", "Fuerza P (kN) es obligatoria y se encuentra vacía.")
             elif p_f is None or p_f <= 0:
                 reg_err("P instr (kN)", "CAT_PLT_FUERZA_P_RANGO", f"Fuerza P ({p_raw} kN) debe ser un valor positivo mayor a cero.")
 
-            rotura_str = clean_str(tipo_rotura_raw).upper().replace(" ", "")
+            rotura_str = "" if is_blank_or_no_info(tipo_rotura_raw) else clean_str(tipo_rotura_raw).upper().replace(" ", "")
             if not rotura_str:
                 reg_err("Tipo de Rotura", "CAT_CAMPO_OBLIGATORIO_VACIO", "Tipo de Rotura es obligatorio y se encuentra vacío.")
             elif rotura_str not in VALID_FRACTURE_TYPES:
                 reg_err("Tipo de Rotura", "CAT_PLT_TIPO_ROTURA_INVALIDO", f"Tipo de rotura '{tipo_rotura_raw}' no es válido (debe ser M, E o C).")
 
-            dir_str = clean_str(dir_rotura_raw).upper().replace(" ", "")
+            dir_str = "" if is_blank_or_no_info(dir_rotura_raw) else clean_str(dir_rotura_raw).upper().replace(" ", "")
             if not dir_str:
                 if rotura_str != "M":
-                    reg_err("Dirección de rotura", "CAT_CAMPO_OBLIGATORIO_VACIO", "Dirección de rotura es obligatoria y se encuentra vacía.")
+                    reg_err("Dirección de rotura", "CAT_CAMPO_OBLIGATORIO_VACIO", "Dirección de rotura es obligatoria y se encuentra vacía o sin dato (-1).")
             elif dir_str not in VALID_ROTURA_DIRECTIONS:
                 reg_err("Dirección de rotura", "CAT_PLT_DIRECCION_ROTURA_INVALIDA", f"Dirección de rotura '{dir_rotura_raw}' no es válida (debe ser Pa, Pe o NA).")
 
-            if not clean_str(ejecutado_raw):
-                reg_err("Ejecutado por", "CAT_CAMPO_OBLIGATORIO_VACIO", "Campo Ejecutado por es obligatorio y se encuentra vacío.")
+            if is_blank_or_no_info(ejecutado_raw):
+                reg_err("Ejecutado por", "CAT_CAMPO_OBLIGATORIO_VACIO", "Campo Ejecutado por es obligatorio y se encuentra vacío o sin dato (-1).")
 
             # --- 7. Cálculos Geomecánicos y Factor K ---
-            is_f = to_float(is_raw)
-            fact_f = to_float(fact_corr_raw)
-            is50_f = to_float(is50_raw)
-            k_f = to_float(factor_k_raw)
-            ucs_f = to_float(ucs_raw)
-            isrm_str = clean_str(isrm_raw).upper()
+            is_f = None if is_blank_or_no_info(is_raw) else to_float(is_raw)
+            fact_f = None if is_blank_or_no_info(fact_corr_raw) else to_float(fact_corr_raw)
+            is50_f = None if is_blank_or_no_info(is50_raw) else to_float(is50_raw)
+            k_f = None if is_blank_or_no_info(factor_k_raw) else to_float(factor_k_raw)
+            ucs_f = None if is_blank_or_no_info(ucs_raw) else to_float(ucs_raw)
+            isrm_str = "" if is_blank_or_no_info(isrm_raw) else clean_str(isrm_raw).upper()
 
             # 1. Is (MPa) = (P * 1000) / D^2
             calc_is = None
-            if is_raw is None or clean_str(is_raw) == "":
+            if is_blank_or_no_info(is_raw):
                 reg_err("Is (Mpa)", "CAT_CAMPO_OBLIGATORIO_VACIO", "Índice Is (MPa) se encuentra vacío.")
             elif p_f is not None and d_f is not None and d_f > 0:
                 calc_is = (p_f * 1000.0) / (d_f ** 2)
@@ -697,7 +844,7 @@ class PltRegularesValidator:
 
             # 2. Fact. Corr = (D / 50)^0.45
             calc_f = None
-            if fact_corr_raw is None or clean_str(fact_corr_raw) == "":
+            if is_blank_or_no_info(fact_corr_raw):
                 reg_err("Fact. Corr", "CAT_CAMPO_OBLIGATORIO_VACIO", "Factor de corrección se encuentra vacío.")
             elif d_f is not None and d_f > 0:
                 calc_f = (d_f / 50.0) ** 0.45
@@ -709,7 +856,7 @@ class PltRegularesValidator:
             calc_is50 = None
             eff_is = is_f if is_f is not None else calc_is
             eff_f = fact_f if fact_f is not None else calc_f
-            if is50_raw is None or clean_str(is50_raw) == "":
+            if is_blank_or_no_info(is50_raw):
                 reg_err("Is(50) (Mpa)", "CAT_CAMPO_OBLIGATORIO_VACIO", "Índice Is(50) (MPa) se encuentra vacío.")
             elif eff_is is not None and eff_f is not None:
                 calc_is50 = eff_is * eff_f
@@ -719,7 +866,7 @@ class PltRegularesValidator:
 
             # 4. Factor K y Consistencia Litológica
             effective_k = k_f
-            if factor_k_raw is None or clean_str(factor_k_raw) == "":
+            if is_blank_or_no_info(factor_k_raw):
                 reg_err("Factor K", "CAT_CAMPO_OBLIGATORIO_VACIO", "Factor K se encuentra vacío.")
                 if exp_k is not None:
                     effective_k = exp_k  # Auto-adaptación para cálculo posterior
@@ -733,7 +880,7 @@ class PltRegularesValidator:
             # 5. UCS = Is(50) * K
             calc_ucs = None
             eff_is50 = is50_f if is50_f is not None else calc_is50
-            if ucs_raw is None or clean_str(ucs_raw) == "":
+            if is_blank_or_no_info(ucs_raw):
                 reg_err("UCS", "CAT_CAMPO_OBLIGATORIO_VACIO", "UCS se encuentra vacío.")
             elif eff_is50 is not None and effective_k is not None:
                 calc_ucs = eff_is50 * effective_k

@@ -11,7 +11,7 @@ from app.core.engine.rules.common import (
 
 LGG_PATTERNS: Dict[str, List[str]] = {
     "corrida": ["corrida", "id", "numcorrida"],
-    "taladro": ["taladro", "sondaje", "drillhole", "holeid", "taladroid"],
+    "taladro": ["taladro", "sondaje", "drillhole", "holeid", "taladroid", "bhid", "dhid", "codsondaje", "codigosondaje", "codigotaladro", "idsondaje", "idtaladro"],
     "de": ["de", "desde", "dem", "desdem", "from", "depthfrom"],
     "a": ["a", "hasta", "am", "hastam", "to", "depthto"],
     "perf": ["perf", "perforacion", "longitudperforada", "longperforada", "avance"],
@@ -22,9 +22,9 @@ LGG_PATTERNS: Dict[str, List[str]] = {
     "sum_frags_total": ["sumrqdlrfsumfragsmenor10cm", "sumrqdlrfsumfrags10cm", "sumrqdlrfsmallfrag", "sumrqdlrfsumfrags10cmm"],
     "frf": ["frf", "frforiginal", "fracturaspormetro", "fracturasmetro"],
     "frac_nat": ["ndefracnaturales", "nfracnatur", "nfracnaturales", "fracnat", "fracturasnaturales", "naturales"],
-    "lito1": ["lito1", "lito12023", "litologia1", "litologia12023", "litologia"],
-    "lito2": ["lito2", "lito22023", "litologia2", "litologia22023"],
-    "lito3": ["lito3", "lito32023", "litologia3", "litologia32023"],
+    "lito1": ["lito1", "lito12023", "litologia1", "litologia12023", "litho1", "lithology1", "litologia"],
+    "lito2": ["lito2", "lito22023", "litologia2", "litologia22023", "litho2", "lithology2"],
+    "lito3": ["lito3", "lito32023", "litologia3", "litologia32023", "litho3", "lithology3"],
     "r_indice": ["r", "indicer"],
     "resistencia": ["resistencia", "resistestimadaisrm", "resistmaxestimadaisrm", "resistestimada", "resistmax", "resist", "dureza", "isrm", "durezamaterial", "resistmaxestimada"],
     "linea_orientacion": ["lineadeorientacion", "lineaorientacion", "orientacion"],
@@ -53,13 +53,13 @@ LGG_PATTERNS: Dict[str, List[str]] = {
 
 EST_PATTERNS: Dict[str, List[str]] = {
     "corrida_avance": ["corrida"],
-    "taladro": ["taladro", "sondaje", "drillhole", "holeid", "taladroid"],
+    "taladro": ["taladro", "sondaje", "drillhole", "holeid", "taladroid", "bhid", "dhid", "codsondaje", "codigosondaje", "codigotaladro", "idsondaje", "idtaladro"],
     "de": ["de", "desde", "dem", "desdem", "from", "depthfrom"],
     "a": ["a", "hasta", "am", "hastam", "to", "depthto"],
     "profundidad": ["profundidad", "prof", "depth", "profundidadm"],
-    "lito1": ["lito1", "lito12023", "litologia1", "litologia12023", "litologia"],
-    "lito2": ["lito2", "lito22023", "litologia2", "litologia22023"],
-    "lito3": ["lito3", "lito32023", "litologia3", "litologia32023"],
+    "lito1": ["lito1", "lito12023", "litologia1", "litologia12023", "litho1", "lithology1", "litologia"],
+    "lito2": ["lito2", "lito22023", "litologia2", "litologia22023", "litho2", "lithology2"],
+    "lito3": ["lito3", "lito32023", "litologia3", "litologia32023", "litho3", "lithology3"],
     "tipo_estructura": ["tipodeestructura", "estructura", "tipoest", "tipodeestructu"],
     "alfa": ["alpha", "alfa"],
     "beta": ["beta"],
@@ -117,13 +117,23 @@ RMR_PATTERNS: Dict[str, List[str]] = {
 }
 
 COLLAR_PATTERNS: Dict[str, List[str]] = {
-    "taladro": ["taladro", "sondaje", "drillhole", "holeid", "taladroid", "hole_id", "hole"],
-    "eoh": ["eoh", "profundidad_final", "prof_final", "max_depth", "total_depth"]
+    "taladro": [
+        "taladro", "sondaje", "drillhole", "holeid", "taladroid", "hole_id", "hole",
+        "bhid", "dhid", "cod_sondaje", "codigo_sondaje", "codigo_taladro", "id_sondaje", "id_taladro",
+    ],
+    "eoh": [
+        "eoh", "eoh_oficial", "eoh_real", "eoh_final", "prof_final_eoh", "profundidad_final",
+        "prof_final", "prof_total", "longitud_total", "max_depth", "total_depth",
+        "final_depth", "end_of_hole", "td", "profundidad", "depth",
+    ],
 }
 
 SURVEY_PATTERNS: Dict[str, List[str]] = {
-    "taladro": ["taladro", "sondaje", "drillhole", "holeid", "taladroid", "hole_id", "hole"],
-    "depth": ["profundidad", "depth", "depthm", "profundidadm", "prof"]
+    "taladro": [
+        "taladro", "sondaje", "drillhole", "holeid", "taladroid", "hole_id", "hole",
+        "bhid", "dhid", "cod_sondaje", "codigo_sondaje", "codigo_taladro", "id_sondaje", "id_taladro",
+    ],
+    "depth": ["profundidad", "depth", "depthm", "profundidadm", "prof", "measured_depth", "md", "at", "at_m"],
 }
 
 FALLBACK_LGG_MAP: Dict[str, int] = {

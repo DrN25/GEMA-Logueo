@@ -21,9 +21,9 @@ export const EXPECTED_FIELDS: MappingField[] = [
   { key: 'de', label: 'Desde (de:)', required: true, synonyms: ['de', 'desde', 'de(m)', 'desde(m)', 'from', 'depthfrom'] },
   { key: 'a', label: 'Hasta (a:)', required: true, synonyms: ['a', 'hasta', 'a(m)', 'hasta(m)', 'to', 'depthto'] },
   { key: 'rec_m', label: 'Long. Recuperada (m)', required: true, synonyms: ['longitudrecuperadam', 'recuperacionm', 'recm', 'recupm', 'recuperacion', 'recuperada', 'longitudrecuperada', 'longitudrecuperdadam', 'longitudrecuperdada'] },
-  { key: 'rqd_m', label: 'RQD (m)', required: true, synonyms: ['rqdm', 'rqd', 'rqdmfragmentos10cm', 'frag10cmm', 'sumfrags10cm', 'rqdsumfrags10cmm', 'fragmentos10cmm', 'frags10cmm'] },
+  { key: 'rqd_m', label: 'RQD (m)', required: true, synonyms: ['rqdm', 'rqd', 'rqdmfragmentos10cm', 'frag10cmm', 'rqdsumfrags10cmm', 'fragmentos10cmm', 'rqdsumfragsmayorigual10cmm', 'fragmayorigual10cmm', 'fragsmayor10cmm', 'fragmayor10cmm', 'sumfragsmayorigual10cmm', 'sumfragsmayor10cmm'] },
   { key: 'lrf_m', label: 'Roca Fracturada (m)', required: false, synonyms: ['longitudrocafracturadam', 'lrfm', 'lrf', 'longitudrocafracturada', 'rocafracturadam', 'rocafracturada'] },
-  { key: 'small_frag_m', label: 'Frag. < 10cm (m)', required: false, synonyms: ['sumfrags10cmm', 'smallfragm', 'smallfrag', 'sumfrags10cmquenoentranalrqd', 'sumfrags10cmquenoentranalrqdm', 'frags10cmquenoentranalrqdm', 'frags10cmm', 'sumfrags10cm'] },
+  { key: 'small_frag_m', label: 'Frag. < 10cm (m)', required: false, synonyms: ['sumfragsmenor10cmquenoentranalrqdm', 'sumfrags10cmquenoentranalrqd', 'sumfrags10cmquenoentranalrqdm', 'frags10cmquenoentranalrqdm', 'smallfragm', 'smallfrag', 'fragmenor10cmm', 'fragmentosmenores10cm', 'fragmenores10cm'] },
   { key: 'frac_nat', label: 'N° Fracturas Natural.', required: false, synonyms: ['ndefracnaturales', 'nfracnatur', 'nfracnaturales', 'fracnat', 'fracturasnaturales', 'naturales'] },
   { key: 'lito1', label: 'Litología 1', required: true, synonyms: ['lito1', 'lito12023', 'litologia1', 'litologia12023', 'litologia'] },
   { key: 'lito2', label: 'Litología 2', required: false, synonyms: ['lito2', 'lito22023', 'litologia2', 'litologia22023'] },
@@ -58,6 +58,14 @@ export function normalizeHeader(str: any): string {
   if (str === null || str === undefined) return '';
   return String(str)
     .toLowerCase()
+    .replace(/%/g, 'pct')
+    .replace(/≥/g, 'mayorigual')
+    .replace(/≤/g, 'menorigual')
+    .replace(/>=/g, 'mayorigual')
+    .replace(/<=/g, 'menorigual')
+    .replace(/>/g, 'mayor')
+    .replace(/</g, 'menor')
+    .replace(/[∑Σσς]/g, 'sum')
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "") // Remove accents
     .replace(/[^a-z0-9]/g, "")      // Keep only letters/numbers
@@ -569,16 +577,18 @@ export function suggestMappingGeneric(headers: string[], expectedFields: Mapping
     }
   });
 
-  // Pass 3: substring match restricted to >= 3 chars (prevents x/y/z/rl collisions)
+  // Pass 3: substring match restricted to >= 4 chars and matching digit signatures (prevents lito1/lito2, x/y/z/rl collisions)
   expectedFields.forEach(field => {
     if (mapping[field.key] !== undefined) return;
     for (const synonym of field.synonyms) {
       const normSyn = normalizeHeader(synonym);
-      if (normSyn.length < 3) continue;
+      if (normSyn.length < 4) continue;
+      const synDigits = normSyn.replace(/[^0-9]/g, '');
       for (let i = 0; i < normalizedHeaders.length; i++) {
         if (usedIndices.has(i)) continue;
         const normHeader = normalizedHeaders[i];
-        if (normHeader.length < 3) continue;
+        if (normHeader.length < 4) continue;
+        if (normHeader.replace(/[^0-9]/g, '') !== synDigits) continue;
         if (normHeader.includes(normSyn) || normSyn.includes(normHeader)) {
           mapping[field.key] = i;
           usedIndices.add(i);
